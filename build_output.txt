@@ -1,0 +1,22 @@
+[36mvite v7.3.1 [32mbuilding client environment for production...[36m[39m
+transforming...
+[33mresources/js/Layouts/AppLayout.vue (411:76): Error when using sourcemap for reporting an error: Can't resolve original location of error.[39m
+[32mG£ô[39m 44 modules transformed.
+[31mG£ù[39m Build failed in 642ms
+[31merror during build:
+[31mresources/js/Layouts/AppLayout.vue (411:76): The left-hand side of an assignment expression must be a variable or a property access. (Note that you need plugins to import files that are not JavaScript)[31m
+file: [36mD:/projects/databases/replication-v1/Monitoring/resources/js/Layouts/AppLayout.vue:411:76[31m
+[33m
+409:               _createVNode(_component_v_snackbar, {
+410:                 modelValue: _ctx.$page.props.flash?.success,
+411:                 "onUpdate:modelValue": _cache[3] || (_cache[3] = $event => ((_ctx.$page.props.flash?.success) = $even...
+                                                                                 ^
+412:                 color: "success",
+413:                 timeout: "4000",
+[31m
+    at getRollupError (file:///D:/projects/databases/replication-v1/Monitoring/node_modules/rollup/dist/es/shared/parseAst.js:402:41)
+    at ParseError.initialise (file:///D:/projects/databases/replication-v1/Monitoring/node_modules/rollup/dist/es/shared/node-entry.js:14465:28)
+    at convertNode (file:///D:/projects/databases/replication-v1/Monitoring/node_modules/rollup/dist/es/shared/node-entry.js:16437:10)
+    at convertProgram (file:///D:/projects/databases/replication-v1/Monitoring/node_modules/rollup/dist/es/shared/node-entry.js:15677:12)
+    at Module.setSource (file:///D:/projects/databases/replication-v1/Monitoring/node_modules/rollup/dist/es/shared/node-entry.js:17392:24)
+    at async ModuleLoader.addModuleSource (file:///D:/projects/databases/replication-v1/Monitoring/node_modules/rollup/dist/es/shared/node-entry.js:21474:13)[39m

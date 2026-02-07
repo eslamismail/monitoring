@@ -1,0 +1,196 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Device;
+use App\Models\Metric;
+use App\Events\MetricsUpdated;
+use Exception;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Cache;
+
+class MetricCollectorService
+{
+    public function __construct(
+        private SnmpService $snmpService,
+        private AlertEngineService $alertEngine
+    ) {
+    }
+
+    /**
+     * Collect metrics for a single device
+     */
+    public function collectForDevice(Device $device): array
+    {
+        $metrics = [];
+        $now = now();
+        $success = true;
+
+        try {
+            // CPU Usage
+            $cpu = $this->snmpService->getCpuUsage($device);
+            if ($cpu !== null) {
+                $metrics[] = $this->createMetric($device, Metric::TYPE_CPU, $cpu, '%', $now);
+            }
+
+            // Memory Usage
+            $memory = $this->snmpService->getMemoryUsage($device);
+            if ($memory) {
+                $metrics[] = $this->createMetric(
+                    $device,
+                    Metric::TYPE_MEMORY,
+                    $memory['percentage'],
+                    '%',
+                    $now,
+                    null,
+                    ['used' => $memory['used'], 'total' => $memory['total']]
+                );
+            }
+
+            // Disk Usage (first/primary disk)
+            $disks = $this->snmpService->getDiskUsage($device);
+            foreach ($disks as $disk) {
+                $metrics[] = $this->createMetric(
+                    $device,
+                    Metric::TYPE_DISK,
+                    $disk['percentage'],
+                    '%',
+                    $now,
+                    $disk['name'],
+                    ['used' => $disk['used'], 'total' => $disk['total']]
+                );
+            }
+
+            // Network (primary interfaces)
+            $interfaces = $this->snmpService->getNetworkStats($device);
+            foreach (array_slice($interfaces, 0, 5) as $iface) {
+                $metrics[] = $this->createMetric(
+                    $device,
+                    Metric::TYPE_NETWORK_IN,
+                    $iface['in_octets'],
+                    'bytes',
+                    $now,
+                    $iface['name']
+                );
+                $metrics[] = $this->createMetric(
+                    $device,
+                    Metric::TYPE_NETWORK_OUT,
+                    $iface['out_octets'],
+                    'bytes',
+                    $now,
+                    $iface['name']
+                );
+            }
+
+            // Uptime
+            $uptime = $this->snmpService->getUptime($device);
+            if ($uptime !== null) {
+                $metrics[] = $this->createMetric($device, Metric::TYPE_UPTIME, $uptime, 'seconds', $now);
+            }
+
+            // Update device status
+            $device->update([
+                'status' => Device::STATUS_ONLINE,
+                'last_polled_at' => $now,
+                'last_successful_poll_at' => $now,
+            ]);
+
+        } catch (Exception $e) {
+            $success = false;
+            Log::error('Metric collection failed', [
+                'device_id' => $device->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            $device->update([
+                'status' => Device::STATUS_OFFLINE,
+                'last_polled_at' => $now,
+            ]);
+        }
+
+        // Save metrics to database
+        if (!empty($metrics)) {
+            Metric::insert($metrics);
+
+            // Evaluate alerts
+            $this->alertEngine->evaluateDevice($device, $metrics);
+
+            // Broadcast update
+            event(new MetricsUpdated($device, $metrics));
+        }
+
+        return [
+            'success' => $success,
+            'device_id' => $device->id,
+            'metrics_count' => count($metrics),
+        ];
+    }
+
+    /**
+     * Collect metrics for all devices due for polling
+     */
+    public function collectAll(): array
+    {
+        $results = [];
+        $devices = Device::where(function ($query) {
+            $query->whereNull('last_polled_at')
+                ->orWhereRaw('last_polled_at < DATE_SUB(NOW(), INTERVAL polling_interval SECOND)');
+        })->get();
+
+        foreach ($devices as $device) {
+            $results[] = $this->collectForDevice($device);
+        }
+
+        return $results;
+    }
+
+    /**
+     * Create metric array for bulk insert
+     */
+    private function createMetric(
+        Device $device,
+        string $type,
+        float $value,
+        string $unit,
+        $collectedAt,
+        ?string $identifier = null,
+        ?array $metadata = null
+    ): array {
+        return [
+            'device_id' => $device->id,
+            'metric_type' => $type,
+            'value' => $value,
+            'unit' => $unit,
+            'identifier' => $identifier,
+            'metadata' => $metadata ? json_encode($metadata) : null,
+            'collected_at' => $collectedAt,
+        ];
+    }
+
+    /**
+     * Get dashboard statistics (cached)
+     */
+    public function getDashboardStats(): array
+    {
+        return Cache::remember('dashboard_stats', 60, function () {
+            $devices = Device::selectRaw('
+                COUNT(*) as total,
+                SUM(CASE WHEN status = "online" THEN 1 ELSE 0 END) as online,
+                SUM(CASE WHEN status = "offline" THEN 1 ELSE 0 END) as offline,
+                SUM(CASE WHEN status = "warning" THEN 1 ELSE 0 END) as warning,
+                SUM(CASE WHEN status = "critical" THEN 1 ELSE 0 END) as critical
+            ')->first();
+
+            return [
+                'devices' => [
+                    'total' => (int) $devices->total,
+                    'online' => (int) $devices->online,
+                    'offline' => (int) $devices->offline,
+                    'warning' => (int) $devices->warning,
+                    'critical' => (int) $devices->critical,
+                ],
+                'active_incidents' => \App\Models\Incident::active()->count(),
+            ];
+        });
+    }
+}
