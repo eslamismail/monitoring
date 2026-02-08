@@ -171,9 +171,10 @@ const logout = () => {
                     </v-list-item>
                     <v-divider class="my-2" />
                     <v-list-item
-                        :href="route('profile.edit')"
+                        @click="router.visit(route('profile.edit'))"
                         prepend-icon="mdi-account-outline"
                         rounded="lg"
+                        style="cursor: pointer"
                     >
                         Profile Settings
                     </v-list-item>
@@ -200,7 +201,7 @@ const logout = () => {
                 <v-list-item
                     v-for="item in navItems"
                     :key="item.route"
-                    :href="route(item.route)"
+                    @click="router.visit(route(item.route))"
                     :prepend-icon="
                         isActive(item.route) ? item.activeIcon : item.icon
                     "
@@ -209,6 +210,7 @@ const logout = () => {
                     color="primary"
                     rounded="lg"
                     class="mb-1"
+                    style="cursor: pointer"
                 >
                     <template
                         v-slot:append

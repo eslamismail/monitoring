@@ -98,7 +98,7 @@ const totalCount = computed(() => props.alerts?.data?.length || 0);
                 <v-btn
                     color="primary"
                     prepend-icon="mdi-plus"
-                    :href="route('alerts.create')"
+                    @click="router.visit(route('alerts.create'))"
                     elevation="0"
                 >
                     New Alert
@@ -187,7 +187,7 @@ const totalCount = computed(() => props.alerts?.data?.length || 0);
                 color="primary"
                 size="large"
                 prepend-icon="mdi-plus"
-                :href="route('alerts.create')"
+                @click="router.visit(route('alerts.create'))"
             >
                 Create Your First Alert
             </v-btn>
@@ -236,8 +236,13 @@ const totalCount = computed(() => props.alerts?.data?.length || 0);
                         </h3>
 
                         <a
-                            :href="route('devices.show', alert.device.id)"
+                            @click.prevent="
+                                router.visit(
+                                    route('devices.show', alert.device.id),
+                                )
+                            "
                             class="text-caption text-decoration-none d-flex align-center mb-3"
+                            style="cursor: pointer"
                             :class="
                                 alert.is_active
                                     ? 'text-primary'
@@ -276,7 +281,9 @@ const totalCount = computed(() => props.alerts?.data?.length || 0);
                                 icon
                                 size="small"
                                 variant="text"
-                                :href="route('alerts.edit', alert.id)"
+                                @click="
+                                    router.visit(route('alerts.edit', alert.id))
+                                "
                             >
                                 <v-icon size="18">mdi-pencil</v-icon>
                                 <v-tooltip activator="parent" location="top"

@@ -10,6 +10,8 @@ import * as directives from "vuetify/directives";
 
 const appName = import.meta.env.VITE_APP_NAME || "SNMP Monitor";
 
+console.log(page.props.ziggy.location);
+
 // SSR-compatible Vuetify instance
 const vuetify = createVuetify({
     components,

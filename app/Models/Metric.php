@@ -39,6 +39,15 @@ class Metric extends Model
         'ifOutOctets' => '.1.3.6.1.2.1.2.2.1.16',
         'ifSpeed' => '.1.3.6.1.2.1.2.2.1.5',
         'ifOperStatus' => '.1.3.6.1.2.1.2.2.1.8',
+        // HOST-RESOURCES-MIB: SW Run (Processes)
+        'hrSWRunIndex' => '.1.3.6.1.2.1.25.4.2.1.1',
+        'hrSWRunName' => '.1.3.6.1.2.1.25.4.2.1.2',
+        'hrSWRunPath' => '.1.3.6.1.2.1.25.4.2.1.4',
+        'hrSWRunParameters' => '.1.3.6.1.2.1.25.4.2.1.5',
+        'hrSWRunType' => '.1.3.6.1.2.1.25.4.2.1.6',
+        'hrSWRunStatus' => '.1.3.6.1.2.1.25.4.2.1.7',
+        'hrSWRunPerfCPU' => '.1.3.6.1.2.1.25.5.1.1.1',
+        'hrSWRunPerfMem' => '.1.3.6.1.2.1.25.5.1.1.2',
     ];
 
     protected $fillable = [

@@ -9,6 +9,13 @@ use Illuminate\Support\Facades\Log;
 
 class SnmpService
 {
+    public function __construct()
+    {
+        // Disable MIB loading to suppress "Cannot find module" warnings on Windows
+        // SNMP still works fine with numeric OIDs
+        putenv('MIBS=');
+    }
+
     /**
      * Test SNMP connection to a device
      */
@@ -16,6 +23,7 @@ class SnmpService
     {
         try {
             $session = $this->createSession($device);
+
             if (!$session) {
                 return [
                     'success' => false,
@@ -24,7 +32,7 @@ class SnmpService
             }
 
             // Try to get sysDescr
-            $result = @snmp_get_quick_print(true);
+            @snmp_set_quick_print(true);
             $sysDescr = @snmpget(
                 $device->ip_address,
                 $this->getCommunity($device),
@@ -46,10 +54,12 @@ class SnmpService
                 'message' => 'Connection successful',
                 'sysDescr' => $this->cleanSnmpValue($sysDescr),
             ];
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('SNMP connection test failed', [
                 'device_id' => $device->id,
                 'error' => $e->getMessage(),
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
             ]);
 
             return [
@@ -415,5 +425,70 @@ class SnmpService
         }
 
         return implode('. ', $suggestions);
+    }
+
+    /**
+     * Get running processes
+     */
+    public function getProcesses(Device $device): array
+    {
+        try {
+            // Get PIDs (index)
+            $pids = $this->walk($device, Metric::STANDARD_OIDS['hrSWRunIndex']);
+
+            if (empty($pids)) {
+                return [];
+            }
+
+            // Get other process details
+            $names = $this->walk($device, Metric::STANDARD_OIDS['hrSWRunName']);
+            $types = $this->walk($device, Metric::STANDARD_OIDS['hrSWRunType']);
+            $statuses = $this->walk($device, Metric::STANDARD_OIDS['hrSWRunStatus']);
+            $cpus = $this->walk($device, Metric::STANDARD_OIDS['hrSWRunPerfCPU']);
+            $memories = $this->walk($device, Metric::STANDARD_OIDS['hrSWRunPerfMem']);
+
+            // Normalize arrays to ensure we can access by index
+            $pids = array_values($pids);
+            $names = array_values($names);
+            $types = array_values($types);
+            $statuses = array_values($statuses);
+            $cpus = array_values($cpus);
+            $memories = array_values($memories);
+
+            $processes = [];
+            foreach ($pids as $index => $pid) {
+                // hrSWRunStatus: 1=running, 2=runnable, 3=notRunnable, 4=invalid
+                $statusVal = $statuses[$index] ?? 1;
+                $statusMap = [
+                    1 => 'running',
+                    2 => 'runnable',
+                    3 => 'stopped',
+                    4 => 'invalid',
+                    0 => 'unknown'
+                ];
+                $status = $statusMap[$statusVal] ?? 'unknown';
+
+                $processes[] = [
+                    'pid' => (int) $pid,
+                    'name' => $names[$index] ?? 'Unknown',
+                    'type' => (int) ($types[$index] ?? 1),
+                    'status' => $status,
+                    'cpu_time' => (int) ($cpus[$index] ?? 0), // Centi-seconds
+                    'memory' => (int) ($memories[$index] ?? 0), // KBytes
+                ];
+            }
+
+            // Sort by Memory usage desc by default
+            usort($processes, fn($a, $b) => $b['memory'] <=> $a['memory']);
+
+            // Limit to top 100
+            return array_slice($processes, 0, 100);
+        } catch (Exception $e) {
+            Log::warning('Failed to get processes', [
+                'device_id' => $device->id,
+                'error' => $e->getMessage(),
+            ]);
+            return [];
+        }
     }
 }

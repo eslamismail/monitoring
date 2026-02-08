@@ -142,16 +142,62 @@ class Device extends Model
     // Get latest metrics
     public function getLatestMetrics(): array
     {
-        return $this->metrics()
-            ->select('metric_type', 'value', 'unit', 'collected_at')
+        $metrics = $this->metrics()
+            ->select('metric_type', 'value', 'unit', 'identifier', 'collected_at')
             ->whereIn('id', function ($query) {
+                // For disk, we want latest per identifier
                 $query->selectRaw('MAX(id)')
                     ->from('metrics')
                     ->where('device_id', $this->id)
-                    ->groupBy('metric_type');
+                    ->groupBy('metric_type', 'identifier');
             })
-            ->get()
-            ->keyBy('metric_type')
-            ->toArray();
+            ->get();
+
+        // Organize by metric type
+        $result = [];
+        foreach ($metrics as $metric) {
+            if ($metric->metric_type === 'disk') {
+                if ($metric->identifier) {
+                    // If we have a partition, ensures we switch to partition mode
+                    // If we previously added a legacy "value", remove it to avoid confusion
+                    if (isset($result['disk']['value'])) {
+                        unset($result['disk']['value']);
+                        unset($result['disk']['unit']);
+                        unset($result['disk']['collected_at']);
+                    }
+
+                    $result['disk'][$metric->identifier] = [
+                        'value' => $metric->value,
+                        'unit' => $metric->unit,
+                        'collected_at' => $metric->collected_at,
+                    ];
+                } else {
+                    // Legacy disk metric (no identifier)
+                    // Only add if we don't already have partitions
+                    $hasPartitions = false;
+                    foreach ($result['disk'] ?? [] as $key => $val) {
+                        // Check if array has string keys (identifiers) that aren't the standard fields
+                        if ($key !== 'value' && $key !== 'unit' && $key !== 'collected_at') {
+                            $hasPartitions = true;
+                            break;
+                        }
+                    }
+
+                    if (!$hasPartitions) {
+                        $result['disk']['value'] = $metric->value;
+                        $result['disk']['unit'] = $metric->unit;
+                        $result['disk']['collected_at'] = $metric->collected_at;
+                    }
+                }
+            } else {
+                $result[$metric->metric_type] = [
+                    'value' => $metric->value,
+                    'unit' => $metric->unit,
+                    'collected_at' => $metric->collected_at,
+                ];
+            }
+        }
+
+        return $result;
     }
 }

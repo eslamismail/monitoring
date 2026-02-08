@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from "vue";
-import { Head, useForm } from "@inertiajs/vue3";
+import { Head, useForm, router } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
 
 const props = defineProps({
@@ -106,7 +106,7 @@ const submit = () => {
             <v-btn
                 icon
                 variant="text"
-                :href="route('alerts.index')"
+                @click="router.visit(route('alerts.index'))"
                 class="mr-3"
             >
                 <v-icon>mdi-arrow-left</v-icon>
@@ -352,7 +352,10 @@ const submit = () => {
                     <v-divider />
 
                     <v-card-actions class="pa-5">
-                        <v-btn variant="text" :href="route('alerts.index')">
+                        <v-btn
+                            variant="text"
+                            @click="router.visit(route('alerts.index'))"
+                        >
                             Cancel
                         </v-btn>
                         <v-spacer />

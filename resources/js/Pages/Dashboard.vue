@@ -1,6 +1,6 @@
 <script setup>
-import { ref, onMounted, onUnmounted } from "vue";
-import { Head } from "@inertiajs/vue3";
+import { ref, reactive, onMounted, onUnmounted } from "vue";
+import { Head, router } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
 
 const props = defineProps({
@@ -9,20 +9,99 @@ const props = defineProps({
     devices: Array,
 });
 
-// Auto-refresh timer
-const refreshInterval = ref(null);
+// Reactive state for real-time updates
+const liveStats = reactive({
+    devices: { ...props.stats?.devices },
+    incidents: props.stats?.incidents || 0,
+    avgCpu: props.stats?.avgCpu || 0,
+    avgMemory: props.stats?.avgMemory || 0,
+});
+
+const liveDevices = ref([...(props.devices || [])]);
+const liveIncidents = ref([...(props.incidents || [])]);
 const lastUpdated = ref(new Date());
+const isConnected = ref(false);
+
+// Echo channel subscription
+let dashboardChannel = null;
 
 onMounted(() => {
-    // Auto-refresh every 30 seconds
-    refreshInterval.value = setInterval(() => {
-        lastUpdated.value = new Date();
-    }, 30000);
+    // Subscribe to the dashboard channel for real-time updates
+    if (window.Echo) {
+        dashboardChannel = window.Echo.channel("dashboard");
+
+        dashboardChannel.listen(".metrics.updated", (event) => {
+            console.log("Metrics updated:", event);
+            lastUpdated.value = new Date();
+
+            // Update device status in the list
+            const deviceIndex = liveDevices.value.findIndex(
+                (d) => d.id === event.device_id,
+            );
+            if (deviceIndex !== -1) {
+                liveDevices.value[deviceIndex].status = event.status;
+            }
+
+            // Update average metrics from the event
+            if (event.metrics) {
+                const cpuMetric = event.metrics.find((m) => m.type === "cpu");
+                const memoryMetric = event.metrics.find(
+                    (m) => m.type === "memory",
+                );
+
+                if (cpuMetric) {
+                    liveStats.avgCpu = Math.round(cpuMetric.value);
+                }
+                if (memoryMetric) {
+                    liveStats.avgMemory = Math.round(memoryMetric.value);
+                }
+            }
+
+            // Recalculate device stats
+            const onlineCount = liveDevices.value.filter(
+                (d) => d.status === "online",
+            ).length;
+            const warningCount = liveDevices.value.filter(
+                (d) => d.status === "warning",
+            ).length;
+            const criticalCount = liveDevices.value.filter(
+                (d) => d.status === "critical",
+            ).length;
+
+            liveStats.devices = {
+                ...liveStats.devices,
+                online: onlineCount,
+                warning: warningCount,
+                critical: criticalCount,
+            };
+        });
+
+        dashboardChannel.listen(".incident.created", (event) => {
+            console.log("New incident:", event);
+            lastUpdated.value = new Date();
+
+            // Add the new incident to the list
+            liveIncidents.value.unshift(event.incident);
+            liveStats.incidents = (liveStats.incidents || 0) + 1;
+        });
+
+        // Connection status monitoring
+        window.Echo.connector.pusher.connection.bind("connected", () => {
+            isConnected.value = true;
+            console.log("Echo connected to Reverb");
+        });
+
+        window.Echo.connector.pusher.connection.bind("disconnected", () => {
+            isConnected.value = false;
+            console.log("Echo disconnected from Reverb");
+        });
+    }
 });
 
 onUnmounted(() => {
-    if (refreshInterval.value) {
-        clearInterval(refreshInterval.value);
+    // Clean up the Echo subscription
+    if (dashboardChannel) {
+        window.Echo.leave("dashboard");
     }
 });
 
@@ -81,13 +160,27 @@ const formatTimeAgo = (date) => {
                 </p>
             </div>
             <div class="d-flex align-center gap-3 mt-3 mt-md-0">
-                <v-chip variant="tonal" size="small" prepend-icon="mdi-refresh">
-                    Updated {{ formatTimeAgo(lastUpdated) }}
+                <v-chip
+                    :color="isConnected ? 'success' : 'grey'"
+                    variant="tonal"
+                    size="small"
+                    :prepend-icon="
+                        isConnected ? 'mdi-broadcast' : 'mdi-broadcast-off'
+                    "
+                >
+                    {{ isConnected ? "Live" : "Connecting..." }}
+                </v-chip>
+                <v-chip
+                    variant="tonal"
+                    size="small"
+                    prepend-icon="mdi-clock-outline"
+                >
+                    {{ formatTimeAgo(lastUpdated) }}
                 </v-chip>
                 <v-btn
                     color="primary"
                     prepend-icon="mdi-plus"
-                    :href="route('devices.create')"
+                    @click="router.visit(route('devices.create'))"
                     elevation="0"
                 >
                     Add Device
@@ -112,7 +205,7 @@ const formatTimeAgo = (date) => {
                                 <div
                                     class="text-h3 font-weight-bold text-primary"
                                 >
-                                    {{ stats?.devices?.total || 0 }}
+                                    {{ liveStats.devices?.total || 0 }}
                                 </div>
                                 <div
                                     class="text-body-2 text-medium-emphasis mt-1"
@@ -152,7 +245,7 @@ const formatTimeAgo = (date) => {
                                 <div
                                     class="text-h3 font-weight-bold text-success"
                                 >
-                                    {{ stats?.devices?.online || 0 }}
+                                    {{ liveStats.devices?.online || 0 }}
                                 </div>
                                 <div
                                     class="text-body-2 text-medium-emphasis mt-1"
@@ -170,8 +263,8 @@ const formatTimeAgo = (date) => {
                             <span class="text-success"
                                 >{{
                                     Math.round(
-                                        (stats?.devices?.online /
-                                            stats?.devices?.total) *
+                                        (liveStats.devices?.online /
+                                            liveStats.devices?.total) *
                                             100,
                                     ) || 0
                                 }}% uptime</span
@@ -197,8 +290,8 @@ const formatTimeAgo = (date) => {
                                     class="text-h3 font-weight-bold text-warning"
                                 >
                                     {{
-                                        (stats?.devices?.warning || 0) +
-                                        (stats?.devices?.critical || 0)
+                                        (liveStats.devices?.warning || 0) +
+                                        (liveStats.devices?.critical || 0)
                                     }}
                                 </div>
                                 <div
@@ -215,11 +308,11 @@ const formatTimeAgo = (date) => {
                         <div class="d-flex align-center gap-3 text-caption">
                             <span class="d-flex align-center">
                                 <span class="status-dot warning mr-1"></span>
-                                {{ stats?.devices?.warning || 0 }} warning
+                                {{ liveStats.devices?.warning || 0 }} warning
                             </span>
                             <span class="d-flex align-center">
                                 <span class="status-dot critical mr-1"></span>
-                                {{ stats?.devices?.critical || 0 }} critical
+                                {{ liveStats.devices?.critical || 0 }} critical
                             </span>
                         </div>
                     </v-card-text>
@@ -241,7 +334,7 @@ const formatTimeAgo = (date) => {
                                 <div
                                     class="text-h3 font-weight-bold text-error"
                                 >
-                                    {{ stats?.incidents || 0 }}
+                                    {{ liveStats.incidents || 0 }}
                                 </div>
                                 <div
                                     class="text-body-2 text-medium-emphasis mt-1"
@@ -257,8 +350,11 @@ const formatTimeAgo = (date) => {
                         </div>
                         <v-divider class="my-3" />
                         <a
-                            :href="route('incidents.index')"
+                            @click.prevent="
+                                router.visit(route('incidents.index'))
+                            "
                             class="text-caption text-decoration-none d-flex align-center"
+                            style="cursor: pointer"
                         >
                             <v-icon size="14" class="mr-1"
                                 >mdi-arrow-right</v-icon
@@ -295,26 +391,26 @@ const formatTimeAgo = (date) => {
                         <span
                             class="text-h5 font-weight-bold"
                             :class="
-                                (stats?.avgCpu || 0) > 80
+                                liveStats.avgCpu > 80
                                     ? 'text-error'
-                                    : (stats?.avgCpu || 0) > 60
+                                    : liveStats.avgCpu > 60
                                       ? 'text-warning'
                                       : 'text-success'
                             "
                         >
-                            {{ stats?.avgCpu || 0 }}%
+                            {{ liveStats.avgCpu }}%
                         </span>
                     </v-card-title>
                     <v-card-text class="px-5 pb-5">
                         <v-progress-linear
-                            :model-value="stats?.avgCpu || 0"
+                            :model-value="liveStats.avgCpu"
                             height="12"
                             rounded
                             class="progress-glow"
                             :color="
-                                (stats?.avgCpu || 0) > 80
+                                liveStats.avgCpu > 80
                                     ? 'error'
-                                    : (stats?.avgCpu || 0) > 60
+                                    : liveStats.avgCpu > 60
                                       ? 'warning'
                                       : 'success'
                             "
@@ -346,26 +442,26 @@ const formatTimeAgo = (date) => {
                         <span
                             class="text-h5 font-weight-bold"
                             :class="
-                                (stats?.avgMemory || 0) > 80
+                                liveStats.avgMemory > 80
                                     ? 'text-error'
-                                    : (stats?.avgMemory || 0) > 60
+                                    : liveStats.avgMemory > 60
                                       ? 'text-warning'
                                       : 'text-success'
                             "
                         >
-                            {{ stats?.avgMemory || 0 }}%
+                            {{ liveStats.avgMemory }}%
                         </span>
                     </v-card-title>
                     <v-card-text class="px-5 pb-5">
                         <v-progress-linear
-                            :model-value="stats?.avgMemory || 0"
+                            :model-value="liveStats.avgMemory"
                             height="12"
                             rounded
                             class="progress-glow"
                             :color="
-                                (stats?.avgMemory || 0) > 80
+                                liveStats.avgMemory > 80
                                     ? 'error'
-                                    : (stats?.avgMemory || 0) > 60
+                                    : liveStats.avgMemory > 60
                                       ? 'warning'
                                       : 'success'
                             "
@@ -400,14 +496,14 @@ const formatTimeAgo = (date) => {
                         <v-btn
                             variant="text"
                             size="small"
-                            :href="route('incidents.index')"
+                            @click="router.visit(route('incidents.index'))"
                             append-icon="mdi-arrow-right"
                         >
                             View All
                         </v-btn>
                     </v-card-title>
 
-                    <v-card-text class="pa-0" v-if="incidents?.length === 0">
+                    <v-card-text class="pa-0" v-if="liveIncidents.length === 0">
                         <div class="empty-state">
                             <v-icon size="64" color="success"
                                 >mdi-check-circle-outline</v-icon
@@ -423,11 +519,16 @@ const formatTimeAgo = (date) => {
 
                     <v-list v-else lines="two" class="pa-2">
                         <v-list-item
-                            v-for="incident in incidents?.slice(0, 5)"
+                            v-for="incident in liveIncidents.slice(0, 5)"
                             :key="incident.id"
-                            :href="route('incidents.show', incident.id)"
+                            @click="
+                                router.visit(
+                                    route('incidents.show', incident.id),
+                                )
+                            "
                             rounded="lg"
                             class="mb-1"
+                            style="cursor: pointer"
                         >
                             <template v-slot:prepend>
                                 <v-avatar
@@ -497,14 +598,17 @@ const formatTimeAgo = (date) => {
                         <v-btn
                             variant="text"
                             size="small"
-                            :href="route('devices.index')"
+                            @click="router.visit(route('devices.index'))"
                             append-icon="mdi-arrow-right"
                         >
                             View All
                         </v-btn>
                     </v-card-title>
 
-                    <v-card-text class="pa-5 pt-0" v-if="devices?.length === 0">
+                    <v-card-text
+                        class="pa-5 pt-0"
+                        v-if="liveDevices.length === 0"
+                    >
                         <div class="empty-state">
                             <v-icon size="64" color="primary"
                                 >mdi-server-plus</v-icon
@@ -517,7 +621,7 @@ const formatTimeAgo = (date) => {
                             </p>
                             <v-btn
                                 color="primary"
-                                :href="route('devices.create')"
+                                @click="router.visit(route('devices.create'))"
                                 prepend-icon="mdi-plus"
                             >
                                 Add Device
@@ -528,7 +632,7 @@ const formatTimeAgo = (date) => {
                     <v-card-text v-else class="pa-5 pt-0">
                         <div class="d-flex flex-wrap ga-2">
                             <v-tooltip
-                                v-for="device in devices"
+                                v-for="device in liveDevices"
                                 :key="device.id"
                                 location="top"
                             >
@@ -536,9 +640,17 @@ const formatTimeAgo = (date) => {
                                     <v-chip
                                         v-bind="props"
                                         :color="getStatusColor(device.status)"
-                                        :href="route('devices.show', device.id)"
+                                        @click="
+                                            router.visit(
+                                                route(
+                                                    'devices.show',
+                                                    device.id,
+                                                ),
+                                            )
+                                        "
                                         variant="tonal"
                                         class="device-grid-card"
+                                        style="cursor: pointer"
                                     >
                                         <v-icon start size="12">{{
                                             getStatusIcon(device.status)

@@ -95,32 +95,25 @@ const testConnection = async () => {
     testResult.value = null;
 
     try {
-        const response = await fetch(route("devices.test"), {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-CSRF-TOKEN": document.querySelector(
-                    'meta[name="csrf-token"]',
-                ).content,
-            },
-            body: JSON.stringify({
-                ip_address: form.ip_address,
-                snmp_version: form.snmp_version,
-                snmp_community: form.snmp_community,
-                snmp_username: form.snmp_username,
-                snmp_auth_protocol: form.snmp_auth_protocol,
-                snmp_auth_password: form.snmp_auth_password,
-                snmp_priv_protocol: form.snmp_priv_protocol,
-                snmp_priv_password: form.snmp_priv_password,
-                snmp_security_level: form.snmp_security_level,
-                snmp_port: form.snmp_port,
-            }),
+        const response = await axios.post(route("devices.test-connection"), {
+            ip_address: form.ip_address,
+            snmp_version: form.snmp_version,
+            snmp_community: form.snmp_community,
+            snmp_username: form.snmp_username,
+            snmp_auth_protocol: form.snmp_auth_protocol,
+            snmp_auth_password: form.snmp_auth_password,
+            snmp_priv_protocol: form.snmp_priv_protocol,
+            snmp_priv_password: form.snmp_priv_password,
+            snmp_security_level: form.snmp_security_level,
+            snmp_port: form.snmp_port,
         });
-        testResult.value = await response.json();
+        testResult.value = response.data;
     } catch (error) {
         testResult.value = {
             success: false,
-            message: "Connection test failed: " + error.message,
+            message:
+                "Connection test failed: " +
+                (error.response?.data?.message || error.message),
         };
     } finally {
         testing.value = false;
@@ -141,7 +134,7 @@ const submit = () => {
             <v-btn
                 icon
                 variant="text"
-                :href="route('devices.index')"
+                @click="router.visit(route('devices.index'))"
                 class="mr-3"
             >
                 <v-icon>mdi-arrow-left</v-icon>
@@ -731,7 +724,7 @@ const submit = () => {
                         <v-btn
                             v-else
                             variant="text"
-                            :href="route('devices.index')"
+                            @click="router.visit(route('devices.index'))"
                         >
                             Cancel
                         </v-btn>

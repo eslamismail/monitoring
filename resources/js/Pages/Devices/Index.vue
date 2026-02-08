@@ -123,7 +123,7 @@ const totalDevices = computed(
                 <v-btn
                     color="primary"
                     prepend-icon="mdi-plus"
-                    :href="route('devices.create')"
+                    @click="router.visit(route('devices.create'))"
                     elevation="0"
                 >
                     Add Device
@@ -280,7 +280,7 @@ const totalDevices = computed(
                 color="primary"
                 size="large"
                 prepend-icon="mdi-plus"
-                :href="route('devices.create')"
+                @click="router.visit(route('devices.create'))"
             >
                 Add Your First Device
             </v-btn>
@@ -385,7 +385,11 @@ const totalDevices = computed(
                                 icon
                                 size="small"
                                 variant="text"
-                                :href="route('devices.show', device.id)"
+                                @click="
+                                    router.visit(
+                                        route('devices.show', device.id),
+                                    )
+                                "
                             >
                                 <v-icon size="18">mdi-eye</v-icon>
                                 <v-tooltip activator="parent" location="top"
@@ -396,7 +400,11 @@ const totalDevices = computed(
                                 icon
                                 size="small"
                                 variant="text"
-                                :href="route('devices.edit', device.id)"
+                                @click="
+                                    router.visit(
+                                        route('devices.edit', device.id),
+                                    )
+                                "
                             >
                                 <v-icon size="18">mdi-pencil</v-icon>
                                 <v-tooltip activator="parent" location="top"

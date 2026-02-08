@@ -3,6 +3,7 @@
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\DeviceProcessController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\IncidentController;
 use Illuminate\Foundation\Application;
@@ -19,7 +20,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Devices
     Route::resource('devices', DeviceController::class);
-    Route::post('/devices/test-connection', [DeviceController::class, 'testConnection'])->name('devices.test');
+    Route::post('/devices/{device}/poll', [DeviceController::class, 'poll'])->name('devices.poll');
+    Route::post('/devices/test-connection', [DeviceController::class, 'testConnection'])->name('devices.test-connection');
+    Route::get('/devices/{device}/processes', [DeviceProcessController::class, 'index'])->name('devices.processes');
 
     // Alerts
     Route::resource('alerts', AlertController::class)->except(['show']);

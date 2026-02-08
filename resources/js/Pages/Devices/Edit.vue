@@ -41,35 +41,28 @@ const testConnection = async () => {
     testState.sysInfo = null;
 
     try {
-        const response = await fetch(route("devices.test-connection"), {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-CSRF-TOKEN": document.querySelector(
-                    'meta[name="csrf-token"]',
-                )?.content,
-            },
-            body: JSON.stringify({
-                ip_address: form.ip_address,
-                snmp_version: form.snmp_version,
-                snmp_community: form.snmp_community,
-                snmp_username: form.snmp_username,
-                snmp_auth_protocol: form.snmp_auth_protocol,
-                snmp_auth_password: form.snmp_auth_password,
-                snmp_priv_protocol: form.snmp_priv_protocol,
-                snmp_priv_password: form.snmp_priv_password,
-                snmp_security_level: form.snmp_security_level,
-                snmp_port: form.snmp_port,
-            }),
+        const response = await axios.post(route("devices.test-connection"), {
+            ip_address: form.ip_address,
+            snmp_version: form.snmp_version,
+            snmp_community: form.snmp_community,
+            snmp_username: form.snmp_username,
+            snmp_auth_protocol: form.snmp_auth_protocol,
+            snmp_auth_password: form.snmp_auth_password,
+            snmp_priv_protocol: form.snmp_priv_protocol,
+            snmp_priv_password: form.snmp_priv_password,
+            snmp_security_level: form.snmp_security_level,
+            snmp_port: form.snmp_port,
         });
 
-        const data = await response.json();
+        const data = response.data;
         testState.success = data.success;
         testState.message = data.message;
         testState.sysInfo = data.system_info || null;
     } catch (error) {
         testState.success = false;
-        testState.message = "Connection test failed: " + error.message;
+        testState.message =
+            "Connection test failed: " +
+            (error.response?.data?.message || error.message);
     } finally {
         testState.loading = false;
     }
@@ -99,7 +92,7 @@ const deleteDevice = () => {
             <v-btn
                 icon
                 variant="text"
-                :href="route('devices.show', device.id)"
+                @click="router.visit(route('devices.show', device.id))"
                 class="mr-3"
             >
                 <v-icon>mdi-arrow-left</v-icon>
@@ -391,7 +384,9 @@ const deleteDevice = () => {
                     <v-card-actions class="pa-5">
                         <v-btn
                             variant="text"
-                            :href="route('devices.show', device.id)"
+                            @click="
+                                router.visit(route('devices.show', device.id))
+                            "
                         >
                             Cancel
                         </v-btn>

@@ -529,8 +529,14 @@ const hasSelection = computed(() => selected.value.length > 0);
                                     icon
                                     size="small"
                                     variant="text"
-                                    :href="route('incidents.show', incident.id)"
-                                    @click.stop
+                                    @click.stop="
+                                        router.visit(
+                                            route(
+                                                'incidents.show',
+                                                incident.id,
+                                            ),
+                                        )
+                                    "
                                 >
                                     <v-icon size="18">mdi-open-in-new</v-icon>
                                     <v-tooltip activator="parent" location="top"

@@ -1,13 +1,115 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, ref, reactive, onMounted, onUnmounted } from "vue";
 import { Head, router } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
+import DeviceProcesses from "./Partials/DeviceProcesses.vue";
 
 const props = defineProps({
     device: Object,
     metrics: Object,
     latestMetrics: Object,
     incidents: Array,
+});
+
+const activeTab = ref("overview");
+
+// Reactive state for real-time updates
+const liveDevice = reactive({ ...props.device });
+const liveLatestMetrics = reactive({ ...props.latestMetrics });
+const lastUpdated = ref(new Date());
+const isConnected = ref(false);
+
+// Echo channel subscription
+let deviceChannel = null;
+
+onMounted(() => {
+    // Subscribe to the device-specific channel for real-time updates
+    if (window.Echo) {
+        deviceChannel = window.Echo.channel(`device.${props.device.id}`);
+
+        deviceChannel.listen(".metrics.updated", (event) => {
+            console.log("Device metrics updated:", event);
+            lastUpdated.value = new Date();
+
+            // Update device status
+            liveDevice.status = event.status;
+
+            // Update metrics from the event
+            if (event.metrics) {
+                event.metrics.forEach((metric) => {
+                    if (metric.type === "cpu") {
+                        liveLatestMetrics.cpu = {
+                            value: metric.value,
+                            unit: metric.unit,
+                        };
+                    } else if (metric.type === "memory") {
+                        liveLatestMetrics.memory = {
+                            value: metric.value,
+                            unit: metric.unit,
+                        };
+                    } else if (metric.type === "disk") {
+                        if (metric.identifier) {
+                            // Initialize if it's not an object of disks yet (or if it was previously a single metric)
+                            if (
+                                !liveLatestMetrics.disk ||
+                                liveLatestMetrics.disk.value !== undefined
+                            ) {
+                                liveLatestMetrics.disk = {};
+                            }
+                            liveLatestMetrics.disk[metric.identifier] = {
+                                value: metric.value,
+                                unit: metric.unit,
+                            };
+                        } else {
+                            liveLatestMetrics.disk = {
+                                value: metric.value,
+                                unit: metric.unit,
+                            };
+                        }
+                    } else if (metric.type === "uptime") {
+                        liveLatestMetrics.uptime = {
+                            value: metric.value,
+                            unit: metric.unit,
+                        };
+                    }
+                });
+            }
+        });
+
+        // Connection status monitoring
+        window.Echo.connector.pusher.connection.bind("connected", () => {
+            isConnected.value = true;
+            console.log("Echo connected to Reverb");
+        });
+
+        window.Echo.connector.pusher.connection.bind("disconnected", () => {
+            isConnected.value = false;
+            console.log("Echo disconnected from Reverb");
+        });
+    }
+});
+
+const diskMetrics = computed(() => {
+    const disk = liveLatestMetrics?.disk;
+    if (!disk) return [];
+
+    // Check if it's a single metric (has value property)
+    if (disk.value !== undefined) {
+        return [{ name: "Disk", ...disk }];
+    }
+
+    // Multiple metrics keyed by identifier
+    return Object.entries(disk).map(([name, data]) => ({
+        name,
+        ...data,
+    }));
+});
+
+onUnmounted(() => {
+    // Clean up the Echo subscription
+    if (deviceChannel) {
+        window.Echo.leave(`device.${props.device.id}`);
+    }
 });
 
 const selectedPeriod = ref("24h");
@@ -83,12 +185,12 @@ const deleteDevice = () => {
 
 const pollNow = () => {
     router.post(
-        route("devices.show", props.device.id),
-        { poll: true },
+        route("devices.poll", props.device.id),
+        {},
         {
-            preserveState: true,
+            preserveState: false,
             onSuccess: () => {
-                // Refresh the page to show new data
+                // Page will be refreshed with new data
             },
         },
     );
@@ -104,7 +206,7 @@ const pollNow = () => {
             <v-btn
                 icon
                 variant="text"
-                :href="route('devices.index')"
+                @click="router.visit(route('devices.index'))"
                 class="mr-3"
             >
                 <v-icon>mdi-arrow-left</v-icon>
@@ -112,14 +214,25 @@ const pollNow = () => {
             <div class="flex-grow-1">
                 <div class="d-flex align-center gap-3 mb-1">
                     <v-chip
-                        :color="getStatusColor(device.status)"
+                        :color="isConnected ? 'success' : 'grey'"
+                        variant="tonal"
+                        size="small"
+                        :prepend-icon="
+                            isConnected ? 'mdi-broadcast' : 'mdi-broadcast-off'
+                        "
+                        class="mr-2"
+                    >
+                        {{ isConnected ? "Live" : "Connecting..." }}
+                    </v-chip>
+                    <v-chip
+                        :color="getStatusColor(liveDevice.status)"
                         variant="flat"
                         class="text-uppercase font-weight-bold"
                     >
                         <span
-                            :class="['status-dot', device.status, 'mr-2']"
+                            :class="['status-dot', liveDevice.status, 'mr-2']"
                         ></span>
-                        {{ device.status }}
+                        {{ liveDevice.status }}
                     </v-chip>
                     <h1 class="text-h4 font-weight-bold">{{ device.name }}</h1>
                 </div>
@@ -141,7 +254,10 @@ const pollNow = () => {
                 </div>
             </div>
             <div class="d-flex gap-2 mt-3 mt-md-0">
-                <v-btn variant="tonal" :href="route('devices.edit', device.id)">
+                <v-btn
+                    variant="tonal"
+                    @click="router.visit(route('devices.edit', device.id))"
+                >
                     <v-icon start>mdi-pencil</v-icon>
                     Edit
                 </v-btn>
@@ -153,394 +269,498 @@ const pollNow = () => {
         </div>
 
         <v-row>
-            <!-- Current Metrics -->
+            <!-- Main Content -->
             <v-col cols="12" lg="8">
-                <!-- Metrics Overview -->
-                <v-card class="mb-6">
-                    <v-card-title class="d-flex align-center pa-5 pb-3">
-                        <v-avatar
-                            color="primary"
-                            size="40"
-                            variant="tonal"
-                            class="mr-3"
-                        >
-                            <v-icon size="20">mdi-chart-line</v-icon>
-                        </v-avatar>
-                        <div>
-                            <div class="text-body-1 font-weight-medium">
-                                Current Metrics
-                            </div>
-                            <div class="text-caption text-medium-emphasis">
-                                Real-time performance data
-                            </div>
-                        </div>
-                        <v-spacer />
-                        <v-btn variant="tonal" size="small" @click="pollNow">
-                            <v-icon start size="16">mdi-refresh</v-icon>
-                            Poll Now
-                        </v-btn>
-                    </v-card-title>
-                    <v-card-text class="pa-5 pt-0">
-                        <v-row>
-                            <!-- CPU -->
-                            <v-col cols="12" sm="6">
-                                <v-card
-                                    variant="outlined"
-                                    class="hover-lift h-100"
+                <v-tabs
+                    v-model="activeTab"
+                    class="mb-4"
+                    color="primary"
+                    bg-color="transparent"
+                    density="compact"
+                >
+                    <v-tab value="overview" class="text-capitalize"
+                        >Overview</v-tab
+                    >
+                    <v-tab value="processes" class="text-capitalize"
+                        >Processes</v-tab
+                    >
+                </v-tabs>
+
+                <v-window v-model="activeTab">
+                    <v-window-item value="overview">
+                        <!-- Metrics Overview -->
+                        <v-card class="mb-6">
+                            <v-card-title class="d-flex align-center pa-5 pb-3">
+                                <v-avatar
+                                    color="primary"
+                                    size="40"
+                                    variant="tonal"
+                                    class="mr-3"
                                 >
-                                    <v-card-text class="pa-4">
-                                        <div
-                                            class="d-flex align-center justify-space-between mb-3"
+                                    <v-icon size="20">mdi-chart-line</v-icon>
+                                </v-avatar>
+                                <div>
+                                    <div class="text-body-1 font-weight-medium">
+                                        Current Metrics
+                                    </div>
+                                    <div
+                                        class="text-caption text-medium-emphasis"
+                                    >
+                                        Real-time performance data
+                                    </div>
+                                </div>
+                                <v-spacer />
+                                <v-btn
+                                    variant="tonal"
+                                    size="small"
+                                    @click="pollNow"
+                                >
+                                    <v-icon start size="16">mdi-refresh</v-icon>
+                                    Poll Now
+                                </v-btn>
+                            </v-card-title>
+                            <v-card-text class="pa-5 pt-0">
+                                <v-row>
+                                    <!-- CPU -->
+                                    <v-col cols="12" sm="6">
+                                        <v-card
+                                            variant="outlined"
+                                            class="hover-lift h-100"
                                         >
-                                            <div class="d-flex align-center">
-                                                <v-avatar
-                                                    :color="
-                                                        getMetricColor(
-                                                            latestMetrics?.cpu
-                                                                ?.value,
-                                                        )
-                                                    "
-                                                    size="40"
-                                                    variant="tonal"
-                                                    class="mr-3"
+                                            <v-card-text class="pa-4">
+                                                <div
+                                                    class="d-flex align-center justify-space-between mb-3"
                                                 >
-                                                    <v-icon size="20"
-                                                        >mdi-chip</v-icon
-                                                    >
-                                                </v-avatar>
-                                                <div>
                                                     <div
-                                                        class="text-body-2 font-weight-medium"
+                                                        class="d-flex align-center"
                                                     >
-                                                        CPU Usage
+                                                        <v-avatar
+                                                            :color="
+                                                                getMetricColor(
+                                                                    liveLatestMetrics
+                                                                        ?.cpu
+                                                                        ?.value,
+                                                                )
+                                                            "
+                                                            size="40"
+                                                            variant="tonal"
+                                                            class="mr-3"
+                                                        >
+                                                            <v-icon size="20"
+                                                                >mdi-chip</v-icon
+                                                            >
+                                                        </v-avatar>
+                                                        <div>
+                                                            <div
+                                                                class="text-body-2 font-weight-medium"
+                                                            >
+                                                                CPU Usage
+                                                            </div>
+                                                            <div
+                                                                class="text-caption text-medium-emphasis"
+                                                            >
+                                                                Processor load
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                     <div
-                                                        class="text-caption text-medium-emphasis"
+                                                        class="text-h4 font-weight-bold metric-value"
+                                                        :class="`text-${getMetricColor(liveLatestMetrics?.cpu?.value)}`"
                                                     >
-                                                        Processor load
+                                                        {{
+                                                            formatValue(
+                                                                "cpu",
+                                                                liveLatestMetrics
+                                                                    ?.cpu
+                                                                    ?.value,
+                                                            )
+                                                        }}
                                                     </div>
                                                 </div>
-                                            </div>
-                                            <div
-                                                class="text-h4 font-weight-bold metric-value"
-                                                :class="`text-${getMetricColor(latestMetrics?.cpu?.value)}`"
-                                            >
-                                                {{
-                                                    formatValue(
-                                                        "cpu",
-                                                        latestMetrics?.cpu
-                                                            ?.value,
-                                                    )
-                                                }}
-                                            </div>
-                                        </div>
-                                        <v-progress-linear
-                                            :model-value="
-                                                latestMetrics?.cpu?.value || 0
-                                            "
-                                            height="10"
-                                            rounded
-                                            class="progress-glow"
-                                            :color="
-                                                getMetricColor(
-                                                    latestMetrics?.cpu?.value,
-                                                )
-                                            "
-                                        />
-                                    </v-card-text>
-                                </v-card>
-                            </v-col>
-
-                            <!-- Memory -->
-                            <v-col cols="12" sm="6">
-                                <v-card
-                                    variant="outlined"
-                                    class="hover-lift h-100"
-                                >
-                                    <v-card-text class="pa-4">
-                                        <div
-                                            class="d-flex align-center justify-space-between mb-3"
-                                        >
-                                            <div class="d-flex align-center">
-                                                <v-avatar
+                                                <v-progress-linear
+                                                    :model-value="
+                                                        liveLatestMetrics?.cpu
+                                                            ?.value || 0
+                                                    "
+                                                    height="10"
+                                                    rounded
+                                                    class="progress-glow"
                                                     :color="
                                                         getMetricColor(
-                                                            latestMetrics
+                                                            liveLatestMetrics
+                                                                ?.cpu?.value,
+                                                        )
+                                                    "
+                                                />
+                                            </v-card-text>
+                                        </v-card>
+                                    </v-col>
+
+                                    <!-- Memory -->
+                                    <v-col cols="12" sm="6">
+                                        <v-card
+                                            variant="outlined"
+                                            class="hover-lift h-100"
+                                        >
+                                            <v-card-text class="pa-4">
+                                                <div
+                                                    class="d-flex align-center justify-space-between mb-3"
+                                                >
+                                                    <div
+                                                        class="d-flex align-center"
+                                                    >
+                                                        <v-avatar
+                                                            :color="
+                                                                getMetricColor(
+                                                                    liveLatestMetrics
+                                                                        ?.memory
+                                                                        ?.value,
+                                                                )
+                                                            "
+                                                            size="40"
+                                                            variant="tonal"
+                                                            class="mr-3"
+                                                        >
+                                                            <v-icon size="20"
+                                                                >mdi-memory</v-icon
+                                                            >
+                                                        </v-avatar>
+                                                        <div>
+                                                            <div
+                                                                class="text-body-2 font-weight-medium"
+                                                            >
+                                                                Memory Usage
+                                                            </div>
+                                                            <div
+                                                                class="text-caption text-medium-emphasis"
+                                                            >
+                                                                RAM utilization
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div
+                                                        class="text-h4 font-weight-bold metric-value"
+                                                        :class="`text-${getMetricColor(liveLatestMetrics?.memory?.value)}`"
+                                                    >
+                                                        {{
+                                                            formatValue(
+                                                                "memory",
+                                                                liveLatestMetrics
+                                                                    ?.memory
+                                                                    ?.value,
+                                                            )
+                                                        }}
+                                                    </div>
+                                                </div>
+                                                <v-progress-linear
+                                                    :model-value="
+                                                        liveLatestMetrics
+                                                            ?.memory?.value || 0
+                                                    "
+                                                    height="10"
+                                                    rounded
+                                                    class="progress-glow"
+                                                    :color="
+                                                        getMetricColor(
+                                                            liveLatestMetrics
                                                                 ?.memory?.value,
                                                         )
                                                     "
-                                                    size="40"
-                                                    variant="tonal"
-                                                    class="mr-3"
-                                                >
-                                                    <v-icon size="20"
-                                                        >mdi-memory</v-icon
-                                                    >
-                                                </v-avatar>
-                                                <div>
-                                                    <div
-                                                        class="text-body-2 font-weight-medium"
-                                                    >
-                                                        Memory Usage
-                                                    </div>
-                                                    <div
-                                                        class="text-caption text-medium-emphasis"
-                                                    >
-                                                        RAM utilization
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div
-                                                class="text-h4 font-weight-bold metric-value"
-                                                :class="`text-${getMetricColor(latestMetrics?.memory?.value)}`"
-                                            >
-                                                {{
-                                                    formatValue(
-                                                        "memory",
-                                                        latestMetrics?.memory
-                                                            ?.value,
-                                                    )
-                                                }}
-                                            </div>
-                                        </div>
-                                        <v-progress-linear
-                                            :model-value="
-                                                latestMetrics?.memory?.value ||
-                                                0
-                                            "
-                                            height="10"
-                                            rounded
-                                            class="progress-glow"
-                                            :color="
-                                                getMetricColor(
-                                                    latestMetrics?.memory
-                                                        ?.value,
-                                                )
-                                            "
-                                        />
-                                    </v-card-text>
-                                </v-card>
-                            </v-col>
+                                                />
+                                            </v-card-text>
+                                        </v-card>
+                                    </v-col>
 
-                            <!-- Disk -->
-                            <v-col cols="12" sm="6">
-                                <v-card
-                                    variant="outlined"
-                                    class="hover-lift h-100"
-                                >
-                                    <v-card-text class="pa-4">
-                                        <div
-                                            class="d-flex align-center justify-space-between mb-3"
+                                    <!-- Disk -->
+                                    <v-col cols="12" sm="6">
+                                        <v-card
+                                            variant="outlined"
+                                            class="hover-lift h-100"
                                         >
-                                            <div class="d-flex align-center">
-                                                <v-avatar
-                                                    :color="
-                                                        getMetricColor(
-                                                            latestMetrics?.disk
-                                                                ?.value,
-                                                        )
+                                            <v-card-text class="pa-4">
+                                                <div
+                                                    v-for="(
+                                                        disk, index
+                                                    ) in diskMetrics"
+                                                    :key="index"
+                                                    :class="{
+                                                        'mb-4':
+                                                            index <
+                                                            diskMetrics.length -
+                                                                1,
+                                                    }"
+                                                >
+                                                    <div
+                                                        class="d-flex align-center justify-space-between mb-2"
+                                                    >
+                                                        <div
+                                                            class="d-flex align-center"
+                                                        >
+                                                            <v-avatar
+                                                                :color="
+                                                                    getMetricColor(
+                                                                        disk.value,
+                                                                    )
+                                                                "
+                                                                size="32"
+                                                                variant="tonal"
+                                                                class="mr-2"
+                                                            >
+                                                                <v-icon
+                                                                    size="16"
+                                                                    >mdi-harddisk</v-icon
+                                                                >
+                                                            </v-avatar>
+                                                            <div>
+                                                                <div
+                                                                    class="text-body-2 font-weight-medium"
+                                                                >
+                                                                    {{
+                                                                        disk.name
+                                                                    }}
+                                                                </div>
+                                                                <div
+                                                                    class="text-caption text-medium-emphasis"
+                                                                >
+                                                                    {{
+                                                                        disk.name ===
+                                                                        "Disk"
+                                                                            ? "Storage capacity"
+                                                                            : "Partition usage"
+                                                                    }}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <div
+                                                            class="text-body-1 font-weight-bold metric-value"
+                                                            :class="`text-${getMetricColor(disk.value)}`"
+                                                        >
+                                                            {{
+                                                                formatValue(
+                                                                    "disk",
+                                                                    disk.value,
+                                                                )
+                                                            }}
+                                                        </div>
+                                                    </div>
+                                                    <v-progress-linear
+                                                        :model-value="
+                                                            disk.value || 0
+                                                        "
+                                                        height="8"
+                                                        rounded
+                                                        class="progress-glow"
+                                                        :color="
+                                                            getMetricColor(
+                                                                disk.value,
+                                                            )
+                                                        "
+                                                    />
+                                                </div>
+                                                <div
+                                                    v-if="
+                                                        diskMetrics.length === 0
                                                     "
-                                                    size="40"
-                                                    variant="tonal"
-                                                    class="mr-3"
+                                                    class="text-center text-medium-emphasis text-caption py-2"
                                                 >
-                                                    <v-icon size="20"
-                                                        >mdi-harddisk</v-icon
-                                                    >
-                                                </v-avatar>
-                                                <div>
-                                                    <div
-                                                        class="text-body-2 font-weight-medium"
-                                                    >
-                                                        Disk Usage
-                                                    </div>
-                                                    <div
-                                                        class="text-caption text-medium-emphasis"
-                                                    >
-                                                        Storage capacity
-                                                    </div>
+                                                    No disk metrics available
                                                 </div>
-                                            </div>
-                                            <div
-                                                class="text-h4 font-weight-bold metric-value"
-                                                :class="`text-${getMetricColor(latestMetrics?.disk?.value)}`"
-                                            >
-                                                {{
-                                                    formatValue(
-                                                        "disk",
-                                                        latestMetrics?.disk
-                                                            ?.value,
-                                                    )
-                                                }}
-                                            </div>
-                                        </div>
-                                        <v-progress-linear
-                                            :model-value="
-                                                latestMetrics?.disk?.value || 0
-                                            "
-                                            height="10"
-                                            rounded
-                                            class="progress-glow"
-                                            :color="
-                                                getMetricColor(
-                                                    latestMetrics?.disk?.value,
-                                                )
-                                            "
-                                        />
-                                    </v-card-text>
-                                </v-card>
-                            </v-col>
+                                            </v-card-text>
+                                        </v-card>
+                                    </v-col>
 
-                            <!-- Uptime -->
-                            <v-col cols="12" sm="6">
-                                <v-card
-                                    variant="outlined"
-                                    class="hover-lift h-100"
-                                >
-                                    <v-card-text class="pa-4">
-                                        <div
-                                            class="d-flex align-center justify-space-between"
+                                    <!-- Uptime -->
+                                    <v-col cols="12" sm="6">
+                                        <v-card
+                                            variant="outlined"
+                                            class="hover-lift h-100"
                                         >
-                                            <div class="d-flex align-center">
-                                                <v-avatar
-                                                    color="success"
-                                                    size="40"
-                                                    variant="tonal"
-                                                    class="mr-3"
+                                            <v-card-text class="pa-4">
+                                                <div
+                                                    class="d-flex align-center justify-space-between"
                                                 >
-                                                    <v-icon size="20"
-                                                        >mdi-clock-check</v-icon
-                                                    >
-                                                </v-avatar>
-                                                <div>
                                                     <div
-                                                        class="text-body-2 font-weight-medium"
+                                                        class="d-flex align-center"
                                                     >
-                                                        Uptime
+                                                        <v-avatar
+                                                            color="success"
+                                                            size="40"
+                                                            variant="tonal"
+                                                            class="mr-3"
+                                                        >
+                                                            <v-icon size="20"
+                                                                >mdi-clock-check</v-icon
+                                                            >
+                                                        </v-avatar>
+                                                        <div>
+                                                            <div
+                                                                class="text-body-2 font-weight-medium"
+                                                            >
+                                                                Uptime
+                                                            </div>
+                                                            <div
+                                                                class="text-caption text-medium-emphasis"
+                                                            >
+                                                                Since last
+                                                                reboot
+                                                            </div>
+                                                        </div>
                                                     </div>
                                                     <div
-                                                        class="text-caption text-medium-emphasis"
+                                                        class="text-h4 font-weight-bold text-success metric-value"
                                                     >
-                                                        Since last reboot
+                                                        {{
+                                                            formatValue(
+                                                                "uptime",
+                                                                liveLatestMetrics
+                                                                    ?.uptime
+                                                                    ?.value,
+                                                            )
+                                                        }}
                                                     </div>
                                                 </div>
-                                            </div>
-                                            <div
-                                                class="text-h4 font-weight-bold text-success metric-value"
-                                            >
-                                                {{
-                                                    formatValue(
-                                                        "uptime",
-                                                        latestMetrics?.uptime
-                                                            ?.value,
-                                                    )
-                                                }}
-                                            </div>
-                                        </div>
-                                    </v-card-text>
-                                </v-card>
-                            </v-col>
-                        </v-row>
-                    </v-card-text>
-                </v-card>
+                                            </v-card-text>
+                                        </v-card>
+                                    </v-col>
+                                </v-row>
+                            </v-card-text>
+                        </v-card>
 
-                <!-- Recent Incidents -->
-                <v-card>
-                    <v-card-title class="d-flex align-center pa-5 pb-3">
-                        <v-avatar
-                            color="error"
-                            size="40"
-                            variant="tonal"
-                            class="mr-3"
-                        >
-                            <v-icon size="20">mdi-alert-circle-outline</v-icon>
-                        </v-avatar>
-                        <div>
-                            <div class="text-body-1 font-weight-medium">
-                                Recent Incidents
-                            </div>
-                            <div class="text-caption text-medium-emphasis">
-                                Alert history for this device
-                            </div>
-                        </div>
-                        <v-spacer />
-                        <v-btn
-                            variant="text"
-                            size="small"
-                            :href="
-                                route('incidents.index', { device: device.id })
-                            "
-                            append-icon="mdi-arrow-right"
-                        >
-                            View All
-                        </v-btn>
-                    </v-card-title>
-
-                    <v-card-text v-if="!incidents?.length" class="pa-0">
-                        <div class="empty-state">
-                            <v-icon size="56" color="success"
-                                >mdi-check-circle-outline</v-icon
-                            >
-                            <h3 class="text-h6 font-weight-medium mt-3 mb-1">
-                                No Incidents
-                            </h3>
-                            <p class="text-body-2 text-medium-emphasis mb-0">
-                                This device has no recent incidents
-                            </p>
-                        </div>
-                    </v-card-text>
-
-                    <v-list v-else lines="two" class="pa-2">
-                        <v-list-item
-                            v-for="incident in incidents.slice(0, 5)"
-                            :key="incident.id"
-                            :href="route('incidents.show', incident.id)"
-                            rounded="lg"
-                            class="mb-1"
-                        >
-                            <template v-slot:prepend>
+                        <!-- Recent Incidents -->
+                        <v-card>
+                            <v-card-title class="d-flex align-center pa-5 pb-3">
                                 <v-avatar
-                                    :color="getSeverityColor(incident.severity)"
+                                    color="error"
                                     size="40"
                                     variant="tonal"
+                                    class="mr-3"
                                 >
-                                    <v-icon size="20">
-                                        {{
-                                            incident.severity === "critical"
-                                                ? "mdi-alert-octagon"
-                                                : "mdi-alert"
-                                        }}
-                                    </v-icon>
+                                    <v-icon size="20"
+                                        >mdi-alert-circle-outline</v-icon
+                                    >
                                 </v-avatar>
-                            </template>
-                            <v-list-item-title class="font-weight-medium">{{
-                                incident.message
-                            }}</v-list-item-title>
-                            <v-list-item-subtitle>
-                                {{ incident.triggered_at }} •
-                                <v-chip
-                                    :color="
-                                        incident.status === 'resolved'
-                                            ? 'success'
-                                            : 'warning'
+                                <div>
+                                    <div class="text-body-1 font-weight-medium">
+                                        Recent Incidents
+                                    </div>
+                                    <div
+                                        class="text-caption text-medium-emphasis"
+                                    >
+                                        Alert history for this device
+                                    </div>
+                                </div>
+                                <v-spacer />
+                                <v-btn
+                                    variant="text"
+                                    size="small"
+                                    @click="
+                                        router.visit(
+                                            route('incidents.index', {
+                                                device: device.id,
+                                            }),
+                                        )
                                     "
-                                    size="x-small"
+                                    append-icon="mdi-arrow-right"
                                 >
-                                    {{ incident.status }}
-                                </v-chip>
-                            </v-list-item-subtitle>
-                            <template v-slot:append>
-                                <v-chip
-                                    :color="getSeverityColor(incident.severity)"
-                                    size="x-small"
-                                    class="severity-badge"
+                                    View All
+                                </v-btn>
+                            </v-card-title>
+
+                            <v-card-text v-if="!incidents?.length" class="pa-0">
+                                <div class="empty-state">
+                                    <v-icon size="56" color="success"
+                                        >mdi-check-circle-outline</v-icon
+                                    >
+                                    <h3
+                                        class="text-h6 font-weight-medium mt-3 mb-1"
+                                    >
+                                        No Incidents
+                                    </h3>
+                                    <p
+                                        class="text-body-2 text-medium-emphasis mb-0"
+                                    >
+                                        This device has no recent incidents
+                                    </p>
+                                </div>
+                            </v-card-text>
+
+                            <v-list v-else lines="two" class="pa-2">
+                                <v-list-item
+                                    v-for="incident in incidents.slice(0, 5)"
+                                    :key="incident.id"
+                                    @click="
+                                        router.visit(
+                                            route(
+                                                'incidents.show',
+                                                incident.id,
+                                            ),
+                                        )
+                                    "
+                                    rounded="lg"
+                                    class="mb-1"
+                                    style="cursor: pointer"
                                 >
-                                    {{ incident.severity }}
-                                </v-chip>
-                            </template>
-                        </v-list-item>
-                    </v-list>
-                </v-card>
+                                    <template v-slot:prepend>
+                                        <v-avatar
+                                            :color="
+                                                getSeverityColor(
+                                                    incident.severity,
+                                                )
+                                            "
+                                            size="40"
+                                            variant="tonal"
+                                        >
+                                            <v-icon size="20">
+                                                {{
+                                                    incident.severity ===
+                                                    "critical"
+                                                        ? "mdi-alert-octagon"
+                                                        : "mdi-alert"
+                                                }}
+                                            </v-icon>
+                                        </v-avatar>
+                                    </template>
+                                    <v-list-item-title
+                                        class="font-weight-medium"
+                                        >{{
+                                            incident.message
+                                        }}</v-list-item-title
+                                    >
+                                    <v-list-item-subtitle>
+                                        {{ incident.triggered_at }} •
+                                        <v-chip
+                                            :color="
+                                                incident.status === 'resolved'
+                                                    ? 'success'
+                                                    : 'warning'
+                                            "
+                                            size="x-small"
+                                        >
+                                            {{ incident.status }}
+                                        </v-chip>
+                                    </v-list-item-subtitle>
+                                    <template v-slot:append>
+                                        <v-chip
+                                            :color="
+                                                getSeverityColor(
+                                                    incident.severity,
+                                                )
+                                            "
+                                            size="x-small"
+                                            class="severity-badge"
+                                        >
+                                            {{ incident.severity }}
+                                        </v-chip>
+                                    </template>
+                                </v-list-item>
+                            </v-list>
+                        </v-card>
+                    </v-window-item>
+
+                    <v-window-item value="processes">
+                        <DeviceProcesses :device="device" />
+                    </v-window-item>
+                </v-window>
             </v-col>
 
             <!-- Device Info Sidebar -->
@@ -705,8 +925,12 @@ const pollNow = () => {
                             variant="tonal"
                             color="primary"
                             class="mb-2"
-                            :href="
-                                route('alerts.create', { device: device.id })
+                            @click="
+                                router.visit(
+                                    route('alerts.create', {
+                                        device: device.id,
+                                    }),
+                                )
                             "
                         >
                             <v-icon start>mdi-bell-plus-outline</v-icon>
@@ -715,8 +939,12 @@ const pollNow = () => {
                         <v-btn
                             block
                             variant="tonal"
-                            :href="
-                                route('incidents.index', { device: device.id })
+                            @click="
+                                router.visit(
+                                    route('incidents.index', {
+                                        device: device.id,
+                                    }),
+                                )
                             "
                         >
                             <v-icon start>mdi-history</v-icon>
