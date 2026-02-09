@@ -1,0 +1,50 @@
+---
+- name: Add PHP repository
+  apt_repository:
+    repo: ppa:ondrej/php
+    state: present
+
+- name: Install PHP {{ php_version }} and extensions
+  apt:
+    name:
+      - "php{{ php_version }}"
+      - "php{{ php_version }}-cli"
+      - "php{{ php_version }}-fpm"
+      - "php{{ php_version }}-mysql"
+      - "php{{ php_version }}-mbstring"
+      - "php{{ php_version }}-xml"
+      - "php{{ php_version }}-bcmath"
+      - "php{{ php_version }}-curl"
+      - "php{{ php_version }}-zip"
+      - "php{{ php_version }}-intl"
+      - "php{{ php_version }}-gd"
+      - "php{{ php_version }}-sqlite3"
+    state: present
+
+- name: Configure PHP-FPM to run as root (WSL fix)
+  replace:
+    path: /etc/php/{{ php_version }}/fpm/pool.d/www.conf
+    regexp: "{{ item.regexp }}"
+    replace: "{{ item.replace }}"
+  loop:
+    - { regexp: '^user = .*', replace: 'user = www-data' }
+    - { regexp: '^group = .*', replace: 'group = www-data' }
+    - { regexp: '^listen.owner = .*', replace: 'listen.owner = www-data' }
+    - { regexp: '^listen.group = .*', replace: 'listen.group = www-data' }
+    - { regexp: '^listen = .*', replace: 'listen = 127.0.0.1:9001' }
+
+- name: Start PHP-FPM service
+  service:
+    name: "php{{ php_version }}-fpm"
+    state: restarted
+    enabled: yes
+
+- name: Download Composer installer
+  get_url:
+    url: https://getcomposer.org/installer
+    dest: /tmp/composer-setup.php
+
+- name: Install Composer
+  shell: php /tmp/composer-setup.php --install-dir=/usr/local/bin --filename=composer
+  args:
+    creates: /usr/local/bin/composer

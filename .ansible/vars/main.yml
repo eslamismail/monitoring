@@ -1,0 +1,9 @@
+---
+php_version: "8.3"
+mysql_db: "Monitor"
+mysql_user: "sail"
+mysql_password: "password"
+app_domain: "127.0.0.1"
+app_root: "/mnt/c/inetpub/Monitoring"
+node_version: "20"
+nginx_port: 8081

@@ -1,0 +1,41 @@
+---
+- name: Ensure keyrings directory exists
+  file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: '0755'
+
+- name: Remove old NodeSource keyring if exists (cleanup)
+  file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/keyrings/nodesource.gpg
+    - /etc/apt/sources.list.d/nodesource.list
+    - /usr/share/keyrings/nodesource.gpg
+    - /etc/apt/trusted.gpg.d/nodesource.gpg
+
+- name: Run NodeSource setup script
+  shell: |
+    curl -fsSL https://deb.nodesource.com/setup_{{ node_version }}.x | sudo -E bash -
+  args:
+    executable: /bin/bash
+
+- name: Remove existing Node.js/NPM packages to clean up
+  apt:
+    name:
+      - nodejs
+      - npm
+      - libnode-dev
+      - libnode72
+    state: absent
+    purge: yes
+
+- name: Update apt cache
+  apt:
+    update_cache: yes
+
+- name: Install Node.js (NodeSource includes npm)
+  apt:
+    name: nodejs
+    state: present

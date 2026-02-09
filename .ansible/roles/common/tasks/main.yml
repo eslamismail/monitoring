@@ -1,0 +1,33 @@
+---
+- name: Configure policy-rc.d to prevent service auto-start
+  copy:
+    content: |
+      #!/bin/sh
+      exit 101
+    dest: /usr/sbin/policy-rc.d
+    mode: '0755'
+
+- name: Fix interrupted dpkg
+  shell: dpkg --configure -a
+  ignore_errors: yes
+  args:
+    executable: /bin/bash
+
+- name: Update apt cache
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Install common dependencies
+  apt:
+    name:
+      - git
+      - curl
+      - unzip
+      - zip
+      - software-properties-common
+      - acl
+      - python3-mysqldb
+      - python3-pip
+      - supervisor
+    state: present

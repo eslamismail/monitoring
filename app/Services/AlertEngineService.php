@@ -29,42 +29,51 @@ class AlertEngineService
         }
 
         foreach ($alerts as $alert) {
-            $key = $alert->metric_type;
             if ($alert->identifier) {
-                $key .= ':' . $alert->identifier;
-            }
-
-            if (!isset($metricValues[$key])) {
-                continue;
-            }
-
-            $value = $metricValues[$key];
-            $isTriggered = $alert->evaluate($value);
-
-            if ($isTriggered) {
-                // Check if there's already an open incident for this alert
-                $existingIncident = Incident::where('alert_id', $alert->id)
-                    ->whereIn('status', [Incident::STATUS_OPEN, Incident::STATUS_ACKNOWLEDGED])
-                    ->first();
-
-                if (!$existingIncident) {
-                    $incident = $this->createIncident($alert, $value);
-                    $triggeredAlerts[] = [
-                        'alert' => $alert,
-                        'incident' => $incident,
-                        'value' => $value,
-                    ];
+                // Exact match required if alert has identifier
+                $key = $alert->metric_type . ':' . $alert->identifier;
+                if (isset($metricValues[$key])) {
+                    $this->checkAlert($alert, $metricValues[$key], $triggeredAlerts);
                 }
             } else {
-                // Auto-resolve open incidents if value is back to normal
-                $this->autoResolveIncidents($alert);
+                // Wildcard match: check all metrics of this type
+                foreach ($metricValues as $metricKey => $value) {
+                    if (str_starts_with($metricKey, $alert->metric_type)) {
+                        $this->checkAlert($alert, $value, $triggeredAlerts);
+                    }
+                }
             }
         }
+
 
         // Update device status based on incidents
         $this->updateDeviceStatus($device);
 
         return $triggeredAlerts;
+    }
+
+    private function checkAlert(Alert $alert, float $value, array &$triggeredAlerts): void
+    {
+        $isTriggered = $alert->evaluate($value);
+
+        if ($isTriggered) {
+            // Check if there's already an open incident for this alert
+            $existingIncident = Incident::where('alert_id', $alert->id)
+                ->whereIn('status', [Incident::STATUS_OPEN, Incident::STATUS_ACKNOWLEDGED])
+                ->first();
+
+            if (!$existingIncident) {
+                $incident = $this->createIncident($alert, $value);
+                $triggeredAlerts[] = [
+                    'alert' => $alert,
+                    'incident' => $incident,
+                    'value' => $value,
+                ];
+            }
+        } else {
+            // Auto-resolve open incidents if value is back to normal
+            $this->autoResolveIncidents($alert);
+        }
     }
 
     /**

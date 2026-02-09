@@ -1,0 +1,97 @@
+---
+- name: Check if .env file exists
+  stat:
+    path: "{{ app_root }}/.env"
+  register: env_file
+
+- name: Create .env file from example
+  copy:
+    src: "{{ app_root }}/.env.example"
+    dest: "{{ app_root }}/.env"
+    remote_src: yes
+  when: not env_file.stat.exists
+
+- name: Install Composer dependencies
+  composer:
+    command: install
+    working_dir: "{{ app_root }}"
+    no_dev: no
+  environment:
+    COMPOSER_ALLOW_SUPERUSER: "1"
+
+- name: Install NPM dependencies
+  command: npm install
+  args:
+    chdir: "{{ app_root }}"
+
+- name: Build assets
+  command: npm run build
+  args:
+    chdir: "{{ app_root }}"
+
+- name: Generate Application Key
+  command: php artisan key:generate
+  args:
+    chdir: "{{ app_root }}"
+  when: not env_file.stat.exists
+
+- name: Run Migrations
+  command: php artisan migrate --force
+  args:
+    chdir: "{{ app_root }}"
+  environment:
+    DB_CONNECTION: mysql
+    DB_HOST: 127.0.0.1
+    DB_PORT: 3306
+    DB_DATABASE: "{{ mysql_db }}"
+    DB_USERNAME: "{{ mysql_user }}"
+    DB_PASSWORD: "{{ mysql_password }}"
+
+- name: Create Supervisor Configuration for Queue
+  copy:
+    dest: /etc/supervisor/conf.d/laravel-queue.conf
+    content: |
+      [program:laravel-queue]
+      process_name=%(program_name)s_%(process_num)02d
+      command=/usr/bin/php {{ app_root }}/artisan queue:work --tries=3 --timeout=90
+      autostart=true
+      autorestart=true
+      user=root
+      numprocs=1
+      redirect_stderr=true
+      stdout_logfile=/var/log/supervisor/laravel-queue.log
+
+- name: Create Supervisor Configuration for Schedule
+  copy:
+    dest: /etc/supervisor/conf.d/laravel-schedule.conf
+    content: |
+      [program:laravel-schedule]
+      command=/usr/bin/php {{ app_root }}/artisan schedule:work
+      autostart=true
+      autorestart=true
+      user=root
+      numprocs=1
+      redirect_stderr=true
+      stdout_logfile=/var/log/supervisor/laravel-schedule.log
+
+- name: Create Supervisor Configuration for Reverb
+  copy:
+    dest: /etc/supervisor/conf.d/laravel-reverb.conf
+    content: |
+      [program:laravel-reverb]
+      command=/usr/bin/php {{ app_root }}/artisan reverb:start
+      autostart=true
+      autorestart=true
+      user=root
+      numprocs=1
+      redirect_stderr=true
+      stdout_logfile=/var/log/supervisor/laravel-reverb.log
+
+- name: Ensure Supervisor is running
+  service:
+    name: supervisor
+    state: started
+    enabled: yes
+
+- name: Update Supervisor Configuration
+  command: supervisorctl update
