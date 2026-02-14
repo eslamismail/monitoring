@@ -121,38 +121,51 @@ const updateTime = () => {
     });
 };
 
-const navItems = [
-    {
-        title: "Dashboard",
-        icon: "mdi-view-dashboard-outline",
-        activeIcon: "mdi-view-dashboard",
-        route: "dashboard",
-    },
-    {
-        title: "Devices",
-        icon: "mdi-server-outline",
-        activeIcon: "mdi-server",
-        route: "devices.index",
-    },
-    {
-        title: "Alerts",
-        icon: "mdi-bell-outline",
-        activeIcon: "mdi-bell",
-        route: "alerts.index",
-    },
-    {
-        title: "Device Groups",
-        icon: "mdi-folder-outline",
-        activeIcon: "mdi-folder",
-        route: "device-groups.index",
-    },
-    {
-        title: "Incidents",
-        icon: "mdi-alert-circle-outline",
-        activeIcon: "mdi-alert-circle",
-        route: "incidents.index",
-    },
-];
+const navItems = computed(() => {
+    const items = [
+        {
+            title: "Dashboard",
+            icon: "mdi-view-dashboard-outline",
+            activeIcon: "mdi-view-dashboard",
+            route: "dashboard",
+        },
+        {
+            title: "Devices",
+            icon: "mdi-server-outline",
+            activeIcon: "mdi-server",
+            route: "devices.index",
+        },
+        {
+            title: "Alerts",
+            icon: "mdi-bell-outline",
+            activeIcon: "mdi-bell",
+            route: "alerts.index",
+        },
+        {
+            title: "Device Groups",
+            icon: "mdi-folder-outline",
+            activeIcon: "mdi-folder",
+            route: "device-groups.index",
+        },
+        {
+            title: "Incidents",
+            icon: "mdi-alert-circle-outline",
+            activeIcon: "mdi-alert-circle",
+            route: "incidents.index",
+        },
+    ];
+
+    if (page.props.auth?.roles?.includes("admin")) {
+        items.push({
+            title: "Users",
+            icon: "mdi-account-group-outline",
+            activeIcon: "mdi-account-group",
+            route: "users.index",
+        });
+    }
+
+    return items;
+});
 
 const isActive = (routeName) => {
     return (
@@ -364,6 +377,13 @@ const logout = () => {
 
         <!-- Main Content -->
         <v-main class="bg-background">
+            <!-- Page Header -->
+            <header v-if="$slots.header" class="bg-surface border-b">
+                <v-container fluid class="pa-4 pa-md-6 py-4">
+                    <slot name="header" />
+                </v-container>
+            </header>
+
             <v-container fluid class="pa-4 pa-md-6">
                 <!-- Flash Messages -->
                 <v-snackbar

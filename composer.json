@@ -13,6 +13,7 @@
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.10.1",
         "ndum/laravel-snmp": "^2.1",
+        "spatie/laravel-permission": "^6.24",
         "tightenco/ziggy": "^2.0"
     },
     "require-dev": {
