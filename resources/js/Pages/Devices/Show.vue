@@ -3,6 +3,7 @@ import { computed, ref, reactive, onMounted, onUnmounted } from "vue";
 import { Head, router } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
 import DeviceProcesses from "./Partials/DeviceProcesses.vue";
+import DeviceNetwork from "./Partials/DeviceNetwork.vue";
 
 const props = defineProps({
     device: Object,
@@ -16,6 +17,8 @@ const activeTab = ref("overview");
 // Reactive state for real-time updates
 const liveDevice = reactive({ ...props.device });
 const liveLatestMetrics = reactive({ ...props.latestMetrics });
+const liveIncidents = ref([...(props.incidents || [])]);
+const liveNetworkStats = reactive({});
 const lastUpdated = ref(new Date());
 const isConnected = ref(false);
 
@@ -25,10 +28,11 @@ let deviceChannel = null;
 onMounted(() => {
     // Subscribe to the device-specific channel for real-time updates
     if (window.Echo) {
-        deviceChannel = window.Echo.channel(`device.${props.device.id}`);
+        deviceChannel = window.Echo.private(`device.${props.device.id}`);
 
         deviceChannel.listen(".metrics.updated", (event) => {
             console.log("Device metrics updated:", event);
+            isConnected.value = true;
             lastUpdated.value = new Date();
 
             // Update device status
@@ -37,6 +41,12 @@ onMounted(() => {
             // Update metrics from the event
             if (event.metrics) {
                 event.metrics.forEach((metric) => {
+                    const metadata = metric.metadata
+                        ? typeof metric.metadata === "string"
+                            ? JSON.parse(metric.metadata)
+                            : metric.metadata
+                        : {};
+
                     if (metric.type === "cpu") {
                         liveLatestMetrics.cpu = {
                             value: metric.value,
@@ -46,10 +56,11 @@ onMounted(() => {
                         liveLatestMetrics.memory = {
                             value: metric.value,
                             unit: metric.unit,
+                            metadata: metadata,
                         };
                     } else if (metric.type === "disk") {
                         if (metric.identifier) {
-                            // Initialize if it's not an object of disks yet (or if it was previously a single metric)
+                            // Initialize if it's not an object of disks yet
                             if (
                                 !liveLatestMetrics.disk ||
                                 liveLatestMetrics.disk.value !== undefined
@@ -59,11 +70,13 @@ onMounted(() => {
                             liveLatestMetrics.disk[metric.identifier] = {
                                 value: metric.value,
                                 unit: metric.unit,
+                                metadata: metadata,
                             };
                         } else {
                             liveLatestMetrics.disk = {
                                 value: metric.value,
                                 unit: metric.unit,
+                                metadata: metadata,
                             };
                         }
                     } else if (metric.type === "uptime") {
@@ -71,20 +84,50 @@ onMounted(() => {
                             value: metric.value,
                             unit: metric.unit,
                         };
+                    } else if (
+                        metric.type === "network_in" ||
+                        metric.type === "network_out"
+                    ) {
+                        if (metric.identifier) {
+                            if (!liveNetworkStats[metric.identifier]) {
+                                liveNetworkStats[metric.identifier] = {};
+                            }
+                            const type =
+                                metric.type === "network_in" ? "in" : "out";
+                            liveNetworkStats[metric.identifier][type] = {
+                                value: metric.value,
+                                unit: metric.unit,
+                                metadata: metadata,
+                            };
+                        }
                     }
                 });
             }
         });
 
+        deviceChannel.listen(".alert.triggered", (event) => {
+            isConnected.value = true;
+            lastUpdated.value = new Date();
+
+            const newIncident = {
+                id: event.incident_id,
+                device_name: event.device_name,
+                message: event.message,
+                severity: event.severity,
+                status: event.status,
+                triggered_at: event.triggered_at,
+            };
+
+            liveIncidents.value.unshift(newIncident);
+        });
+
         // Connection status monitoring
         window.Echo.connector.pusher.connection.bind("connected", () => {
             isConnected.value = true;
-            console.log("Echo connected to Reverb");
         });
 
         window.Echo.connector.pusher.connection.bind("disconnected", () => {
             isConnected.value = false;
-            console.log("Echo disconnected from Reverb");
         });
     }
 });
@@ -111,14 +154,6 @@ onUnmounted(() => {
         window.Echo.leave(`device.${props.device.id}`);
     }
 });
-
-const selectedPeriod = ref("24h");
-const periods = [
-    { title: "Last Hour", value: "1h" },
-    { title: "Last 24 Hours", value: "24h" },
-    { title: "Last 7 Days", value: "7d" },
-    { title: "Last 30 Days", value: "30d" },
-];
 
 const getStatusColor = (status) => {
     const colors = {
@@ -147,6 +182,14 @@ const getSeverityColor = (severity) => {
     return colors[severity] || "grey";
 };
 
+const formatBytes = (bytes) => {
+    if (bytes === 0 || bytes === null || bytes === undefined) return "0 B";
+    const k = 1024;
+    const sizes = ["B", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+};
+
 const formatValue = (type, value) => {
     if (value === null || value === undefined) return "—";
 
@@ -171,6 +214,17 @@ const getMetricColor = (value) => {
     if (value > 90) return "error";
     if (value > 75) return "warning";
     return "success";
+};
+
+const formatTimeAgo = (date) => {
+    if (!date) return "—";
+    const now = new Date();
+    const diff = Math.floor((now - new Date(date)) / 1000);
+
+    if (diff < 60) return "Just now";
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    return `${Math.floor(diff / 86400)}d ago`;
 };
 
 const deleteDevice = () => {
@@ -234,6 +288,15 @@ const pollNow = () => {
                         ></span>
                         {{ liveDevice.status }}
                     </v-chip>
+                    <v-chip
+                        v-if="device.group"
+                        :color="device.group.color"
+                        variant="tonal"
+                        class="font-weight-medium"
+                    >
+                        <v-icon start size="14">mdi-folder</v-icon>
+                        {{ device.group.name }}
+                    </v-chip>
                     <h1 class="text-h4 font-weight-bold">{{ device.name }}</h1>
                 </div>
                 <div
@@ -280,6 +343,9 @@ const pollNow = () => {
                 >
                     <v-tab value="overview" class="text-capitalize"
                         >Overview</v-tab
+                    >
+                    <v-tab value="network" class="text-capitalize"
+                        >Network</v-tab
                     >
                     <v-tab value="processes" class="text-capitalize"
                         >Processes</v-tab
@@ -434,7 +500,36 @@ const pollNow = () => {
                                                             <div
                                                                 class="text-caption text-medium-emphasis"
                                                             >
-                                                                RAM utilization
+                                                                <span
+                                                                    v-if="
+                                                                        liveLatestMetrics
+                                                                            ?.memory
+                                                                            ?.metadata
+                                                                            ?.used
+                                                                    "
+                                                                >
+                                                                    {{
+                                                                        formatBytes(
+                                                                            liveLatestMetrics
+                                                                                .memory
+                                                                                .metadata
+                                                                                .used,
+                                                                        )
+                                                                    }}
+                                                                    /
+                                                                    {{
+                                                                        formatBytes(
+                                                                            liveLatestMetrics
+                                                                                .memory
+                                                                                .metadata
+                                                                                .total,
+                                                                        )
+                                                                    }}
+                                                                </span>
+                                                                <span v-else
+                                                                    >RAM
+                                                                    utilization</span
+                                                                >
                                                             </div>
                                                         </div>
                                                     </div>
@@ -522,12 +617,39 @@ const pollNow = () => {
                                                                 <div
                                                                     class="text-caption text-medium-emphasis"
                                                                 >
-                                                                    {{
-                                                                        disk.name ===
-                                                                        "Disk"
-                                                                            ? "Storage capacity"
-                                                                            : "Partition usage"
-                                                                    }}
+                                                                    <span
+                                                                        v-if="
+                                                                            disk
+                                                                                .metadata
+                                                                                ?.used
+                                                                        "
+                                                                    >
+                                                                        {{
+                                                                            formatBytes(
+                                                                                disk
+                                                                                    .metadata
+                                                                                    .used,
+                                                                            )
+                                                                        }}
+                                                                        /
+                                                                        {{
+                                                                            formatBytes(
+                                                                                disk
+                                                                                    .metadata
+                                                                                    .total,
+                                                                            )
+                                                                        }}
+                                                                    </span>
+                                                                    <span
+                                                                        v-else
+                                                                    >
+                                                                        {{
+                                                                            disk.name ===
+                                                                            "Disk"
+                                                                                ? "Storage capacity"
+                                                                                : "Partition usage"
+                                                                        }}
+                                                                    </span>
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -666,7 +788,10 @@ const pollNow = () => {
                                 </v-btn>
                             </v-card-title>
 
-                            <v-card-text v-if="!incidents?.length" class="pa-0">
+                            <v-card-text
+                                v-if="!liveIncidents?.length"
+                                class="pa-0"
+                            >
                                 <div class="empty-state">
                                     <v-icon size="56" color="success"
                                         >mdi-check-circle-outline</v-icon
@@ -686,7 +811,10 @@ const pollNow = () => {
 
                             <v-list v-else lines="two" class="pa-2">
                                 <v-list-item
-                                    v-for="incident in incidents.slice(0, 5)"
+                                    v-for="incident in liveIncidents.slice(
+                                        0,
+                                        5,
+                                    )"
                                     :key="incident.id"
                                     @click="
                                         router.visit(
@@ -727,7 +855,10 @@ const pollNow = () => {
                                         }}</v-list-item-title
                                     >
                                     <v-list-item-subtitle>
-                                        {{ incident.triggered_at }} •
+                                        {{
+                                            formatTimeAgo(incident.triggered_at)
+                                        }}
+                                        •
                                         <v-chip
                                             :color="
                                                 incident.status === 'resolved'
@@ -755,6 +886,10 @@ const pollNow = () => {
                                 </v-list-item>
                             </v-list>
                         </v-card>
+                    </v-window-item>
+
+                    <v-window-item value="network">
+                        <DeviceNetwork :network-metrics="liveNetworkStats" />
                     </v-window-item>
 
                     <v-window-item value="processes">
@@ -846,9 +981,9 @@ const pollNow = () => {
                             <v-list-item-subtitle class="text-caption"
                                 >Last Polled</v-list-item-subtitle
                             >
-                            <v-list-item-title class="font-weight-medium">{{
-                                device.last_polled_at
-                            }}</v-list-item-title>
+                            <v-list-item-title class="font-weight-medium">
+                                {{ device.last_polled_at }}
+                            </v-list-item-title>
                         </v-list-item>
                     </v-list>
                 </v-card>

@@ -27,27 +27,48 @@ class Metric extends Model
         'sysName' => '.1.3.6.1.2.1.1.5.0',
         'sysLocation' => '.1.3.6.1.2.1.1.6.0',
         'sysContact' => '.1.3.6.1.2.1.1.4.0',
-        // HOST-RESOURCES-MIB
+
+        // CPU (UCD-SNMP-MIB - better for Linux)
+        // 'ssCpuUser' => '.1.3.6.1.4.1.2021.11.9.0',
+        // 'ssCpuSystem' => '.1.3.6.1.4.1.2021.11.10.0',
+        // 'ssCpuIdle' => '.1.3.6.1.4.1.2021.11.11.0',
+        // Use Load Average as a proxy for CPU Load if hrProcessorLoad is missing
+        'laLoadInt' => '.1.3.6.1.4.1.2021.10.1.5.1', // 1-min load * 100
+
+        // Memory (UCD-SNMP-MIB)
+        'memTotalReal' => '.1.3.6.1.4.1.2021.4.5.0',
+        'memAvailReal' => '.1.3.6.1.4.1.2021.4.6.0',
+        'memTotalSwap' => '.1.3.6.1.4.1.2021.4.3.0',
+        'memAvailSwap' => '.1.3.6.1.4.1.2021.4.4.0',
+
+        // Disk (UCD-SNMP-MIB)
+        'dskPath' => '.1.3.6.1.4.1.2021.9.1.2',
+        'dskDevice' => '.1.3.6.1.4.1.2021.9.1.3',
+        'dskTotal' => '.1.3.6.1.4.1.2021.9.1.6',
+        'dskUsed' => '.1.3.6.1.4.1.2021.9.1.8',
+        'dskPercent' => '.1.3.6.1.4.1.2021.9.1.9',
+
+        // HOST-RESOURCES-MIB (Fallback / Original)
         'hrProcessorLoad' => '.1.3.6.1.2.1.25.3.3.1.2',
         'hrStorageDescr' => '.1.3.6.1.2.1.25.2.3.1.3',
         'hrStorageSize' => '.1.3.6.1.2.1.25.2.3.1.5',
         'hrStorageUsed' => '.1.3.6.1.2.1.25.2.3.1.6',
         'hrMemorySize' => '.1.3.6.1.2.1.25.2.2.0',
-        // IF-MIB
+
+        // HOST-RESOURCES-MIB (Processes)
+        'hrSWRunIndex' => '.1.3.6.1.2.1.25.4.2.1.1',
+        'hrSWRunName' => '.1.3.6.1.2.1.25.4.2.1.2',
+        'hrSWRunType' => '.1.3.6.1.2.1.25.4.2.1.6',
+        'hrSWRunStatus' => '.1.3.6.1.2.1.25.4.2.1.7',
+        'hrSWRunPerfCPU' => '.1.3.6.1.2.1.25.5.1.1.1',
+        'hrSWRunPerfMem' => '.1.3.6.1.2.1.25.5.1.1.2',
+
+        // IF-MIB (Network)
         'ifDescr' => '.1.3.6.1.2.1.2.2.1.2',
         'ifInOctets' => '.1.3.6.1.2.1.2.2.1.10',
         'ifOutOctets' => '.1.3.6.1.2.1.2.2.1.16',
         'ifSpeed' => '.1.3.6.1.2.1.2.2.1.5',
         'ifOperStatus' => '.1.3.6.1.2.1.2.2.1.8',
-        // HOST-RESOURCES-MIB: SW Run (Processes)
-        'hrSWRunIndex' => '.1.3.6.1.2.1.25.4.2.1.1',
-        'hrSWRunName' => '.1.3.6.1.2.1.25.4.2.1.2',
-        'hrSWRunPath' => '.1.3.6.1.2.1.25.4.2.1.4',
-        'hrSWRunParameters' => '.1.3.6.1.2.1.25.4.2.1.5',
-        'hrSWRunType' => '.1.3.6.1.2.1.25.4.2.1.6',
-        'hrSWRunStatus' => '.1.3.6.1.2.1.25.4.2.1.7',
-        'hrSWRunPerfCPU' => '.1.3.6.1.2.1.25.5.1.1.1',
-        'hrSWRunPerfMem' => '.1.3.6.1.2.1.25.5.1.1.2',
     ];
 
     protected $fillable = [
@@ -76,10 +97,10 @@ class Metric extends Model
     public function formattedValue(): string
     {
         return match ($this->metric_type) {
-            self::TYPE_CPU, self::TYPE_MEMORY, self::TYPE_DISK => number_format($this->value, 1) . '%',
+            self::TYPE_CPU, self::TYPE_MEMORY, self::TYPE_DISK => number_format((float) ($this->value ?? 0), 1) . '%',
             self::TYPE_NETWORK_IN, self::TYPE_NETWORK_OUT => $this->formatBytes($this->value) . '/s',
             self::TYPE_UPTIME => $this->formatUptime($this->value),
-            default => number_format($this->value, 2) . ($this->unit ? " {$this->unit}" : ''),
+            default => number_format((float) ($this->value ?? 0), 2) . ($this->unit ? " {$this->unit}" : ''),
         };
     }
 

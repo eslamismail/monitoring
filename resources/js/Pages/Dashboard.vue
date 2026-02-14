@@ -28,10 +28,9 @@ let dashboardChannel = null;
 onMounted(() => {
     // Subscribe to the dashboard channel for real-time updates
     if (window.Echo) {
-        dashboardChannel = window.Echo.channel("dashboard");
+        dashboardChannel = window.Echo.private("dashboard");
 
         dashboardChannel.listen(".metrics.updated", (event) => {
-            console.log("Metrics updated:", event);
             lastUpdated.value = new Date();
 
             // Update device status in the list
@@ -76,24 +75,30 @@ onMounted(() => {
             };
         });
 
-        dashboardChannel.listen(".incident.created", (event) => {
-            console.log("New incident:", event);
+        dashboardChannel.listen(".alert.triggered", (event) => {
             lastUpdated.value = new Date();
 
             // Add the new incident to the list
-            liveIncidents.value.unshift(event.incident);
+            const newIncident = {
+                id: event.incident_id,
+                device_name: event.device_name,
+                message: event.message,
+                severity: event.severity,
+                status: event.status,
+                triggered_at: event.triggered_at,
+            };
+
+            liveIncidents.value.unshift(newIncident);
             liveStats.incidents = (liveStats.incidents || 0) + 1;
         });
 
         // Connection status monitoring
         window.Echo.connector.pusher.connection.bind("connected", () => {
             isConnected.value = true;
-            console.log("Echo connected to Reverb");
         });
 
         window.Echo.connector.pusher.connection.bind("disconnected", () => {
             isConnected.value = false;
-            console.log("Echo disconnected from Reverb");
         });
     }
 });
@@ -565,7 +570,9 @@ const formatTimeAgo = (date) => {
                                     <div
                                         class="text-caption text-medium-emphasis mt-1"
                                     >
-                                        {{ incident.triggered_at }}
+                                        {{
+                                            formatTimeAgo(incident.triggered_at)
+                                        }}
                                     </div>
                                 </div>
                             </template>

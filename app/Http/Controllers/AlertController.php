@@ -72,7 +72,7 @@ class AlertController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'device_id' => 'required|exists:devices,id',
+            'device_id' => 'nullable|exists:devices,id',
             'name' => 'required|string|max:255',
             'metric_type' => 'required|string',
             'identifier' => 'nullable|string|max:255',
@@ -82,6 +82,7 @@ class AlertController extends Controller
             'duration' => 'nullable|integer|min:0',
             'is_active' => 'boolean',
         ]);
+
 
         Alert::create($validated);
 

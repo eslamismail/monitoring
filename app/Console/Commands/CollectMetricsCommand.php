@@ -17,11 +17,11 @@ class CollectMetricsCommand extends Command
 
         if ($deviceId) {
             $device = Device::find($deviceId);
+            info("Collecting metrics for device: {$device->name}");
             if (!$device) {
                 $this->error("Device not found: {$deviceId}");
                 return 1;
             }
-
             CollectDeviceMetricsJob::dispatch($device);
             $this->info("Dispatched collection for device: {$device->name}");
             return 0;

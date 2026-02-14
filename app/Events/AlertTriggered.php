@@ -5,6 +5,7 @@ namespace App\Events;
 use App\Models\Incident;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -21,9 +22,9 @@ class AlertTriggered implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new Channel('dashboard'),
-            new Channel('alerts'),
-            new Channel('device.' . $this->incident->device_id),
+            new PrivateChannel('dashboard'),
+            new PrivateChannel('alerts'),
+            new PrivateChannel('device.' . $this->incident->device_id),
         ];
     }
 

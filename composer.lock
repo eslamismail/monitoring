@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1653c1a4f4f30f9313278604a331d838",
+    "content-hash": "d98969a4eb9a99989c4f8d8ad19faecc",
     "packages": [
         {
             "name": "brick/math",
@@ -684,6 +684,178 @@
                 "source": "https://github.com/igorw/evenement/tree/v3.0.2"
             },
             "time": "2023-08-08T05:53:35+00:00"
+        },
+        {
+            "name": "freedsx/asn1",
+            "version": "0.4.8",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/FreeDSx/ASN1.git",
+                "reference": "a136e7981d2ca76b140570834bd65debf42ee3da"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/FreeDSx/ASN1/zipball/a136e7981d2ca76b140570834bd65debf42ee3da",
+                "reference": "a136e7981d2ca76b140570834bd65debf42ee3da",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=7.1"
+            },
+            "require-dev": {
+                "friends-of-phpspec/phpspec-code-coverage": "^4.3|^6.1",
+                "phpspec/phpspec": "^5.1|^6.1|^7.1",
+                "phpstan/phpstan": "^0.11.15|^0.12",
+                "slevomat/coding-standard": "~7.0",
+                "squizlabs/php_codesniffer": "3.*",
+                "symplify/easy-coding-standard": "^6.1|^7.3|^9.0"
+            },
+            "suggest": {
+                "ext-gmp": "For big integer support in Integer/Enumerated/OID types and tag numbers."
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FreeDSx\\Asn1\\": "src/FreeDSx/Asn1"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Chad Sikorra",
+                    "email": "Chad.Sikorra@gmail.com"
+                }
+            ],
+            "description": "An ASN.1 library for PHP.",
+            "homepage": "https://github.com/FreeDSx/ASN1",
+            "keywords": [
+                "DER",
+                "asn.1",
+                "asn1",
+                "ber",
+                "x.690"
+            ],
+            "support": {
+                "issues": "https://github.com/FreeDSx/ASN1/issues",
+                "source": "https://github.com/FreeDSx/ASN1/tree/0.4.8"
+            },
+            "time": "2024-10-13T15:35:35+00:00"
+        },
+        {
+            "name": "freedsx/snmp",
+            "version": "0.5.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/FreeDSx/SNMP.git",
+                "reference": "b6d45b0d1108402b8b14af96221398a173d9ee5e"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/FreeDSx/SNMP/zipball/b6d45b0d1108402b8b14af96221398a173d9ee5e",
+                "reference": "b6d45b0d1108402b8b14af96221398a173d9ee5e",
+                "shasum": ""
+            },
+            "require": {
+                "freedsx/asn1": "^0.4.0",
+                "freedsx/socket": "^0.3.0",
+                "php": ">=7.1"
+            },
+            "require-dev": {
+                "friendsofphp/php-cs-fixer": "^2",
+                "phpspec/phpspec": "^5.1|^6.1|^7.1",
+                "phpstan/phpstan": "^0.11|^0.12",
+                "phpunit/phpunit": "^7.5|^8.5|^9.5",
+                "symfony/process": "^3|^4|^5"
+            },
+            "suggest": {
+                "ext-gmp": "Needed for counter64 bigint SNMP values.",
+                "ext-openssl": "For SNMP privacy encryption support."
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FreeDSx\\Snmp\\": "src/FreeDSx/Snmp"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Chad Sikorra",
+                    "email": "Chad.Sikorra@gmail.com"
+                }
+            ],
+            "description": "A Pure PHP SNMP Library",
+            "homepage": "https://github.com/FreeDSx/SNMP",
+            "keywords": [
+                "snmp"
+            ],
+            "support": {
+                "issues": "https://github.com/FreeDSx/SNMP/issues",
+                "source": "https://github.com/FreeDSx/SNMP/tree/0.5.0"
+            },
+            "time": "2022-01-29T15:15:10+00:00"
+        },
+        {
+            "name": "freedsx/socket",
+            "version": "0.3.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/FreeDSx/Socket.git",
+                "reference": "51441af8bff810b3a46af3cf65e1e4edbd83e939"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/FreeDSx/Socket/zipball/51441af8bff810b3a46af3cf65e1e4edbd83e939",
+                "reference": "51441af8bff810b3a46af3cf65e1e4edbd83e939",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=7.1"
+            },
+            "require-dev": {
+                "freedsx/asn1": "^0.4.0",
+                "phpspec/phpspec": "^5.0",
+                "phpstan/phpstan": "^0.11.15",
+                "phpstan/phpstan-strict-rules": "^0.11.1"
+            },
+            "suggest": {
+                "ext-openssl": "For SSL/TLS support.",
+                "freedsx/asn1": "For ASN.1 based message queues."
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FreeDSx\\Socket\\": "src/FreeDSx/Socket"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Chad Sikorra",
+                    "email": "Chad.Sikorra@gmail.com"
+                }
+            ],
+            "description": "A simple socket library for FreeDSx",
+            "homepage": "https://github.com/FreeDSx/Socket",
+            "keywords": [
+                "Socket",
+                "tcp",
+                "udp"
+            ],
+            "support": {
+                "issues": "https://github.com/FreeDSx/Socket/issues",
+                "source": "https://github.com/FreeDSx/Socket/tree/master"
+            },
+            "time": "2019-09-01T23:07:27+00:00"
         },
         {
             "name": "fruitcake/php-cors",
@@ -2510,6 +2682,62 @@
                 }
             ],
             "time": "2026-01-02T08:56:05+00:00"
+        },
+        {
+            "name": "ndum/laravel-snmp",
+            "version": "2.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/ndum/laravel-snmp.git",
+                "reference": "3adc92558bce1e41dcc65f707411a7aa421da733"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/ndum/laravel-snmp/zipball/3adc92558bce1e41dcc65f707411a7aa421da733",
+                "reference": "3adc92558bce1e41dcc65f707411a7aa421da733",
+                "shasum": ""
+            },
+            "require": {
+                "freedsx/snmp": "^0.5.0",
+                "illuminate/support": "~5.5|~6.0|~7.0|~8.0|~9.0|~10.0|~11.0|~12.0",
+                "php": ">=7.1"
+            },
+            "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3.64"
+            },
+            "type": "laravel",
+            "extra": {
+                "laravel": {
+                    "aliases": {
+                        "snmp": "Ndum\\Laravel\\Facades\\Snmp",
+                        "snmptrapserver": "Ndum\\Laravel\\Facades\\SnmpTrapServer"
+                    },
+                    "providers": [
+                        "Ndum\\Laravel\\SnmpServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Ndum\\Laravel\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Nicolas Dumermuth",
+                    "email": "nd@nidum.org"
+                }
+            ],
+            "description": "A FreeDSx/SNMP SNMP-Wrapper for Laravel",
+            "support": {
+                "issues": "https://github.com/ndum/laravel-snmp/issues",
+                "source": "https://github.com/ndum/laravel-snmp/tree/2.1.0"
+            },
+            "time": "2025-04-28T14:36:31+00:00"
         },
         {
             "name": "nesbot/carbon",

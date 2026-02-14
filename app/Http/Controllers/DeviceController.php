@@ -215,88 +215,18 @@ class DeviceController extends Controller
     /**
      * Trigger manual SNMP poll for a device
      */
-    public function poll(Device $device): RedirectResponse
+    public function poll(Device $device, \App\Services\MetricCollectorService $collector): RedirectResponse
     {
-        try {
-            $now = now();
+        $result = $collector->collectForDevice($device);
 
-            // Collect CPU usage
-            $cpuUsage = $this->snmpService->getCpuUsage($device);
-            if ($cpuUsage !== null) {
-                Metric::create([
-                    'device_id' => $device->id,
-                    'metric_type' => 'cpu',
-                    'value' => $cpuUsage,
-                    'unit' => '%',
-                    'collected_at' => $now,
-                ]);
-            }
-
-            // Collect Memory usage
-            $memoryUsage = $this->snmpService->getMemoryUsage($device);
-            if ($memoryUsage !== null && isset($memoryUsage['percentage'])) {
-                Metric::create([
-                    'device_id' => $device->id,
-                    'metric_type' => 'memory',
-                    'value' => round($memoryUsage['percentage'], 2),
-                    'unit' => '%',
-                    'collected_at' => $now,
-                ]);
-            }
-
-            // Collect Disk usage
-            // Collect Disk usage
-            $diskUsage = $this->snmpService->getDiskUsage($device);
-            if (!empty($diskUsage)) {
-                foreach ($diskUsage as $disk) {
-                    Metric::create([
-                        'device_id' => $device->id,
-                        'metric_type' => 'disk',
-                        'value' => round($disk['percentage'], 2),
-                        'unit' => '%',
-                        'identifier' => $disk['name'],
-                        'collected_at' => $now,
-                        'metadata' => [
-                            'used' => $disk['used'],
-                            'total' => $disk['total'],
-                        ],
-                    ]);
-                }
-            }
-
-            // Collect Uptime
-            $uptime = $this->snmpService->getUptime($device);
-            if ($uptime !== null) {
-                Metric::create([
-                    'device_id' => $device->id,
-                    'metric_type' => 'uptime',
-                    'value' => $uptime,
-                    'unit' => 'seconds',
-                    'collected_at' => $now,
-                ]);
-            }
-
-            // Update device status
-            $device->update([
-                'status' => Device::STATUS_ONLINE,
-                'last_polled_at' => $now,
-                'last_successful_poll_at' => $now,
-            ]);
-
+        if ($result['success']) {
             return redirect()
                 ->back()
                 ->with('success', 'Device polled successfully');
-
-        } catch (\Exception $e) {
-            // Update device status to offline on failure
-            $device->update([
-                'status' => Device::STATUS_OFFLINE,
-                'last_polled_at' => now(),
-            ]);
-
-            return redirect()
-                ->back()
-                ->with('error', 'Failed to poll device: ' . $e->getMessage());
         }
+
+        return redirect()
+            ->back()
+            ->with('error', 'Failed to poll device');
     }
 }

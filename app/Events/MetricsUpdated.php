@@ -3,8 +3,8 @@
 namespace App\Events;
 
 use App\Models\Device;
-use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -22,8 +22,8 @@ class MetricsUpdated implements ShouldBroadcast
     public function broadcastOn(): array
     {
         return [
-            new Channel('dashboard'),
-            new Channel('device.' . $this->device->id),
+            new PrivateChannel('dashboard'),
+            new PrivateChannel('device.' . $this->device->id),
         ];
     }
 
@@ -44,6 +44,7 @@ class MetricsUpdated implements ShouldBroadcast
                     'value' => $metric['value'],
                     'unit' => $metric['unit'],
                     'identifier' => $metric['identifier'] ?? null,
+                    'metadata' => $metric['metadata'] ?? null,
                 ];
             })->toArray(),
             'updated_at' => now()->toISOString(),

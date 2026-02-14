@@ -18,7 +18,11 @@ onMounted(() => {
     // Set dark theme for login
     const savedTheme = localStorage.getItem("theme");
     if (savedTheme) {
-        theme.global.name.value = savedTheme;
+        if (typeof theme.change === "function") {
+            theme.change(savedTheme);
+        } else {
+            theme.global.name.value = savedTheme;
+        }
     }
 });
 
@@ -35,10 +39,13 @@ const submit = () => {
 };
 
 const toggleTheme = () => {
-    theme.global.name.value = theme.global.current.value.dark
-        ? "light"
-        : "dark";
-    localStorage.setItem("theme", theme.global.name.value);
+    const newTheme = theme.global.current.value.dark ? "light" : "dark";
+    if (typeof theme.change === "function") {
+        theme.change(newTheme);
+    } else {
+        theme.global.name.value = newTheme;
+    }
+    localStorage.setItem("theme", newTheme);
 };
 </script>
 

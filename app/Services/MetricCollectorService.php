@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Device;
 use App\Models\Metric;
+use App\Models\Incident;
 use App\Events\MetricsUpdated;
 use Exception;
 use Illuminate\Support\Facades\Log;
@@ -63,14 +64,15 @@ class MetricCollectorService
 
             // Network (primary interfaces)
             $interfaces = $this->snmpService->getNetworkStats($device);
-            foreach (array_slice($interfaces, 0, 5) as $iface) {
+            foreach (array_slice($interfaces, 0, 10) as $iface) {
                 $metrics[] = $this->createMetric(
                     $device,
                     Metric::TYPE_NETWORK_IN,
                     $iface['in_octets'],
                     'bytes',
                     $now,
-                    $iface['name']
+                    $iface['name'],
+                    ['status' => $iface['status']]
                 );
                 $metrics[] = $this->createMetric(
                     $device,
@@ -78,7 +80,8 @@ class MetricCollectorService
                     $iface['out_octets'],
                     'bytes',
                     $now,
-                    $iface['name']
+                    $iface['name'],
+                    ['status' => $iface['status']]
                 );
             }
 
@@ -86,6 +89,11 @@ class MetricCollectorService
             $uptime = $this->snmpService->getUptime($device);
             if ($uptime !== null) {
                 $metrics[] = $this->createMetric($device, Metric::TYPE_UPTIME, $uptime, 'seconds', $now);
+            }
+
+            // If no metrics were collected, consider the device offline/unreachable
+            if (empty($metrics)) {
+                throw new Exception("No metrics could be collected from device");
             }
 
             // Update device status
@@ -106,6 +114,9 @@ class MetricCollectorService
                 'status' => Device::STATUS_OFFLINE,
                 'last_polled_at' => $now,
             ]);
+
+            // Broadcast update even on failure so frontend reflects offline status
+            event(new MetricsUpdated($device, []));
         }
 
         // Save metrics to database
@@ -189,7 +200,7 @@ class MetricCollectorService
                     'warning' => (int) $devices->warning,
                     'critical' => (int) $devices->critical,
                 ],
-                'active_incidents' => \App\Models\Incident::active()->count(),
+                'active_incidents' => Incident::active()->count(),
             ];
         });
     }

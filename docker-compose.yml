@@ -1,0 +1,59 @@
+services:
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        image: monitoring-app
+        container_name: monitoring-app
+        restart: unless-stopped
+        working_dir: /var/www
+        volumes:
+            - ./:/var/www
+            - ./docker/supervisord.conf:/etc/supervisor/conf.d/supervisord.conf
+        networks:
+            - monitor-network
+        depends_on:
+            database:
+                condition: service_healthy
+        extra_hosts:
+            - "host.docker.internal:host-gateway"
+
+    web:
+        image: nginx:alpine
+        container_name: monitoring-nginx
+        restart: unless-stopped
+        ports:
+            - "8081:80"
+        volumes:
+            - ./:/var/www
+            - ./nginx/conf.d/:/etc/nginx/conf.d/
+        networks:
+            - monitor-network
+        depends_on:
+            - app
+
+    database:
+        image: mysql:8.0
+        container_name: monitoring-mysql
+        restart: unless-stopped
+        environment:
+            MYSQL_DATABASE: Monitor
+            MYSQL_ROOT_PASSWORD: root
+            SERVICE_TAGS: dev
+            SERVICE_NAME: mysql
+        volumes:
+            - dbdata:/var/lib/mysql
+        healthcheck:
+            test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$${MYSQL_ROOT_PASSWORD}"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+        networks:
+            - monitor-network
+
+networks:
+    monitor-network:
+        driver: bridge
+
+volumes:
+    dbdata:

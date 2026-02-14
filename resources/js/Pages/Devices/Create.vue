@@ -26,7 +26,6 @@ const form = useForm({
     snmp_port: 161,
     polling_interval: 60,
     device_group_id: null,
-    tags: [],
     notes: "",
 });
 

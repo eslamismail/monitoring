@@ -143,7 +143,7 @@ class Device extends Model
     public function getLatestMetrics(): array
     {
         $metrics = $this->metrics()
-            ->select('metric_type', 'value', 'unit', 'identifier', 'collected_at')
+            ->select('metric_type', 'value', 'unit', 'identifier', 'collected_at', 'metadata')
             ->whereIn('id', function ($query) {
                 // For disk, we want latest per identifier
                 $query->selectRaw('MAX(id)')
@@ -156,6 +156,8 @@ class Device extends Model
         // Organize by metric type
         $result = [];
         foreach ($metrics as $metric) {
+            $metadata = $metric->metadata ?? []; // Casted to array by model
+
             if ($metric->metric_type === 'disk') {
                 if ($metric->identifier) {
                     // If we have a partition, ensures we switch to partition mode
@@ -164,12 +166,14 @@ class Device extends Model
                         unset($result['disk']['value']);
                         unset($result['disk']['unit']);
                         unset($result['disk']['collected_at']);
+                        unset($result['disk']['metadata']);
                     }
 
                     $result['disk'][$metric->identifier] = [
                         'value' => $metric->value,
                         'unit' => $metric->unit,
                         'collected_at' => $metric->collected_at,
+                        'metadata' => $metadata,
                     ];
                 } else {
                     // Legacy disk metric (no identifier)
@@ -177,7 +181,7 @@ class Device extends Model
                     $hasPartitions = false;
                     foreach ($result['disk'] ?? [] as $key => $val) {
                         // Check if array has string keys (identifiers) that aren't the standard fields
-                        if ($key !== 'value' && $key !== 'unit' && $key !== 'collected_at') {
+                        if ($key !== 'value' && $key !== 'unit' && $key !== 'collected_at' && $key !== 'metadata') {
                             $hasPartitions = true;
                             break;
                         }
@@ -187,6 +191,7 @@ class Device extends Model
                         $result['disk']['value'] = $metric->value;
                         $result['disk']['unit'] = $metric->unit;
                         $result['disk']['collected_at'] = $metric->collected_at;
+                        $result['disk']['metadata'] = $metadata;
                     }
                 }
             } else {
@@ -194,6 +199,7 @@ class Device extends Model
                     'value' => $metric->value,
                     'unit' => $metric->unit,
                     'collected_at' => $metric->collected_at,
+                    'metadata' => $metadata,
                 ];
             }
         }

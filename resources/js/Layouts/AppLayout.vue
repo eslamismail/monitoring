@@ -6,30 +6,112 @@ import { useTheme } from "vuetify";
 const theme = useTheme();
 const drawer = ref(true);
 const rail = ref(false);
-const miniVariant = ref(false);
 
 const page = usePage();
 const user = computed(() => page.props.auth?.user);
 const currentTime = ref("");
+const soundEnabled = ref(
+    localStorage.getItem("sound_notifications") !== "false",
+);
+
+// Global Alert State
+const alertSnackbar = ref({
+    show: false,
+    message: "",
+    color: "error",
+    timeout: 6000,
+    severity: "info",
+    device: "",
+});
+
+const notificationCount = ref(page.props.stats?.activeIncidents || 0);
 
 const toggleTheme = () => {
-    theme.global.name.value = theme.global.current.value.dark
-        ? "light"
-        : "dark";
-    localStorage.setItem("theme", theme.global.name.value);
+    const newTheme = theme.global.current.value.dark ? "light" : "dark";
+    if (typeof theme.change === "function") {
+        theme.change(newTheme);
+    } else {
+        theme.global.name.value = newTheme;
+    }
+    localStorage.setItem("theme", newTheme);
+};
+
+const toggleSound = () => {
+    soundEnabled.value = !soundEnabled.value;
+    localStorage.setItem("sound_notifications", soundEnabled.value);
+};
+
+const playNotificationSound = () => {
+    if (!soundEnabled.value) return;
+
+    try {
+        const audio = new Audio(
+            "https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3",
+        );
+        audio.volume = 0.5;
+        audio
+            .play()
+            .catch((e) =>
+                console.warn("Audio playback blocked by browser:", e),
+            );
+    } catch (error) {
+        console.error("Failed to play notification sound:", error);
+    }
 };
 
 // Load saved theme
 onMounted(() => {
     const savedTheme = localStorage.getItem("theme");
     if (savedTheme) {
-        theme.global.name.value = savedTheme;
+        if (typeof theme.change === "function") {
+            theme.change(savedTheme);
+        } else {
+            theme.global.name.value = savedTheme;
+        }
     }
 
     // Update time every minute
     updateTime();
     setInterval(updateTime, 60000);
+
+    // Subscribe to global dashboard channel
+    if (window.Echo) {
+        window.Echo.private("dashboard")
+            .listen(".alert.triggered", (e) => {
+                showGlobalAlert(e);
+            })
+            .listen(".metrics.updated", (e) => {
+                // Handle critical status changes globally (e.g. server goes offline)
+                if (e.status === "offline") {
+                    showGlobalStatusAlert(e);
+                }
+            });
+    }
 });
+
+const showGlobalAlert = (event) => {
+    alertSnackbar.value = {
+        show: true,
+        message: event.message,
+        color: event.severity === "critical" ? "error" : "warning",
+        severity: event.severity,
+        device: event.device_name,
+        timeout: 8000,
+    };
+    notificationCount.value++;
+    playNotificationSound();
+};
+
+const showGlobalStatusAlert = (event) => {
+    alertSnackbar.value = {
+        show: true,
+        message: `Device ${event.device_name} is now ${event.status}`,
+        color: "grey-darken-3",
+        severity: "offline",
+        device: event.device_name,
+        timeout: 6000,
+    };
+};
 
 const updateTime = () => {
     currentTime.value = new Date().toLocaleTimeString("en-US", {
@@ -57,6 +139,12 @@ const navItems = [
         icon: "mdi-bell-outline",
         activeIcon: "mdi-bell",
         route: "alerts.index",
+    },
+    {
+        title: "Device Groups",
+        icon: "mdi-folder-outline",
+        activeIcon: "mdi-folder",
+        route: "device-groups.index",
     },
     {
         title: "Incidents",
@@ -112,6 +200,22 @@ const logout = () => {
                 {{ currentTime }}
             </div>
 
+            <!-- Sound Toggle -->
+            <v-btn
+                icon
+                variant="text"
+                class="mr-2"
+                @click="toggleSound"
+                :color="soundEnabled ? 'primary' : 'grey'"
+            >
+                <v-icon>
+                    {{ soundEnabled ? "mdi-volume-high" : "mdi-volume-off" }}
+                </v-icon>
+                <v-tooltip activator="parent" location="bottom">
+                    {{ soundEnabled ? "Mute Sounds" : "Enable Sounds" }}
+                </v-tooltip>
+            </v-btn>
+
             <!-- Theme Toggle -->
             <v-btn icon variant="text" @click="toggleTheme" class="mr-2">
                 <v-icon>{{
@@ -127,8 +231,18 @@ const logout = () => {
             </v-btn>
 
             <!-- Notifications -->
-            <v-btn icon variant="text" class="mr-2">
-                <v-badge color="error" content="3" overlap>
+            <v-btn
+                icon
+                variant="text"
+                class="mr-2"
+                @click="router.visit(route('incidents.index'))"
+            >
+                <v-badge
+                    :color="notificationCount > 0 ? 'error' : 'grey'"
+                    :content="notificationCount"
+                    :model-value="notificationCount > 0"
+                    overlap
+                >
                     <v-icon>mdi-bell-outline</v-icon>
                 </v-badge>
                 <v-tooltip activator="parent" location="bottom"
@@ -276,6 +390,54 @@ const logout = () => {
                         <v-icon class="mr-2">mdi-alert-circle</v-icon>
                         {{ $page.props.flash?.error }}
                     </div>
+                </v-snackbar>
+
+                <!-- Global Real-time Alert Snackbar -->
+                <v-snackbar
+                    v-model="alertSnackbar.show"
+                    :color="alertSnackbar.color"
+                    :timeout="alertSnackbar.timeout"
+                    location="top"
+                    multi-line
+                    vertical
+                >
+                    <template v-slot:actions>
+                        <v-btn
+                            variant="text"
+                            @click="alertSnackbar.show = false"
+                            icon="mdi-close"
+                        />
+                    </template>
+
+                    <div class="d-flex align-center mb-2">
+                        <v-icon class="mr-2">{{
+                            alertSnackbar.severity === "critical"
+                                ? "mdi-alert-octagon"
+                                : alertSnackbar.severity === "offline"
+                                  ? "mdi-power-off"
+                                  : "mdi-alert"
+                        }}</v-icon>
+                        <span class="font-weight-bold">{{
+                            alertSnackbar.device
+                        }}</span>
+                        <v-spacer />
+                        <v-chip size="x-small" variant="tonal" class="ml-2">
+                            REAL-TIME
+                        </v-chip>
+                    </div>
+                    <div class="text-body-2">{{ alertSnackbar.message }}</div>
+                    <v-btn
+                        block
+                        variant="tonal"
+                        size="small"
+                        class="mt-3"
+                        @click="
+                            alertSnackbar.show = false;
+                            router.visit(route('incidents.index'));
+                        "
+                    >
+                        View Details
+                    </v-btn>
                 </v-snackbar>
 
                 <slot />

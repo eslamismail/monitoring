@@ -16,7 +16,11 @@ class AlertEngineService
     public function evaluateDevice(Device $device, array $metrics): array
     {
         $triggeredAlerts = [];
-        $alerts = $device->alerts()->where('is_active', true)->get();
+        // Fetch both device-specific and global (null device_id) alerts
+        $alerts = Alert::where(function ($query) use ($device) {
+            $query->where('device_id', $device->id)
+                ->orWhereNull('device_id');
+        })->where('is_active', true)->get();
 
         // Convert metrics array to keyed format for easy lookup
         $metricValues = [];
@@ -33,17 +37,18 @@ class AlertEngineService
                 // Exact match required if alert has identifier
                 $key = $alert->metric_type . ':' . $alert->identifier;
                 if (isset($metricValues[$key])) {
-                    $this->checkAlert($alert, $metricValues[$key], $triggeredAlerts);
+                    $this->checkAlert($alert, $metricValues[$key], $triggeredAlerts, $device);
                 }
             } else {
                 // Wildcard match: check all metrics of this type
                 foreach ($metricValues as $metricKey => $value) {
                     if (str_starts_with($metricKey, $alert->metric_type)) {
-                        $this->checkAlert($alert, $value, $triggeredAlerts);
+                        $this->checkAlert($alert, $value, $triggeredAlerts, $device);
                     }
                 }
             }
         }
+
 
 
         // Update device status based on incidents
@@ -52,18 +57,19 @@ class AlertEngineService
         return $triggeredAlerts;
     }
 
-    private function checkAlert(Alert $alert, float $value, array &$triggeredAlerts): void
+    private function checkAlert(Alert $alert, float $value, array &$triggeredAlerts, Device $device): void
     {
         $isTriggered = $alert->evaluate($value);
 
         if ($isTriggered) {
-            // Check if there's already an open incident for this alert
+            // Check if there's already an open incident for this alert AND this specific device
             $existingIncident = Incident::where('alert_id', $alert->id)
+                ->where('device_id', $device->id)
                 ->whereIn('status', [Incident::STATUS_OPEN, Incident::STATUS_ACKNOWLEDGED])
                 ->first();
 
             if (!$existingIncident) {
-                $incident = $this->createIncident($alert, $value);
+                $incident = $this->createIncident($alert, $value, $device);
                 $triggeredAlerts[] = [
                     'alert' => $alert,
                     'incident' => $incident,
@@ -71,21 +77,21 @@ class AlertEngineService
                 ];
             }
         } else {
-            // Auto-resolve open incidents if value is back to normal
-            $this->autoResolveIncidents($alert);
+            // Auto-resolve open incidents for this alert and device if value is back to normal
+            $this->autoResolveIncidentsForDevice($alert, $device);
         }
     }
 
     /**
      * Create a new incident for a triggered alert
      */
-    public function createIncident(Alert $alert, float $triggeredValue): Incident
+    public function createIncident(Alert $alert, float $triggeredValue, Device $device): Incident
     {
         $message = $this->buildIncidentMessage($alert, $triggeredValue);
 
         $incident = Incident::create([
             'alert_id' => $alert->id,
-            'device_id' => $alert->device_id,
+            'device_id' => $device->id,
             'status' => Incident::STATUS_OPEN,
             'severity' => $alert->severity,
             'message' => $message,
@@ -95,7 +101,7 @@ class AlertEngineService
 
         Log::info('Alert triggered', [
             'alert_id' => $alert->id,
-            'device_id' => $alert->device_id,
+            'device_id' => $device->id,
             'incident_id' => $incident->id,
             'value' => $triggeredValue,
         ]);
@@ -107,11 +113,12 @@ class AlertEngineService
     }
 
     /**
-     * Auto-resolve incidents when condition clears
+     * Auto-resolve incidents when condition clears for a specific device
      */
-    private function autoResolveIncidents(Alert $alert): void
+    private function autoResolveIncidentsForDevice(Alert $alert, Device $device): void
     {
         Incident::where('alert_id', $alert->id)
+            ->where('device_id', $device->id)
             ->whereIn('status', [Incident::STATUS_OPEN, Incident::STATUS_ACKNOWLEDGED])
             ->update([
                 'status' => Incident::STATUS_RESOLVED,

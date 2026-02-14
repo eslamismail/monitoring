@@ -235,23 +235,39 @@ const totalCount = computed(() => props.alerts?.data?.length || 0);
                             {{ alert.name }}
                         </h3>
 
-                        <a
-                            @click.prevent="
-                                router.visit(
-                                    route('devices.show', alert.device.id),
-                                )
-                            "
-                            class="text-caption text-decoration-none d-flex align-center mb-3"
-                            style="cursor: pointer"
+                        <div v-if="alert.device">
+                            <a
+                                @click.prevent="
+                                    router.visit(
+                                        route('devices.show', alert.device.id),
+                                    )
+                                "
+                                class="text-caption text-decoration-none d-flex align-center mb-3"
+                                style="cursor: pointer"
+                                :class="
+                                    alert.is_active
+                                        ? 'text-primary'
+                                        : 'text-disabled'
+                                "
+                            >
+                                <v-icon size="12" class="mr-1"
+                                    >mdi-server</v-icon
+                                >
+                                {{ alert.device.name }}
+                            </a>
+                        </div>
+                        <div
+                            v-else
+                            class="text-caption d-flex align-center mb-3"
                             :class="
                                 alert.is_active
-                                    ? 'text-primary'
+                                    ? 'text-success'
                                     : 'text-disabled'
                             "
                         >
-                            <v-icon size="12" class="mr-1">mdi-server</v-icon>
-                            {{ alert.device.name }}
-                        </a>
+                            <v-icon size="12" class="mr-1">mdi-earth</v-icon>
+                            Global / All Devices
+                        </div>
 
                         <v-card
                             variant="tonal"

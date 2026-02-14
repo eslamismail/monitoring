@@ -107,16 +107,20 @@ const deleteAlert = () => {
                         <v-select
                             v-model="form.device_id"
                             label="Device"
-                            :items="devices"
+                            :items="[
+                                { name: 'All Devices (Global)', id: null },
+                                ...devices,
+                            ]"
                             item-title="name"
                             item-value="id"
                             prepend-inner-icon="mdi-server"
                             :error-messages="form.errors.device_id"
                             class="mb-6"
+                            placeholder="Select a device or leave for all devices"
                         >
                             <template v-slot:item="{ props, item }">
                                 <v-list-item v-bind="props">
-                                    <v-list-item-subtitle>{{
+                                    <v-list-item-subtitle v-if="item.raw.id">{{
                                         item.raw.ip_address
                                     }}</v-list-item-subtitle>
                                 </v-list-item>

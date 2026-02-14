@@ -4,15 +4,19 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\DeviceProcessController;
+use App\Http\Controllers\DeviceGroupController;
 use App\Http\Controllers\AlertController;
 use App\Http\Controllers\IncidentController;
-use Illuminate\Foundation\Application;
+use App\Models\Device;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
+use Illuminate\Support\Facades\Broadcast;
+
 
 Route::get('/', function () {
     return redirect()->route('login');
 });
+
+Broadcast::routes(['middleware' => ['web']]);
 
 Route::middleware(['auth', 'verified'])->group(function () {
     // Dashboard
@@ -23,6 +27,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/devices/{device}/poll', [DeviceController::class, 'poll'])->name('devices.poll');
     Route::post('/devices/test-connection', [DeviceController::class, 'testConnection'])->name('devices.test-connection');
     Route::get('/devices/{device}/processes', [DeviceProcessController::class, 'index'])->name('devices.processes');
+
+    // Device Groups
+    Route::resource('device-groups', DeviceGroupController::class);
 
     // Alerts
     Route::resource('alerts', AlertController::class)->except(['show']);

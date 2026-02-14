@@ -6,14 +6,15 @@ use App\Models\Device;
 use App\Models\Metric;
 use Exception;
 use Illuminate\Support\Facades\Log;
+use Ndum\Laravel\Snmp;
+use FreeDSx\Snmp\SnmpClient;
+use FreeDSx\Snmp\Exception\SnmpRequestException;
+use FreeDSx\Snmp\Exception\ConnectionException;
 
 class SnmpService
 {
-    public function __construct()
+    public function __construct(protected Snmp $snmp)
     {
-        // Disable MIB loading to suppress "Cannot find module" warnings on Windows
-        // SNMP still works fine with numeric OIDs
-        putenv('MIBS=');
     }
 
     /**
@@ -22,29 +23,16 @@ class SnmpService
     public function testConnection(Device $device): array
     {
         try {
-            $session = $this->createSession($device);
-
-            if (!$session) {
-                return [
-                    'success' => false,
-                    'message' => 'Failed to create SNMP session',
-                ];
-            }
+            $client = $this->getClient($device);
+            $oid = Metric::STANDARD_OIDS['sysDescr'];
 
             // Try to get sysDescr
-            @snmp_set_quick_print(true);
-            $sysDescr = @snmpget(
-                $device->ip_address,
-                $this->getCommunity($device),
-                Metric::STANDARD_OIDS['sysDescr'],
-                $device->snmp_timeout,
-                $device->snmp_retries
-            );
+            $sysDescr = $client->getValue($oid);
 
-            if ($sysDescr === false) {
+            if ($sysDescr === null) {
                 return [
                     'success' => false,
-                    'message' => 'SNMP connection failed: ' . $this->getLastError(),
+                    'message' => 'SNMP connection failed: No response',
                     'suggestion' => $this->getSuggestion($device),
                 ];
             }
@@ -101,48 +89,14 @@ class SnmpService
      */
     public function get(Device $device, string $oid): mixed
     {
-        if ($device->snmp_version === Device::SNMP_V3) {
-            return $this->getV3($device, $oid);
+        $client = $this->getClient($device);
+        $value = $client->getValue($oid);
+
+        if ($value === null) {
+            throw new Exception("SNMP GET returned null for OID: $oid");
         }
 
-        $result = @snmpget(
-            $device->ip_address . ':' . $device->snmp_port,
-            $device->snmp_community ?? 'public',
-            $oid,
-            $device->snmp_timeout,
-            $device->snmp_retries
-        );
-
-        if ($result === false) {
-            throw new Exception('SNMP GET failed: ' . $this->getLastError());
-        }
-
-        return $this->cleanSnmpValue($result);
-    }
-
-    /**
-     * Get SNMP v3 value
-     */
-    private function getV3(Device $device, string $oid): mixed
-    {
-        $result = @snmp3_get(
-            $device->ip_address . ':' . $device->snmp_port,
-            $device->snmp_username ?? '',
-            $device->snmp_security_level ?? 'authPriv',
-            $device->snmp_auth_protocol ?? 'SHA',
-            $device->snmp_auth_password ?? '',
-            $device->snmp_priv_protocol ?? 'AES',
-            $device->snmp_priv_password ?? '',
-            $oid,
-            $device->snmp_timeout,
-            $device->snmp_retries
-        );
-
-        if ($result === false) {
-            throw new Exception('SNMPv3 GET failed: ' . $this->getLastError());
-        }
-
-        return $this->cleanSnmpValue($result);
+        return $this->cleanSnmpValue($value);
     }
 
     /**
@@ -150,48 +104,114 @@ class SnmpService
      */
     public function walk(Device $device, string $oid): array
     {
-        if ($device->snmp_version === Device::SNMP_V3) {
-            return $this->walkV3($device, $oid);
+        try {
+            $client = $this->getClient($device);
+            // FreeDSx expects no leading dot for subtree check
+            $oid = ltrim($oid, '.');
+            $walk = $client->walk($oid);
+            $results = [];
+
+            while ($walk->hasOids()) {
+                try {
+                    $nextOid = $walk->next();
+                    $value = $nextOid->getValue();
+                    if ($value !== null) {
+                        $results[] = $this->cleanSnmpValue((string) $value);
+                    }
+                } catch (\Exception $e) {
+                    break;
+                }
+            }
+
+            return $results;
+        } catch (\Exception $e) {
+            throw $e;
         }
-
-        $result = @snmpwalk(
-            $device->ip_address . ':' . $device->snmp_port,
-            $device->snmp_community ?? 'public',
-            $oid,
-            $device->snmp_timeout,
-            $device->snmp_retries
-        );
-
-        if ($result === false) {
-            throw new Exception('SNMP WALK failed: ' . $this->getLastError());
-        }
-
-        return array_map([$this, 'cleanSnmpValue'], $result);
     }
 
     /**
-     * Walk SNMP v3
+     * Walk an OID tree and return OIDs as keys
      */
-    private function walkV3(Device $device, string $oid): array
+    public function realWalk(Device $device, string $oid): array
     {
-        $result = @snmp3_walk(
-            $device->ip_address . ':' . $device->snmp_port,
-            $device->snmp_username ?? '',
-            $device->snmp_security_level ?? 'authPriv',
-            $device->snmp_auth_protocol ?? 'SHA',
-            $device->snmp_auth_password ?? '',
-            $device->snmp_priv_protocol ?? 'AES',
-            $device->snmp_priv_password ?? '',
-            $oid,
-            $device->snmp_timeout,
-            $device->snmp_retries
-        );
+        try {
+            $client = $this->getClient($device);
+            // FreeDSx expects no leading dot for subtree check
+            $oid = ltrim($oid, '.');
+            $walk = $client->walk($oid);
+            // Windows SNMP agent often has issues with GetBulk on hrStorageTable
+            $walk->useGetBulk(false);
+            $results = [];
 
-        if ($result === false) {
-            throw new Exception('SNMPv3 WALK failed: ' . $this->getLastError());
+            while ($walk->hasOids()) {
+                try {
+                    $nextOid = $walk->next();
+                    $oidString = $nextOid->getOid();
+                    $value = $nextOid->getValue();
+                    // Use numeric OID as key
+                    $results[$oidString] = $value !== null ? (string) $value : '';
+                } catch (\Exception $e) {
+                    break;
+                }
+            }
+
+            return $results;
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    /**
+     * Get SNMP Client
+     */
+    private function getClient(Device $device): SnmpClient
+    {
+        $host = $device->ip_address;
+        $port = $device->snmp_port ?: 161;
+        $timeout = $device->snmp_timeout ?: 1;
+
+        // ndum/laravel-snmp uses 'version' as integer: 1, 2, 3
+        $version = $device->snmp_version === Device::SNMP_V3 ? 3 : 2;
+
+        if ($device->snmp_version === Device::SNMP_V3) {
+            $client = $this->snmp->newClient(
+                $host,
+                $version,
+                '', // Community not used in v3 usually, but might be required param.
+                $port,
+                'udp',
+                $device->snmp_username,
+                (bool) $device->snmp_auth_password, // use_auth
+                $device->snmp_auth_protocol,
+                $device->snmp_auth_password,
+                (bool) $device->snmp_priv_password, // use_priv
+                $device->snmp_priv_protocol,
+                $device->snmp_priv_password
+            );
+
+            $options = $client->getOptions();
+            $options['timeout_connect'] = $timeout;
+            $options['timeout_read'] = $timeout;
+            $options['retries'] = $device->snmp_retries ?? 3;
+            $client->setOptions($options);
+
+            return $client;
         }
 
-        return array_map([$this, 'cleanSnmpValue'], $result);
+        $client = $this->snmp->newClient(
+            $host,
+            $version,
+            $device->snmp_community ?? 'public',
+            $port
+        );
+
+        $options = $client->getOptions();
+        $options['timeout_connect'] = $timeout;
+        $options['timeout_read'] = $timeout;
+        $options['retries'] = $device->snmp_retries ?? 3;
+        $client->setOptions($options);
+
+        return $client;
     }
 
     /**
@@ -199,19 +219,36 @@ class SnmpService
      */
     public function getCpuUsage(Device $device): ?float
     {
+        // Try HOST-RESOURCES-MIB first (More accurate % usage for both Windows & Linux)
         try {
             $cpuLoads = $this->walk($device, Metric::STANDARD_OIDS['hrProcessorLoad']);
-            if (empty($cpuLoads)) {
-                return null;
+
+            if (!empty($cpuLoads)) {
+                return array_sum($cpuLoads) / count($cpuLoads);
             }
-            return array_sum($cpuLoads) / count($cpuLoads);
         } catch (Exception $e) {
-            Log::warning('Failed to get CPU usage', [
+            Log::warning('HOST-RESOURCES-MIB CPU check failed, falling back', [
                 'device_id' => $device->id,
                 'error' => $e->getMessage(),
             ]);
-            return null;
         }
+
+        // Fallback to UCD-SNMP Load Average
+        try {
+            if (isset(Metric::STANDARD_OIDS['laLoadInt'])) {
+                $loadInt = $this->get($device, Metric::STANDARD_OIDS['laLoadInt']);
+                if ($loadInt !== null) {
+                    return (float) $loadInt;
+                }
+            }
+        } catch (Exception $e) {
+            Log::debug('UCD-SNMP CPU check failed', [
+                'device_id' => $device->id,
+                'error' => $e->getMessage()
+            ]);
+        }
+
+        return null;
     }
 
     /**
@@ -219,7 +256,31 @@ class SnmpService
      */
     public function getMemoryUsage(Device $device): ?array
     {
+        // Try UCD-SNMP Memory first
         try {
+            if (isset(Metric::STANDARD_OIDS['memTotalReal'])) {
+                $total = $this->get($device, Metric::STANDARD_OIDS['memTotalReal']); // kB
+                $avail = $this->get($device, Metric::STANDARD_OIDS['memAvailReal']); // kB
+
+                if ($total > 0) {
+                    $used = $total - $avail;
+                    return [
+                        'percentage' => ($used / $total) * 100,
+                        'used' => $used * 1024, // Convert to bytes
+                        'total' => $total * 1024, // Convert to bytes
+                    ];
+                }
+            }
+        } catch (Exception $e) {
+            // Silently fail or debug log, then try fallback
+            Log::debug('UCD-SNMP Memory check failed, falling back', [
+                'device_id' => $device->id,
+                'error' => $e->getMessage()
+            ]);
+        }
+
+        try {
+            // Fallback to HOST-RESOURCES-MIB
             $storageDescr = $this->walk($device, Metric::STANDARD_OIDS['hrStorageDescr']);
             $storageSize = $this->walk($device, Metric::STANDARD_OIDS['hrStorageSize']);
             $storageUsed = $this->walk($device, Metric::STANDARD_OIDS['hrStorageUsed']);
@@ -237,7 +298,9 @@ class SnmpService
                     if ($size > 0) {
                         return [
                             'percentage' => ($used / $size) * 100,
-                            'used' => $used,
+                            'used' => $used, // hrStorage allocations are in units, usually bytes but we need to check units? 
+                            // Actually standard is units. We might need hrStorageAllocationUnits.
+                            // For simplicity assuming units=1 or consistent for ratio.
                             'total' => $size,
                         ];
                     }
@@ -259,46 +322,117 @@ class SnmpService
      */
     public function getDiskUsage(Device $device): array
     {
-        try {
-            $storageDescr = $this->walk($device, Metric::STANDARD_OIDS['hrStorageDescr']);
-            $storageSize = $this->walk($device, Metric::STANDARD_OIDS['hrStorageSize']);
-            $storageUsed = $this->walk($device, Metric::STANDARD_OIDS['hrStorageUsed']);
+        $disks = [];
 
-            $disks = [];
-            foreach ($storageDescr as $index => $descr) {
+        try {
+            // Try UCD-SNMP Disk first
+            if (isset(Metric::STANDARD_OIDS['dskPath'])) {
+                $paths = $this->realWalk($device, Metric::STANDARD_OIDS['dskPath']);
+                $totals = $this->realWalk($device, Metric::STANDARD_OIDS['dskTotal']); // kB
+                $useds = $this->realWalk($device, Metric::STANDARD_OIDS['dskUsed']);   // kB
+
+                if (!empty($paths)) {
+                    foreach ($paths as $oid => $path) {
+                        $index = $this->getIndexFromOid($oid);
+                        $path = $this->cleanSnmpValue($path);
+
+                        // Find matching size and used entries by index
+                        $sizeVal = null;
+                        foreach ($totals as $sOid => $sVal) {
+                            if ($this->getIndexFromOid($sOid) === $index) {
+                                $sizeVal = $this->cleanSnmpValue($sVal);
+                                break;
+                            }
+                        }
+
+                        $usedVal = null;
+                        foreach ($useds as $uOid => $uVal) {
+                            if ($this->getIndexFromOid($uOid) === $index) {
+                                $usedVal = $this->cleanSnmpValue($uVal);
+                                break;
+                            }
+                        }
+
+                        if ($sizeVal !== null && (float) $sizeVal > 0) {
+                            $disks[] = [
+                                'name' => $path,
+                                'percentage' => ((float) $usedVal / (float) $sizeVal) * 100,
+                                'used' => (float) $usedVal * 1024, // bytes
+                                'total' => (float) $sizeVal * 1024, // bytes
+                            ];
+                        }
+                    }
+                    if (!empty($disks))
+                        return $disks;
+                }
+            }
+        } catch (Exception $e) {
+            Log::debug('UCD-SNMP disk check triggered fallback to Host Resources', [
+                'device_id' => $device->id,
+                'reason' => $e->getMessage()
+            ]);
+        }
+
+        try {
+            // Fallback to HOST-RESOURCES-MIB: Walk the whole hrStorageTable
+            $storageTable = $this->realWalk($device, '.1.3.6.1.2.1.25.2.3.1');
+
+            $entries = [];
+            foreach ($storageTable as $oid => $val) {
+                $parts = explode('.', $oid);
+                $index = end($parts);
+                $column = $parts[count($parts) - 2];
+                $val = $this->cleanSnmpValue($val);
+                $entries[$index][$column] = $val;
+            }
+
+            foreach ($entries as $index => $data) {
+                $descr = $data[3] ?? ''; // hrStorageDescr
+                $units = (int) ($data[4] ?? 0); // hrStorageAllocationUnits
+                $size = (float) ($data[5] ?? 0); // hrStorageSize
+                $used = (float) ($data[6] ?? 0); // hrStorageUsed
+
                 // Skip non-disk entries
                 if (
                     stripos($descr, 'Memory') !== false ||
                     stripos($descr, 'Swap') !== false ||
-                    stripos($descr, 'Virtual') !== false
+                    stripos($descr, 'Virtual') !== false ||
+                    stripos($descr, 'Buffers') !== false ||
+                    stripos($descr, 'Cached') !== false ||
+                    empty($descr)
                 ) {
                     continue;
                 }
 
                 // Include disk-like entries
                 if (preg_match('/^\/|^[A-Z]:|\bdisk\b|\bstorage\b/i', $descr)) {
-                    $size = $storageSize[$index] ?? 0;
-                    $used = $storageUsed[$index] ?? 0;
-
                     if ($size > 0) {
                         $disks[] = [
                             'name' => $descr,
                             'percentage' => ($used / $size) * 100,
-                            'used' => $used,
-                            'total' => $size,
+                            'used' => $used * ($units ?: 4096),
+                            'total' => $size * ($units ?: 4096),
                         ];
                     }
                 }
             }
-
-            return $disks;
         } catch (Exception $e) {
-            Log::warning('Failed to get disk usage', [
+            Log::warning('Failed to get disk usage from Host Resources', [
                 'device_id' => $device->id,
                 'error' => $e->getMessage(),
             ]);
-            return [];
         }
+
+        return $disks;
+    }
+
+    /**
+     * Get index from OID string
+     */
+    private function getIndexFromOid(string $oid): string
+    {
+        $parts = explode('.', $oid);
+        return end($parts);
     }
 
     /**
@@ -339,6 +473,34 @@ class SnmpService
     {
         try {
             $uptime = $this->get($device, Metric::STANDARD_OIDS['sysUpTime']);
+
+            // Parse uptime format "D:H:M:S.subsec" (e.g., "0:21:48:21.04")
+            if (is_string($uptime) && preg_match('/^(\d+):(\d+):(\d+):(\d+)\.(\d+)$/', $uptime, $matches)) {
+                $days = (int) $matches[1];
+                $hours = (int) $matches[2];
+                $minutes = (int) $matches[3];
+                $seconds = (int) $matches[4];
+                $hundredths = (int) $matches[5];
+
+                // Calculate total hundredths of seconds
+                $totalHundredths = ($days * 86400 * 100) +
+                    ($hours * 3600 * 100) +
+                    ($minutes * 60 * 100) +
+                    ($seconds * 100) +
+                    $hundredths;
+
+                // Return seconds
+                return (int) ($totalHundredths / 100);
+            }
+
+            if (!is_numeric($uptime)) {
+                Log::warning('Failed to get uptime: value is not numeric', [
+                    'device_id' => $device->id,
+                    'value' => $uptime,
+                ]);
+                return null;
+            }
+
             // SNMP returns uptime in hundredths of seconds
             return (int) ($uptime / 100);
         } catch (Exception $e) {
@@ -351,20 +513,20 @@ class SnmpService
     }
 
     /**
-     * Clean SNMP value (remove type prefixes)
+     * Clean SNMP value - simplified for FreeDSx/SNMP
      */
-    private function cleanSnmpValue(string $value): mixed
+    private function cleanSnmpValue(mixed $value): mixed
     {
-        // Remove SNMP type prefixes like "STRING: ", "INTEGER: ", etc.
-        $value = preg_replace('/^(STRING|INTEGER|Gauge32|Counter32|Counter64|Timeticks|OID|IpAddress|Hex-STRING):\s*/i', '', $value);
-
-        // Remove quotes
-        $value = trim($value, '"\'');
-
-        // Handle Timeticks format "(12345) 0:00:01.23"
-        if (preg_match('/^\((\d+)\)/', $value, $matches)) {
-            return (int) $matches[1];
+        // FreeDSx might return OID objects or other types.
+        if (is_object($value) && method_exists($value, '__toString')) {
+            $value = (string) $value;
         }
+
+        // Remove quotes if present
+        $value = trim((string) $value, '"\'');
+
+        // Handle Timeticks format if needed, though FreeDSx might handle it differently.
+        // Assuming string representation matches standard.
 
         // Try to convert to number if numeric
         if (is_numeric($value)) {
@@ -374,34 +536,7 @@ class SnmpService
         return $value;
     }
 
-    /**
-     * Get SNMP community string
-     */
-    private function getCommunity(Device $device): string
-    {
-        return $device->snmp_community ?? 'public';
-    }
 
-    /**
-     * Create SNMP session (placeholder for future enhancement)
-     */
-    private function createSession(Device $device): bool
-    {
-        // Verify SNMP extension is loaded
-        if (!extension_loaded('snmp')) {
-            throw new Exception('PHP SNMP extension is not loaded');
-        }
-        return true;
-    }
-
-    /**
-     * Get last SNMP error
-     */
-    private function getLastError(): string
-    {
-        $error = error_get_last();
-        return $error['message'] ?? 'Unknown error';
-    }
 
     /**
      * Get suggestion for fixing connection issues
