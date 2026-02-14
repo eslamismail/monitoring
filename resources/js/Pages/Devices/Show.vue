@@ -48,21 +48,10 @@ const commonChartOptions = computed(() => ({
         type: "datetime",
         labels: {
             style: { color: "#9ca3af" },
-            formatter: function () {
-                const date = new Date(this.value);
-                return date.toLocaleTimeString([], {
-                    hour12: false,
-                    hour: "2-digit",
-                    minute: "2-digit",
-                    second: "2-digit",
-                });
-            },
         },
         lineColor: "#e5e7eb",
         tickColor: "#e5e7eb",
-        tickPixelInterval: 120,
         gridLineWidth: 0,
-        tickInterval: 10 * 60 * 1000, // 10 minutes
     },
     yAxis: {
         title: { text: null },
