@@ -38,6 +38,13 @@ class SnmpServiceTest extends TestCase
             ->once()
             ->andReturn('Test Device Description');
 
+        $clientMock->shouldReceive('getOptions')
+            ->once()
+            ->andReturn([]);
+
+        $clientMock->shouldReceive('setOptions')
+            ->once();
+
         $service = new SnmpService($snmpMock);
         $result = $service->get($device, '1.3.6.1.2.1.1.1.0');
 
