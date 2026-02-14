@@ -187,8 +187,13 @@ const logout = () => {
 
             <v-toolbar-title class="d-flex align-center">
                 <div class="d-flex align-center px-2">
-                    <v-avatar color="primary" size="36" class="mr-3">
-                        <v-icon size="20">mdi-network</v-icon>
+                    <v-avatar color="transparent" size="36" class="mr-3">
+                        <img
+                            src="/img/logo.svg"
+                            alt="Logo"
+                            height="36"
+                            width="36"
+                        />
                     </v-avatar>
                     <div>
                         <span class="font-weight-bold text-body-1"

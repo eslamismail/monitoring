@@ -81,11 +81,16 @@ const toggleTheme = () => {
                         <!-- Logo & Title -->
                         <div class="text-center mb-8">
                             <v-avatar
-                                color="primary"
+                                color="transparent"
                                 size="80"
-                                class="mb-4 elevation-4"
+                                class="mb-4"
                             >
-                                <v-icon size="40">mdi-network</v-icon>
+                                <img
+                                    src="/img/logo.svg"
+                                    alt="Logo"
+                                    height="80"
+                                    width="80"
+                                />
                             </v-avatar>
                             <h1 class="text-h4 font-weight-bold mb-2">
                                 SNMP Monitor
