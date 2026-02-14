@@ -5,11 +5,11 @@
         name: nginx
         state: present
 
-    - name: Set Nginx user to root (for WSL /mnt/c access)
+    - name: Set Nginx user to {{ nginx_user }}
       replace:
         path: /etc/nginx/nginx.conf
-        regexp: '^user .*;'
-        replace: 'user root;'
+        regexp: "^user .*;"
+        replace: "user {{ nginx_user }};"
 
     - name: Remove default Nginx site
       file:

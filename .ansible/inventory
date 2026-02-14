@@ -1,2 +1,2 @@
-[local]
-localhost ansible_connection=local
+[production]
+# host_or_ip ansible_user=user ansible_ssh_private_key_file=~/.ssh/id_rsa nginx_user=www-data app_root=/var/www/html/monitoring app_domain=your_domain.com

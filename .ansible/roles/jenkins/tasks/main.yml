@@ -1,0 +1,60 @@
+---
+- name: Install Java and Dependencies
+  apt:
+    name:
+      - openjdk-21-jdk
+      - fontconfig
+    state: present
+    update_cache: yes
+
+- name: Ensure keyrings directory exists
+  file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Add Jenkins repository key
+  get_url:
+    url: https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key
+    dest: /etc/apt/keyrings/jenkins-keyring.asc
+    mode: "0644"
+
+- name: Add Jenkins repository
+  apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/"
+    state: present
+    filename: jenkins
+
+- name: Install Jenkins
+  apt:
+    name: jenkins
+    state: present
+    update_cache: yes
+
+- name: Start and Enable Jenkins service
+  service:
+    name: jenkins
+    state: started
+    enabled: yes
+
+- name: Allow Jenkins port 8080 (UFW)
+  ufw:
+    rule: allow
+    port: "8080"
+    proto: tcp
+  ignore_errors: yes
+
+- name: Wait for Jenkins Initial Admin Password file
+  wait_for:
+    path: /var/lib/jenkins/secrets/initialAdminPassword
+    state: present
+    timeout: 300
+
+- name: Read Jenkins Initial Admin Password
+  slurp:
+    src: /var/lib/jenkins/secrets/initialAdminPassword
+  register: jenkins_admin_password
+
+- name: Print Jenkins Initial Admin Password
+  debug:
+    msg: "Jenkins Initial Admin Password: {{ jenkins_admin_password['content'] | b64decode }}"

@@ -1,6 +1,6 @@
 ---
-- name: Provision Local Development Environment
-  hosts: local
+- name: Provision Production Server
+  hosts: production
   become: yes
   vars_files:
     - vars/main.yml
@@ -11,4 +11,4 @@
     - nginx
     - mysql
     - node
-    - app
+    - jenkins
