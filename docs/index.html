@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, minimal-ui">
+  <title>SNMP Monitor - Network Monitoring Solution</title>
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link href="https://fonts.googleapis.com/css?family=Roboto:100,300,400,500,700,900" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/@mdi/font@6.x/css/materialdesignicons.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/vuetify@3.x/dist/vuetify.min.css" rel="stylesheet">
+  <style>
+    .hero-section {
+        min-height: 80vh;
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+        position: relative;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+    }
+    .hero-section::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: radial-gradient(circle at 50% 50%, rgba(6, 182, 212, 0.15) 0%, transparent 70%);
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <v-app>
+      <v-main>
+        <div class="hero-section">
+          <v-container>
+            <v-row justify="center">
+              <v-col cols="12" md="10" lg="8">
+                <v-avatar color="transparent" size="120" class="mb-6 elevation-10 rounded-circle bg-white">
+                    <img src="img/logo.svg" alt="App Logo" width="100" height="100" />
+                </v-avatar>
+
+                <h1 class="text-h2 text-md-h1 font-weight-bold mb-4 text-white">
+                    SNMP Monitor
+                </h1>
+
+                <p class="text-h5 text-md-h4 text-medium-emphasis mb-8 text-white opacity-90">
+                    Comprehensive Network Monitoring Solution
+                </p>
+
+                <div class="d-flex justify-center gap-4 flex-wrap">
+                    <v-btn
+                        size="x-large"
+                        color="primary"
+                        prepend-icon="mdi-github"
+                        elevation="4"
+                        href="https://github.com/eslamismail/monitoring"
+                        target="_blank"
+                    >
+                        View on GitHub
+                    </v-btn>
+                </div>
+              </v-col>
+            </v-row>
+          </v-container>
+        </div>
+
+        <v-container class="py-16">
+            <v-row>
+                <v-col cols="12" class="text-center mb-8">
+                    <h2 class="text-h3 font-weight-bold">Why Choose SNMP Monitor?</h2>
+                    <div class="text-subtitle-1 text-medium-emphasis mt-2">
+                        Powerful tools to keep your infrastructure running smoothly
+                    </div>
+                </v-col>
+            </v-row>
+
+            <v-row>
+                <v-col
+                    v-for="(feature, i) in features"
+                    :key="i"
+                    cols="12"
+                    md="6"
+                    lg="3"
+                >
+                    <v-card height="100%" elevation="2" class="pt-4 text-center">
+                        <v-avatar color="primary" size="64" variant="tonal" class="mb-4">
+                            <v-icon size="32">{{ feature.icon }}</v-icon>
+                        </v-avatar>
+                        <v-card-title>{{ feature.title }}</v-card-title>
+                        <v-card-text>{{ feature.text }}</v-card-text>
+                    </v-card>
+                </v-col>
+            </v-row>
+        </v-container>
+
+        <v-footer class="bg-grey-darken-4 text-center d-flex flex-column py-6">
+            <div class="d-flex align-center gap-2 mb-2">
+                <img src="img/logo.svg" alt="Logo" width="24" height="24" />
+                <strong>SNMP Monitor</strong>
+            </div>
+            <div class="text-caption text-grey">
+                &copy; {{ new Date().getFullYear() }} - Open Source Network Monitoring
+            </div>
+        </v-footer>
+      </v-main>
+    </v-app>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.x/dist/vue.global.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/vuetify@3.x/dist/vuetify.min.js"></script>
+  <script>
+    const { createApp } = Vue
+    const { createVuetify } = Vuetify
+
+    const vuetify = createVuetify()
+
+    createApp({
+      data() {
+        return {
+          features: [
+            {
+                icon: "mdi-monitor-dashboard",
+                title: "Real-time Monitoring",
+                text: "Visualize your network performance with live updates on CPU, memory, and disk usage.",
+            },
+            {
+                icon: "mdi-bell-alert",
+                title: "Instant Alerts",
+                text: "Get notified immediately via sound and visual cues when critical thresholds are breached.",
+            },
+            {
+                icon: "mdi-server-network",
+                title: "Device Management",
+                text: "Easily manage and organize your network devices with support for SNMP protocols.",
+            },
+            {
+                icon: "mdi-chart-line",
+                title: "Historical Data",
+                text: "Analyze trends over time with detailed charts and historical metrics reporting.",
+            },
+          ]
+        }
+      }
+    }).use(vuetify).mount('#app')
+  </script>
+</body>
+</html>

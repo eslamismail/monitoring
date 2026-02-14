@@ -10,10 +10,17 @@ use App\Http\Controllers\IncidentController;
 use App\Models\Device;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Broadcast;
+use Inertia\Inertia;
+use Illuminate\Foundation\Application;
 
 
 Route::get('/', function () {
-    return redirect()->route('login');
+    return Inertia::render('Welcome', [
+        'canLogin' => Route::has('login'),
+        'canRegister' => Route::has('register'),
+        'laravelVersion' => Application::VERSION,
+        'phpVersion' => PHP_VERSION,
+    ]);
 });
 
 Broadcast::routes(['middleware' => ['web']]);
