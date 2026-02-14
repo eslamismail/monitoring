@@ -9,6 +9,16 @@ import vuetify from "./plugins/vuetify";
 
 const appName = import.meta.env.VITE_APP_NAME || "SNMP Monitor";
 
+import HighchartsVue from "highcharts-vue";
+import Highcharts from "highcharts";
+import accessibility from "highcharts/modules/accessibility";
+
+if (typeof accessibility === "function") {
+    accessibility(Highcharts);
+} else if (typeof accessibility === "object" && accessibility.default) {
+    accessibility.default(Highcharts);
+}
+
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
     resolve: (name) =>
@@ -21,6 +31,7 @@ createInertiaApp({
             .use(plugin)
             .use(ZiggyVue)
             .use(vuetify)
+            .use(HighchartsVue)
             .mount(el);
     },
     progress: {

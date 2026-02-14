@@ -15,7 +15,8 @@ class MetricsUpdated implements ShouldBroadcast
 
     public function __construct(
         public Device $device,
-        public array $metrics
+        public array $metrics,
+        public array $globalStats = []
     ) {
     }
 
@@ -47,6 +48,7 @@ class MetricsUpdated implements ShouldBroadcast
                     'metadata' => $metric['metadata'] ?? null,
                 ];
             })->toArray(),
+            'global_stats' => $this->globalStats,
             'updated_at' => now()->toISOString(),
         ];
     }

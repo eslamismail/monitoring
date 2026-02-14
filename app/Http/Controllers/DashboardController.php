@@ -72,6 +72,27 @@ class DashboardController extends Controller
             ->groupBy('metric_type')
             ->pluck('avg_value', 'metric_type');
 
+        // Get historical metrics for charts (last 24 hours, hourly average)
+        $historyMetrics = Metric::selectRaw('
+            metric_type,
+            DATE_FORMAT(collected_at, "%Y-%m-%d %H:00:00") as hour,
+            AVG(value) as avg_value
+        ')
+            ->whereIn('metric_type', ['cpu', 'memory'])
+            ->where('collected_at', '>=', now()->subHours(24))
+            ->groupBy('metric_type', 'hour')
+            ->orderBy('hour')
+            ->get()
+            ->groupBy('metric_type')
+            ->map(function ($metrics) {
+                return $metrics->map(function ($metric) {
+                    return [
+                        strtotime($metric->hour) * 1000, // JS timestamp
+                        round((float) $metric->avg_value, 2),
+                    ];
+                })->values();
+            });
+
         return Inertia::render('Dashboard', [
             'stats' => [
                 'devices' => [
@@ -84,6 +105,10 @@ class DashboardController extends Controller
                 'incidents' => $activeIncidents->count(),
                 'avgCpu' => round($latestMetrics['cpu'] ?? 0, 1),
                 'avgMemory' => round($latestMetrics['memory'] ?? 0, 1),
+                'history' => [
+                    'cpu' => $historyMetrics['cpu'] ?? [],
+                    'memory' => $historyMetrics['memory'] ?? [],
+                ],
             ],
             'incidents' => $activeIncidents,
             'devices' => $devices,

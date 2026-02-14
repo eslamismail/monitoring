@@ -109,8 +109,9 @@ class DeviceController extends Controller
             ->get()
             ->groupBy('metric_type')
             ->map(fn($group) => $group->map(fn($m) => [
-                'value' => $m->value,
-                'time' => $m->collected_at->format('H:i'),
+                'value' => (float) $m->value,
+                'timestamp' => $m->collected_at->timestamp * 1000, // JS timestamp
+                'identifier' => $m->identifier,
             ])->values());
 
         // Get latest values

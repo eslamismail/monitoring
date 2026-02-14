@@ -126,8 +126,11 @@ class MetricCollectorService
             // Evaluate alerts
             $this->alertEngine->evaluateDevice($device, $metrics);
 
+            // Calculate global stats for dashboard
+            $globalStats = $this->getGlobalAverages();
+
             // Broadcast update
-            event(new MetricsUpdated($device, $metrics));
+            event(new MetricsUpdated($device, $metrics, $globalStats));
         }
 
         return [
@@ -135,6 +138,23 @@ class MetricCollectorService
             'device_id' => $device->id,
             'metrics_count' => count($metrics),
         ];
+    }
+
+    /**
+     * Get global average metrics for dashboard
+     */
+    private function getGlobalAverages(): array
+    {
+        return Metric::selectRaw('
+            metric_type,
+            AVG(value) as avg_value
+        ')
+            ->whereIn('metric_type', ['cpu', 'memory'])
+            ->where('collected_at', '>=', now()->subMinutes(5))
+            ->groupBy('metric_type')
+            ->pluck('avg_value', 'metric_type')
+            ->map(fn($val) => round((float) $val, 1))
+            ->toArray();
     }
 
     /**
