@@ -2,6 +2,7 @@
 import { ref, reactive, onMounted, onUnmounted, computed } from "vue";
 import { Head, router } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
+import moment from "moment";
 
 const props = defineProps({
     stats: Object,
@@ -41,6 +42,9 @@ const chartOptions = computed(() => ({
         type: "datetime",
         labels: {
             style: { color: "#9ca3af" },
+            formatter: function () {
+                return moment(this.value).format("HH:mm");
+            },
         },
         lineColor: "#e5e7eb",
         tickColor: "#e5e7eb",
@@ -53,6 +57,19 @@ const chartOptions = computed(() => ({
         gridLineColor: "#f3f4f6", // Light grey for grid lines
         max: 100,
         min: 0,
+    },
+    tooltip: {
+        shared: true,
+        useHTML: true,
+        formatter: function () {
+            let s = `<span style="font-size: 10px">${moment(this.x).format(
+                "MMM D, HH:mm:ss",
+            )}</span><br/>`;
+            this.points.forEach((point) => {
+                s += `<span style="color:${point.color}">\u25CF</span> ${point.series.name}: <b>${point.y}%</b><br/>`;
+            });
+            return s;
+        },
     },
     legend: {
         itemStyle: { color: "#374151" },
@@ -291,16 +308,6 @@ const getSeverityColor = (severity) => {
     };
     return colors[severity] || "grey";
 };
-
-const formatTimeAgo = (date) => {
-    const now = new Date();
-    const diff = Math.floor((now - new Date(date)) / 1000);
-
-    if (diff < 60) return "Just now";
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-    return `${Math.floor(diff / 86400)}d ago`;
-};
 </script>
 
 <template>
@@ -331,7 +338,7 @@ const formatTimeAgo = (date) => {
                     size="small"
                     prepend-icon="mdi-clock-outline"
                 >
-                    {{ formatTimeAgo(lastUpdated) }}
+                    {{ $moment(lastUpdated).fromNow() }}
                 </v-chip>
                 <v-btn
                     color="primary"
@@ -554,7 +561,9 @@ const formatTimeAgo = (date) => {
                                         class="text-caption font-weight-medium"
                                     >
                                         {{
-                                            formatTimeAgo(incident.triggered_at)
+                                            $moment(
+                                                incident.triggered_at,
+                                            ).fromNow()
                                         }}
                                     </div>
                                 </div>

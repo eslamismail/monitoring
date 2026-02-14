@@ -114,6 +114,7 @@ class DeviceController extends Controller
                 'identifier' => $m->identifier,
             ])->values());
 
+
         // Get latest values
         $latestMetrics = $device->getLatestMetrics();
 

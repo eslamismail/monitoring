@@ -203,11 +203,9 @@ const showingRange = computed(() => {
                                 </v-chip>
                             </td>
                             <td class="text-body-2 text-medium-emphasis">
-                                {{
-                                    new Date(
-                                        user.created_at,
-                                    ).toLocaleDateString()
-                                }}
+                            <td class="text-body-2 text-medium-emphasis">
+                                {{ $moment(user.created_at).format('MMM D, YYYY h:mm A') }}
+                            </td>
                             </td>
                             <td class="text-right">
                                 <v-btn

@@ -4,6 +4,7 @@ import { Head, router } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
 import DeviceProcesses from "./Partials/DeviceProcesses.vue";
 import DeviceNetwork from "./Partials/DeviceNetwork.vue";
+import moment from "moment";
 
 const props = defineProps({
     device: Object,
@@ -48,6 +49,9 @@ const commonChartOptions = computed(() => ({
         type: "datetime",
         labels: {
             style: { color: "#9ca3af" },
+            formatter: function () {
+                return moment(this.value).format("hh:mm A");
+            },
         },
         lineColor: "#e5e7eb",
         tickColor: "#e5e7eb",
@@ -65,15 +69,21 @@ const commonChartOptions = computed(() => ({
     },
     tooltip: {
         shared: true,
-        valueSuffix: "%",
-        valueDecimals: 1,
+        useHTML: true,
         borderRadius: 8,
         backgroundColor: "rgba(255, 255, 255, 0.95)",
         borderWidth: 0,
         shadow: true,
         style: { fontSize: "12px" },
-        xDateFormat: "%Y-%m-%d %H:%M:%S",
-        headerFormat: '<span style="font-size: 10px">{point.key}</span><br/>',
+        formatter: function () {
+            let s = `<span style="font-size: 10px">${moment(this.x).format(
+                "MMM D, HH:mm:ss",
+            )}</span><br/>`;
+            this.points.forEach((point) => {
+                s += `<span style="color:${point.color}">\u25CF</span> ${point.series.name}: <b>${point.y}%</b><br/>`;
+            });
+            return s;
+        },
     },
     legend: { enabled: false },
     plotOptions: {
@@ -168,6 +178,7 @@ onMounted(() => {
             // Update device status
             if (event.status) {
                 liveDevice.status = event.status;
+                liveDevice.last_polled_at = event.last_polled_at;
             }
 
             // Parse the flat metrics array
@@ -309,17 +320,6 @@ const getMetricColor = (value) => {
     if (value > 90) return "error";
     if (value > 75) return "warning";
     return "success";
-};
-
-const formatTimeAgo = (date) => {
-    if (!date) return "—";
-    const now = new Date();
-    const diff = Math.floor((now - new Date(date)) / 1000);
-
-    if (diff < 60) return "Just now";
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-    return `${Math.floor(diff / 86400)}d ago`;
 };
 
 const deleteDevice = () => {
@@ -476,6 +476,16 @@ const pollNow = () => {
                                     <v-icon start size="16">mdi-refresh</v-icon>
                                     Poll Now
                                 </v-btn>
+                            </div>
+                            <div
+                                class="text-caption text-medium-emphasis mb-2 text-right"
+                            >
+                                Last Polled:
+                                {{
+                                    moment(liveDevice.last_polled_at).format(
+                                        "lll",
+                                    )
+                                }}
                             </div>
 
                             <v-row>
@@ -727,7 +737,9 @@ const pollNow = () => {
                                     >
                                     <v-list-item-subtitle>
                                         {{
-                                            formatTimeAgo(incident.triggered_at)
+                                            $moment(
+                                                incident.triggered_at,
+                                            ).fromNow()
                                         }}
                                         •
                                         <v-chip
@@ -853,7 +865,11 @@ const pollNow = () => {
                                 >Last Polled</v-list-item-subtitle
                             >
                             <v-list-item-title class="font-weight-medium">
-                                {{ device.last_polled_at }}
+                                {{
+                                    moment(liveDevice.last_polled_at).format(
+                                        "lll",
+                                    )
+                                }}
                             </v-list-item-title>
                         </v-list-item>
                     </v-list>

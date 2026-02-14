@@ -38,6 +38,7 @@ class MetricsUpdated implements ShouldBroadcast
         return [
             'device_id' => $this->device->id,
             'device_name' => $this->device->name,
+            'last_polled_at' => $this->device->last_polled_at,
             'status' => $this->device->status,
             'metrics' => collect($this->metrics)->map(function ($metric) {
                 return [

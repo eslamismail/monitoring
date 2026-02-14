@@ -2,6 +2,7 @@
 import { ref, watch, computed } from "vue";
 import { Head, router } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
+import moment from "moment";
 
 const props = defineProps({
     devices: Object,
@@ -377,7 +378,13 @@ const totalDevices = computed(
                         </td>
                         <td class="d-none d-lg-table-cell">
                             <span class="text-caption text-medium-emphasis">
-                                {{ device.last_polled_at || "Never" }}
+                                {{
+                                    device.last_polled_at
+                                        ? moment(
+                                              device.last_polled_at,
+                                          ).fromNow()
+                                        : "Never"
+                                }}
                             </span>
                         </td>
                         <td class="text-end" @click.stop>
@@ -500,7 +507,13 @@ const totalDevices = computed(
                                 <v-icon size="12" class="mr-1"
                                     >mdi-clock-outline</v-icon
                                 >
-                                {{ device.last_polled_at || "Never" }}
+                                {{
+                                    device.last_polled_at
+                                        ? moment(
+                                              device.last_polled_at,
+                                          ).fromNow()
+                                        : "Never"
+                                }}
                             </span>
                             <span
                                 v-if="device.active_alerts_count > 0"

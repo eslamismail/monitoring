@@ -7,6 +7,8 @@ import { createApp, h } from "vue";
 import { ZiggyVue } from "../../vendor/tightenco/ziggy";
 import vuetify from "./plugins/vuetify";
 
+import moment from "moment";
+
 const appName = import.meta.env.VITE_APP_NAME || "SNMP Monitor";
 
 import HighchartsVue from "highcharts-vue";
@@ -27,12 +29,12 @@ createInertiaApp({
             import.meta.glob("./Pages/**/*.vue"),
         ),
     setup({ el, App, props, plugin }) {
-        return createApp({ render: () => h(App, props) })
-            .use(plugin)
-            .use(ZiggyVue)
-            .use(vuetify)
-            .use(HighchartsVue)
-            .mount(el);
+        const app = createApp({ render: () => h(App, props) });
+
+        // Add global moment property
+        app.config.globalProperties.$moment = moment;
+
+        app.use(plugin).use(ZiggyVue).use(vuetify).use(HighchartsVue).mount(el);
     },
     progress: {
         color: "#00ACC1",

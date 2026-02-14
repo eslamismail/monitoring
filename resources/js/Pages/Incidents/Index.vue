@@ -485,7 +485,11 @@ const hasSelection = computed(() => selected.value.length > 0);
                                 <v-icon size="12" class="mr-1"
                                     >mdi-clock-outline</v-icon
                                 >
-                                {{ incident.triggered_at }}
+                                {{
+                                    $moment(incident.triggered_at).format(
+                                        "MMM D, YYYY h:mm A",
+                                    )
+                                }}
                             </span>
                         </v-list-item-subtitle>
 
