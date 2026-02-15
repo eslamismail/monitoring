@@ -29,23 +29,23 @@ class DeviceController extends Controller
             ]);
 
         // Search
-        if ($search = $request->get('search')) {
+        $query->when($request->get('search'), function ($query, $search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                     ->orWhere('ip_address', 'like', "%{$search}%")
                     ->orWhere('hostname', 'like', "%{$search}%");
             });
-        }
+        });
 
         // Filter by status
-        if ($status = $request->get('status')) {
+        $query->when($request->get('status'), function ($query, $status) {
             $query->where('status', $status);
-        }
+        });
 
         // Filter by group
-        if ($groupId = $request->get('group')) {
+        $query->when($request->get('group'), function ($query, $groupId) {
             $query->where('device_group_id', $groupId);
-        }
+        });
 
         $devices = $query->orderBy('name')->paginate(15)->withQueryString();
 
@@ -92,6 +92,16 @@ class DeviceController extends Controller
         $validated['status'] = Device::STATUS_UNKNOWN;
 
         $device = Device::create($validated);
+
+        // Try to sync name from SNMP
+        try {
+            $sysInfo = $this->snmpService->getSystemInfo($device);
+            if (!empty($sysInfo['sysName'])) {
+                $device->update(['name' => $sysInfo['sysName']]);
+            }
+        } catch (\Exception $e) {
+            // Ignore SNMP errors during creation, user can fix later
+        }
 
         return redirect()
             ->route('devices.show', $device)
@@ -165,6 +175,16 @@ class DeviceController extends Controller
         ]);
 
         $device->update($validated);
+
+        // Try to sync name from SNMP
+        try {
+            $sysInfo = $this->snmpService->getSystemInfo($device);
+            if (!empty($sysInfo['sysName'])) {
+                $device->update(['name' => $sysInfo['sysName']]);
+            }
+        } catch (\Exception $e) {
+            // Ignore SNMP errors during update
+        }
 
         return redirect()
             ->route('devices.show', $device)
