@@ -42,4 +42,7 @@ export default defineConfig({
         },
         chunkSizeWarningLimit: 1000,
     },
+    ssr: {
+        noExternal: ["vuetify"],
+    },
 });

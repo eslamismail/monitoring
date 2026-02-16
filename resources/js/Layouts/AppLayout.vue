@@ -11,7 +11,8 @@ const page = usePage();
 const user = computed(() => page.props.auth?.user);
 const currentTime = ref("");
 const soundEnabled = ref(
-    localStorage.getItem("sound_notifications") !== "false",
+    typeof window !== "undefined" &&
+        localStorage.getItem("sound_notifications") !== "false",
 );
 
 // Global Alert State

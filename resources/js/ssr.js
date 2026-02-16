@@ -10,8 +10,6 @@ import * as directives from "vuetify/directives";
 
 const appName = import.meta.env.VITE_APP_NAME || "SNMP Monitor";
 
-console.log(page.props.ziggy.location);
-
 // SSR-compatible Vuetify instance
 const vuetify = createVuetify({
     components,
@@ -33,13 +31,20 @@ createServer((page) =>
                 import.meta.glob("./Pages/**/*.vue"),
             ),
         setup({ App, props, plugin }) {
-            return createSSRApp({ render: () => h(App, props) })
+            const app = createSSRApp({ render: () => h(App, props) })
                 .use(plugin)
                 .use(ZiggyVue, {
                     ...page.props.ziggy,
                     location: new URL(page.props.ziggy.location),
                 })
                 .use(vuetify);
+
+            // Mock Highcharts for SSR
+            app.component("highcharts", {
+                render: () => h("div"),
+            });
+
+            return app;
         },
     }),
 );

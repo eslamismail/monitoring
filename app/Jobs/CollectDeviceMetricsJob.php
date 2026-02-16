@@ -16,7 +16,7 @@ class CollectDeviceMetricsJob implements ShouldQueue
 
     public int $tries = 3;
     public int $backoff = 30;
-    public int $timeout = 60;
+    public int $timeout = 10;
 
     public function __construct(
         public Device $device
