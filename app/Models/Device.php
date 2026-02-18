@@ -38,6 +38,7 @@ class Device extends Model
         'snmp_timeout',
         'snmp_retries',
         'polling_interval',
+        'gpu_oid',
         'status',
         'tags',
         'notes',

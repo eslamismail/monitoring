@@ -12,6 +12,7 @@ const form = useForm({
     name: props.device.name || "",
     hostname: props.device.hostname || "",
     ip_address: props.device.ip_address || "",
+    gpu_oid: props.device.gpu_oid || "",
     snmp_version: props.device.snmp_version?.toString() || "2",
     snmp_community: props.device.snmp_community || "public",
     snmp_username: props.device.snmp_username || "",
@@ -140,6 +141,17 @@ const deleteDevice = () => {
                                     placeholder="e.g., router-01.local"
                                     prepend-inner-icon="mdi-dns-outline"
                                     :error-messages="form.errors.hostname"
+                                />
+                            </v-col>
+                            <v-col cols="12" md="6">
+                                <v-text-field
+                                    v-model="form.gpu_oid"
+                                    label="GPU OID (Optional)"
+                                    placeholder="e.g., .1.3.6.1.4.1..."
+                                    prepend-inner-icon="mdi-expansion-card"
+                                    :error-messages="form.errors.gpu_oid"
+                                    hint="OID for GPU usage percentage"
+                                    persistent-hint
                                 />
                             </v-col>
                             <v-col cols="12" md="6">

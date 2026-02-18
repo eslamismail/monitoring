@@ -583,17 +583,13 @@ const hasSelection = computed(() => selected.value.length > 0);
 </template>
 
 <style scoped>
-.cursor-pointer {
-    cursor: pointer;
-}
-
 .stat-card::before {
     content: "";
     position: absolute;
     top: 0;
     left: 0;
     right: 0;
-    height: 4px;
+    height: 3px;
     background: linear-gradient(
         90deg,
         var(--stat-color-start),

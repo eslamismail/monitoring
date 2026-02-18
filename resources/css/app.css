@@ -1,30 +1,106 @@
-/* SNMP Monitor - Premium UI Styles */
+/* ============================================================
+   SNMP Monitor — Premium Design System
+   ============================================================ */
 
 /* Import Google Fonts */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap");
 
-/* CSS Variables for custom effects */
-:root {
-    --glass-bg: rgba(255, 255, 255, 0.05);
-    --glass-border: rgba(255, 255, 255, 0.1);
-    --glow-primary: rgba(0, 172, 193, 0.4);
-    --glow-success: rgba(102, 187, 106, 0.4);
-    --glow-warning: rgba(255, 183, 77, 0.4);
-    --glow-error: rgba(239, 83, 80, 0.4);
-    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+/* ============================================================
+   1. Theme-Aware CSS Custom Properties
+   ============================================================ */
+.v-theme--light {
+    --chart-grid: #e2e8f0;
+    --chart-axis-label: #64748b;
+    --chart-tooltip-bg: rgba(255, 255, 255, 0.96);
+    --chart-tooltip-text: #1e293b;
+    --chart-line: #cbd5e1;
+    --chart-tick: #cbd5e1;
+    --card-border: rgba(226, 232, 240, 0.8);
+    --card-hover-border: rgba(2, 132, 199, 0.3);
+    --hover-overlay: rgba(2, 132, 199, 0.06);
+    --scrollbar-thumb: rgba(100, 116, 139, 0.3);
+    --scrollbar-thumb-hover: rgba(100, 116, 139, 0.5);
+    --stat-accent-glow: rgba(2, 132, 199, 0.08);
+    --sidebar-hover: rgba(2, 132, 199, 0.08);
+    --sidebar-active-bg: rgba(2, 132, 199, 0.12);
+    --sidebar-active-accent: #0284c7;
+    --focus-ring: rgba(2, 132, 199, 0.25);
+    --code-bg: #f1f5f9;
+    --divider: rgba(226, 232, 240, 0.8);
+    --skeleton-from: rgba(241, 245, 249, 0.6);
+    --skeleton-via: rgba(226, 232, 240, 0.4);
+    --table-header-bg: #f8fafc;
+    --table-row-hover: rgba(2, 132, 199, 0.04);
 }
 
-/* Global Typography */
+.v-theme--dark {
+    --chart-grid: #1e3048;
+    --chart-axis-label: #94a3b8;
+    --chart-tooltip-bg: rgba(22, 32, 50, 0.96);
+    --chart-tooltip-text: #e2e8f0;
+    --chart-line: #1e3048;
+    --chart-tick: #1e3048;
+    --card-border: rgba(30, 48, 72, 0.6);
+    --card-hover-border: rgba(56, 189, 248, 0.3);
+    --hover-overlay: rgba(56, 189, 248, 0.06);
+    --scrollbar-thumb: rgba(148, 163, 184, 0.2);
+    --scrollbar-thumb-hover: rgba(148, 163, 184, 0.35);
+    --stat-accent-glow: rgba(56, 189, 248, 0.06);
+    --sidebar-hover: rgba(56, 189, 248, 0.08);
+    --sidebar-active-bg: rgba(56, 189, 248, 0.12);
+    --sidebar-active-accent: #38bdf8;
+    --focus-ring: rgba(56, 189, 248, 0.3);
+    --code-bg: #1e3048;
+    --divider: rgba(30, 48, 72, 0.8);
+    --skeleton-from: rgba(30, 48, 72, 0.6);
+    --skeleton-via: rgba(36, 59, 83, 0.4);
+    --table-header-bg: rgba(30, 48, 72, 0.5);
+    --table-row-hover: rgba(56, 189, 248, 0.04);
+}
+
+/* Shared tokens */
+:root {
+    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    --transition-fast: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+}
+
+/* ============================================================
+   2. Global Typography & Base
+   ============================================================ */
 body {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family:
+        "Inter",
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        Roboto,
+        sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
 
-/* Scrollbar Styling */
+/* Smooth theme transition */
+.theme-transitioning,
+.theme-transitioning *,
+.theme-transitioning *::before,
+.theme-transitioning *::after {
+    transition:
+        background-color 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+        color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+        border-color 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+        box-shadow 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* ============================================================
+   3. Scrollbar
+   ============================================================ */
 ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -32,96 +108,113 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: rgba(128, 128, 128, 0.4);
-    border-radius: 4px;
+    background: var(--scrollbar-thumb);
+    border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: rgba(128, 128, 128, 0.6);
+    background: var(--scrollbar-thumb-hover);
 }
 
-/* Glass Morphism Cards */
-.glass-card {
-    background: var(--glass-bg) !important;
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    border: 1px solid var(--glass-border) !important;
-}
-
-/* Gradient Backgrounds */
-.gradient-primary {
-    background: linear-gradient(135deg, #00ACC1 0%, #0097A7 100%);
-}
-
-.gradient-success {
-    background: linear-gradient(135deg, #66BB6A 0%, #4CAF50 100%);
-}
-
-.gradient-warning {
-    background: linear-gradient(135deg, #FFB74D 0%, #FF9800 100%);
-}
-
-.gradient-error {
-    background: linear-gradient(135deg, #EF5350 0%, #F44336 100%);
-}
-
-/* Animated Status Indicator */
+/* ============================================================
+   4. Status Indicators (animated)
+   ============================================================ */
 .status-dot {
     width: 10px;
     height: 10px;
     border-radius: 50%;
     display: inline-block;
     position: relative;
+    transition: transform 0.2s ease;
 }
 
 .status-dot.online {
-    background: #66BB6A;
-    box-shadow: 0 0 10px var(--glow-success);
-    animation: pulse-success 2s infinite;
+    background: #059669;
+    box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.2);
+    animation: pulse-online 2.5s ease-in-out infinite;
 }
 
 .status-dot.warning {
-    background: #FFB74D;
-    box-shadow: 0 0 10px var(--glow-warning);
-    animation: pulse-warning 1.5s infinite;
+    background: #d97706;
+    box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+    animation: pulse-warning 2s ease-in-out infinite;
 }
 
 .status-dot.critical {
-    background: #EF5350;
-    box-shadow: 0 0 10px var(--glow-error);
-    animation: pulse-error 1s infinite;
+    background: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
+    animation: pulse-critical 1.2s ease-in-out infinite;
 }
 
 .status-dot.offline {
-    background: #757575;
+    background: #94a3b8;
 }
 
-@keyframes pulse-success {
-    0%, 100% { opacity: 1; box-shadow: 0 0 10px var(--glow-success); }
-    50% { opacity: 0.7; box-shadow: 0 0 20px var(--glow-success); }
+/* Dark mode adjustments */
+.v-theme--dark .status-dot.online {
+    background: #34d399;
+    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.2);
+}
+
+.v-theme--dark .status-dot.warning {
+    background: #fbbf24;
+    box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.2);
+}
+
+.v-theme--dark .status-dot.critical {
+    background: #f87171;
+    box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.2);
+}
+
+@keyframes pulse-online {
+    0%,
+    100% {
+        box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.2);
+    }
+    50% {
+        box-shadow: 0 0 0 6px rgba(5, 150, 105, 0.1);
+    }
 }
 
 @keyframes pulse-warning {
-    0%, 100% { opacity: 1; box-shadow: 0 0 10px var(--glow-warning); }
-    50% { opacity: 0.7; box-shadow: 0 0 20px var(--glow-warning); }
+    0%,
+    100% {
+        box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.2);
+    }
+    50% {
+        box-shadow: 0 0 0 6px rgba(217, 119, 6, 0.1);
+    }
 }
 
-@keyframes pulse-error {
-    0%, 100% { opacity: 1; box-shadow: 0 0 10px var(--glow-error); }
-    50% { opacity: 0.7; box-shadow: 0 0 25px var(--glow-error); }
+@keyframes pulse-critical {
+    0%,
+    100% {
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.25);
+    }
+    50% {
+        box-shadow: 0 0 0 8px rgba(220, 38, 38, 0.08);
+    }
 }
 
-/* Hover Card Effect */
+/* ============================================================
+   5. Card Enhancements
+   ============================================================ */
+
+/* Hover lift */
 .hover-lift {
     transition: var(--transition-smooth);
 }
 
 .hover-lift:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
 }
 
-/* Stat Cards with Gradient Border */
+.v-theme--dark .hover-lift:hover {
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
+}
+
+/* Stat card with gradient top accent */
 .stat-card {
     position: relative;
     overflow: hidden;
@@ -129,69 +222,93 @@ body {
 }
 
 .stat-card::before {
-    content: '';
+    content: "";
     position: absolute;
     top: 0;
     left: 0;
     right: 0;
-    height: 4px;
-    background: linear-gradient(90deg, var(--stat-color-start, #00ACC1), var(--stat-color-end, #26C6DA));
+    height: 3px;
+    background: linear-gradient(
+        90deg,
+        var(--stat-color-start, #0284c7),
+        var(--stat-color-end, #38bdf8)
+    );
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
 }
 
 .stat-card:hover {
     transform: translateY(-2px);
+    box-shadow: 0 8px 24px var(--stat-accent-glow);
 }
 
-/* Progress Bar Glow */
-.v-progress-linear {
-    overflow: visible !important;
+/* Card with left accent bar */
+.accent-left {
+    position: relative;
+    overflow: hidden;
 }
 
-.progress-glow .v-progress-linear__determinate {
-    box-shadow: 0 0 15px currentColor;
+.accent-left::before {
+    content: "";
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: 0;
+    width: 3px;
+    border-radius: 0 4px 4px 0;
+    background: var(--accent-color, rgb(var(--v-theme-primary)));
 }
 
-/* Metric Value Animation */
-.metric-value {
-    font-variant-numeric: tabular-nums;
-    transition: var(--transition-smooth);
+/* ============================================================
+   6. Data Table Enhancements
+   ============================================================ */
+.v-table thead th {
+    background: var(--table-header-bg) !important;
+    font-weight: 600 !important;
+    font-size: 0.75rem !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+    color: var(--chart-axis-label) !important;
 }
 
-.metric-value.updating {
-    animation: flash 0.5s ease-out;
-}
-
-@keyframes flash {
-    0% { opacity: 0.5; transform: scale(1.05); }
-    100% { opacity: 1; transform: scale(1); }
-}
-
-/* Data Table Enhancements */
 .v-data-table tbody tr {
-    transition: var(--transition-smooth);
+    transition: var(--transition-fast);
 }
 
 .v-data-table tbody tr:hover {
-    background: rgba(0, 172, 193, 0.08) !important;
+    background: var(--table-row-hover) !important;
 }
 
-/* Card Section Headers */
+/* ============================================================
+   7. Section Headers
+   ============================================================ */
 .section-header {
     display: flex;
     align-items: center;
     gap: 12px;
     padding-bottom: 16px;
-    border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+    border-bottom: 1px solid var(--divider);
     margin-bottom: 16px;
 }
 
 .section-header .v-icon {
     padding: 8px;
-    border-radius: 8px;
-    background: rgba(0, 172, 193, 0.15);
+    border-radius: var(--radius-md);
+    background: var(--hover-overlay);
 }
 
-/* Empty State */
+/* Section label (nav groups) */
+.section-label {
+    font-size: 0.625rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    padding: 16px 16px 8px;
+    color: var(--chart-axis-label);
+}
+
+/* ============================================================
+   8. Empty State
+   ============================================================ */
 .empty-state {
     display: flex;
     flex-direction: column;
@@ -202,81 +319,48 @@ body {
 }
 
 .empty-state .v-icon {
-    opacity: 0.5;
+    opacity: 0.4;
     margin-bottom: 16px;
 }
 
-/* Chip Animations */
+/* ============================================================
+   9. Metric Value Animation
+   ============================================================ */
+.metric-value {
+    font-variant-numeric: tabular-nums;
+    transition: var(--transition-smooth);
+}
+
+.metric-value.updating {
+    animation: metric-flash 0.5s ease-out;
+}
+
+@keyframes metric-flash {
+    0% {
+        opacity: 0.5;
+        transform: scale(1.03);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* ============================================================
+   10. Interactive Elements
+   ============================================================ */
+
+/* Chip hover */
 .v-chip {
-    transition: var(--transition-smooth);
+    transition: var(--transition-fast);
 }
 
-.v-chip:hover {
-    transform: scale(1.05);
+/* Button press */
+.v-btn:active:not(:disabled) {
+    transform: scale(0.97);
 }
 
-/* Button Press Effect */
-.v-btn:active {
-    transform: scale(0.98);
-}
-
-/* Navigation Active State */
-.v-list-item--active {
-    background: linear-gradient(90deg, rgba(0, 172, 193, 0.2), transparent) !important;
-    border-left: 3px solid #00ACC1;
-}
-
-/* Page Transition */
-.page-enter-active,
-.page-leave-active {
-    transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.page-enter-from {
-    opacity: 0;
-    transform: translateY(10px);
-}
-
-.page-leave-to {
-    opacity: 0;
-    transform: translateY(-10px);
-}
-
-/* Skeleton Loading */
-.skeleton {
-    background: linear-gradient(90deg, 
-        rgba(128, 128, 128, 0.1) 25%, 
-        rgba(128, 128, 128, 0.2) 50%, 
-        rgba(128, 128, 128, 0.1) 75%
-    );
-    background-size: 200% 100%;
-    animation: skeleton-loading 1.5s infinite;
-    border-radius: 4px;
-}
-
-@keyframes skeleton-loading {
-    0% { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
-}
-
-/* Toast/Snackbar Enhancement */
-.v-snackbar__content {
-    padding: 12px 16px !important;
-}
-
-/* Device Grid Card */
-.device-grid-card {
-    cursor: pointer;
-    transition: var(--transition-smooth);
-    border: 1px solid transparent;
-}
-
-.device-grid-card:hover {
-    border-color: rgba(0, 172, 193, 0.5);
-    background: rgba(0, 172, 193, 0.05);
-}
-
-/* Severity Badge Styling */
+/* Severity badge */
 .severity-badge {
     text-transform: uppercase;
     font-weight: 600;
@@ -284,18 +368,165 @@ body {
     letter-spacing: 0.5px;
 }
 
-/* Form Focus States */
+/* Form focus states */
 .v-field--focused {
-    box-shadow: 0 0 0 3px rgba(0, 172, 193, 0.2) !important;
+    box-shadow: 0 0 0 3px var(--focus-ring) !important;
 }
 
-/* Responsive Typography */
+/* Device grid card */
+.device-grid-card {
+    cursor: pointer;
+    transition: var(--transition-smooth);
+    border: 1px solid transparent;
+}
+
+.device-grid-card:hover {
+    border-color: var(--card-hover-border);
+    background: var(--hover-overlay);
+}
+
+/* ============================================================
+   11. Navigation Active State
+   ============================================================ */
+.v-list-item--active {
+    background: var(--sidebar-active-bg) !important;
+}
+
+.v-list-item--active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    background: var(--sidebar-active-accent);
+    border-radius: 0 4px 4px 0;
+}
+
+/* ============================================================
+   12. Page Transitions
+   ============================================================ */
+.page-enter-active,
+.page-leave-active {
+    transition:
+        opacity 0.2s ease,
+        transform 0.2s ease;
+}
+
+.page-enter-from {
+    opacity: 0;
+    transform: translateY(8px);
+}
+
+.page-leave-to {
+    opacity: 0;
+    transform: translateY(-8px);
+}
+
+/* ============================================================
+   13. Skeleton Loading
+   ============================================================ */
+.skeleton {
+    background: linear-gradient(
+        90deg,
+        var(--skeleton-from) 25%,
+        var(--skeleton-via) 50%,
+        var(--skeleton-from) 75%
+    );
+    background-size: 200% 100%;
+    animation: skeleton-loading 1.5s infinite;
+    border-radius: 4px;
+}
+
+@keyframes skeleton-loading {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+/* ============================================================
+   14. Snackbar / Toast Enhancement
+   ============================================================ */
+.v-snackbar__content {
+    padding: 12px 16px !important;
+}
+
+/* ============================================================
+   15. Progress Bar
+   ============================================================ */
+.v-progress-linear {
+    overflow: visible !important;
+}
+
+.progress-glow .v-progress-linear__determinate {
+    box-shadow: 0 0 12px currentColor;
+}
+
+/* ============================================================
+   16. Gradient Utilities
+   ============================================================ */
+.gradient-primary {
+    background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 100%);
+}
+
+.gradient-success {
+    background: linear-gradient(135deg, #059669 0%, #34d399 100%);
+}
+
+.gradient-warning {
+    background: linear-gradient(135deg, #d97706 0%, #fbbf24 100%);
+}
+
+.gradient-error {
+    background: linear-gradient(135deg, #dc2626 0%, #f87171 100%);
+}
+
+/* ============================================================
+   17. Code Block
+   ============================================================ */
+code {
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.85em;
+}
+
+/* ============================================================
+   18. Responsive Typography
+   ============================================================ */
 @media (max-width: 600px) {
     .text-h4 {
         font-size: 1.5rem !important;
     }
-    
+
     .text-h5 {
         font-size: 1.25rem !important;
     }
+}
+
+/* ============================================================
+   19. Accessibility — Reduced Motion
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* ============================================================
+   20. Utility Classes
+   ============================================================ */
+.cursor-pointer {
+    cursor: pointer;
+}
+
+.font-tabular {
+    font-variant-numeric: tabular-nums;
 }

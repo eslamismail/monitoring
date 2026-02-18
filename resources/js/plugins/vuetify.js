@@ -1,4 +1,4 @@
-// Vuetify Configuration - Premium Theme
+// Vuetify Configuration — Premium Design System
 import "vuetify/styles";
 import "@mdi/font/css/materialdesignicons.css";
 import { createVuetify } from "vuetify";
@@ -8,42 +8,46 @@ import * as directives from "vuetify/directives";
 const lightTheme = {
     dark: false,
     colors: {
-        primary: "#0891B2",
-        secondary: "#06B6D4",
-        accent: "#22D3EE",
-        error: "#EF4444",
-        warning: "#F59E0B",
-        info: "#3B82F6",
-        success: "#10B981",
-        background: "#F8FAFC",
+        primary: "#0284C7", // Sky-600
+        secondary: "#7C3AED", // Violet-600
+        accent: "#0EA5E9", // Sky-500
+        error: "#DC2626", // Red-600
+        warning: "#D97706", // Amber-600
+        info: "#2563EB", // Blue-600
+        success: "#059669", // Emerald-600
+        background: "#F8FAFC", // Slate-50
         surface: "#FFFFFF",
-        "surface-variant": "#F1F5F9",
+        "surface-variant": "#F1F5F9", // Slate-100
+        "surface-bright": "#FFFFFF",
+        "surface-light": "#F8FAFC",
         "on-primary": "#FFFFFF",
         "on-secondary": "#FFFFFF",
-        "on-background": "#0F172A",
-        "on-surface": "#1E293B",
-        "on-surface-variant": "#475569",
+        "on-background": "#0F172A", // Slate-900
+        "on-surface": "#1E293B", // Slate-800
+        "on-surface-variant": "#64748B", // Slate-500
     },
 };
 
 const darkTheme = {
     dark: true,
     colors: {
-        primary: "#06B6D4",
-        secondary: "#22D3EE",
-        accent: "#67E8F9",
-        error: "#F87171",
-        warning: "#FBBF24",
-        info: "#60A5FA",
-        success: "#34D399",
-        background: "#0F172A",
-        surface: "#1E293B",
-        "surface-variant": "#334155",
-        "on-primary": "#0F172A",
-        "on-secondary": "#0F172A",
-        "on-background": "#F1F5F9",
-        "on-surface": "#E2E8F0",
-        "on-surface-variant": "#94A3B8",
+        primary: "#38BDF8", // Sky-400
+        secondary: "#A78BFA", // Violet-400
+        accent: "#7DD3FC", // Sky-300
+        error: "#F87171", // Red-400
+        warning: "#FBBF24", // Amber-400
+        info: "#60A5FA", // Blue-400
+        success: "#34D399", // Emerald-400
+        background: "#0C1222", // Deep navy
+        surface: "#162032", // Elevated surface
+        "surface-variant": "#1E3048", // Higher elevation
+        "surface-bright": "#243B53",
+        "surface-light": "#0F1A2E",
+        "on-primary": "#0C1222",
+        "on-secondary": "#0C1222",
+        "on-background": "#E2E8F0", // Slate-200
+        "on-surface": "#CBD5E1", // Slate-300
+        "on-surface-variant": "#94A3B8", // Slate-400
     },
 };
 
@@ -119,6 +123,12 @@ export default createVuetify({
         },
         VStepper: {
             flat: true,
+        },
+        VNavigationDrawer: {
+            elevation: 0,
+        },
+        VAppBar: {
+            elevation: 0,
         },
     },
 });

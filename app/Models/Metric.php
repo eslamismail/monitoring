@@ -18,6 +18,7 @@ class Metric extends Model
     const TYPE_NETWORK_IN = 'network_in';
     const TYPE_NETWORK_OUT = 'network_out';
     const TYPE_UPTIME = 'uptime';
+    const TYPE_GPU = 'gpu';
     const TYPE_CUSTOM = 'custom';
 
     // Standard OIDs for common metrics
@@ -97,7 +98,7 @@ class Metric extends Model
     public function formattedValue(): string
     {
         return match ($this->metric_type) {
-            self::TYPE_CPU, self::TYPE_MEMORY, self::TYPE_DISK => number_format((float) ($this->value ?? 0), 1) . '%',
+            self::TYPE_CPU, self::TYPE_MEMORY, self::TYPE_DISK, self::TYPE_GPU => number_format((float) ($this->value ?? 0), 1) . '%',
             self::TYPE_NETWORK_IN, self::TYPE_NETWORK_OUT => $this->formatBytes($this->value) . '/s',
             self::TYPE_UPTIME => $this->formatUptime($this->value),
             default => number_format((float) ($this->value ?? 0), 2) . ($this->unit ? " {$this->unit}" : ''),

@@ -533,15 +533,7 @@ const totalDevices = computed(
 </template>
 
 <style scoped>
-.cursor-pointer {
-    cursor: pointer;
-}
-
 tr:hover .status-dot {
-    transform: scale(1.2);
-}
-
-.status-dot {
-    transition: transform 0.2s ease;
+    transform: scale(1.3);
 }
 </style>

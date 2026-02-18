@@ -48,6 +48,12 @@ class MetricCollectorService
                 );
             }
 
+            // GPU Usage
+            $gpu = $this->snmpService->getGpuUsage($device);
+            if ($gpu !== null) {
+                $metrics[] = $this->createMetric($device, Metric::TYPE_GPU, $gpu, '%', $now);
+            }
+
             // Disk Usage (first/primary disk)
             $disks = $this->snmpService->getDiskUsage($device);
             foreach ($disks as $disk) {

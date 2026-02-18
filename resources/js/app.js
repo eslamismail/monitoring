@@ -37,6 +37,6 @@ createInertiaApp({
         app.use(plugin).use(ZiggyVue).use(vuetify).use(HighchartsVue).mount(el);
     },
     progress: {
-        color: "#00ACC1",
+        color: "#0284C7",
     },
 });

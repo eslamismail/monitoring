@@ -2,6 +2,7 @@
 import { ref, reactive, onMounted, onUnmounted, computed } from "vue";
 import { Head, router } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
+import { useTheme } from "vuetify";
 import moment from "moment";
 
 const props = defineProps({
@@ -9,6 +10,9 @@ const props = defineProps({
     incidents: Array,
     devices: Array,
 });
+
+const theme = useTheme();
+const isDark = computed(() => theme.global.current.value.dark);
 
 // Reactive state for real-time updates
 const liveStats = reactive({
@@ -29,6 +33,7 @@ const liveIncidents = ref([...(props.incidents || [])]);
 const lastUpdated = ref(new Date());
 const isConnected = ref(false);
 
+// Theme-aware chart base options
 const chartOptions = computed(() => ({
     chart: {
         backgroundColor: "transparent",
@@ -41,46 +46,56 @@ const chartOptions = computed(() => ({
     xAxis: {
         type: "datetime",
         labels: {
-            style: { color: "#9ca3af" },
+            style: { color: isDark.value ? "#94A3B8" : "#64748B" },
             formatter: function () {
                 return moment(this.value).format("HH:mm");
             },
         },
-        lineColor: "#e5e7eb",
-        tickColor: "#e5e7eb",
+        lineColor: isDark.value ? "#1E3048" : "#CBD5E1",
+        tickColor: isDark.value ? "#1E3048" : "#CBD5E1",
+        gridLineColor: isDark.value ? "#1E3048" : "#F1F5F9",
     },
     yAxis: {
         title: { text: null },
         labels: {
-            style: { color: "#9ca3af" },
+            style: { color: isDark.value ? "#94A3B8" : "#64748B" },
         },
-        gridLineColor: "#f3f4f6", // Light grey for grid lines
+        gridLineColor: isDark.value ? "#1E3048" : "#E2E8F0",
         max: 100,
         min: 0,
     },
     tooltip: {
         shared: true,
         useHTML: true,
+        backgroundColor: isDark.value
+            ? "rgba(22, 32, 50, 0.95)"
+            : "rgba(255, 255, 255, 0.95)",
+        borderColor: isDark.value ? "#1E3048" : "#E2E8F0",
+        style: {
+            color: isDark.value ? "#E2E8F0" : "#1E293B",
+        },
         formatter: function () {
-            let s = `<span style="font-size: 10px">${moment(this.x).format(
-                "MMM D, HH:mm:ss",
-            )}</span><br/>`;
+            const textColor = isDark.value ? "#E2E8F0" : "#1E293B";
+            const subColor = isDark.value ? "#94A3B8" : "#64748B";
+            let s = `<span style="font-size: 10px; color: ${subColor}">${moment(
+                this.x,
+            ).format("MMM D, HH:mm:ss")}</span><br/>`;
             this.points.forEach((point) => {
-                s += `<span style="color:${point.color}">\u25CF</span> ${point.series.name}: <b>${point.y}%</b><br/>`;
+                s += `<span style="color:${point.color}">\u25CF</span> <span style="color: ${textColor}">${point.series.name}: <b>${point.y.toFixed(1)}%</b></span><br/>`;
             });
             return s;
         },
     },
     legend: {
-        itemStyle: { color: "#374151" },
-        itemHoverStyle: { color: "#111827" },
+        itemStyle: { color: isDark.value ? "#CBD5E1" : "#374151" },
+        itemHoverStyle: { color: isDark.value ? "#F1F5F9" : "#111827" },
     },
     plotOptions: {
         series: {
-            lineWidth: 3,
+            lineWidth: 2.5,
             marker: { enabled: false },
             states: {
-                hover: { lineWidth: 4 },
+                hover: { lineWidth: 3.5 },
             },
         },
     },
@@ -92,12 +107,22 @@ const cpuChartOptions = computed(() => ({
         {
             name: "Avg CPU Load",
             data: chartHistory.cpu,
-            color: "#06b6d4", // Cyan
+            color: isDark.value ? "#38BDF8" : "#0284C7",
             fillColor: {
                 linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 },
                 stops: [
-                    [0, "rgba(6, 182, 212, 0.5)"],
-                    [1, "rgba(6, 182, 212, 0.0)"],
+                    [
+                        0,
+                        isDark.value
+                            ? "rgba(56, 189, 248, 0.3)"
+                            : "rgba(2, 132, 199, 0.3)",
+                    ],
+                    [
+                        1,
+                        isDark.value
+                            ? "rgba(56, 189, 248, 0.0)"
+                            : "rgba(2, 132, 199, 0.0)",
+                    ],
                 ],
             },
             type: "area",
@@ -111,12 +136,22 @@ const memoryChartOptions = computed(() => ({
         {
             name: "Avg Memory Usage",
             data: chartHistory.memory,
-            color: "#8b5cf6", // Violet
+            color: isDark.value ? "#A78BFA" : "#7C3AED",
             fillColor: {
                 linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 },
                 stops: [
-                    [0, "rgba(139, 92, 246, 0.5)"],
-                    [1, "rgba(139, 92, 246, 0.0)"],
+                    [
+                        0,
+                        isDark.value
+                            ? "rgba(167, 139, 250, 0.3)"
+                            : "rgba(124, 58, 237, 0.3)",
+                    ],
+                    [
+                        1,
+                        isDark.value
+                            ? "rgba(167, 139, 250, 0.0)"
+                            : "rgba(124, 58, 237, 0.0)",
+                    ],
                 ],
             },
             type: "area",
@@ -128,7 +163,7 @@ const deviceStatusChartOptions = computed(() => ({
     chart: {
         type: "pie",
         backgroundColor: "transparent",
-        height: 300,
+        height: 280,
     },
     title: { text: null },
     credits: { enabled: false },
@@ -140,8 +175,12 @@ const deviceStatusChartOptions = computed(() => ({
                 enabled: false,
             },
             showInLegend: true,
-            innerSize: "60%", // Donut chart
+            innerSize: "65%",
+            borderWidth: 0,
         },
+    },
+    legend: {
+        itemStyle: { color: isDark.value ? "#CBD5E1" : "#374151" },
     },
     series: [
         {
@@ -151,22 +190,22 @@ const deviceStatusChartOptions = computed(() => ({
                 {
                     name: "Online",
                     y: liveStats.devices?.online || 0,
-                    color: "#10b981", // Success Green
+                    color: isDark.value ? "#34D399" : "#059669",
                 },
                 {
                     name: "Offline",
                     y: liveStats.devices?.offline || 0,
-                    color: "#ef4444", // Error Red
+                    color: isDark.value ? "#F87171" : "#DC2626",
                 },
                 {
                     name: "Warning",
                     y: liveStats.devices?.warning || 0,
-                    color: "#f59e0b", // Warning Amber
+                    color: isDark.value ? "#FBBF24" : "#D97706",
                 },
                 {
                     name: "Critical",
                     y: liveStats.devices?.critical || 0,
-                    color: "#b91c1c", // Dark Red
+                    color: isDark.value ? "#FB923C" : "#EA580C",
                 },
             ],
         },
@@ -200,9 +239,6 @@ onMounted(() => {
                 if (event.global_stats.cpu !== undefined) {
                     liveStats.avgCpu = Math.round(event.global_stats.cpu);
                     chartHistory.cpu.push([timestamp, event.global_stats.cpu]);
-                    // Shift if too many points (keep last 24h roughly - assuming 5 min interval = ~288 points)
-                    // If we want just visual flow, limiting to 50-100 is also fine for smoothness
-                    // But let's keep it consistent with controller logic (24h)
                 }
 
                 // Memory
@@ -213,9 +249,6 @@ onMounted(() => {
                         event.global_stats.memory,
                     ]);
                 }
-            } else if (event.metrics) {
-                // Fallback (though inaccurate for global avg) or just ignore
-                // We strictly want global stats for the dashboard average
             }
 
             // Recalculate device stats
@@ -308,6 +341,12 @@ const getSeverityColor = (severity) => {
     };
     return colors[severity] || "grey";
 };
+
+const getMetricColor = (value) => {
+    if (value > 80) return "error";
+    if (value > 60) return "warning";
+    return "success";
+};
 </script>
 
 <template>
@@ -337,6 +376,7 @@ const getSeverityColor = (severity) => {
                     variant="tonal"
                     size="small"
                     prepend-icon="mdi-clock-outline"
+                    class="font-tabular"
                 >
                     {{ $moment(lastUpdated).fromNow() }}
                 </v-chip>
@@ -351,32 +391,31 @@ const getSeverityColor = (severity) => {
             </div>
         </div>
 
-        <!-- Highcharts Grid -->
+        <!-- Charts Row -->
         <v-row class="mb-6">
             <!-- CPU Chart -->
             <v-col cols="12" md="6">
-                <v-card class="h-100 pa-4" elevation="1">
+                <v-card class="h-100 pa-4">
                     <div class="d-flex align-center justify-space-between mb-4">
-                        <div>
-                            <div class="text-h6 font-weight-bold display-font">
-                                CPU Load History
-                            </div>
-                            <div class="text-caption text-medium-emphasis">
-                                Average across all devices (24h)
+                        <div class="d-flex align-center gap-3">
+                            <v-avatar color="primary" size="40" variant="tonal">
+                                <v-icon size="20">mdi-chip</v-icon>
+                            </v-avatar>
+                            <div>
+                                <div class="text-body-1 font-weight-bold">
+                                    CPU Load
+                                </div>
+                                <div class="text-caption text-medium-emphasis">
+                                    Avg across all devices (24h)
+                                </div>
                             </div>
                         </div>
                         <v-chip
-                            :color="
-                                liveStats.avgCpu > 80
-                                    ? 'error'
-                                    : liveStats.avgCpu > 60
-                                      ? 'warning'
-                                      : 'success'
-                            "
+                            :color="getMetricColor(liveStats.avgCpu)"
                             variant="tonal"
-                            class="font-weight-bold"
+                            class="font-weight-bold font-tabular"
                         >
-                            {{ liveStats.avgCpu }}% Current
+                            {{ liveStats.avgCpu }}%
                         </v-chip>
                     </div>
                     <highcharts
@@ -388,28 +427,31 @@ const getSeverityColor = (severity) => {
 
             <!-- Memory Chart -->
             <v-col cols="12" md="6">
-                <v-card class="h-100 pa-4" elevation="1">
+                <v-card class="h-100 pa-4">
                     <div class="d-flex align-center justify-space-between mb-4">
-                        <div>
-                            <div class="text-h6 font-weight-bold display-font">
-                                Memory Usage History
-                            </div>
-                            <div class="text-caption text-medium-emphasis">
-                                Average across all devices (24h)
+                        <div class="d-flex align-center gap-3">
+                            <v-avatar
+                                color="secondary"
+                                size="40"
+                                variant="tonal"
+                            >
+                                <v-icon size="20">mdi-memory</v-icon>
+                            </v-avatar>
+                            <div>
+                                <div class="text-body-1 font-weight-bold">
+                                    Memory Usage
+                                </div>
+                                <div class="text-caption text-medium-emphasis">
+                                    Avg across all devices (24h)
+                                </div>
                             </div>
                         </div>
                         <v-chip
-                            :color="
-                                liveStats.avgMemory > 80
-                                    ? 'error'
-                                    : liveStats.avgMemory > 60
-                                      ? 'warning'
-                                      : 'success'
-                            "
+                            :color="getMetricColor(liveStats.avgMemory)"
                             variant="tonal"
-                            class="font-weight-bold"
+                            class="font-weight-bold font-tabular"
                         >
-                            {{ liveStats.avgMemory }}% Current
+                            {{ liveStats.avgMemory }}%
                         </v-chip>
                     </div>
                     <highcharts
@@ -423,22 +465,29 @@ const getSeverityColor = (severity) => {
         <v-row class="mb-6">
             <!-- Device Status Donut -->
             <v-col cols="12" md="4">
-                <v-card class="h-100 pa-4" elevation="1">
-                    <div class="text-h6 font-weight-bold display-font mb-1">
-                        Device Health
-                    </div>
-                    <div class="text-caption text-medium-emphasis mb-4">
-                        Status distribution
+                <v-card class="h-100 pa-4">
+                    <div class="d-flex align-center gap-3 mb-2">
+                        <v-avatar color="info" size="40" variant="tonal">
+                            <v-icon size="20">mdi-lan</v-icon>
+                        </v-avatar>
+                        <div>
+                            <div class="text-body-1 font-weight-bold">
+                                Device Health
+                            </div>
+                            <div class="text-caption text-medium-emphasis">
+                                Status distribution
+                            </div>
+                        </div>
                     </div>
                     <highcharts
                         :options="deviceStatusChartOptions"
                         ref="deviceStatusChart"
                     ></highcharts>
 
-                    <v-divider class="my-4"></v-divider>
+                    <v-divider class="my-3"></v-divider>
                     <div class="d-flex justify-space-around text-center">
                         <div>
-                            <div class="text-h4 font-weight-bold">
+                            <div class="text-h5 font-weight-bold font-tabular">
                                 {{ liveStats.devices?.total || 0 }}
                             </div>
                             <div class="text-caption text-medium-emphasis">
@@ -446,7 +495,9 @@ const getSeverityColor = (severity) => {
                             </div>
                         </div>
                         <div>
-                            <div class="text-h4 font-weight-bold text-success">
+                            <div
+                                class="text-h5 font-weight-bold text-success font-tabular"
+                            >
                                 {{ liveStats.devices?.online || 0 }}
                             </div>
                             <div class="text-caption text-medium-emphasis">
@@ -454,14 +505,16 @@ const getSeverityColor = (severity) => {
                             </div>
                         </div>
                         <div>
-                            <div class="text-h4 font-weight-bold text-error">
+                            <div
+                                class="text-h5 font-weight-bold text-error font-tabular"
+                            >
                                 {{
                                     (liveStats.devices?.offline || 0) +
                                     (liveStats.devices?.critical || 0)
                                 }}
                             </div>
                             <div class="text-caption text-medium-emphasis">
-                                Offline/Crit
+                                Issues
                             </div>
                         </div>
                     </div>
@@ -470,14 +523,21 @@ const getSeverityColor = (severity) => {
 
             <!-- Active Incidents List -->
             <v-col cols="12" md="8">
-                <v-card class="h-100" elevation="1">
+                <v-card class="h-100">
                     <v-card-title class="d-flex align-center pa-5 pb-3">
-                        <div>
-                            <div class="text-h6 font-weight-bold display-font">
-                                Active Incidents
-                            </div>
-                            <div class="text-caption text-medium-emphasis">
-                                Requiring attention
+                        <div class="d-flex align-center gap-3">
+                            <v-avatar color="error" size="40" variant="tonal">
+                                <v-icon size="20"
+                                    >mdi-alert-circle-outline</v-icon
+                                >
+                            </v-avatar>
+                            <div>
+                                <div class="text-body-1 font-weight-bold">
+                                    Active Incidents
+                                </div>
+                                <div class="text-caption text-medium-emphasis">
+                                    Requiring attention
+                                </div>
                             </div>
                         </div>
                         <v-spacer />
@@ -493,14 +553,14 @@ const getSeverityColor = (severity) => {
 
                     <v-card-text class="pa-0" v-if="liveIncidents.length === 0">
                         <div class="empty-state pa-8 text-center">
-                            <v-icon size="64" color="success" class="mb-4"
+                            <v-icon size="56" color="success" class="mb-4"
                                 >mdi-check-circle-outline</v-icon
                             >
                             <h3 class="text-h6 font-weight-medium mb-2">
                                 All Clear
                             </h3>
                             <p class="text-body-2 text-medium-emphasis">
-                                No active incidents - All systems operational
+                                No active incidents — All systems operational
                             </p>
                         </div>
                     </v-card-text>
@@ -515,23 +575,17 @@ const getSeverityColor = (severity) => {
                                 )
                             "
                             rounded="lg"
-                            class="mb-2"
+                            class="mb-1"
                             style="cursor: pointer"
-                            :base-color="
-                                incident.severity === 'critical'
-                                    ? 'error'
-                                    : undefined
-                            "
-                            variant="tonal"
                         >
                             <template v-slot:prepend>
                                 <v-avatar
                                     :color="getSeverityColor(incident.severity)"
                                     size="40"
-                                    variant="flat"
+                                    variant="tonal"
                                     class="mr-3"
                                 >
-                                    <v-icon color="white" size="20">
+                                    <v-icon size="20">
                                         {{
                                             incident.severity === "critical"
                                                 ? "mdi-alert-octagon"
@@ -540,10 +594,10 @@ const getSeverityColor = (severity) => {
                                     </v-icon>
                                 </v-avatar>
                             </template>
-                            <v-list-item-title class="font-weight-bold">
+                            <v-list-item-title class="font-weight-medium">
                                 {{ incident.device_name }}
                             </v-list-item-title>
-                            <v-list-item-subtitle>
+                            <v-list-item-subtitle class="text-caption">
                                 {{ incident.message }}
                             </v-list-item-subtitle>
                             <template v-slot:append>
@@ -558,7 +612,7 @@ const getSeverityColor = (severity) => {
                                         {{ incident.severity }}
                                     </v-chip>
                                     <div
-                                        class="text-caption font-weight-medium"
+                                        class="text-caption text-medium-emphasis"
                                     >
                                         {{
                                             $moment(
@@ -574,13 +628,18 @@ const getSeverityColor = (severity) => {
             </v-col>
         </v-row>
 
-        <!-- Device Grid Snippet (Optional: Keep it if desired, or verify if fits new design) -->
+        <!-- Monitored Devices -->
         <v-row>
             <v-col cols="12">
-                <v-card class="pa-4" elevation="1">
+                <v-card class="pa-4">
                     <div class="d-flex align-center justify-space-between mb-4">
-                        <div class="text-h6 font-weight-bold display-font">
-                            Monitored Devices
+                        <div class="d-flex align-center gap-3">
+                            <v-avatar color="primary" size="40" variant="tonal">
+                                <v-icon size="20">mdi-server-network</v-icon>
+                            </v-avatar>
+                            <div class="text-body-1 font-weight-bold">
+                                Monitored Devices
+                            </div>
                         </div>
                         <v-btn
                             variant="text"
@@ -608,10 +667,10 @@ const getSeverityColor = (severity) => {
                                         )
                                     "
                                     variant="outlined"
-                                    class="device-grid-card font-weight-medium"
+                                    class="device-chip font-weight-medium"
                                     style="cursor: pointer"
                                 >
-                                    <v-icon start size="16">{{
+                                    <v-icon start size="14">{{
                                         getStatusIcon(device.status)
                                     }}</v-icon>
                                     {{ device.name }}
@@ -621,11 +680,11 @@ const getSeverityColor = (severity) => {
                                 <div class="font-weight-bold">
                                     {{ device.name }}
                                 </div>
-                                <div class="text-caption text-grey-lighten-1">
+                                <div class="text-caption" style="opacity: 0.7">
                                     {{ device.ip_address }}
                                 </div>
                                 <div
-                                    class="text-uppercase text-caption font-weight-bold mt-1 text-{{ getStatusColor(device.status) }}"
+                                    class="text-uppercase text-caption font-weight-bold mt-1"
                                 >
                                     {{ device.status }}
                                 </div>
@@ -639,16 +698,12 @@ const getSeverityColor = (severity) => {
 </template>
 
 <style scoped>
-.display-font {
-    font-family: "Outfit", sans-serif !important;
+.device-chip {
+    transition: all 0.2s ease;
 }
 
-.device-grid-card {
-    transition: all 0.2s;
-}
-
-.device-grid-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+.device-chip:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 </style>

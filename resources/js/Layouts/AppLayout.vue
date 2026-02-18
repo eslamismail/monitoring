@@ -28,6 +28,8 @@ const alertSnackbar = ref({
 const notificationCount = ref(page.props.stats?.activeIncidents || 0);
 
 const toggleTheme = () => {
+    // Add transition class for smooth theme switch
+    document.documentElement.classList.add("theme-transitioning");
     const newTheme = theme.global.current.value.dark ? "light" : "dark";
     if (typeof theme.change === "function") {
         theme.change(newTheme);
@@ -35,6 +37,10 @@ const toggleTheme = () => {
         theme.global.name.value = newTheme;
     }
     localStorage.setItem("theme", newTheme);
+    // Remove transition class after animation completes
+    setTimeout(() => {
+        document.documentElement.classList.remove("theme-transitioning");
+    }, 500);
 };
 
 const toggleSound = () => {
@@ -122,20 +128,30 @@ const updateTime = () => {
     });
 };
 
-const navItems = computed(() => {
+// Navigation items grouped by section
+const mainNavItems = computed(() => [
+    {
+        title: "Dashboard",
+        icon: "mdi-view-dashboard-outline",
+        activeIcon: "mdi-view-dashboard",
+        route: "dashboard",
+    },
+    {
+        title: "Devices",
+        icon: "mdi-server-outline",
+        activeIcon: "mdi-server",
+        route: "devices.index",
+    },
+    {
+        title: "Incidents",
+        icon: "mdi-alert-circle-outline",
+        activeIcon: "mdi-alert-circle",
+        route: "incidents.index",
+    },
+]);
+
+const managementNavItems = computed(() => {
     const items = [
-        {
-            title: "Dashboard",
-            icon: "mdi-view-dashboard-outline",
-            activeIcon: "mdi-view-dashboard",
-            route: "dashboard",
-        },
-        {
-            title: "Devices",
-            icon: "mdi-server-outline",
-            activeIcon: "mdi-server",
-            route: "devices.index",
-        },
         {
             title: "Alerts",
             icon: "mdi-bell-outline",
@@ -147,12 +163,6 @@ const navItems = computed(() => {
             icon: "mdi-folder-outline",
             activeIcon: "mdi-folder",
             route: "device-groups.index",
-        },
-        {
-            title: "Incidents",
-            icon: "mdi-alert-circle-outline",
-            activeIcon: "mdi-alert-circle",
-            route: "incidents.index",
         },
     ];
 
@@ -183,17 +193,17 @@ const logout = () => {
 <template>
     <v-app>
         <!-- App Bar -->
-        <v-app-bar elevation="0" class="border-b">
+        <v-app-bar elevation="0" class="app-bar-glass border-b">
             <v-app-bar-nav-icon @click="drawer = !drawer" class="d-lg-none" />
 
             <v-toolbar-title class="d-flex align-center">
                 <div class="d-flex align-center px-2">
-                    <v-avatar color="transparent" size="36" class="mr-3">
+                    <v-avatar color="transparent" size="34" class="mr-3">
                         <img
                             src="/img/logo.svg"
                             alt="Logo"
-                            height="36"
-                            width="36"
+                            height="34"
+                            width="34"
                         />
                     </v-avatar>
                     <div>
@@ -202,8 +212,9 @@ const logout = () => {
                         >
                         <div
                             class="text-caption text-medium-emphasis d-none d-sm-block"
+                            style="margin-top: -2px; font-size: 0.65rem"
                         >
-                            Network Monitoring System
+                            Network Monitoring
                         </div>
                     </div>
                 </div>
@@ -213,21 +224,24 @@ const logout = () => {
 
             <!-- Current Time -->
             <div
-                class="text-body-2 text-medium-emphasis d-none d-md-flex align-center mr-4"
+                class="text-body-2 text-medium-emphasis d-none d-md-flex align-center mr-3 font-tabular"
             >
-                <v-icon size="16" class="mr-1">mdi-clock-outline</v-icon>
+                <v-icon size="14" class="mr-1">mdi-clock-outline</v-icon>
                 {{ currentTime }}
             </div>
+
+            <v-divider vertical class="mx-1 d-none d-md-block" length="24" />
 
             <!-- Sound Toggle -->
             <v-btn
                 icon
                 variant="text"
-                class="mr-2"
+                size="small"
+                class="mx-1"
                 @click="toggleSound"
-                :color="soundEnabled ? 'primary' : 'grey'"
+                :color="soundEnabled ? 'primary' : undefined"
             >
-                <v-icon>
+                <v-icon size="20">
                     {{ soundEnabled ? "mdi-volume-high" : "mdi-volume-off" }}
                 </v-icon>
                 <v-tooltip activator="parent" location="bottom">
@@ -236,8 +250,14 @@ const logout = () => {
             </v-btn>
 
             <!-- Theme Toggle -->
-            <v-btn icon variant="text" @click="toggleTheme" class="mr-2">
-                <v-icon>{{
+            <v-btn
+                icon
+                variant="text"
+                size="small"
+                @click="toggleTheme"
+                class="mx-1 theme-toggle-btn"
+            >
+                <v-icon size="20">{{
                     theme.global.current.value.dark
                         ? "mdi-weather-sunny"
                         : "mdi-weather-night"
@@ -253,7 +273,8 @@ const logout = () => {
             <v-btn
                 icon
                 variant="text"
-                class="mr-2"
+                size="small"
+                class="mx-1"
                 @click="router.visit(route('incidents.index'))"
             >
                 <v-badge
@@ -262,35 +283,41 @@ const logout = () => {
                     :model-value="notificationCount > 0"
                     overlap
                 >
-                    <v-icon>mdi-bell-outline</v-icon>
+                    <v-icon size="20">mdi-bell-outline</v-icon>
                 </v-badge>
                 <v-tooltip activator="parent" location="bottom"
                     >Notifications</v-tooltip
                 >
             </v-btn>
 
+            <v-divider vertical class="mx-1 d-none d-sm-block" length="24" />
+
             <!-- User Menu -->
             <v-menu offset="8">
                 <template v-slot:activator="{ props }">
-                    <v-btn v-bind="props" variant="text" class="px-2">
-                        <v-avatar color="primary" size="32" class="mr-2">
-                            <span class="text-body-2 font-weight-medium">
+                    <v-btn v-bind="props" variant="text" class="px-2 ml-1">
+                        <v-avatar color="primary" size="30" class="mr-2">
+                            <span
+                                class="text-caption font-weight-bold"
+                                style="font-size: 0.7rem"
+                            >
                                 {{ user?.name?.charAt(0)?.toUpperCase() }}
                             </span>
                         </v-avatar>
                         <span class="d-none d-md-inline text-body-2">{{
                             user?.name
                         }}</span>
-                        <v-icon size="small" class="ml-1"
-                            >mdi-chevron-down</v-icon
-                        >
+                        <v-icon size="16" class="ml-1">mdi-chevron-down</v-icon>
                     </v-btn>
                 </template>
-                <v-list density="compact" min-width="200" class="pa-2">
+                <v-list density="compact" min-width="220" class="pa-2">
                     <v-list-item class="mb-2 rounded-lg bg-surface-variant">
                         <template v-slot:prepend>
-                            <v-avatar color="primary" size="40">
-                                <span class="text-body-1 font-weight-medium">
+                            <v-avatar color="primary" size="36">
+                                <span
+                                    class="text-caption font-weight-bold"
+                                    style="font-size: 0.75rem"
+                                >
                                     {{ user?.name?.charAt(0)?.toUpperCase() }}
                                 </span>
                             </v-avatar>
@@ -330,9 +357,11 @@ const logout = () => {
             permanent
             class="border-e"
         >
-            <v-list nav class="pa-2">
+            <!-- Main Navigation -->
+            <v-list nav class="pa-2 pt-3">
+                <div v-if="!rail" class="section-label">MAIN</div>
                 <v-list-item
-                    v-for="item in navItems"
+                    v-for="item in mainNavItems"
                     :key="item.route"
                     @click="router.visit(route(item.route))"
                     :prepend-icon="
@@ -342,7 +371,7 @@ const logout = () => {
                     :active="isActive(item.route)"
                     color="primary"
                     rounded="lg"
-                    class="mb-1"
+                    class="mb-1 nav-item"
                     style="cursor: pointer"
                 >
                     <template
@@ -361,6 +390,24 @@ const logout = () => {
                         </v-chip>
                     </template>
                 </v-list-item>
+
+                <v-divider class="my-3 mx-2" />
+
+                <div v-if="!rail" class="section-label">MANAGEMENT</div>
+                <v-list-item
+                    v-for="item in managementNavItems"
+                    :key="item.route"
+                    @click="router.visit(route(item.route))"
+                    :prepend-icon="
+                        isActive(item.route) ? item.activeIcon : item.icon
+                    "
+                    :title="item.title"
+                    :active="isActive(item.route)"
+                    color="primary"
+                    rounded="lg"
+                    class="mb-1 nav-item"
+                    style="cursor: pointer"
+                />
             </v-list>
 
             <template v-slot:append>
@@ -473,16 +520,34 @@ const logout = () => {
 </template>
 
 <style scoped>
+.app-bar-glass {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+.v-theme--light .app-bar-glass {
+    background: rgba(255, 255, 255, 0.85) !important;
+}
+
+.v-theme--dark .app-bar-glass {
+    background: rgba(12, 18, 34, 0.85) !important;
+}
+
 .v-navigation-drawer {
     transition: all 0.2s ease-in-out;
 }
 
+.nav-item {
+    transition: all 0.15s ease;
+    margin-bottom: 2px;
+}
+
+.nav-item:hover:not(.v-list-item--active) {
+    background: var(--sidebar-hover);
+}
+
 .v-list-item--active {
-    background: linear-gradient(
-        90deg,
-        rgba(6, 182, 212, 0.15),
-        transparent
-    ) !important;
+    background: var(--sidebar-active-bg) !important;
 }
 
 .v-list-item--active::before {
@@ -492,7 +557,24 @@ const logout = () => {
     top: 8px;
     bottom: 8px;
     width: 3px;
-    background: rgb(var(--v-theme-primary));
+    background: var(--sidebar-active-accent);
     border-radius: 0 4px 4px 0;
+}
+
+.theme-toggle-btn .v-icon {
+    transition: transform 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.theme-toggle-btn:hover .v-icon {
+    transform: rotate(30deg);
+}
+
+.section-label {
+    font-size: 0.625rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    padding: 8px 16px 4px;
+    color: var(--chart-axis-label);
 }
 </style>

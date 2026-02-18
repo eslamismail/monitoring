@@ -197,19 +197,37 @@ const toggleTheme = () => {
     left: 0;
     right: 0;
     bottom: 0;
+    z-index: -1;
     background: linear-gradient(
         135deg,
-        rgba(6, 182, 212, 0.1) 0%,
-        rgba(15, 23, 42, 0.95) 100%
+        rgba(56, 189, 248, 0.08) 0%,
+        rgba(12, 18, 34, 0.97) 50%,
+        rgba(124, 58, 237, 0.06) 100%
     );
-    z-index: -1;
+    background-size: 200% 200%;
+    animation: gradient-shift 15s ease infinite;
 }
 
 .v-theme--light .login-background {
     background: linear-gradient(
         135deg,
-        rgba(6, 182, 212, 0.05) 0%,
-        rgba(248, 250, 252, 0.95) 100%
+        rgba(2, 132, 199, 0.06) 0%,
+        rgba(248, 250, 252, 0.97) 50%,
+        rgba(124, 58, 237, 0.04) 100%
     );
+    background-size: 200% 200%;
+    animation: gradient-shift 15s ease infinite;
+}
+
+@keyframes gradient-shift {
+    0% {
+        background-position: 0% 50%;
+    }
+    50% {
+        background-position: 100% 50%;
+    }
+    100% {
+        background-position: 0% 50%;
+    }
 }
 </style>

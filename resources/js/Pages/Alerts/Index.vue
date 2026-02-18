@@ -345,6 +345,13 @@ const totalCount = computed(() => props.alerts?.data?.length || 0);
 
 <style scoped>
 .border-opacity-50 {
-    opacity: 0.7;
+    opacity: 0.6;
+    filter: saturate(0.4);
+    transition: all 0.3s ease;
+}
+
+.border-opacity-50:hover {
+    opacity: 0.8;
+    filter: saturate(0.7);
 }
 </style>

@@ -15,6 +15,7 @@ const form = useForm({
     name: "",
     hostname: "",
     ip_address: "",
+    gpu_oid: "",
     snmp_version: 2,
     snmp_community: "public",
     snmp_username: "",
@@ -268,6 +269,16 @@ const submit = () => {
                                             placeholder="e.g., server01.example.com"
                                             prepend-inner-icon="mdi-dns"
                                             class="mt-4"
+                                        />
+
+                                        <v-text-field
+                                            v-model="form.gpu_oid"
+                                            label="GPU OID (Optional)"
+                                            placeholder="e.g., .1.3.6.1.4.1..."
+                                            prepend-inner-icon="mdi-expansion-card"
+                                            class="mt-4"
+                                            hint="OID for GPU usage percentage"
+                                            persistent-hint
                                         />
 
                                         <v-select

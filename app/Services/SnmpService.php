@@ -626,4 +626,25 @@ class SnmpService
             return [];
         }
     }
+
+    /**
+     * Get GPU usage percentage if configured
+     */
+    public function getGpuUsage(Device $device): ?float
+    {
+        if (empty($device->gpu_oid)) {
+            return null;
+        }
+
+        try {
+            $value = $this->get($device, $device->gpu_oid);
+            return $value !== null ? (float) $value : null;
+        } catch (Exception $e) {
+            Log::debug('Failed to get GPU usage', [
+                'device_id' => $device->id,
+                'error' => $e->getMessage()
+            ]);
+            return null;
+        }
+    }
 }
