@@ -165,6 +165,62 @@ const diskMetrics = computed(() => {
     }));
 });
 
+const diskPieOptions = computed(() => {
+    const metrics = diskMetrics.value;
+    if (!metrics || metrics.length === 0) return [];
+
+    return metrics.map((metric) => {
+        const used = parseFloat(metric.value);
+        const free = 100 - used;
+        const name = metric.name === "root" ? "Root (/)" : metric.name;
+
+        return {
+            chart: {
+                type: "pie",
+                backgroundColor: "transparent",
+                height: 200,
+            },
+            title: { text: null },
+            credits: { enabled: false },
+            plotOptions: {
+                pie: {
+                    allowPointSelect: true,
+                    cursor: "pointer",
+                    dataLabels: { enabled: false },
+                    showInLegend: true,
+                    innerSize: "50%",
+                },
+            },
+            tooltip: {
+                pointFormat: "{series.name}: <b>{point.percentage:.1f}%</b>",
+            },
+            series: [
+                {
+                    name: name,
+                    colorByPoint: true,
+                    data: [
+                        {
+                            name: "Used",
+                            y: used,
+                            color:
+                                used > 90
+                                    ? "#ef4444"
+                                    : used > 75
+                                      ? "#f59e0b"
+                                      : "#10b981",
+                        },
+                        {
+                            name: "Free",
+                            y: free,
+                            color: "#e5e7eb", // Grey for free space
+                        },
+                    ],
+                },
+            ],
+        };
+    });
+});
+
 onMounted(() => {
     // Subscribe to the device-specific channel for real-time updates
     if (window.Echo) {
@@ -595,7 +651,7 @@ const pollNow = () => {
                                         elevation="1"
                                     >
                                         <div
-                                            class="d-flex align-center justify-space-between mb-2"
+                                            class="d-flex align-center justify-space-between mb-4"
                                         >
                                             <div class="d-flex align-center">
                                                 <v-avatar
@@ -612,18 +668,53 @@ const pollNow = () => {
                                                     <div
                                                         class="text-subtitle-2 font-weight-bold"
                                                     >
-                                                        Disk I/O
+                                                        Disk Usage
                                                     </div>
                                                     <div class="text-caption">
-                                                        Read/Write operations
+                                                        Storage distribution
                                                     </div>
                                                 </div>
                                             </div>
                                         </div>
-                                        <highcharts
-                                            :options="diskChartOptions"
-                                            style="height: 250px"
-                                        ></highcharts>
+
+                                        <v-row>
+                                            <v-col
+                                                v-for="(
+                                                    options, index
+                                                ) in diskPieOptions"
+                                                :key="index"
+                                                cols="12"
+                                                md="6"
+                                                lg="4"
+                                            >
+                                                <div class="text-center mb-2">
+                                                    <div
+                                                        class="text-body-2 font-weight-bold"
+                                                    >
+                                                        {{
+                                                            options.series[0]
+                                                                .name
+                                                        }}
+                                                    </div>
+                                                </div>
+                                                <highcharts
+                                                    :options="options"
+                                                    style="height: 200px"
+                                                ></highcharts>
+                                            </v-col>
+                                            <v-col
+                                                v-if="
+                                                    diskPieOptions.length === 0
+                                                "
+                                                cols="12"
+                                            >
+                                                <div
+                                                    class="text-center text-medium-emphasis py-4"
+                                                >
+                                                    No disk data available
+                                                </div>
+                                            </v-col>
+                                        </v-row>
                                     </v-card>
                                 </v-col>
                             </v-row>
