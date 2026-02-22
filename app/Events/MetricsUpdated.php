@@ -35,22 +35,32 @@ class MetricsUpdated implements ShouldBroadcast
 
     public function broadcastWith(): array
     {
+        // Flat array format: [{ type, value, unit, identifier, metadata }, ...]
+        // Matches Show.vue WebSocket handler: event.metrics.forEach(metric => ...)
+        $metricsArray = array_values(array_map(function (array $metric) {
+            $metadata = $metric['metadata'] ?? null;
+            if (is_string($metadata)) {
+                $metadata = json_decode($metadata, true);
+            }
+
+            return [
+                'type' => $metric['metric_type'],
+                'value' => $metric['value'],
+                'unit' => $metric['unit'] ?? null,
+                'identifier' => $metric['identifier'] ?? null,
+                'metadata' => $metadata,
+            ];
+        }, $this->metrics));
+
         return [
             'device_id' => $this->device->id,
             'device_name' => $this->device->name,
             'last_polled_at' => $this->device->last_polled_at,
             'status' => $this->device->status,
-            'metrics' => collect($this->metrics)->map(function ($metric) {
-                return [
-                    'type' => $metric['metric_type'],
-                    'value' => $metric['value'],
-                    'unit' => $metric['unit'],
-                    'identifier' => $metric['identifier'] ?? null,
-                    'metadata' => $metric['metadata'] ?? null,
-                ];
-            })->toArray(),
+            'metrics' => $metricsArray,
             'global_stats' => $this->globalStats,
             'updated_at' => now()->toISOString(),
         ];
     }
+
 }

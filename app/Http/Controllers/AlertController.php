@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Alert;
 use App\Models\Device;
+use App\Http\Requests\StoreAlertRequest;
+use App\Http\Requests\UpdateAlertRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -45,46 +47,15 @@ class AlertController extends Controller
     {
         $devices = Device::orderBy('name')->get(['id', 'name']);
 
-        return Inertia::render('Alerts/Create', [
-            'devices' => $devices,
-            'selectedDevice' => $request->get('device'),
-            'metricTypes' => [
-                ['value' => 'cpu', 'label' => 'CPU Usage (%)'],
-                ['value' => 'memory', 'label' => 'Memory Usage (%)'],
-                ['value' => 'disk', 'label' => 'Disk Usage (%)'],
-                ['value' => 'uptime', 'label' => 'Uptime (seconds)'],
-            ],
-            'operators' => [
-                ['value' => 'gt', 'label' => 'Greater than (>)'],
-                ['value' => 'gte', 'label' => 'Greater or equal (>=)'],
-                ['value' => 'lt', 'label' => 'Less than (<)'],
-                ['value' => 'lte', 'label' => 'Less or equal (<=)'],
-                ['value' => 'eq', 'label' => 'Equal (=)'],
-            ],
-            'severities' => [
-                ['value' => 'info', 'label' => 'Info', 'color' => 'info'],
-                ['value' => 'warning', 'label' => 'Warning', 'color' => 'warning'],
-                ['value' => 'critical', 'label' => 'Critical', 'color' => 'error'],
-            ],
-        ]);
+        return Inertia::render('Alerts/Create', array_merge(
+            ['devices' => $devices, 'selectedDevice' => $request->get('device')],
+            $this->getFormDropdowns(),
+        ));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreAlertRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'device_id' => 'nullable|exists:devices,id',
-            'name' => 'required|string|max:255',
-            'metric_type' => 'required|string',
-            'identifier' => 'nullable|string|max:255',
-            'operator' => 'required|in:gt,gte,lt,lte,eq',
-            'threshold' => 'required|numeric',
-            'severity' => 'required|in:info,warning,critical',
-            'duration' => 'nullable|integer|min:0',
-            'is_active' => 'boolean',
-        ]);
-
-
-        Alert::create($validated);
+        Alert::create($request->validated());
 
         return redirect()
             ->route('alerts.index')
@@ -95,44 +66,15 @@ class AlertController extends Controller
     {
         $devices = Device::orderBy('name')->get(['id', 'name']);
 
-        return Inertia::render('Alerts/Edit', [
-            'alert' => $alert,
-            'devices' => $devices,
-            'metricTypes' => [
-                ['value' => 'cpu', 'label' => 'CPU Usage (%)'],
-                ['value' => 'memory', 'label' => 'Memory Usage (%)'],
-                ['value' => 'disk', 'label' => 'Disk Usage (%)'],
-                ['value' => 'uptime', 'label' => 'Uptime (seconds)'],
-            ],
-            'operators' => [
-                ['value' => 'gt', 'label' => 'Greater than (>)'],
-                ['value' => 'gte', 'label' => 'Greater or equal (>=)'],
-                ['value' => 'lt', 'label' => 'Less than (<)'],
-                ['value' => 'lte', 'label' => 'Less or equal (<=)'],
-                ['value' => 'eq', 'label' => 'Equal (=)'],
-            ],
-            'severities' => [
-                ['value' => 'info', 'label' => 'Info', 'color' => 'info'],
-                ['value' => 'warning', 'label' => 'Warning', 'color' => 'warning'],
-                ['value' => 'critical', 'label' => 'Critical', 'color' => 'error'],
-            ],
-        ]);
+        return Inertia::render('Alerts/Edit', array_merge(
+            ['alert' => $alert, 'devices' => $devices],
+            $this->getFormDropdowns(),
+        ));
     }
 
-    public function update(Request $request, Alert $alert): RedirectResponse
+    public function update(UpdateAlertRequest $request, Alert $alert): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'metric_type' => 'required|string',
-            'identifier' => 'nullable|string|max:255',
-            'operator' => 'required|in:gt,gte,lt,lte,eq',
-            'threshold' => 'required|numeric',
-            'severity' => 'required|in:info,warning,critical',
-            'duration' => 'nullable|integer|min:0',
-            'is_active' => 'boolean',
-        ]);
-
-        $alert->update($validated);
+        $alert->update($request->validated());
 
         return redirect()
             ->route('alerts.index')
@@ -153,5 +95,32 @@ class AlertController extends Controller
         $alert->update(['is_active' => !$alert->is_active]);
 
         return back()->with('success', 'Alert ' . ($alert->is_active ? 'enabled' : 'disabled'));
+    }
+
+    /**
+     * Get common dropdown data for alert create/edit forms.
+     */
+    private function getFormDropdowns(): array
+    {
+        return [
+            'metricTypes' => [
+                ['value' => 'cpu', 'label' => 'CPU Usage (%)'],
+                ['value' => 'memory', 'label' => 'Memory Usage (%)'],
+                ['value' => 'disk', 'label' => 'Disk Usage (%)'],
+                ['value' => 'uptime', 'label' => 'Uptime (seconds)'],
+            ],
+            'operators' => [
+                ['value' => 'gt', 'label' => 'Greater than (>)'],
+                ['value' => 'gte', 'label' => 'Greater or equal (>=)'],
+                ['value' => 'lt', 'label' => 'Less than (<)'],
+                ['value' => 'lte', 'label' => 'Less or equal (<=)'],
+                ['value' => 'eq', 'label' => 'Equal (=)'],
+            ],
+            'severities' => [
+                ['value' => 'info', 'label' => 'Info', 'color' => 'info'],
+                ['value' => 'warning', 'label' => 'Warning', 'color' => 'warning'],
+                ['value' => 'critical', 'label' => 'Critical', 'color' => 'error'],
+            ],
+        ];
     }
 }

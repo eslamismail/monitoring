@@ -2,7 +2,9 @@
 import { ref, reactive, onMounted, onUnmounted, computed } from "vue";
 import { Head, router } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
-import { useTheme } from "vuetify";
+import PageHeader from "@/Components/PageHeader.vue";
+import { useDeviceStatus } from "@/composables/useDeviceStatus";
+import { useChartOptions } from "@/composables/useChartOptions";
 import moment from "moment";
 
 const props = defineProps({
@@ -11,8 +13,11 @@ const props = defineProps({
     devices: Array,
 });
 
-const theme = useTheme();
-const isDark = computed(() => theme.global.current.value.dark);
+// Composables
+const { getStatusColor, getStatusIcon, getSeverityColor, getMetricColor } =
+    useDeviceStatus();
+const { isDark, baseOptions, createAreaSeries, metricColors } =
+    useChartOptions();
 
 // Reactive state for real-time updates
 const liveStats = reactive({
@@ -33,129 +38,28 @@ const liveIncidents = ref([...(props.incidents || [])]);
 const lastUpdated = ref(new Date());
 const isConnected = ref(false);
 
-// Theme-aware chart base options
-const chartOptions = computed(() => ({
-    chart: {
-        backgroundColor: "transparent",
-        style: {
-            fontFamily: "Inter, sans-serif",
-        },
-    },
-    title: { text: null },
-    credits: { enabled: false },
-    xAxis: {
-        type: "datetime",
-        labels: {
-            style: { color: isDark.value ? "#94A3B8" : "#64748B" },
-            formatter: function () {
-                return moment(this.value).format("HH:mm");
-            },
-        },
-        lineColor: isDark.value ? "#1E3048" : "#CBD5E1",
-        tickColor: isDark.value ? "#1E3048" : "#CBD5E1",
-        gridLineColor: isDark.value ? "#1E3048" : "#F1F5F9",
-    },
-    yAxis: {
-        title: { text: null },
-        labels: {
-            style: { color: isDark.value ? "#94A3B8" : "#64748B" },
-        },
-        gridLineColor: isDark.value ? "#1E3048" : "#E2E8F0",
-        max: 100,
-        min: 0,
-    },
-    tooltip: {
-        shared: true,
-        useHTML: true,
-        backgroundColor: isDark.value
-            ? "rgba(22, 32, 50, 0.95)"
-            : "rgba(255, 255, 255, 0.95)",
-        borderColor: isDark.value ? "#1E3048" : "#E2E8F0",
-        style: {
-            color: isDark.value ? "#E2E8F0" : "#1E293B",
-        },
-        formatter: function () {
-            const textColor = isDark.value ? "#E2E8F0" : "#1E293B";
-            const subColor = isDark.value ? "#94A3B8" : "#64748B";
-            let s = `<span style="font-size: 10px; color: ${subColor}">${moment(
-                this.x,
-            ).format("MMM D, HH:mm:ss")}</span><br/>`;
-            this.points.forEach((point) => {
-                s += `<span style="color:${point.color}">\u25CF</span> <span style="color: ${textColor}">${point.series.name}: <b>${point.y.toFixed(1)}%</b></span><br/>`;
-            });
-            return s;
-        },
-    },
-    legend: {
-        itemStyle: { color: isDark.value ? "#CBD5E1" : "#374151" },
-        itemHoverStyle: { color: isDark.value ? "#F1F5F9" : "#111827" },
-    },
-    plotOptions: {
-        series: {
-            lineWidth: 2.5,
-            marker: { enabled: false },
-            states: {
-                hover: { lineWidth: 3.5 },
-            },
-        },
-    },
-}));
-
+// Chart options using shared composable
 const cpuChartOptions = computed(() => ({
-    ...chartOptions.value,
+    ...baseOptions.value,
     series: [
-        {
-            name: "Avg CPU Load",
-            data: chartHistory.cpu,
-            color: isDark.value ? "#38BDF8" : "#0284C7",
-            fillColor: {
-                linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 },
-                stops: [
-                    [
-                        0,
-                        isDark.value
-                            ? "rgba(56, 189, 248, 0.3)"
-                            : "rgba(2, 132, 199, 0.3)",
-                    ],
-                    [
-                        1,
-                        isDark.value
-                            ? "rgba(56, 189, 248, 0.0)"
-                            : "rgba(2, 132, 199, 0.0)",
-                    ],
-                ],
-            },
-            type: "area",
-        },
+        createAreaSeries(
+            "Avg CPU Load",
+            chartHistory.cpu,
+            metricColors.cpu.light,
+            metricColors.cpu.dark,
+        ),
     ],
 }));
 
 const memoryChartOptions = computed(() => ({
-    ...chartOptions.value,
+    ...baseOptions.value,
     series: [
-        {
-            name: "Avg Memory Usage",
-            data: chartHistory.memory,
-            color: isDark.value ? "#A78BFA" : "#7C3AED",
-            fillColor: {
-                linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 },
-                stops: [
-                    [
-                        0,
-                        isDark.value
-                            ? "rgba(167, 139, 250, 0.3)"
-                            : "rgba(124, 58, 237, 0.3)",
-                    ],
-                    [
-                        1,
-                        isDark.value
-                            ? "rgba(167, 139, 250, 0.0)"
-                            : "rgba(124, 58, 237, 0.0)",
-                    ],
-                ],
-            },
-            type: "area",
-        },
+        createAreaSeries(
+            "Avg Memory Usage",
+            chartHistory.memory,
+            metricColors.memory.light,
+            metricColors.memory.dark,
+        ),
     ],
 }));
 
@@ -171,9 +75,7 @@ const deviceStatusChartOptions = computed(() => ({
         pie: {
             allowPointSelect: true,
             cursor: "pointer",
-            dataLabels: {
-                enabled: false,
-            },
+            dataLabels: { enabled: false },
             showInLegend: true,
             innerSize: "65%",
             borderWidth: 0,
@@ -310,43 +212,6 @@ onUnmounted(() => {
         window.Echo.leave("dashboard");
     }
 });
-
-const getStatusColor = (status) => {
-    const colors = {
-        online: "success",
-        offline: "grey",
-        warning: "warning",
-        critical: "error",
-        unknown: "grey",
-    };
-    return colors[status] || "grey";
-};
-
-const getStatusIcon = (status) => {
-    const icons = {
-        online: "mdi-check-circle",
-        offline: "mdi-power-off",
-        warning: "mdi-alert",
-        critical: "mdi-alert-octagon",
-        unknown: "mdi-help-circle",
-    };
-    return icons[status] || "mdi-help-circle";
-};
-
-const getSeverityColor = (severity) => {
-    const colors = {
-        info: "info",
-        warning: "warning",
-        critical: "error",
-    };
-    return colors[severity] || "grey";
-};
-
-const getMetricColor = (value) => {
-    if (value > 80) return "error";
-    if (value > 60) return "warning";
-    return "success";
-};
 </script>
 
 <template>
@@ -354,14 +219,11 @@ const getMetricColor = (value) => {
 
     <AppLayout>
         <!-- Page Header -->
-        <div class="d-flex flex-wrap align-center justify-space-between mb-6">
-            <div>
-                <h1 class="text-h4 font-weight-bold mb-1">Dashboard</h1>
-                <p class="text-body-2 text-medium-emphasis mb-0">
-                    Real-time overview of your network infrastructure
-                </p>
-            </div>
-            <div class="d-flex align-center gap-3 mt-3 mt-md-0">
+        <PageHeader
+            title="Dashboard"
+            subtitle="Real-time overview of your network infrastructure"
+        >
+            <template #actions>
                 <v-chip
                     :color="isConnected ? 'success' : 'grey'"
                     variant="tonal"
@@ -388,8 +250,8 @@ const getMetricColor = (value) => {
                 >
                     Add Device
                 </v-btn>
-            </div>
-        </div>
+            </template>
+        </PageHeader>
 
         <!-- Charts Row -->
         <v-row class="mb-6">

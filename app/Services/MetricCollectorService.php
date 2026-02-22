@@ -2,10 +2,13 @@
 
 namespace App\Services;
 
+use App\Factories\MetricCollectorFactory;
 use App\Models\Device;
-use App\Models\Metric;
 use App\Models\Incident;
+use App\Models\Metric;
 use App\Events\MetricsUpdated;
+use App\Services\Collectors\DiskCollector;
+use App\Services\Collectors\NetworkCollector;
 use Exception;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Cache;
@@ -13,13 +16,17 @@ use Illuminate\Support\Facades\Cache;
 class MetricCollectorService
 {
     public function __construct(
-        private SnmpService $snmpService,
-        private AlertEngineService $alertEngine
+        private MetricCollectorFactory $factory,
+        private AlertEngineService $alertEngine,
     ) {
     }
 
     /**
-     * Collect metrics for a single device
+     * Collect metrics for a single device using the factory pattern.
+     *
+     * Instead of calling each metric method individually, the factory
+     * creates the appropriate set of collectors for the device, and
+     * each collector handles its own SNMP logic.
      */
     public function collectForDevice(Device $device): array
     {
@@ -28,73 +35,67 @@ class MetricCollectorService
         $success = true;
 
         try {
-            // CPU Usage
-            $cpu = $this->snmpService->getCpuUsage($device);
-            if ($cpu !== null) {
-                $metrics[] = $this->createMetric($device, Metric::TYPE_CPU, $cpu, '%', $now);
-            }
+            $collectors = $this->factory->createForDevice($device);
 
-            // Memory Usage
-            $memory = $this->snmpService->getMemoryUsage($device);
-            if ($memory) {
-                $metrics[] = $this->createMetric(
-                    $device,
-                    Metric::TYPE_MEMORY,
-                    $memory['percentage'],
-                    '%',
-                    $now,
-                    null,
-                    ['used' => $memory['used'], 'total' => $memory['total']]
-                );
-            }
-
-            // GPU Usage
-            $gpu = $this->snmpService->getGpuUsage($device);
-            if ($gpu !== null) {
-                $metrics[] = $this->createMetric($device, Metric::TYPE_GPU, $gpu, '%', $now);
-            }
-
-            // Disk Usage (first/primary disk)
-            $disks = $this->snmpService->getDiskUsage($device);
-            foreach ($disks as $disk) {
-                $metrics[] = $this->createMetric(
-                    $device,
-                    Metric::TYPE_DISK,
-                    $disk['percentage'],
-                    '%',
-                    $now,
-                    $disk['name'],
-                    ['used' => $disk['used'], 'total' => $disk['total']]
-                );
-            }
-
-            // Network (primary interfaces)
-            $interfaces = $this->snmpService->getNetworkStats($device);
-            foreach (array_slice($interfaces, 0, 10) as $iface) {
-                $metrics[] = $this->createMetric(
-                    $device,
-                    Metric::TYPE_NETWORK_IN,
-                    $iface['in_octets'],
-                    'bytes',
-                    $now,
-                    $iface['name'],
-                    ['status' => $iface['status']]
-                );
-                $metrics[] = $this->createMetric(
-                    $device,
-                    Metric::TYPE_NETWORK_OUT,
-                    $iface['out_octets'],
-                    'bytes',
-                    $now,
-                    $iface['name'],
-                    ['status' => $iface['status']]
-                );
-            }
-
-            // Uptime
-            $uptime = $this->snmpService->getUptime($device);
-            if ($uptime !== null) {
-                $metrics[] = $this->createMetric($device, Metric::TYPE_UPTIME, $uptime, 'seconds', $now);
+            foreach ($collectors as $collector) {
+                try {
+                    // Disk and Network collectors return multiple results
+                    if ($collector instanceof DiskCollector) {
+                        $disks = $collector->collectAll($device);
+                        foreach ($disks as $disk) {
+                            $metrics[] = $this->createMetric(
+                                $device,
+                                Metric::TYPE_DISK,
+                                $disk['value'],
+                                $disk['unit'],
+                                $now,
+                                $disk['identifier'] ?? null,
+                                $disk['metadata'] ?? null,
+                            );
+                        }
+                    } elseif ($collector instanceof NetworkCollector) {
+                        $interfaces = $collector->collectAll($device);
+                        foreach (array_slice($interfaces, 0, 10) as $iface) {
+                            $metrics[] = $this->createMetric(
+                                $device,
+                                Metric::TYPE_NETWORK_IN,
+                                $iface['in_octets'],
+                                'bytes',
+                                $now,
+                                $iface['name'],
+                                ['status' => $iface['status']],
+                            );
+                            $metrics[] = $this->createMetric(
+                                $device,
+                                Metric::TYPE_NETWORK_OUT,
+                                $iface['out_octets'],
+                                'bytes',
+                                $now,
+                                $iface['name'],
+                                ['status' => $iface['status']],
+                            );
+                        }
+                    } else {
+                        // Standard single-value collectors (CPU, Memory, GPU, Uptime)
+                        $result = $collector->collect($device);
+                        if ($result !== null) {
+                            $metrics[] = $this->createMetric(
+                                $device,
+                                $collector->getType(),
+                                $result['value'],
+                                $result['unit'],
+                                $now,
+                                $result['identifier'] ?? null,
+                                $result['metadata'] ?? null,
+                            );
+                        }
+                    }
+                } catch (Exception $e) {
+                    Log::debug("Collector {$collector->getType()} failed", [
+                        'device_id' => $device->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
             }
 
             // If no metrics were collected, consider the device offline/unreachable

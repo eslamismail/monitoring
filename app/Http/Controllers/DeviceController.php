@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\Metric;
+use App\Http\Requests\StoreDeviceRequest;
+use App\Http\Requests\UpdateDeviceRequest;
 use App\Services\SnmpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -67,27 +69,9 @@ class DeviceController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreDeviceRequest $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'hostname' => 'nullable|string|max:255',
-            'ip_address' => 'required|ip',
-            'snmp_version' => 'required|in:1,2,3',
-            'snmp_community' => 'required_unless:snmp_version,3|nullable|string|max:255',
-            'snmp_username' => 'required_if:snmp_version,3|nullable|string|max:255',
-            'snmp_auth_protocol' => 'nullable|in:MD5,SHA',
-            'snmp_auth_password' => 'nullable|string|max:255',
-            'snmp_priv_protocol' => 'nullable|in:DES,AES',
-            'snmp_priv_password' => 'nullable|string|max:255',
-            'snmp_security_level' => 'nullable|in:noAuthNoPriv,authNoPriv,authPriv',
-            'snmp_port' => 'nullable|integer|min:1|max:65535',
-            'polling_interval' => 'nullable|integer|min:10|max:3600',
-            'gpu_oid' => 'nullable|string|max:255',
-            'device_group_id' => 'nullable|exists:device_groups,id',
-            'tags' => 'nullable|array',
-            'notes' => 'nullable|string',
-        ]);
+        $validated = $request->validated();
 
         $validated['user_id'] = auth()->id();
         $validated['status'] = Device::STATUS_UNKNOWN;
@@ -113,7 +97,7 @@ class DeviceController extends Controller
     {
         $device->load(['group:id,name,color', 'alerts', 'customOids']);
 
-        // Get recent metrics (last 24 hours)
+        // Get recent metrics (last 24 hours) for charts — keyed by type
         $metrics = Metric::where('device_id', $device->id)
             ->where('collected_at', '>=', now()->subDay())
             ->orderBy('collected_at')
@@ -121,10 +105,9 @@ class DeviceController extends Controller
             ->groupBy('metric_type')
             ->map(fn($group) => $group->map(fn($m) => [
                 'value' => (float) $m->value,
-                'timestamp' => $m->collected_at->timestamp * 1000, // JS timestamp
+                'timestamp' => $m->collected_at->timestamp * 1000,
                 'identifier' => $m->identifier,
             ])->values());
-
 
         // Get latest values
         $latestMetrics = $device->getLatestMetrics();
@@ -144,6 +127,7 @@ class DeviceController extends Controller
         ]);
     }
 
+
     public function edit(Device $device): Response
     {
         $groups = DeviceGroup::orderBy('name')->get(['id', 'name', 'color']);
@@ -154,27 +138,9 @@ class DeviceController extends Controller
         ]);
     }
 
-    public function update(Request $request, Device $device): RedirectResponse
+    public function update(UpdateDeviceRequest $request, Device $device): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'hostname' => 'nullable|string|max:255',
-            'ip_address' => 'required|ip',
-            'snmp_version' => 'required|in:1,2,3',
-            'snmp_community' => 'required_unless:snmp_version,3|nullable|string|max:255',
-            'snmp_username' => 'required_if:snmp_version,3|nullable|string|max:255',
-            'snmp_auth_protocol' => 'nullable|in:MD5,SHA',
-            'snmp_auth_password' => 'nullable|string|max:255',
-            'snmp_priv_protocol' => 'nullable|in:DES,AES',
-            'snmp_priv_password' => 'nullable|string|max:255',
-            'snmp_security_level' => 'nullable|in:noAuthNoPriv,authNoPriv,authPriv',
-            'snmp_port' => 'nullable|integer|min:1|max:65535',
-            'polling_interval' => 'nullable|integer|min:10|max:3600',
-            'gpu_oid' => 'nullable|string|max:255',
-            'device_group_id' => 'nullable|exists:device_groups,id',
-            'tags' => 'nullable|array',
-            'notes' => 'nullable|string',
-        ]);
+        $validated = $request->validated();
 
         $device->update($validated);
 

@@ -2,6 +2,9 @@
 import { ref, computed } from "vue";
 import { Head, useForm, router } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
+import PageHeader from "@/Components/PageHeader.vue";
+import EmptyState from "@/Components/EmptyState.vue";
+import ConfirmDialog from "@/Components/ConfirmDialog.vue";
 
 const props = defineProps({
     groups: Array,
@@ -9,8 +12,10 @@ const props = defineProps({
 
 const search = ref("");
 const dialog = ref(false);
-const deleteDialog = ref(false);
 const editingGroup = ref(null);
+
+// Delete confirmation
+const deleteDialog = ref(false);
 const groupToDelete = ref(null);
 
 const form = useForm({
@@ -99,22 +104,21 @@ const colors = [
 
     <AppLayout>
         <!-- Page Header -->
-        <div class="d-flex align-center justify-space-between mb-6">
-            <div>
-                <h1 class="text-h4 font-weight-bold mb-1">Device Groups</h1>
-                <p class="text-body-2 text-medium-emphasis mb-0">
-                    Organize your devices into logical categories
-                </p>
-            </div>
-            <v-btn
-                color="primary"
-                prepend-icon="mdi-plus"
-                @click="openDialog()"
-                elevation="0"
-            >
-                Create Group
-            </v-btn>
-        </div>
+        <PageHeader
+            title="Device Groups"
+            subtitle="Organize your devices into logical categories"
+        >
+            <template #actions>
+                <v-btn
+                    color="primary"
+                    prepend-icon="mdi-plus"
+                    @click="openDialog()"
+                    elevation="0"
+                >
+                    Create Group
+                </v-btn>
+            </template>
+        </PageHeader>
 
         <!-- Search and Stats -->
         <v-row class="mb-6">
@@ -261,30 +265,30 @@ const colors = [
         </v-row>
 
         <!-- Empty State -->
-        <v-card v-else class="text-center pa-12 border">
-            <v-icon size="64" color="grey-lighten-1" class="mb-4"
-                >mdi-folder-open-outline</v-icon
-            >
-            <h3 class="text-h6 font-weight-medium">No groups found</h3>
-            <p class="text-body-2 text-medium-emphasis mb-6">
-                {{
-                    search
-                        ? "Try adjusting your search terms."
-                        : "Create your first device group to start organizing your infrastructure."
-                }}
-            </p>
-            <v-btn
-                v-if="!search"
-                color="primary"
-                prepend-icon="mdi-plus"
-                @click="openDialog()"
-            >
-                Create Group
-            </v-btn>
-            <v-btn v-else variant="text" @click="search = ''">
-                Clear Search
-            </v-btn>
-        </v-card>
+        <EmptyState
+            v-else
+            icon="mdi-folder-open-outline"
+            title="No groups found"
+            :subtitle="
+                search
+                    ? 'Try adjusting your search terms.'
+                    : 'Create your first device group to start organizing your infrastructure.'
+            "
+        >
+            <template #action>
+                <v-btn
+                    v-if="!search"
+                    color="primary"
+                    prepend-icon="mdi-plus"
+                    @click="openDialog()"
+                >
+                    Create Group
+                </v-btn>
+                <v-btn v-else variant="text" @click="search = ''">
+                    Clear Search
+                </v-btn>
+            </template>
+        </EmptyState>
 
         <!-- Create/Edit Dialog -->
         <v-dialog v-model="dialog" max-width="500">
@@ -367,59 +371,28 @@ const colors = [
         </v-dialog>
 
         <!-- Delete Confirmation Dialog -->
-        <v-dialog v-model="deleteDialog" max-width="400">
-            <v-card rounded="lg">
-                <v-card-title
-                    class="pa-6 pb-2 text-h6 font-weight-bold d-flex align-center"
-                >
-                    <v-icon color="error" class="mr-2"
-                        >mdi-alert-circle-outline</v-icon
-                    >
-                    Delete Group?
-                </v-card-title>
-                <v-card-text class="pa-6 pt-2 text-body-2">
-                    Are you sure you want to delete the group
-                    <strong>"{{ groupToDelete?.name }}"</strong>? Devices in
-                    this group will not be deleted, but they will no longer be
-                    categorized.
-                </v-card-text>
-                <v-card-actions class="pa-6 pt-0">
-                    <v-spacer />
-                    <v-btn variant="text" @click="deleteDialog = false"
-                        >Cancel</v-btn
-                    >
-                    <v-btn
-                        color="error"
-                        variant="flat"
-                        @click="deleteGroup"
-                        elevation="0"
-                        >Delete Group</v-btn
-                    >
-                </v-card-actions>
-            </v-card>
-        </v-dialog>
+        <ConfirmDialog
+            v-model="deleteDialog"
+            title="Delete Group?"
+            confirm-text="Delete Group"
+            confirm-color="error"
+            @confirm="deleteGroup"
+        >
+            Are you sure you want to delete the group
+            <strong>"{{ groupToDelete?.name }}"</strong>? Devices in this group
+            will not be deleted, but they will no longer be categorized.
+        </ConfirmDialog>
     </AppLayout>
 </template>
 
 <style scoped>
-.hover-lift {
-    transition:
-        transform 0.2s ease,
-        box-shadow 0.2s ease;
-}
-
-.hover-lift:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;
-}
-
 .color-swatch {
     width: 24px;
     height: 24px;
     border-radius: 4px;
     cursor: pointer;
     display: flex;
-    align-center: center;
+    align-items: center;
     justify-content: center;
     transition: transform 0.1s ease;
     border: 2px solid transparent;

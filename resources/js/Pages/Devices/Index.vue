@@ -2,6 +2,12 @@
 import { ref, watch, computed } from "vue";
 import { Head, router } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
+import PageHeader from "@/Components/PageHeader.vue";
+import EmptyState from "@/Components/EmptyState.vue";
+import FilterBar from "@/Components/FilterBar.vue";
+import StatCard from "@/Components/StatCard.vue";
+import ConfirmDialog from "@/Components/ConfirmDialog.vue";
+import { useDeviceStatus } from "@/composables/useDeviceStatus";
 import moment from "moment";
 
 const props = defineProps({
@@ -10,11 +16,17 @@ const props = defineProps({
     filters: Object,
 });
 
+const { getStatusColor, getStatusIcon } = useDeviceStatus();
+
 const search = ref(props.filters?.search || "");
 const status = ref(props.filters?.status || null);
 const group = ref(props.filters?.group || null);
 const viewMode = ref("table");
 const loading = ref(false);
+
+// Delete confirmation
+const deleteDialog = ref(false);
+const deviceToDelete = ref(null);
 
 const applyFilters = () => {
     loading.value = true;
@@ -57,35 +69,19 @@ const statusOptions = [
     },
 ];
 
-const getStatusColor = (status) => {
-    const colors = {
-        online: "success",
-        offline: "grey",
-        warning: "warning",
-        critical: "error",
-        unknown: "grey",
-    };
-    return colors[status] || "grey";
+const confirmDeleteDevice = (device) => {
+    deviceToDelete.value = device;
+    deleteDialog.value = true;
 };
 
-const getStatusIcon = (status) => {
-    const icons = {
-        online: "mdi-check-circle",
-        offline: "mdi-power-off",
-        warning: "mdi-alert",
-        critical: "mdi-alert-octagon",
-        unknown: "mdi-help-circle",
-    };
-    return icons[status] || "mdi-help-circle";
-};
-
-const deleteDevice = (device) => {
-    if (
-        confirm(
-            `Are you sure you want to delete "${device.name}"? This action cannot be undone.`,
-        )
-    ) {
-        router.delete(route("devices.destroy", device.id));
+const deleteDevice = () => {
+    if (deviceToDelete.value) {
+        router.delete(route("devices.destroy", deviceToDelete.value.id), {
+            onSuccess: () => {
+                deleteDialog.value = false;
+                deviceToDelete.value = null;
+            },
+        });
     }
 };
 
@@ -99,14 +95,11 @@ const totalDevices = computed(
 
     <AppLayout>
         <!-- Page Header -->
-        <div class="d-flex flex-wrap align-center justify-space-between mb-6">
-            <div>
-                <h1 class="text-h4 font-weight-bold mb-1">Devices</h1>
-                <p class="text-body-2 text-medium-emphasis mb-0">
-                    Manage and monitor your SNMP-enabled devices
-                </p>
-            </div>
-            <div class="d-flex align-center gap-2 mt-3 mt-md-0">
+        <PageHeader
+            title="Devices"
+            subtitle="Manage and monitor your SNMP-enabled devices"
+        >
+            <template #actions>
                 <v-btn-toggle
                     v-model="viewMode"
                     mandatory
@@ -129,175 +122,143 @@ const totalDevices = computed(
                 >
                     Add Device
                 </v-btn>
-            </div>
-        </div>
+            </template>
+        </PageHeader>
 
         <!-- Stats Summary -->
         <v-row class="mb-4">
             <v-col cols="6" sm="3">
-                <v-card
-                    variant="tonal"
-                    color="primary"
-                    class="text-center pa-3"
-                >
-                    <div class="text-h5 font-weight-bold">
-                        {{ totalDevices }}
-                    </div>
-                    <div class="text-caption">Total</div>
-                </v-card>
+                <StatCard :value="totalDevices" label="Total" color="primary" />
             </v-col>
             <v-col cols="6" sm="3">
-                <v-card
-                    variant="tonal"
+                <StatCard
+                    :value="
+                        devices?.data?.filter((d) => d.status === 'online')
+                            .length || 0
+                    "
+                    label="Online"
                     color="success"
-                    class="text-center pa-3"
-                >
-                    <div class="text-h5 font-weight-bold">
-                        {{
-                            devices?.data?.filter((d) => d.status === "online")
-                                .length || 0
-                        }}
-                    </div>
-                    <div class="text-caption">Online</div>
-                </v-card>
+                />
             </v-col>
             <v-col cols="6" sm="3">
-                <v-card
-                    variant="tonal"
+                <StatCard
+                    :value="
+                        devices?.data?.filter((d) => d.status === 'warning')
+                            .length || 0
+                    "
+                    label="Warning"
                     color="warning"
-                    class="text-center pa-3"
-                >
-                    <div class="text-h5 font-weight-bold">
-                        {{
-                            devices?.data?.filter((d) => d.status === "warning")
-                                .length || 0
-                        }}
-                    </div>
-                    <div class="text-caption">Warning</div>
-                </v-card>
+                />
             </v-col>
             <v-col cols="6" sm="3">
-                <v-card variant="tonal" color="error" class="text-center pa-3">
-                    <div class="text-h5 font-weight-bold">
-                        {{
-                            devices?.data?.filter((d) =>
-                                ["critical", "offline"].includes(d.status),
-                            ).length || 0
-                        }}
-                    </div>
-                    <div class="text-caption">Issues</div>
-                </v-card>
+                <StatCard
+                    :value="
+                        devices?.data?.filter((d) =>
+                            ['critical', 'offline'].includes(d.status),
+                        ).length || 0
+                    "
+                    label="Issues"
+                    color="error"
+                />
             </v-col>
         </v-row>
 
         <!-- Filters -->
-        <v-card class="mb-6">
-            <v-card-text class="pa-4">
-                <v-row align="center">
-                    <v-col cols="12" md="5">
-                        <v-text-field
-                            v-model="search"
-                            label="Search devices..."
-                            prepend-inner-icon="mdi-magnify"
-                            clearable
-                            hide-details
-                            @keyup.enter="applyFilters"
-                            @click:clear="
-                                search = '';
-                                applyFilters();
-                            "
-                        />
-                    </v-col>
-                    <v-col cols="12" sm="6" md="3">
-                        <v-select
-                            v-model="status"
-                            label="Status"
-                            :items="statusOptions"
-                            item-title="title"
-                            item-value="value"
-                            hide-details
-                        >
-                            <template v-slot:item="{ props, item }">
-                                <v-list-item v-bind="props">
-                                    <template
-                                        v-slot:prepend
-                                        v-if="item.raw.icon"
-                                    >
-                                        <v-icon
-                                            :color="item.raw.color"
-                                            size="small"
-                                            >{{ item.raw.icon }}</v-icon
-                                        >
-                                    </template>
-                                </v-list-item>
+        <FilterBar>
+            <v-col cols="12" md="5">
+                <v-text-field
+                    v-model="search"
+                    label="Search devices..."
+                    prepend-inner-icon="mdi-magnify"
+                    clearable
+                    hide-details
+                    @keyup.enter="applyFilters"
+                    @click:clear="
+                        search = '';
+                        applyFilters();
+                    "
+                />
+            </v-col>
+            <v-col cols="12" sm="6" md="3">
+                <v-select
+                    v-model="status"
+                    label="Status"
+                    :items="statusOptions"
+                    item-title="title"
+                    item-value="value"
+                    hide-details
+                >
+                    <template v-slot:item="{ props, item }">
+                        <v-list-item v-bind="props">
+                            <template v-slot:prepend v-if="item.raw.icon">
+                                <v-icon :color="item.raw.color" size="small">{{
+                                    item.raw.icon
+                                }}</v-icon>
                             </template>
-                        </v-select>
-                    </v-col>
-                    <v-col cols="12" sm="6" md="3">
-                        <v-select
-                            v-model="group"
-                            label="Group"
-                            :items="[
-                                { name: 'All Groups', id: null },
-                                ...(groups || []),
-                            ]"
-                            item-title="name"
-                            item-value="id"
-                            hide-details
-                        />
-                    </v-col>
-                    <v-col cols="12" md="1" class="d-flex justify-end">
-                        <v-btn
-                            variant="tonal"
-                            :loading="loading"
-                            @click="applyFilters"
-                            icon
-                        >
-                            <v-icon>mdi-magnify</v-icon>
-                        </v-btn>
-                    </v-col>
-                </v-row>
-            </v-card-text>
-        </v-card>
+                        </v-list-item>
+                    </template>
+                </v-select>
+            </v-col>
+            <v-col cols="12" sm="6" md="3">
+                <v-select
+                    v-model="group"
+                    label="Group"
+                    :items="[
+                        { name: 'All Groups', id: null },
+                        ...(groups || []),
+                    ]"
+                    item-title="name"
+                    item-value="id"
+                    hide-details
+                />
+            </v-col>
+            <v-col cols="12" md="1" class="d-flex justify-end">
+                <v-btn
+                    variant="tonal"
+                    :loading="loading"
+                    @click="applyFilters"
+                    icon
+                >
+                    <v-icon>mdi-magnify</v-icon>
+                </v-btn>
+            </v-col>
+        </FilterBar>
 
         <!-- Empty State -->
-        <v-card v-if="!devices?.data?.length" class="text-center pa-12">
-            <v-icon size="80" color="primary" class="mb-4"
-                >mdi-server-plus</v-icon
-            >
-            <h2 class="text-h5 font-weight-medium mb-2">No Devices Found</h2>
-            <p
-                class="text-body-2 text-medium-emphasis mb-6 mx-auto"
-                style="max-width: 400px"
-            >
-                {{
-                    search || status
-                        ? "No devices match your search criteria."
-                        : "Add your first SNMP device to start monitoring your infrastructure."
-                }}
-            </p>
-            <v-btn
-                v-if="!search && !status"
-                color="primary"
-                size="large"
-                prepend-icon="mdi-plus"
-                @click="router.visit(route('devices.create'))"
-            >
-                Add Your First Device
-            </v-btn>
-            <v-btn
-                v-else
-                variant="tonal"
-                @click="
-                    search = '';
-                    status = null;
-                    group = null;
-                    applyFilters();
-                "
-            >
-                Clear Filters
-            </v-btn>
-        </v-card>
+        <EmptyState
+            v-if="!devices?.data?.length"
+            icon="mdi-server-plus"
+            title="No Devices Found"
+            :subtitle="
+                search || status
+                    ? 'No devices match your search criteria.'
+                    : 'Add your first SNMP device to start monitoring your infrastructure.'
+            "
+        >
+            <template #action>
+                <v-btn
+                    v-if="!search && !status"
+                    color="primary"
+                    size="large"
+                    prepend-icon="mdi-plus"
+                    @click="router.visit(route('devices.create'))"
+                >
+                    Add Your First Device
+                </v-btn>
+                <v-btn
+                    v-else
+                    variant="tonal"
+                    @click="
+                        search = '';
+                        status = null;
+                        group = null;
+                        applyFilters();
+                    "
+                >
+                    Clear Filters
+                </v-btn>
+            </template>
+        </EmptyState>
 
         <!-- Table View -->
         <v-card v-else-if="viewMode === 'table'">
@@ -423,7 +384,7 @@ const totalDevices = computed(
                                 size="small"
                                 variant="text"
                                 color="error"
-                                @click="deleteDevice(device)"
+                                @click="confirmDeleteDevice(device)"
                             >
                                 <v-icon size="18">mdi-delete</v-icon>
                                 <v-tooltip activator="parent" location="top"
@@ -529,6 +490,16 @@ const totalDevices = computed(
                 </v-card>
             </v-col>
         </v-row>
+
+        <!-- Delete Confirmation Dialog -->
+        <ConfirmDialog
+            v-model="deleteDialog"
+            title="Delete Device?"
+            :message="`Are you sure you want to delete &quot;${deviceToDelete?.name}&quot;? This action cannot be undone.`"
+            confirm-text="Delete"
+            confirm-color="error"
+            @confirm="deleteDevice"
+        />
     </AppLayout>
 </template>
 

@@ -2,6 +2,8 @@
 import { ref, watch, computed } from "vue";
 import { Head, router } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
+import PageHeader from "@/Components/PageHeader.vue";
+import { debounce } from "@/utils/debounce";
 
 const props = defineProps({
     users: Object, // Paginator object
@@ -9,15 +11,6 @@ const props = defineProps({
 });
 
 const search = ref(props.filters.search || "");
-
-// Simple debounce implementation
-const debounce = (fn, delay) => {
-    let timeoutId;
-    return (...args) => {
-        clearTimeout(timeoutId);
-        timeoutId = setTimeout(() => fn(...args), delay);
-    };
-};
 
 watch(
     search,
@@ -58,18 +51,12 @@ const showingRange = computed(() => {
     <Head title="User Management" />
 
     <AppLayout>
-        <template #header>
-            <div class="d-flex justify-space-between align-center">
-                <div>
-                    <h2
-                        class="text-h5 font-weight-bold text-high-emphasis leading-tight"
-                    >
-                        User Management
-                    </h2>
-                    <div class="text-caption text-medium-emphasis mt-1">
-                        Manage system access and roles
-                    </div>
-                </div>
+        <!-- Page Header -->
+        <PageHeader
+            title="User Management"
+            subtitle="Manage system access and roles"
+        >
+            <template #actions>
                 <v-btn
                     color="primary"
                     prepend-icon="mdi-account-plus"
@@ -78,8 +65,8 @@ const showingRange = computed(() => {
                 >
                     Add User
                 </v-btn>
-            </div>
-        </template>
+            </template>
+        </PageHeader>
 
         <div class="py-6">
             <v-card class="rounded-lg elevation-2">
@@ -203,9 +190,11 @@ const showingRange = computed(() => {
                                 </v-chip>
                             </td>
                             <td class="text-body-2 text-medium-emphasis">
-                            <td class="text-body-2 text-medium-emphasis">
-                                {{ $moment(user.created_at).format('MMM D, YYYY h:mm A') }}
-                            </td>
+                                {{
+                                    $moment(user.created_at).format(
+                                        "MMM D, YYYY h:mm A",
+                                    )
+                                }}
                             </td>
                             <td class="text-right">
                                 <v-btn
