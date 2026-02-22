@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\MonitorDeviceJob;
 use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\Metric;
@@ -119,6 +120,10 @@ class DeviceController extends Controller
             ->limit(10)
             ->get();
 
+        // Dispatch background collection on page load so the frontend receives
+        // a fresh MetricsUpdated WebSocket event shortly after rendering.
+        MonitorDeviceJob::dispatch($device);
+
         return Inertia::render('Devices/Show', [
             'device' => $device,
             'metrics' => $metrics,
@@ -203,20 +208,18 @@ class DeviceController extends Controller
     }
 
     /**
-     * Trigger manual SNMP poll for a device
+     * Trigger manual SNMP poll for a device (Poll Now button).
+     *
+     * Dispatches MonitorDeviceJob to the queue so the request returns
+     * immediately. The frontend receives the refreshed data via the
+     * MetricsUpdated WebSocket event fired by the job.
      */
-    public function poll(Device $device, \App\Services\MetricCollectorService $collector): RedirectResponse
+    public function poll(Device $device): RedirectResponse
     {
-        $result = $collector->collectForDevice($device);
-
-        if ($result['success']) {
-            return redirect()
-                ->back()
-                ->with('success', 'Device polled successfully');
-        }
+        MonitorDeviceJob::dispatch($device);
 
         return redirect()
             ->back()
-            ->with('error', 'Failed to poll device');
+            ->with('success', 'Poll dispatched — data will update momentarily');
     }
 }
