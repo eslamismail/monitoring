@@ -4,11 +4,6 @@ import { Head, router } from "@inertiajs/vue3";
 import AppLayout from "@/Layouts/AppLayout.vue";
 import DeviceProcesses from "./Partials/DeviceProcesses.vue";
 import DeviceNetwork from "./Partials/DeviceNetwork.vue";
-import { useTheme } from "vuetify";
-import moment from "moment";
-
-const theme = useTheme();
-const isDark = computed(() => theme.global.current.value.dark);
 
 const props = defineProps({
     device: Object,
@@ -32,7 +27,6 @@ let deviceChannel = null;
 const history = reactive({
     cpu: props.metrics?.cpu?.map((m) => [m.timestamp, m.value]) || [],
     memory: props.metrics?.memory?.map((m) => [m.timestamp, m.value]) || [],
-    gpu: props.metrics?.gpu?.map((m) => [m.timestamp, m.value]) || [],
     disk:
         props.metrics?.disk?.reduce((acc, m) => {
             const id = m.identifier || "root";
@@ -53,61 +47,41 @@ const commonChartOptions = computed(() => ({
     xAxis: {
         type: "datetime",
         labels: {
-            style: { color: isDark.value ? "#94A3B8" : "#64748B" },
-            formatter: function () {
-                return moment(this.value).format("hh:mm A");
-            },
+            style: { color: "#9ca3af" },
         },
-        lineColor: isDark.value ? "#1E3048" : "#CBD5E1",
-        tickColor: isDark.value ? "#1E3048" : "#CBD5E1",
+        lineColor: "#e5e7eb",
+        tickColor: "#e5e7eb",
         gridLineWidth: 0,
     },
     yAxis: {
         title: { text: null },
         labels: {
-            style: { color: isDark.value ? "#94A3B8" : "#64748B" },
+            style: { color: "#9ca3af" },
             format: "{value}%",
         },
-        gridLineColor: isDark.value ? "#1E3048" : "#E2E8F0",
+        gridLineColor: "#f3f4f6",
         min: 0,
         max: 100,
     },
     tooltip: {
         shared: true,
-        useHTML: true,
+        valueSuffix: "%",
+        valueDecimals: 1,
         borderRadius: 8,
-        backgroundColor: isDark.value
-            ? "rgba(22, 32, 50, 0.95)"
-            : "rgba(255, 255, 255, 0.95)",
-        borderColor: isDark.value ? "#1E3048" : "#E2E8F0",
-        borderWidth: 1,
-        shadow: !isDark.value,
-        style: {
-            fontSize: "12px",
-            color: isDark.value ? "#E2E8F0" : "#1E293B",
-        },
-        formatter: function () {
-            const sub = isDark.value ? "#94A3B8" : "#64748B";
-            const txt = isDark.value ? "#E2E8F0" : "#1E293B";
-            let s = `<span style="font-size: 10px; color: ${sub}">${moment(
-                this.x,
-            ).format("MMM D, HH:mm:ss")}</span><br/>`;
-            this.points.forEach((point) => {
-                s += `<span style="color:${point.color}">\u25CF</span> <span style="color: ${txt}">${point.series.name}: <b>${point.y.toFixed(1)}%</b></span><br/>`;
-            });
-            return s;
-        },
+        backgroundColor: "rgba(255, 255, 255, 0.95)",
+        borderWidth: 0,
+        shadow: true,
+        style: { fontSize: "12px" },
+        xDateFormat: "%Y-%m-%d %H:%M:%S",
+        headerFormat: '<span style="font-size: 10px">{point.key}</span><br/>',
     },
-    legend: {
-        enabled: false,
-        itemStyle: { color: isDark.value ? "#CBD5E1" : "#374151" },
-    },
+    legend: { enabled: false },
     plotOptions: {
         area: {
             fillOpacity: 0.2,
             marker: { enabled: false, radius: 2 },
-            lineWidth: 2.5,
-            states: { hover: { lineWidth: 3.5 } },
+            lineWidth: 2,
+            states: { hover: { lineWidth: 3 } },
             threshold: null,
         },
     },
@@ -120,22 +94,12 @@ const cpuChartOptions = computed(() => ({
             type: "area",
             name: "CPU Load",
             data: history.cpu,
-            color: isDark.value ? "#38BDF8" : "#0284C7",
+            color: "#06b6d4",
             fillColor: {
                 linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 },
                 stops: [
-                    [
-                        0,
-                        isDark.value
-                            ? "rgba(56, 189, 248, 0.3)"
-                            : "rgba(2, 132, 199, 0.3)",
-                    ],
-                    [
-                        1,
-                        isDark.value
-                            ? "rgba(56, 189, 248, 0.0)"
-                            : "rgba(2, 132, 199, 0.0)",
-                    ],
+                    [0, "rgba(6, 182, 212, 0.5)"],
+                    [1, "rgba(6, 182, 212, 0.0)"],
                 ],
             },
         },
@@ -149,51 +113,12 @@ const memoryChartOptions = computed(() => ({
             type: "area",
             name: "Memory Usage",
             data: history.memory,
-            color: isDark.value ? "#A78BFA" : "#7C3AED",
+            color: "#8b5cf6",
             fillColor: {
                 linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 },
                 stops: [
-                    [
-                        0,
-                        isDark.value
-                            ? "rgba(167, 139, 250, 0.3)"
-                            : "rgba(124, 58, 237, 0.3)",
-                    ],
-                    [
-                        1,
-                        isDark.value
-                            ? "rgba(167, 139, 250, 0.0)"
-                            : "rgba(124, 58, 237, 0.0)",
-                    ],
-                ],
-            },
-        },
-    ],
-}));
-
-const gpuChartOptions = computed(() => ({
-    ...commonChartOptions.value,
-    series: [
-        {
-            type: "area",
-            name: "GPU Usage",
-            data: history.gpu,
-            color: isDark.value ? "#F472B6" : "#DB2777",
-            fillColor: {
-                linearGradient: { x1: 0, y1: 0, x2: 0, y2: 1 },
-                stops: [
-                    [
-                        0,
-                        isDark.value
-                            ? "rgba(244, 114, 182, 0.3)"
-                            : "rgba(219, 39, 119, 0.3)",
-                    ],
-                    [
-                        1,
-                        isDark.value
-                            ? "rgba(244, 114, 182, 0.0)"
-                            : "rgba(219, 39, 119, 0.0)",
-                    ],
+                    [0, "rgba(139, 92, 246, 0.5)"],
+                    [1, "rgba(139, 92, 246, 0.0)"],
                 ],
             },
         },
@@ -230,68 +155,6 @@ const diskMetrics = computed(() => {
     }));
 });
 
-const diskPieOptions = computed(() => {
-    const metrics = diskMetrics.value;
-    if (!metrics || metrics.length === 0) return [];
-
-    return metrics.map((metric) => {
-        const used = parseFloat(metric.value);
-        const free = 100 - used;
-        const name = metric.name === "root" ? "Root (/)" : metric.name;
-
-        return {
-            chart: {
-                type: "pie",
-                backgroundColor: "transparent",
-                height: 200,
-            },
-            title: { text: null },
-            credits: { enabled: false },
-            plotOptions: {
-                pie: {
-                    allowPointSelect: true,
-                    cursor: "pointer",
-                    dataLabels: { enabled: false },
-                    showInLegend: true,
-                    innerSize: "50%",
-                },
-            },
-            tooltip: {
-                pointFormat: "{series.name}: <b>{point.percentage:.1f}%</b>",
-            },
-            series: [
-                {
-                    name: name,
-                    colorByPoint: true,
-                    data: [
-                        {
-                            name: "Used",
-                            y: used,
-                            color:
-                                used > 90
-                                    ? isDark.value
-                                        ? "#F87171"
-                                        : "#DC2626"
-                                    : used > 75
-                                      ? isDark.value
-                                          ? "#FBBF24"
-                                          : "#D97706"
-                                      : isDark.value
-                                        ? "#34D399"
-                                        : "#059669",
-                        },
-                        {
-                            name: "Free",
-                            y: free,
-                            color: isDark.value ? "#1E3048" : "#E2E8F0",
-                        },
-                    ],
-                },
-            ],
-        };
-    });
-});
-
 onMounted(() => {
     // Subscribe to the device-specific channel for real-time updates
     if (window.Echo) {
@@ -305,7 +168,6 @@ onMounted(() => {
             // Update device status
             if (event.status) {
                 liveDevice.status = event.status;
-                liveDevice.last_polled_at = event.last_polled_at;
             }
 
             // Parse the flat metrics array
@@ -331,17 +193,6 @@ onMounted(() => {
                         // Keep last 1 hour of data
                         const oneHourAgo = timestamp - 3600 * 1000;
                         history.memory = history.memory.filter(
-                            (p) => p[0] > oneHourAgo,
-                        );
-                    }
-
-                    // GPU
-                    else if (metric.type === "gpu") {
-                        liveLatestMetrics.gpu = metric;
-                        history.gpu.push([timestamp, metric.value]);
-                        // Keep last 1 hour of data
-                        const oneHourAgo = timestamp - 3600 * 1000;
-                        history.gpu = history.gpu.filter(
                             (p) => p[0] > oneHourAgo,
                         );
                     }
@@ -458,6 +309,17 @@ const getMetricColor = (value) => {
     if (value > 90) return "error";
     if (value > 75) return "warning";
     return "success";
+};
+
+const formatTimeAgo = (date) => {
+    if (!date) return "—";
+    const now = new Date();
+    const diff = Math.floor((now - new Date(date)) / 1000);
+
+    if (diff < 60) return "Just now";
+    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+    return `${Math.floor(diff / 86400)}d ago`;
 };
 
 const deleteDevice = () => {
@@ -615,16 +477,6 @@ const pollNow = () => {
                                     Poll Now
                                 </v-btn>
                             </div>
-                            <div
-                                class="text-caption text-medium-emphasis mb-2 text-right"
-                            >
-                                Last Polled:
-                                {{
-                                    moment(liveDevice.last_polled_at).format(
-                                        "lll",
-                                    )
-                                }}
-                            </div>
 
                             <v-row>
                                 <!-- CPU -->
@@ -725,55 +577,6 @@ const pollNow = () => {
                                     </v-card>
                                 </v-col>
 
-                                <!-- GPU -->
-                                <v-col cols="12" md="12" v-if="device.gpu_oid">
-                                    <v-card
-                                        class="h-100 pa-4"
-                                        variant="outlined"
-                                        elevation="1"
-                                    >
-                                        <div
-                                            class="d-flex align-center justify-space-between mb-2"
-                                        >
-                                            <div class="d-flex align-center">
-                                                <v-avatar
-                                                    color="pink"
-                                                    variant="tonal"
-                                                    size="32"
-                                                    class="mr-2"
-                                                >
-                                                    <v-icon size="18"
-                                                        >mdi-expansion-card</v-icon
-                                                    >
-                                                </v-avatar>
-                                                <div>
-                                                    <div
-                                                        class="text-subtitle-2 font-weight-bold"
-                                                    >
-                                                        GPU Usage
-                                                    </div>
-                                                    <div
-                                                        class="text-h6 font-weight-bold"
-                                                    >
-                                                        {{
-                                                            formatValue(
-                                                                "gpu",
-                                                                liveLatestMetrics
-                                                                    ?.gpu
-                                                                    ?.value,
-                                                            )
-                                                        }}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <highcharts
-                                            :options="gpuChartOptions"
-                                            style="height: 250px"
-                                        ></highcharts>
-                                    </v-card>
-                                </v-col>
-
                                 <!-- Disk -->
                                 <v-col cols="12">
                                     <v-card
@@ -782,7 +585,7 @@ const pollNow = () => {
                                         elevation="1"
                                     >
                                         <div
-                                            class="d-flex align-center justify-space-between mb-4"
+                                            class="d-flex align-center justify-space-between mb-2"
                                         >
                                             <div class="d-flex align-center">
                                                 <v-avatar
@@ -799,53 +602,18 @@ const pollNow = () => {
                                                     <div
                                                         class="text-subtitle-2 font-weight-bold"
                                                     >
-                                                        Disk Usage
+                                                        Disk I/O
                                                     </div>
                                                     <div class="text-caption">
-                                                        Storage distribution
+                                                        Read/Write operations
                                                     </div>
                                                 </div>
                                             </div>
                                         </div>
-
-                                        <v-row>
-                                            <v-col
-                                                v-for="(
-                                                    options, index
-                                                ) in diskPieOptions"
-                                                :key="index"
-                                                cols="12"
-                                                md="6"
-                                                lg="4"
-                                            >
-                                                <div class="text-center mb-2">
-                                                    <div
-                                                        class="text-body-2 font-weight-bold"
-                                                    >
-                                                        {{
-                                                            options.series[0]
-                                                                .name
-                                                        }}
-                                                    </div>
-                                                </div>
-                                                <highcharts
-                                                    :options="options"
-                                                    style="height: 200px"
-                                                ></highcharts>
-                                            </v-col>
-                                            <v-col
-                                                v-if="
-                                                    diskPieOptions.length === 0
-                                                "
-                                                cols="12"
-                                            >
-                                                <div
-                                                    class="text-center text-medium-emphasis py-4"
-                                                >
-                                                    No disk data available
-                                                </div>
-                                            </v-col>
-                                        </v-row>
+                                        <highcharts
+                                            :options="diskChartOptions"
+                                            style="height: 250px"
+                                        ></highcharts>
                                     </v-card>
                                 </v-col>
                             </v-row>
@@ -959,9 +727,7 @@ const pollNow = () => {
                                     >
                                     <v-list-item-subtitle>
                                         {{
-                                            $moment(
-                                                incident.triggered_at,
-                                            ).fromNow()
+                                            formatTimeAgo(incident.triggered_at)
                                         }}
                                         •
                                         <v-chip
@@ -1087,11 +853,7 @@ const pollNow = () => {
                                 >Last Polled</v-list-item-subtitle
                             >
                             <v-list-item-title class="font-weight-medium">
-                                {{
-                                    moment(liveDevice.last_polled_at).format(
-                                        "lll",
-                                    )
-                                }}
+                                {{ device.last_polled_at }}
                             </v-list-item-title>
                         </v-list-item>
                     </v-list>
