@@ -1,0 +1,238 @@
+import snmp from 'net-snmp'
+import Device from '#models/device'
+import { STANDARD_OIDS } from '#models/metric'
+import logger from '@adonisjs/core/services/logger'
+
+export default class SnmpService {
+  /** Build a net-snmp session for the given device */
+  private createSession(device: Device): any {
+    const options: any = {
+      port: device.snmpPort || 161,
+      retries: device.snmpRetries ?? 1,
+      timeout: (device.snmpTimeout || 5) * 1000,
+      transport: 'udp4',
+      trapPort: 162,
+      idBitsSize: 32,
+    }
+
+    if (device.snmpVersion === 3) {
+      const v3Options: any = {
+        ...options,
+      }
+
+      const userOptions: any = {
+        name: device.snmpUsername || '',
+        level: this.mapSecurityLevel(device.snmpSecurityLevel),
+      }
+
+      if (device.snmpAuthPassword) {
+        userOptions.authProtocol =
+          device.snmpAuthProtocol?.toLowerCase() === 'sha'
+            ? snmp.AuthProtocols.sha
+            : snmp.AuthProtocols.md5
+        userOptions.authKey = device.snmpAuthPassword
+      }
+
+      if (device.snmpPrivPassword) {
+        userOptions.privProtocol =
+          device.snmpPrivProtocol?.toLowerCase() === 'aes'
+            ? snmp.PrivProtocols.aes
+            : snmp.PrivProtocols.des
+        userOptions.privKey = device.snmpPrivPassword
+      }
+
+      return snmp.createV3Session(device.ipAddress!, userOptions, v3Options)
+    }
+
+    // v1 / v2c
+    const version = device.snmpVersion === 1 ? snmp.Version1 : snmp.Version2c
+    return snmp.createSession(device.ipAddress!, device.snmpCommunity || 'public', {
+      ...options,
+      version,
+    })
+  }
+
+  private mapSecurityLevel(level?: string | null): number {
+    switch (level?.toLowerCase()) {
+      case 'authpriv':
+        return snmp.SecurityLevel.authPriv
+      case 'authnopriv':
+        return snmp.SecurityLevel.authNoPriv
+      default:
+        return snmp.SecurityLevel.noAuthNoPriv
+    }
+  }
+
+  private closeSession(session: any): void {
+    try {
+      session.close()
+    } catch (_) {
+      /* ignore */
+    }
+  }
+
+  /** Get a single OID value */
+  public get(device: Device, oid: string): Promise<any> {
+    return new Promise((resolve, reject) => {
+      const session = this.createSession(device)
+      const cleanOid = oid.startsWith('.') ? oid.slice(1) : oid
+      session.get([cleanOid], (error: any, varbinds: any[]) => {
+        this.closeSession(session)
+        if (error) return reject(error)
+        if (snmp.isVarbindError(varbinds[0])) {
+          return reject(new Error(snmp.varbindError(varbinds[0])))
+        }
+        resolve(this.cleanValue(varbinds[0].value))
+      })
+    })
+  }
+
+  /** Walk an OID subtree, return values array */
+  public walk(device: Device, oid: string): Promise<any[]> {
+    return new Promise((resolve, reject) => {
+      const session = this.createSession(device)
+      const results: any[] = []
+      const cleanOid = oid.startsWith('.') ? oid.slice(1) : oid
+
+      session.subtree(
+        cleanOid,
+        20,
+        (varbinds: any[]) => {
+          for (const vb of varbinds) {
+            if (!snmp.isVarbindError(vb)) {
+              results.push(this.cleanValue(vb.value))
+            }
+          }
+        },
+        (error: any) => {
+          this.closeSession(session)
+          if (error) return reject(error)
+          resolve(results)
+        }
+      )
+    })
+  }
+
+  /** Walk an OID subtree, return { oid: value } map */
+  public realWalk(device: Device, oid: string): Promise<Record<string, string>> {
+    return new Promise((resolve, reject) => {
+      const session = this.createSession(device)
+      const results: Record<string, string> = {}
+      const cleanOid = oid.startsWith('.') ? oid.slice(1) : oid
+
+      session.subtree(
+        cleanOid,
+        20,
+        (varbinds: any[]) => {
+          for (const vb of varbinds) {
+            if (!snmp.isVarbindError(vb)) {
+              results[vb.oid] = String(this.cleanValue(vb.value))
+            }
+          }
+        },
+        (error: any) => {
+          this.closeSession(session)
+          if (error) return reject(error)
+          resolve(results)
+        }
+      )
+    })
+  }
+
+  /** Test connectivity — try fetching sysDescr */
+  public async testConnection(
+    device: Device
+  ): Promise<{ success: boolean; message: string; sysDescr?: string }> {
+    try {
+      const value = await this.get(device, STANDARD_OIDS.sysDescr)
+      return {
+        success: true,
+        message: 'Connection successful',
+        sysDescr: String(value),
+      }
+    } catch (err: any) {
+      logger.warn(`SNMP test failed for device ${device.id}: ${err.message}`)
+      return {
+        success: false,
+        message: `Connection error: ${err.message}`,
+      }
+    }
+  }
+
+  /** Fetch standard system info OIDs */
+  public async getSystemInfo(device: Device): Promise<Record<string, any>> {
+    const oidMap: Record<string, string> = {
+      sysDescr: STANDARD_OIDS.sysDescr,
+      sysName: STANDARD_OIDS.sysName,
+      sysLocation: STANDARD_OIDS.sysLocation,
+      sysContact: STANDARD_OIDS.sysContact,
+      sysUpTime: STANDARD_OIDS.sysUpTime,
+    }
+
+    const result: Record<string, any> = {}
+    for (const [name, oid] of Object.entries(oidMap)) {
+      try {
+        result[name] = await this.get(device, oid)
+      } catch {
+        result[name] = null
+      }
+    }
+    return result
+  }
+
+  public async getProcesses(device: Device): Promise<any[]> {
+    try {
+      const [pids, names, types, statuses, cpus, memories] = await Promise.all([
+        this.walk(device, STANDARD_OIDS.hrSWRunIndex),
+        this.walk(device, STANDARD_OIDS.hrSWRunName),
+        this.walk(device, STANDARD_OIDS.hrSWRunType),
+        this.walk(device, STANDARD_OIDS.hrSWRunStatus),
+        this.walk(device, STANDARD_OIDS.hrSWRunPerfCPU),
+        this.walk(device, STANDARD_OIDS.hrSWRunPerfMem),
+      ]).catch((e) => {
+        logger.error(`Promise.all failed for getProcesses: ${e.message}`)
+        throw e
+      })
+
+      if (!pids || pids.length === 0) {
+        logger.debug(`No processes found for device ${device.id}.`)
+        return []
+      }
+
+      const statusMap: Record<number, string> = {
+        1: 'running',
+        2: 'runnable',
+        3: 'stopped',
+        4: 'invalid',
+        0: 'unknown',
+      }
+
+      const processes = pids.map((pid, i) => ({
+        pid: Number(pid),
+        name: names[i] ?? 'Unknown',
+        type: Number(types[i] ?? 1),
+        status: statusMap[Number(statuses[i] ?? 0)] ?? 'unknown',
+        cpu_time: Number(cpus[i] ?? 0),
+        memory: Number(memories[i] ?? 0),
+      }))
+
+      processes.sort((a, b) => b.memory - a.memory)
+      return processes.slice(0, 100)
+    } catch (err: any) {
+      logger.error(`Failed to get processes for device ${device.id}`, err)
+      return []
+    }
+  }
+
+  private cleanValue(value: any): any {
+    if (Buffer.isBuffer(value)) {
+      return value.toString('utf8').replace(/\0/g, '').trim()
+    }
+    if (typeof value === 'string') {
+      const trimmed = value.trim().replace(/^"|"$/g, '')
+      if (!isNaN(Number(trimmed)) && trimmed !== '') return Number(trimmed)
+      return trimmed
+    }
+    return value
+  }
+}

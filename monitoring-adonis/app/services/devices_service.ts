@@ -1,0 +1,230 @@
+import { inject } from '@adonisjs/core'
+import Device from '#models/device'
+import Metric from '#models/metric'
+import Incident from '#models/incident'
+import DeviceGroup from '#models/device_group'
+import SnmpService from '#services/snmp_service'
+import MetricCollectorService from '#services/metric_collector_service'
+import db from '@adonisjs/lucid/services/db'
+
+@inject()
+export default class DevicesService {
+  constructor(
+    private snmpService: SnmpService,
+    private collectorService: MetricCollectorService
+  ) {}
+
+  async findAll(query: {
+    search?: string
+    status?: string
+    group?: string
+    page?: number
+    limit?: number
+  }) {
+    const page = query.page || 1
+    const limit = query.limit || 15
+
+    const qb = Device.query()
+      .preload('group')
+      .withCount('alerts', (q) => q.where('is_active', true).as('active_alerts_count'))
+
+    if (query.search) {
+      qb.where((q) => {
+        q.where('name', 'like', `%${query.search}%`)
+          .orWhere('ip_address', 'like', `%${query.search}%`)
+          .orWhere('hostname', 'like', `%${query.search}%`)
+      })
+    }
+
+    if (query.status) {
+      qb.where('status', query.status)
+    }
+
+    if (query.group) {
+      qb.where('device_group_id', query.group)
+    }
+
+    return qb.orderBy('name', 'asc').paginate(page, limit)
+  }
+
+  async findOne(id: number) {
+    const device = await Device.query()
+      .where('id', id)
+      .preload('group')
+      .preload('alerts')
+      .preload('customOids')
+      .firstOrFail()
+    return device
+  }
+
+  async getShowData(id: number) {
+    const device = await this.findOne(id)
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
+
+    const rawMetrics = await Metric.query()
+      .where('device_id', id)
+      .where('collected_at', '>=', oneDayAgo)
+      .orderBy('collected_at', 'asc')
+
+    // Group by metric_type
+    const metrics: Record<string, any[]> = {}
+    for (const m of rawMetrics) {
+      if (!metrics[m.metricType]) metrics[m.metricType] = []
+      metrics[m.metricType].push({
+        value: Number(m.value),
+        timestamp: m.collectedAt.toMillis(),
+        identifier: m.identifier,
+      })
+    }
+
+    const latestMetrics = await this.getLatestMetrics(device)
+    const incidents = await Incident.query()
+      .where('device_id', id)
+      .preload('alert')
+      .orderBy('triggered_at', 'desc')
+      .limit(10)
+
+    // Trigger background collection
+    this.collectorService.collectForDevice(device).catch(() => {})
+
+    return { device, metrics, latestMetrics, incidents }
+  }
+
+  async getLatestMetrics(device: Device): Promise<Record<string, any>> {
+    const rows = await Metric.query()
+      .where('device_id', device.id)
+      .whereIn('id', (query) => {
+        query
+          .from('metrics')
+          .groupBy('metric_type', 'identifier')
+          .select(db.raw('MAX(id)'))
+          .where('device_id', device.id)
+      })
+      .select('metric_type', 'value', 'unit', 'identifier', 'collected_at', 'metadata')
+
+    const result: Record<string, any> = {}
+    for (const m of rows) {
+      const data = {
+        value: m.value,
+        unit: m.unit,
+        collected_at: m.collectedAt,
+        metadata: typeof m.metadata === 'string' ? JSON.parse(m.metadata) : m.metadata,
+      }
+
+      if (m.metricType === 'disk' && m.identifier) {
+        if (!result.disk) result.disk = {}
+        result.disk[m.identifier] = data
+      } else {
+        result[m.metricType] = data
+      }
+    }
+    return result
+  }
+
+  async create(data: any, userId: number) {
+    const device = await Device.create({
+      ...data,
+      userId,
+      status: 'unknown' as any,
+    })
+
+    // Attempt SNMP name sync
+    try {
+      const info = await this.snmpService.getSystemInfo(device)
+      if (info.sysName) {
+        device.sysName = String(info.sysName)
+        device.name = String(info.sysName)
+        await device.save()
+      }
+    } catch {
+      /* ignore */
+    }
+
+    return this.findOne(device.id)
+  }
+
+  async update(id: number, data: any) {
+    const device = await this.findOne(id)
+    device.merge(data)
+    await device.save()
+
+    try {
+      const info = await this.snmpService.getSystemInfo(device)
+      if (info.sysName) {
+        device.sysName = String(info.sysName)
+        await device.save()
+      }
+    } catch {
+      /* ignore */
+    }
+
+    return this.findOne(id)
+  }
+
+  async remove(id: number) {
+    const device = await this.findOne(id)
+    await device.delete()
+  }
+
+  async testConnection(data: any) {
+    // We need a temporary device object that SnmpService can use
+    const tempDevice = new Device()
+    tempDevice.merge(data)
+
+    const result = await this.snmpService.testConnection(tempDevice)
+    if (result.success) {
+      const info = await this.snmpService.getSystemInfo(tempDevice)
+      return { ...result, system_info: info }
+    }
+    return result
+  }
+
+  async poll(id: number) {
+    const device = await this.findOne(id)
+    await this.collectorService.collectForDevice(device)
+  }
+
+  async getMetrics(id: number, limit?: number, hours: number = 24, minutes?: number) {
+    let timeAgo: Date
+    if (minutes) {
+      timeAgo = new Date(Date.now() - minutes * 60 * 1000)
+    } else {
+      timeAgo = new Date(Date.now() - hours * 60 * 60 * 1000)
+    }
+
+    let qb = Metric.query()
+      .where('device_id', id)
+      .where('collected_at', '>=', timeAgo)
+      .orderBy('collected_at', 'desc')
+
+    if (limit) {
+      qb = qb.limit(limit * 5)
+    }
+
+    const rawMetrics = await qb
+
+    const metrics: Record<string, any[]> = {}
+    for (const m of rawMetrics.reverse()) {
+      if (!metrics[m.metricType]) metrics[m.metricType] = []
+      metrics[m.metricType].push({
+        value: Number(m.value),
+        timestamp: m.collectedAt.toMillis(),
+        identifier: m.identifier,
+      })
+    }
+
+    const device = await this.findOne(id)
+    const latest = await this.getLatestMetrics(device)
+
+    return { ...metrics, latest }
+  }
+
+  async getProcesses(id: number) {
+    const device = await this.findOne(id)
+    return this.snmpService.getProcesses(device)
+  }
+
+  async getGroups() {
+    return DeviceGroup.query().orderBy('name', 'asc')
+  }
+}

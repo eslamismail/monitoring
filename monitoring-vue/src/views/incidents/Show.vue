@@ -1,0 +1,167 @@
+<script setup>
+import { ref, onMounted } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import PageHeader from "../../components/PageHeader.vue";
+import axios from "../../utils/axios";
+import moment from "moment";
+import { useDeviceStatus } from "../../composables/useDeviceStatus";
+
+const route = useRoute();
+const router = useRouter();
+const { getSeverityColor, getIncidentStatusColor } = useDeviceStatus();
+
+const incident = ref(null);
+const loading = ref(true);
+
+const fetchData = async () => {
+  try {
+    const response = await axios.get(`/incidents/${route.params.id}`);
+    incident.value = response.data;
+  } catch (err) {
+    console.error("Failed to fetch incident:", err);
+  } finally {
+    loading.value = false;
+  }
+};
+
+onMounted(() => fetchData());
+
+const acknowledge = async () => {
+  try {
+    await axios.put(`/incidents/${incident.value.id}/acknowledge`);
+    fetchData();
+  } catch (err) {
+    console.error("Acknowledge failed:", err);
+  }
+};
+
+const resolve = async () => {
+  try {
+    await axios.put(`/incidents/${incident.value.id}/resolve`);
+    fetchData();
+  } catch (err) {
+    console.error("Resolve failed:", err);
+  }
+};
+</script>
+
+<template>
+  <div>
+    <div
+      v-if="loading"
+      class="d-flex align-center justify-center fill-height"
+      style="min-height: 400px"
+    >
+      <v-progress-circular indeterminate color="primary" />
+    </div>
+    <div v-else-if="incident">
+      <div class="d-flex align-center mb-6">
+        <v-btn
+          icon
+          variant="text"
+          @click="router.push({ name: 'incidents.index' })"
+          class="mr-3"
+          ><v-icon>mdi-arrow-left</v-icon></v-btn
+        >
+        <div>
+          <h1 class="text-h4 font-weight-bold">Incident #{{ incident.id }}</h1>
+          <p class="text-medium-emphasis mb-0">
+            {{ incident.message }}
+          </p>
+        </div>
+        <v-spacer />
+        <v-chip :color="getIncidentStatusColor(incident.status)" class="mr-2">{{
+          incident.status
+        }}</v-chip>
+        <v-chip :color="getSeverityColor(incident.severity)">{{
+          incident.severity
+        }}</v-chip>
+      </div>
+
+      <v-row>
+        <v-col cols="12" md="8">
+          <v-card class="pa-4 border" variant="flat">
+            <v-card-title class="px-0">Incident Details</v-card-title>
+            <v-list>
+              <v-list-item
+                title="Triggered At"
+                :subtitle="moment(incident.triggered_at).format('LLL')"
+              />
+              <v-list-item
+                v-if="incident.acknowledged_at"
+                title="Acknowledged At"
+                :subtitle="moment(incident.acknowledged_at).format('LLL')"
+              />
+              <v-list-item
+                v-if="incident.resolved_at"
+                title="Resolved At"
+                :subtitle="moment(incident.resolved_at).format('LLL')"
+              />
+              <v-list-item
+                v-if="incident.triggered_value"
+                title="Triggered Value"
+                :subtitle="String(incident.triggered_value)"
+              />
+            </v-list>
+          </v-card>
+        </v-col>
+
+        <v-col cols="12" md="4">
+          <v-card
+            class="mb-4 pa-4 border"
+            variant="flat"
+            v-if="incident.device"
+          >
+            <v-card-title class="px-0">Device Info</v-card-title>
+            <div class="d-flex align-center mt-2">
+              <v-avatar color="primary" variant="tonal" class="mr-3"
+                ><v-icon>mdi-server</v-icon></v-avatar
+              >
+              <div>
+                <div class="font-weight-bold">
+                  {{ incident.device.name }}
+                </div>
+                <div class="text-caption">
+                  {{ incident.device.ip_address }}
+                </div>
+              </div>
+            </div>
+            <v-btn
+              block
+              variant="tonal"
+              class="mt-4"
+              @click="
+                router.push({
+                  name: 'devices.show',
+                  params: { id: incident.device.id },
+                })
+              "
+              >View Device</v-btn
+            >
+          </v-card>
+
+          <v-card class="pa-4 border" variant="flat">
+            <v-card-title class="px-0">Actions</v-card-title>
+            <v-btn
+              v-if="incident.status === 'open'"
+              block
+              color="warning"
+              variant="tonal"
+              class="mb-2"
+              @click="acknowledge"
+              >Acknowledge</v-btn
+            >
+            <v-btn
+              v-if="incident.status !== 'resolved'"
+              block
+              color="success"
+              variant="tonal"
+              @click="resolve"
+              >Resolve</v-btn
+            >
+          </v-card>
+        </v-col>
+      </v-row>
+    </div>
+  </div>
+</template>

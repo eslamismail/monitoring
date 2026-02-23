@@ -1,0 +1,49 @@
+import type { HttpContext } from '@adonisjs/core/http'
+import { inject } from '@adonisjs/core'
+import AuthService from '#services/auth_service'
+import User from '#models/user'
+import { registerValidator, loginValidator } from '#validators/auth'
+
+@inject()
+export default class AuthController {
+  constructor(private authService: AuthService) {}
+
+  async register({ request }: HttpContext) {
+    const data = await request.validateUsing(registerValidator)
+    const user = await this.authService.register(data)
+    const token = await User.accessTokens.create(user)
+    return {
+      access_token: token.value!.release(),
+      user: user,
+    }
+  }
+
+  async login({ request }: HttpContext) {
+    const { email, password } = await request.validateUsing(loginValidator)
+    const user = await this.authService.login(email, password)
+    const token = await User.accessTokens.create(user)
+    return {
+      access_token: token.value!.release(),
+      user: user,
+    }
+  }
+
+  async me({ auth }: HttpContext) {
+    return auth.getUserOrFail()
+  }
+
+  async updateProfile({ request, auth }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const data = request.all()
+    return this.authService.updateProfile(user, data)
+  }
+
+  async logout({ auth }: HttpContext) {
+    const user = auth.getUserOrFail()
+    const token = auth.user!.currentAccessToken
+    if (token) {
+      await User.accessTokens.delete(user, token.identifier)
+    }
+    return { success: true }
+  }
+}

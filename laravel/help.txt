@@ -1,0 +1,71 @@
+
+Description:
+  Create a new AdonisJS
+  application
+
+Usage:
+  create-adonisjs [options] [--] [<destination>]
+
+Arguments:
+  [destination]              Destination
+                             directory
+
+Options:
+  -K, --kit[=KIT]            Define
+                             path
+                             to
+                             a
+                             custom
+                             git
+                             repository
+                             to
+                             download
+                             the
+                             starter
+                             kit
+  -t, --token[=TOKEN]        Auth
+                             token
+                             to
+                             download
+                             private
+                             repositories
+  --git-init                 Init
+                             git
+                             repository
+  --pkg[=PKG]                Define
+                             the
+                             package
+                             manager
+                             to
+                             install
+                             dependencies
+  --db[=DB]                  Define
+                             the
+                             database
+                             dialect
+                             to
+                             use
+                             with
+                             Lucid
+  --auth-guard[=AUTH-GUARD]  Define
+                             the
+                             authentication
+                             guard
+                             with
+                             the
+                             Auth
+                             package
+  --adapter[=ADAPTER]        Define
+                             the
+                             Inertia
+                             frontend
+                             adapter
+  --ssr                      Enable
+                             SSR
+                             for
+                             Inertia
+  -v, --verbose              Execute
+                             tasks
+                             in
+                             verbose
+                             mode

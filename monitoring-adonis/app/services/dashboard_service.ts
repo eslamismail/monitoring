@@ -1,0 +1,113 @@
+import { inject } from '@adonisjs/core'
+import Device from '#models/device'
+import Metric from '#models/metric'
+import Incident, { IncidentStatus } from '#models/incident'
+import db from '@adonisjs/lucid/services/db'
+
+@inject()
+export default class DashboardService {
+  async getStats() {
+    const row = await db
+      .from('devices')
+      .select(db.raw('COUNT(*) as total'))
+      .select(db.raw("SUM(CASE WHEN status = 'online' THEN 1 ELSE 0 END) as online"))
+      .select(db.raw("SUM(CASE WHEN status = 'offline' THEN 1 ELSE 0 END) as offline"))
+      .select(db.raw("SUM(CASE WHEN status = 'warning' THEN 1 ELSE 0 END) as warning"))
+      .select(db.raw("SUM(CASE WHEN status = 'critical' THEN 1 ELSE 0 END) as critical"))
+      .first()
+
+    const activeIncidents = await Incident.query()
+      .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
+      .count('* as total')
+
+    const recentIncidents = await Incident.query()
+      .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
+      .preload('alert')
+      .preload('device')
+      .orderBy('triggered_at', 'desc')
+      .limit(10)
+
+    const averages = await db
+      .from('metrics')
+      .select('metric_type')
+      .select(db.raw('AVG(value) as avg_value'))
+      .whereIn('id', (query) => {
+        query
+          .from('metrics')
+          .select(db.raw('MAX(id)'))
+          .whereIn('metric_type', ['cpu', 'memory', 'disk'])
+          .groupBy('device_id', 'metric_type')
+      })
+      .groupBy('metric_type')
+
+    let avgCpu = 0
+    let avgMemory = 0
+    let avgDisk = 0
+
+    for (const row of averages) {
+      if (row.metric_type === 'cpu') avgCpu = Number(row.avg_value)
+      if (row.metric_type === 'memory') avgMemory = Number(row.avg_value)
+      if (row.metric_type === 'disk') avgDisk = Number(row.avg_value)
+    }
+
+    return {
+      devices: {
+        total: Number(row.total),
+        online: Number(row.online ?? 0),
+        offline: Number(row.offline ?? 0),
+        warning: Number(row.warning ?? 0),
+        critical: Number(row.critical ?? 0),
+      },
+      active_incidents: Number(activeIncidents[0].$extras.total),
+      recent_incidents: recentIncidents,
+      cpu: avgCpu,
+      memory: avgMemory,
+      disk: avgDisk,
+    }
+  }
+
+  async getDevicesWithLatestMetrics() {
+    const devices = await Device.query().preload('group')
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
+
+    const results = await Promise.all(
+      devices.map(async (device) => {
+        // Lucid doesn't have a direct equivalent for TypeORM's complex IN subquery in one line easily,
+        // so we use a raw or a more manual query.
+        const latestMetrics = await Metric.query()
+          .where('device_id', device.id)
+          .whereIn('id', (query) => {
+            query
+              .from('metrics')
+              .groupBy('metric_type', 'identifier')
+              .select(db.raw('MAX(id)'))
+              .where('device_id', device.id)
+          })
+          .where('collected_at', '>=', oneHourAgo)
+          .select('metric_type', 'value', 'unit', 'identifier', 'collected_at')
+
+        return { device, latest_metrics: latestMetrics }
+      })
+    )
+    return results
+  }
+
+  async getChartData(maxAgeHours = 24) {
+    const since = new Date(Date.now() - maxAgeHours * 60 * 60 * 1000)
+
+    // Using raw query for group by with DATE_FORMAT
+    const rows = await db
+      .from('metrics')
+      .select('metric_type')
+      .select('device_id')
+      .select('collected_at')
+      .select(db.raw('AVG(value) as avg_value'))
+      .whereIn('metric_type', ['cpu', 'memory'])
+      .andWhere('collected_at', '>=', since)
+      .groupBy('metric_type', 'device_id')
+      .groupByRaw("DATE_FORMAT(collected_at, '%Y-%m-%d %H:%i:00')")
+      .orderBy('collected_at', 'asc')
+
+    return rows
+  }
+}
