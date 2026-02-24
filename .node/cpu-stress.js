@@ -57,7 +57,7 @@ if (!isMainThread) {
 
 // ── Main thread ──────────────────────────────────────────────────────────────
 console.log("┌─────────────────────────────────────────────┐");
-console.log("│          CPU Stress – Monitoring Test        │");
+console.log("│          CPU Stress – Monitoring Test       │");
 console.log("└─────────────────────────────────────────────┘");
 console.log(`  Target CPU load : ${TARGET_LOAD}%`);
 console.log(

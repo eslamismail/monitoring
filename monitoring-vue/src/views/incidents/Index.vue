@@ -21,7 +21,7 @@ const {
 const incidents = ref({ data: [], total: 0, last_page: 1, current_page: 1 });
 const stats = ref({ open: 0, acknowledged: 0, resolved: 0 });
 const loading = ref(false);
-const filterStatus = ref("open");
+const filterStatus = ref("");
 const filterSeverity = ref(null);
 const selected = ref([]);
 

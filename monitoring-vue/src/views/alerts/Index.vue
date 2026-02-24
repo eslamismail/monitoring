@@ -34,7 +34,11 @@ const fetchData = async () => {
       }),
       axios.get("/devices"),
     ]);
-    alerts.value = alertsRes.data;
+    const rawAlerts = alertsRes.data.data || alertsRes.data;
+    alerts.value = rawAlerts.map((a) => ({
+      ...a,
+      is_active: Boolean(a.is_active),
+    }));
     devices.value = devicesRes.data.data || devicesRes.data;
   } catch (err) {
     console.error("Failed to fetch alerts:", err);
@@ -154,7 +158,13 @@ const deleteAlert = async () => {
             <v-chip size="x-small" variant="outlined"
               >{{ alert.metric_type }}
               {{ getOperatorLabel(alert.operator) }}
-              {{ alert.threshold }}%</v-chip
+              {{
+                alert.metric_type === "uptime"
+                  ? alert.threshold >= 60
+                    ? (alert.threshold / 60).toFixed(1) + "h"
+                    : alert.threshold + "m"
+                  : alert.threshold + "%"
+              }}</v-chip
             >
           </v-card-text>
           <v-divider />

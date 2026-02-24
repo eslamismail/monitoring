@@ -20,12 +20,15 @@ class WsService {
 
     this.io.on('connection', (socket) => {
       console.log(`Client connected: ${socket.id}`)
-      socket.join('dashboard')
-      socket.join('alerts')
 
       socket.on('join', (room) => {
         console.log(`Client ${socket.id} joined room: ${room}`)
         socket.join(room)
+      })
+
+      socket.on('leave', (room) => {
+        console.log(`Client ${socket.id} left room: ${room}`)
+        socket.leave(room)
       })
 
       socket.on('disconnect', () => {

@@ -1,0 +1,11 @@
+[ info ] cleaning up output directory (build)
+[ info ] compiling typescript source (tsc)
+config/mail.ts(14,7): error TS2322: Type 'string | undefined' is not assignable to type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+[ info ] rewrited ace file (build/ace.js)
+╭─────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                             │
+│    Cannot complete the build process as there are TypeScript errors.                        │
+│    Use "--ignore-ts-errors" flag to ignore TypeScript errors and continue the build.        │
+│                                                                                             │
+╰─────────────────────────────────────────────────────────────────────────────────────────────╯

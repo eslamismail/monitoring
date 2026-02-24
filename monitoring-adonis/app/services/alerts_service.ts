@@ -25,12 +25,35 @@ export default class AlertsService {
   }
 
   async create(data: any) {
-    return Alert.create(data)
+    try {
+      return await Alert.create({
+        name: data.name,
+        deviceId: data.device_id !== undefined ? data.device_id : data.deviceId,
+        metricType: data.metric_type || data.metricType,
+        identifier: data.identifier,
+        operator: data.operator,
+        threshold: data.threshold,
+        severity: data.severity,
+        isActive: data.is_active !== undefined ? data.is_active : data.isActive,
+      })
+    } catch (err) {
+      console.error('AlERT CREATE ERROR:', err)
+      throw err
+    }
   }
 
   async update(id: number, data: any) {
     const alert = await this.findOne(id)
-    alert.merge(data)
+    alert.merge({
+      name: data.name ?? alert.name,
+      deviceId: data.device_id !== undefined ? data.device_id : (data.deviceId ?? alert.deviceId),
+      metricType: data.metric_type ?? data.metricType ?? alert.metricType,
+      identifier: data.identifier !== undefined ? data.identifier : alert.identifier,
+      operator: data.operator ?? alert.operator,
+      threshold: data.threshold ?? alert.threshold,
+      severity: data.severity ?? alert.severity,
+      isActive: data.is_active !== undefined ? data.is_active : (data.isActive ?? alert.isActive),
+    })
     await alert.save()
     return alert
   }

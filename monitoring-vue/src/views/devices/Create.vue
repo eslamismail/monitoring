@@ -40,6 +40,9 @@ const steps = [
 ];
 
 const pollingIntervals = [
+  { title: "1 second", value: 1 },
+  { title: "5 seconds", value: 5 },
+  { title: "10 seconds", value: 10 },
   { title: "30 seconds", value: 30 },
   { title: "1 minute", value: 60 },
   { title: "5 minutes", value: 300 },

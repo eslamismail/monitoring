@@ -81,11 +81,12 @@ router
     router.get('/alerts/:id', [AlertController, 'show'])
     router.put('/alerts/:id', [AlertController, 'update'])
     router.delete('/alerts/:id', [AlertController, 'destroy'])
-    router.patch('/alerts/:id/toggle', [AlertController, 'toggle'])
+    router.put('/alerts/:id/toggle', [AlertController, 'toggle'])
 
     router.get('/incidents', [IncidentController, 'index'])
     router.get('/incidents/stats', [IncidentController, 'stats'])
     router.get('/incidents/:id', [IncidentController, 'show'])
+    router.get('/incidents/:id/history', [IncidentController, 'history'])
     router.post('/incidents/:id/acknowledge', [IncidentController, 'acknowledge'])
     router.post('/incidents/:id/resolve', [IncidentController, 'resolve'])
   })

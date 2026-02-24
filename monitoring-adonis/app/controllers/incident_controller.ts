@@ -18,6 +18,15 @@ export default class IncidentController {
     return this.incidentsService.findOne(params.id)
   }
 
+  async history({ params }: HttpContext) {
+    // Return other incidents for the same device/alert to act as history
+    const incident = await this.incidentsService.findOne(params.id)
+    return this.incidentsService.findAll({
+      device_id: incident.deviceId,
+      limit: 10,
+    })
+  }
+
   async acknowledge({ params, auth, request }: HttpContext) {
     const user = auth.getUserOrFail()
     const notes = request.input('notes')

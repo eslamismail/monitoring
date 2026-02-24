@@ -11,14 +11,19 @@ const router = useRouter();
 const { getSeverityColor, getIncidentStatusColor } = useDeviceStatus();
 
 const incident = ref(null);
+const history = ref([]);
 const loading = ref(true);
 
 const fetchData = async () => {
   try {
-    const response = await axios.get(`/incidents/${route.params.id}`);
-    incident.value = response.data;
+    const [incRes, histRes] = await Promise.all([
+      axios.get(`/incidents/${route.params.id}`),
+      axios.get(`/incidents/${route.params.id}/history`),
+    ]);
+    incident.value = incRes.data;
+    history.value = histRes.data.data.filter((h) => h.id !== incident.value.id);
   } catch (err) {
-    console.error("Failed to fetch incident:", err);
+    console.error("Failed to fetch incident or history:", err);
   } finally {
     loading.value = false;
   }
@@ -28,7 +33,7 @@ onMounted(() => fetchData());
 
 const acknowledge = async () => {
   try {
-    await axios.put(`/incidents/${incident.value.id}/acknowledge`);
+    await axios.post(`/incidents/${incident.value.id}/acknowledge`);
     fetchData();
   } catch (err) {
     console.error("Acknowledge failed:", err);
@@ -37,7 +42,7 @@ const acknowledge = async () => {
 
 const resolve = async () => {
   try {
-    await axios.put(`/incidents/${incident.value.id}/resolve`);
+    await axios.post(`/incidents/${incident.value.id}/resolve`);
     fetchData();
   } catch (err) {
     console.error("Resolve failed:", err);
@@ -103,6 +108,60 @@ const resolve = async () => {
                 :subtitle="String(incident.triggered_value)"
               />
             </v-list>
+          </v-card>
+
+          <v-card
+            class="mt-6 pa-4 border"
+            variant="flat"
+            v-if="history.length > 0"
+          >
+            <v-card-title class="px-0">Device Ticket History</v-card-title>
+            <v-table density="compact">
+              <thead>
+                <tr>
+                  <th>Status</th>
+                  <th>Severity</th>
+                  <th>Date</th>
+                  <th>Message</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="ticket in history"
+                  :key="ticket.id"
+                  @click="
+                    router.push({
+                      name: 'incidents.show',
+                      params: { id: ticket.id },
+                    })
+                  "
+                  style="cursor: pointer"
+                  class="text-caption"
+                >
+                  <td>
+                    <v-chip
+                      :color="getIncidentStatusColor(ticket.status)"
+                      size="x-small"
+                      variant="tonal"
+                    >
+                      {{ ticket.status }}
+                    </v-chip>
+                  </td>
+                  <td>
+                    <v-chip
+                      :color="getSeverityColor(ticket.severity)"
+                      size="x-small"
+                    >
+                      {{ ticket.severity }}
+                    </v-chip>
+                  </td>
+                  <td>{{ moment(ticket.triggered_at).fromNow() }}</td>
+                  <td class="text-truncate" style="max-width: 200px">
+                    {{ ticket.message }}
+                  </td>
+                </tr>
+              </tbody>
+            </v-table>
           </v-card>
         </v-col>
 

@@ -1,7 +1,6 @@
 import { BaseCommand, flags } from '@adonisjs/core/ace'
 import type { CommandOptions } from '@adonisjs/core/types/ace'
 import { inject } from '@adonisjs/core'
-import Device from '#models/device'
 import MetricCollectorService from '#services/metric_collector_service'
 
 export default class CollectMetricsCommand extends BaseCommand {
@@ -12,8 +11,9 @@ export default class CollectMetricsCommand extends BaseCommand {
   declare watch: boolean
 
   @flags.number({
-    description: 'Interval in seconds between collections in watch mode',
-    default: 60,
+    description:
+      'Interval in seconds between tick checks in watch mode (DEPRECATED: Background poller now ticks every 1 second to respect individual device config)',
+    default: 1,
   })
   declare interval: number
 
@@ -24,43 +24,24 @@ export default class CollectMetricsCommand extends BaseCommand {
   @inject()
   async run(collector: MetricCollectorService) {
     if (this.watch) {
-      this.logger.info(`Starting live metric collection (Interval: ${this.interval}s)...`)
+      this.logger.info(`Starting live metric collection daemon (checking due devices every 1s)...`)
 
       // Keep process alive and loop
       while (true) {
         await this.dispatchJobs(collector)
-        await new Promise((resolve) => setTimeout(resolve, this.interval * 1000))
+        await new Promise((resolve) => setTimeout(resolve, 1000)) // Always tick every 1 second to allow fine-grained polling speeds
       }
     } else {
-      this.logger.info('Starting metric collection...')
+      this.logger.info('Starting metric collection check...')
       await this.dispatchJobs(collector)
-      this.logger.success('All collection jobs dispatched.')
     }
   }
 
   private async dispatchJobs(collector: MetricCollectorService) {
-    const devices = await Device.all()
-    for (const device of devices) {
-      this.logger.debug(`Collecting metrics for device: ${device.name}`)
-      await collector.collectForDevice(device)
+    try {
+      await collector.collectAll()
+    } catch (error: any) {
+      this.logger.error(`Background collection loop error: ${error.message}`)
     }
-    this.logger.success(
-      `Completed collection for ${devices.length} devices at ${new Date().toISOString()}`
-    )
-    // try {
-    //     this.logger.debug(`Collecting metrics for device: ${device.name}`)
-    //     // Run collection directly in this process to emit WebSockets
-    //     await collector.collectForDevice(device).catch((e: any) => {
-    //       this.logger.warning(`Device ${device.name} collection failed: ${e.message}`)
-    //     })
-    //   }
-    //   if (this.watch) {
-    //     this.logger.success(
-    //       `Completed collection for ${devices.length} devices at ${new Date().toISOString()}`
-    //     )
-    //   }
-    // } catch (error: any) {
-    //   this.logger.error(`Failed to dispatch jobs: ${error.message}`)
-    // }
   }
 }

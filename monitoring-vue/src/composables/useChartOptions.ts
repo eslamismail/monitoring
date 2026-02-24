@@ -16,15 +16,25 @@ export function useChartOptions() {
     xAxis: {
       type: "datetime",
       labels: {
-        style: { color: isDark.value ? "#94A3B8" : "#64748B" },
+        style: {
+          color: isDark.value ? "#94A3B8" : "#64748B",
+          fontSize: "10px",
+        },
         formatter(this: any) {
-          return moment(this.value).format("HH:mm");
+          return moment(this.value).format("HH:mm:ss");
         },
       },
-      lineColor: isDark.value ? "#1E3048" : "#CBD5E1",
-      tickColor: isDark.value ? "#1E3048" : "#CBD5E1",
-      gridLineColor: isDark.value ? "#1E3048" : "#F1F5F9",
-      gridLineWidth: 0,
+      lineColor: isDark.value ? "#334155" : "#CBD5E1",
+      tickColor: isDark.value ? "#334155" : "#CBD5E1",
+      gridLineColor: isDark.value
+        ? "rgba(30, 48, 72, 0.5)"
+        : "rgba(226, 232, 240, 0.5)",
+      gridLineWidth: 1,
+      crosshair: {
+        width: 1,
+        color: isDark.value ? "#475569" : "#94A3B8",
+        dashStyle: "Dash",
+      },
     },
     yAxis: {
       title: { text: null },
@@ -53,7 +63,7 @@ export function useChartOptions() {
       formatter(this: any) {
         const sub = isDark.value ? "#94A3B8" : "#64748B";
         const txt = isDark.value ? "#E2E8F0" : "#1E293B";
-        let s = `<span style="font-size: 10px; color: ${sub}">${moment(this.x).format("MMM D, HH:mm:ss")}</span><br/>`;
+        let s = `<span style="font-size: 10px; color: ${sub}">${moment(this.x).format("MMM D, hh:mm:ss A")}</span><br/>`;
         this.points.forEach((point: any) => {
           s += `<span style="color:${point.color}">\u25CF</span> <span style="color: ${txt}">${point.series.name}: <b>${point.y.toFixed(1)}%</b></span><br/>`;
         });
@@ -71,7 +81,7 @@ export function useChartOptions() {
         marker: { enabled: false },
         states: { hover: { lineWidth: 3.5 } },
       },
-      area: {
+      areaspline: {
         fillOpacity: 0.2,
         marker: { enabled: false, radius: 2 },
         lineWidth: 2.5,
@@ -87,7 +97,7 @@ export function useChartOptions() {
     lightColor: string,
     darkColor: string,
   ) => ({
-    type: "area",
+    type: "areaspline",
     name,
     data,
     color: isDark.value ? darkColor : lightColor,

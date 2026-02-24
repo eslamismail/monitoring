@@ -39,6 +39,7 @@ export default class WsProvider {
         const logger = await this.app.container.make('logger')
 
         // Every 10 seconds, check if any devices are due for an update based on their polling interval
+        const seconds = 30
         setInterval(async () => {
           logger.info('Collecting metrics for devices')
           try {
@@ -46,7 +47,7 @@ export default class WsProvider {
           } catch (error: any) {
             logger.error(`Background collection loop error: ${error.message}`)
           }
-        }, 1000)
+        }, seconds * 1000)
       } catch (err) {
         console.error('Failed to initialize metric collector loop:', err)
       }

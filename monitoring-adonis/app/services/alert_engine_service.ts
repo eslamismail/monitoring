@@ -1,9 +1,11 @@
 import { inject } from '@adonisjs/core'
+import { DateTime } from 'luxon'
 import Device from '#models/device'
 import Alert, { AlertSeverity } from '#models/alert'
 import Incident, { IncidentStatus } from '#models/incident'
 import ws from '#services/ws_service'
 import logger from '@adonisjs/core/services/logger'
+import mail from '@adonisjs/mail/services/main'
 
 @inject()
 export default class AlertEngineService {
@@ -66,6 +68,11 @@ export default class AlertEngineService {
           device_id: incident.deviceId,
           severity: incident.severity,
         })
+
+        // Fire email notification asynchronously
+        this.sendEmailNotification(incident, device).catch((err) =>
+          logger.error(`Failed to trigger email notification: ${err.message}`)
+        )
       }
     } else {
       // Auto-resolve open incidents for this alert+device
@@ -75,7 +82,7 @@ export default class AlertEngineService {
         .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
         .update({
           status: IncidentStatus.RESOLVED,
-          resolvedAt: new Date() as any,
+          resolvedAt: DateTime.now(),
           notes: 'Auto-resolved: condition cleared',
         })
     }
@@ -90,7 +97,7 @@ export default class AlertEngineService {
       severity: alert.severity as any,
       message,
       triggeredValue,
-      triggeredAt: new Date() as any,
+      triggeredAt: DateTime.now(),
     })
 
     logger.info(
@@ -137,6 +144,53 @@ export default class AlertEngineService {
     }
     const metricName = alert.metricType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
     const identifierPart = alert.identifier ? ` (${alert.identifier})` : ''
-    return `${metricName}${identifierPart} ${opText[alert.operator] ?? 'triggered'} threshold: current value ${value.toFixed(2)}, threshold ${Number(alert.threshold).toFixed(2)}`
+
+    let thresholdStr = Number(alert.threshold).toFixed(2) + '%'
+    let valueStr = value.toFixed(2) + '%'
+    if (alert.metricType === 'uptime') {
+      const formatUptime = (mins: number) => {
+        if (mins >= 60) {
+          return `${(mins / 60).toFixed(2)} hours`
+        }
+        return `${mins.toFixed(0)} minutes`
+      }
+      thresholdStr = formatUptime(Number(alert.threshold))
+      valueStr = formatUptime(value / 60)
+    }
+
+    return `${metricName}${identifierPart} ${opText[alert.operator] ?? 'triggered'} threshold: current value ${valueStr}, threshold ${thresholdStr}`
+  }
+
+  private async sendEmailNotification(incident: Incident, device: Device) {
+    if (
+      incident.severity !== AlertSeverity.CRITICAL &&
+      incident.severity !== AlertSeverity.WARNING
+    ) {
+      return
+    }
+
+    // Fallback email wrapper
+    const adminEmail = process.env.ADMIN_EMAIL || 'admin@localhost'
+
+    await mail.send((message) => {
+      message
+        .to(adminEmail)
+        .from(process.env.MAIL_FROM_ADDRESS || 'monitoring@localhost')
+        .subject(`[${incident.severity.toUpperCase()}] Device Alert: ${device.name}`).html(`
+          <div style="font-family: sans-serif; padding: 20px;">
+            <h2 style="color: ${incident.severity === AlertSeverity.CRITICAL ? '#dc2626' : '#d97706'}">
+              New Alert Triggered
+            </h2>
+            <p><strong>Device:</strong> ${device.name} (${device.ipAddress})</p>
+            <p><strong>Severity:</strong> ${incident.severity.toUpperCase()}</p>
+            <p><strong>Message:</strong> ${incident.message}</p>
+            <p><strong>Time:</strong> ${incident.triggeredAt.toISO()}</p>
+            <hr />
+            <p><small>This is an automated message from your SNMP Monitoring Platform.</small></p>
+          </div>
+        `)
+    })
+
+    logger.info(`Email sent to ${adminEmail} for incident ${incident.id}`)
   }
 }

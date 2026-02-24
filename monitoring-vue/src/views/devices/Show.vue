@@ -4,7 +4,9 @@ import { useRoute, useRouter } from "vue-router";
 import AppLayout from "../../layouts/AppLayout.vue";
 import DeviceProcesses from "./partials/DeviceProcesses.vue";
 import DeviceNetwork from "./partials/DeviceNetwork.vue";
+import ConfirmDialog from "../../components/ConfirmDialog.vue";
 import { useDeviceStatus } from "../../composables/useDeviceStatus";
+import { useChartOptions } from "../../composables/useChartOptions";
 import axios from "../../utils/axios";
 import socket from "../../utils/socket";
 import moment from "moment";
@@ -13,12 +15,15 @@ const route = useRoute();
 const router = useRouter();
 const { getStatusColor, getStatusIcon, getSeverityColor, getMetricColor } =
   useDeviceStatus();
+const { baseOptions, createAreaSeries, metricColors } = useChartOptions();
 
 const device = ref(null);
 const loading = ref(true);
 const activeTab = ref("overview");
 const isConnected = ref(false);
 const isPolling = ref(false);
+
+const deleteDialog = ref(false);
 
 const liveLatestMetrics = reactive({
   cpu: null,
@@ -29,66 +34,31 @@ const liveLatestMetrics = reactive({
 const liveIncidents = ref([]);
 const liveNetworkStats = reactive({});
 const history = reactive({ cpu: [], memory: [], disk: {} });
-
-const commonChartOptions = computed(() => ({
-  time: { useUTC: false },
-  chart: {
-    backgroundColor: "transparent",
-    style: { fontFamily: "Inter, sans-serif" },
-    height: 250,
-  },
-  title: { text: null },
-  credits: { enabled: false },
-  xAxis: {
-    type: "datetime",
-    tickInterval: 2 * 60 * 1000,
-    labels: {
-      style: { color: "#9ca3af" },
-      format: "{value:%H:%M}",
-    },
-    gridLineWidth: 1,
-    gridLineColor: "rgba(156, 163, 175, 0.1)",
-  },
-  yAxis: {
-    title: { text: null },
-    labels: { style: { color: "#9ca3af" }, format: "{value}%" },
-    min: 0,
-    max: 100,
-    tickAmount: 5,
-  },
-  tooltip: {
-    shared: true,
-    valueSuffix: "%",
-    valueDecimals: 1,
-    borderRadius: 8,
-  },
-  legend: { enabled: false },
-  plotOptions: {
-    area: { fillOpacity: 0.2, marker: { enabled: false }, lineWidth: 2 },
-  },
-}));
+const metricsLog = ref([]);
 
 const cpuChartOptions = computed(() => ({
-  ...commonChartOptions.value,
+  ...baseOptions.value,
+  chart: { ...baseOptions.value.chart, height: 250 },
   series: [
-    {
-      type: "area",
-      name: "CPU Load",
-      data: history.cpu.map((p) => [...p]),
-      color: "#06b6d4",
-    },
+    createAreaSeries(
+      "CPU Load",
+      history.cpu.map((p) => [...p]),
+      metricColors.cpu.light,
+      metricColors.cpu.dark,
+    ),
   ],
 }));
 
 const memoryChartOptions = computed(() => ({
-  ...commonChartOptions.value,
+  ...baseOptions.value,
+  chart: { ...baseOptions.value.chart, height: 250 },
   series: [
-    {
-      type: "area",
-      name: "Memory Usage",
-      data: history.memory.map((p) => [...p]),
-      color: "#8b5cf6",
-    },
+    createAreaSeries(
+      "Memory Usage",
+      history.memory.map((p) => [...p]),
+      metricColors.memory.light,
+      metricColors.memory.dark,
+    ),
   ],
 }));
 
@@ -97,7 +67,7 @@ const fetchData = async () => {
     const id = route.params.id;
     const [devRes, metricsRes, incidentsRes] = await Promise.all([
       axios.get(`/devices/${id}`),
-      axios.get(`/devices/${id}/metrics?minutes=10`),
+      axios.get(`/devices/${id}/metrics?minutes=60`),
       axios.get(`/incidents?device=${id}&status=open`),
     ]);
 
@@ -108,12 +78,12 @@ const fetchData = async () => {
     if (metricsRes.data) {
       history.cpu =
         metricsRes.data.cpu?.map((m) => [
-          moment(m.timestamp).valueOf(),
+          moment.utc(m.timestamp).local().valueOf(),
           m.value,
         ]) || [];
       history.memory =
         metricsRes.data.memory?.map((m) => [
-          moment(m.timestamp).valueOf(),
+          moment.utc(m.timestamp).local().valueOf(),
           m.value,
         ]) || [];
       // Set latest metrics
@@ -147,31 +117,51 @@ onMounted(() => {
   const deviceId = route.params.id;
   socket.emit("join", `device.${deviceId}`);
 
-  socket.on("metrics.updated", (event) => {
-    if (String(event.device_id) !== String(deviceId)) return;
+  socket.on("device.updated", (event) => {
+    console.log("updated", moment().format("hh:mm:ss A"));
 
-    console.log("Metrics updated:", event);
+    const timeStr = moment().format("hh:mm:ss A");
+    const newLog = {
+      id: Date.now(),
+      time: timeStr,
+      cpu: null,
+      memory: null,
+      disk: {},
+    };
+
+    event.metrics.forEach((m) => {
+      if (m.metricType === "cpu") newLog.cpu = m.value;
+      if (m.metricType === "memory") newLog.memory = m.value;
+      if (m.metricType === "disk" && m.identifier) {
+        newLog.disk[m.identifier] = m;
+      }
+    });
+
+    metricsLog.value.unshift(newLog);
+    if (metricsLog.value.length > 5) metricsLog.value.pop();
     isConnected.value = true;
-    if (event.status) device.value.status = event.status;
+    if (event.status && device.value) device.value.status = event.status;
 
     if (event.metrics) {
-      const ts = Date.now();
+      const ts = event.updated_at
+        ? new Date(event.updated_at).getTime()
+        : Date.now();
 
       // Create a temporary object to hold new disk states to preserve reactivity
       const newDiskMetrics = { ...liveLatestMetrics.disk };
 
-      const tenMinsAgo = ts - 10 * 60 * 1000;
+      const oneHourAgo = ts - 60 * 60 * 1000;
 
       event.metrics.forEach((m) => {
         if (m.metricType === "cpu") {
           liveLatestMetrics.cpu = m;
           history.cpu.push([ts, m.value]);
-          while (history.cpu.length > 0 && history.cpu[0][0] < tenMinsAgo)
+          while (history.cpu.length > 0 && history.cpu[0][0] < oneHourAgo)
             history.cpu.shift();
         } else if (m.metricType === "memory") {
           liveLatestMetrics.memory = m;
           history.memory.push([ts, m.value]);
-          while (history.memory.length > 0 && history.memory[0][0] < tenMinsAgo)
+          while (history.memory.length > 0 && history.memory[0][0] < oneHourAgo)
             history.memory.shift();
         } else if (m.metricType === "disk" && m.identifier) {
           newDiskMetrics[m.identifier] = m;
@@ -192,7 +182,9 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  socket.off("metrics.updated");
+  const deviceId = route.params.id;
+  socket.off("device.updated");
+  socket.emit("leave", `device.${deviceId}`);
 });
 
 const pollNow = async () => {
@@ -207,12 +199,25 @@ const pollNow = async () => {
   }
 };
 
+const deleteDevice = async () => {
+  try {
+    await axios.delete(`/devices/${device.value.id}`);
+    deleteDialog.value = false;
+    router.push({ name: "devices.index" });
+  } catch (err) {
+    console.error("Delete failed:", err);
+  }
+};
+
 const formatValue = (type, value) => {
   if (value === null || value === undefined) return "—";
   if (type === "uptime") {
     const days = Math.floor(value / 86400);
     const hours = Math.floor((value % 86400) / 3600);
-    return days > 0 ? `${days}d ${hours}h` : `${hours}h`;
+    const minutes = Math.floor((value % 3600) / 60);
+    return days > 0
+      ? `${days}d ${hours}h ${minutes}m`
+      : `${hours}h ${minutes}m`;
   }
   return `${parseFloat(value).toFixed(1)}%`;
 };
@@ -273,7 +278,7 @@ const formatValue = (type, value) => {
             "
             ><v-icon start>mdi-pencil</v-icon>Edit</v-btn
           >
-          <v-btn variant="tonal" color="error"
+          <v-btn variant="tonal" color="error" @click="deleteDialog = true"
             ><v-icon start>mdi-delete</v-icon>Delete</v-btn
           >
         </div>
@@ -285,6 +290,7 @@ const formatValue = (type, value) => {
             <v-tab value="overview">Overview</v-tab>
             <v-tab value="network">Network</v-tab>
             <v-tab value="processes">Processes</v-tab>
+            <v-tab value="logs">Live Logs</v-tab>
           </v-tabs>
 
           <v-window v-model="activeTab">
@@ -388,28 +394,29 @@ const formatValue = (type, value) => {
               </v-row>
 
               <v-card class="mt-6">
-                <v-card-title class="pa-4 pb-0 text-body-1 font-weight-bold"
-                  >Recent Incidents</v-card-title
-                >
+                <v-card-title class="pa-4 pb-0 text-body-1 font-weight-bold">
+                  Recent Incidents
+                </v-card-title>
                 <v-list v-if="liveIncidents.length > 0">
                   <v-list-item
                     v-for="inc in liveIncidents.slice(0, 5)"
                     :key="inc.id"
                   >
-                    <template v-slot:prepend
-                      ><v-avatar
+                    <template v-slot:prepend>
+                      <v-avatar
                         :color="getSeverityColor(inc.severity)"
                         variant="tonal"
                         size="32"
-                        ><v-icon size="16">mdi-alert</v-icon></v-avatar
-                      ></template
-                    >
-                    <v-list-item-title class="text-body-2">{{
-                      inc.message
-                    }}</v-list-item-title>
-                    <v-list-item-subtitle class="text-caption">{{
-                      moment(inc.triggered_at).fromNow()
-                    }}</v-list-item-subtitle>
+                      >
+                        <v-icon size="16">mdi-alert</v-icon>
+                      </v-avatar>
+                    </template>
+                    <v-list-item-title class="text-body-2">
+                      {{ inc.message }}
+                    </v-list-item-title>
+                    <v-list-item-subtitle class="text-caption">
+                      {{ moment(inc.triggered_at).fromNow() }}
+                    </v-list-item-subtitle>
                   </v-list-item>
                 </v-list>
                 <div v-else class="pa-8 text-center text-medium-emphasis">
@@ -423,6 +430,88 @@ const formatValue = (type, value) => {
             <v-window-item value="processes"
               ><DeviceProcesses :device="device"
             /></v-window-item>
+            <v-window-item value="logs">
+              <v-card class="border" variant="flat">
+                <v-card-title class="pa-4 text-h6 font-weight-bold"
+                  >Live Metrics Stream</v-card-title
+                >
+                <v-data-table
+                  :headers="[
+                    { title: 'CPU Utilization', key: 'cpu', sortable: false },
+                    { title: 'Memory Usage', key: 'memory', sortable: false },
+                    { title: 'Time', key: 'time', sortable: false },
+                    { title: 'Disk Usage', key: 'disk', sortable: false },
+                  ]"
+                  :items="metricsLog"
+                  :items-per-page="50"
+                  density="compact"
+                  class="text-body-2"
+                >
+                  <template v-slot:item.cpu="{ item }">
+                    <span
+                      :class="
+                        item.cpu > 90 ? 'text-error font-weight-bold' : ''
+                      "
+                    >
+                      {{
+                        item.cpu !== null
+                          ? parseFloat(item.cpu).toFixed(1) + "%"
+                          : "—"
+                      }}
+                    </span>
+                  </template>
+                  <template v-slot:item.memory="{ item }">
+                    <span
+                      :class="
+                        item.memory > 90 ? 'text-error font-weight-bold' : ''
+                      "
+                    >
+                      {{
+                        item.memory !== null
+                          ? parseFloat(item.memory).toFixed(1) + "%"
+                          : "—"
+                      }}
+                    </span>
+                  </template>
+                  <template v-slot:item.disk="{ item }">
+                    <div v-if="Object.keys(item.disk).length > 0">
+                      <div
+                        v-for="(diskObj, key) in item.disk"
+                        :key="key"
+                        :class="
+                          diskObj.value > 90
+                            ? 'text-error font-weight-bold'
+                            : ''
+                        "
+                        class="mb-1"
+                      >
+                        <span class="font-weight-medium mr-1">{{ key }}:</span>
+                        <span>{{ parseFloat(diskObj.value).toFixed(1) }}%</span>
+                        <span
+                          v-if="diskObj.metadata?.total_kb"
+                          class="text-caption text-medium-emphasis ml-1"
+                        >
+                          ({{
+                            Math.round(
+                              (diskObj.metadata.used_kb || 0) / 1024 / 1024,
+                            )
+                          }}
+                          /
+                          {{
+                            Math.round(
+                              (diskObj.metadata.total_kb || 0) / 1024 / 1024,
+                            )
+                          }}
+                          GB)
+                        </span>
+                      </div>
+                    </div>
+                    <span v-else>—</span>
+                  </template>
+                  <template #bottom></template>
+                </v-data-table>
+              </v-card>
+            </v-window-item>
           </v-window>
         </v-col>
 
@@ -455,5 +544,14 @@ const formatValue = (type, value) => {
         </v-col>
       </v-row>
     </div>
+
+    <ConfirmDialog
+      v-model="deleteDialog"
+      title="Delete Device?"
+      :message="`Are you sure you want to delete ${device?.name}?`"
+      confirm-text="Delete"
+      confirm-color="error"
+      @confirm="deleteDevice"
+    />
   </div>
 </template>

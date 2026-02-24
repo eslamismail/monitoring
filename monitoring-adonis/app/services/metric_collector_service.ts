@@ -9,6 +9,7 @@ import NetworkCollector from '#services/collectors/network_collector'
 import AlertEngineService from '#services/alert_engine_service'
 import ws from '#services/ws_service'
 import logger from '@adonisjs/core/services/logger'
+import pMap from 'p-map'
 
 export enum DeviceStatus {
   ONLINE = 'online',
@@ -28,7 +29,8 @@ export default class MetricCollectorService {
   ) {}
 
   async collectForDevice(
-    device: Device
+    device: Device,
+    emitDashboard: boolean = true
   ): Promise<{ success: boolean; device_id: number; metrics_count: number }> {
     const metricsData: any[] = []
     const now = DateTime.now()
@@ -118,19 +120,22 @@ export default class MetricCollectorService {
       }
 
       // Emit via WebSocket regardless of new metrics saved (updates lastPolledAt and status)
-      const dashboardStats = await this.getDashboardStats()
-      await this.emitWs('dashboard', 'metrics.updated', {
-        device_id: device.id,
-        device_name: device.name,
-        last_polled_at: device.lastPolledAt,
-        status: device.status,
-        metrics: metricsData, // Emit the raw metrics data or empty array
-        global_stats: dashboardStats,
-        updated_at: new Date().toISOString(),
-      })
-      await this.emitWs(`device.${device.id}`, 'metrics.updated', {
+      if (emitDashboard) {
+        const dashboardStats = await this.getDashboardStats()
+        await this.emitWs('dashboard', 'dashboard.updated', {
+          device_id: device.id,
+          device_name: device.name,
+          last_polled_at: device.lastPolledAt,
+          status: device.status,
+          global_stats: dashboardStats,
+          updated_at: new Date().toISOString(),
+        })
+      }
+
+      await this.emitWs(`device.${device.id}`, 'device.updated', {
         device_id: device.id,
         metrics: metricsData,
+        status: device.status,
       })
     } catch (e: any) {
       success = false
@@ -139,19 +144,22 @@ export default class MetricCollectorService {
       device.lastPolledAt = now
       await device.save()
 
-      const dashboardStats = await this.getDashboardStats()
-      await this.emitWs('dashboard', 'metrics.updated', {
+      if (emitDashboard) {
+        const dashboardStats = await this.getDashboardStats()
+        await this.emitWs('dashboard', 'dashboard.updated', {
+          device_id: device.id,
+          device_name: device.name,
+          last_polled_at: device.lastPolledAt,
+          status: device.status,
+          global_stats: dashboardStats,
+          updated_at: new Date().toISOString(),
+        })
+      }
+
+      await this.emitWs(`device.${device.id}`, 'device.updated', {
         device_id: device.id,
-        device_name: device.name,
-        last_polled_at: device.lastPolledAt,
+        metrics: [],
         status: device.status,
-        metrics: [],
-        global_stats: dashboardStats,
-        updated_at: new Date().toISOString(),
-      })
-      await this.emitWs(`device.${device.id}`, 'metrics.updated', {
-        device_id: device.id,
-        metrics: [],
       })
 
       return { success, device_id: device.id, metrics_count: 0 }
@@ -169,10 +177,30 @@ export default class MetricCollectorService {
         .orWhereRaw(`last_polled_at < DATE_SUB(?, INTERVAL polling_interval SECOND)`, [now.toSQL()])
     })
 
-    for (const device of devices) {
-      await this.collectForDevice(device).catch((e) =>
-        logger.error(`collectForDevice failed: ${e.message}`)
-      )
+    // Use p-map to limit concurrency (e.g. 10 devices at a time)
+    // to prevent Event Loop blocking or overwhelming the network
+    await pMap(
+      devices,
+      async (device) => {
+        try {
+          await this.collectForDevice(device, false)
+        } catch (e: any) {
+          logger.error(`collectForDevice failed via p-map: ${e.message}`)
+        }
+      },
+      { concurrency: 10 }
+    )
+
+    if (devices.length > 0) {
+      try {
+        const dashboardStats = await this.getDashboardStats()
+        await this.emitWs('dashboard', 'dashboard.updated', {
+          global_stats: dashboardStats,
+          updated_at: new Date().toISOString(),
+        })
+      } catch (e: any) {
+        logger.error(`Failed to emit bulk dashboard update: ${e.message}`)
+      }
     }
   }
 

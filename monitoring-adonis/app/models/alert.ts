@@ -63,7 +63,12 @@ export default class Alert extends BaseModel {
 
   /** Evaluate whether a value triggers this alert */
   public evaluate(value: number): boolean {
-    const thresholdVal = Number(this.threshold)
+    let thresholdVal = Number(this.threshold)
+    // Uptime thresholds are configured in minutes, but the checked value is in seconds
+    if (this.metricType === 'uptime') {
+      thresholdVal = thresholdVal * 60
+    }
+
     switch (this.operator) {
       case AlertOperator.GT:
         return value > thresholdVal

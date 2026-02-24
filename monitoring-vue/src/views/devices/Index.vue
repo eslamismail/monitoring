@@ -148,8 +148,11 @@ const deleteDevice = async () => {
     </PageHeader>
 
     <v-row class="mb-4">
-      <v-col cols="6" sm="3"
-        ><StatCard :value="devices.total" label="Total" color="primary"
+      <v-col cols="6" sm="3">
+        <StatCard
+          :value="devices?.meta?.total || devices?.total || 0"
+          label="Total"
+          color="primary"
       /></v-col>
       <v-col cols="6" sm="3"
         ><StatCard

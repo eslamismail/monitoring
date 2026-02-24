@@ -106,7 +106,13 @@ const submit = async () => {
                 v-model.number="form.threshold"
                 label="Threshold"
                 type="number"
-                suffix="%"
+                :suffix="form.metric_type === 'uptime' ? ' minutes' : ' %'"
+                :hint="
+                  form.metric_type === 'uptime' && form.threshold >= 60
+                    ? `≈ ${(form.threshold / 60).toFixed(2)} hours`
+                    : ''
+                "
+                persistent-hint
             /></v-col>
           </v-row>
 

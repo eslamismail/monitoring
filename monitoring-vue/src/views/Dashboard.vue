@@ -31,13 +31,21 @@ const liveStats = reactive({
   history: { cpu: [], memory: [], disk: [] },
 });
 
-// Chart Options
-const cpuChartOptions = computed(() => ({
+const baseChartOverride = computed(() => ({
   ...baseOptions.value,
+  chart: { ...baseOptions.value.chart, animation: false }, // Turn off massive redraw animations for fast polling
+  xAxis: {
+    ...baseOptions.value.xAxis,
+    tickLength: 0,
+  },
+}));
+
+const cpuChartOptions = computed(() => ({
+  ...baseChartOverride.value,
   series: [
     createAreaSeries(
       "Avg CPU Load",
-      liveStats.history.cpu,
+      liveStats.history.cpu.map((p) => [...p]),
       metricColors.cpu.light,
       metricColors.cpu.dark,
     ),
@@ -45,11 +53,11 @@ const cpuChartOptions = computed(() => ({
 }));
 
 const memoryChartOptions = computed(() => ({
-  ...baseOptions.value,
+  ...baseChartOverride.value,
   series: [
     createAreaSeries(
       "Avg Memory Usage",
-      liveStats.history.memory,
+      liveStats.history.memory.map((p) => [...p]),
       metricColors.memory.light,
       metricColors.memory.dark,
     ),
@@ -57,11 +65,11 @@ const memoryChartOptions = computed(() => ({
 }));
 
 const diskChartOptions = computed(() => ({
-  ...baseOptions.value,
+  ...baseChartOverride.value,
   series: [
     createAreaSeries(
       "Avg Disk Usage",
-      liveStats.history.disk,
+      liveStats.history.disk.map((p) => [...p]),
       metricColors.disk.light,
       metricColors.disk.dark,
     ),
@@ -151,6 +159,9 @@ const fetchData = async () => {
     const incidentsRes = await axios.get("/incidents?status=open");
     liveIncidents.value = incidentsRes.data;
   } catch (err) {
+    if (err.response) {
+      console.error("Dashboard API Error:", err.response.data);
+    }
     console.error("Failed to fetch dashboard data:", err);
   } finally {
     loading.value = false;
@@ -167,25 +178,47 @@ onMounted(() => {
     isConnected.value = false;
   });
 
-  socket.on("metrics.updated", (event) => {
+  socket.emit("join", "dashboard");
+  socket.emit("join", "alerts");
+
+  socket.on("dashboard.updated", (event) => {
     lastUpdated.value = new Date();
     // Update live lists and stats...
-    const idx = liveDevices.value.findIndex((d) => d.id === event.device_id);
-    if (idx !== -1) liveDevices.value[idx].status = event.status;
+    if (event.device_id) {
+      const idx = liveDevices.value.findIndex((d) => d.id === event.device_id);
+      if (idx !== -1) liveDevices.value[idx].status = event.status;
+    }
 
     if (event.global_stats) {
       const ts = new Date(event.updated_at).getTime();
+      const oneMinuteAgo = ts - 60 * 1000;
+
       if (event.global_stats.cpu !== undefined) {
         liveStats.avgCpu = Math.round(event.global_stats.cpu);
         liveStats.history.cpu.push([ts, event.global_stats.cpu]);
+        while (
+          liveStats.history.cpu.length > 0 &&
+          liveStats.history.cpu[0][0] < oneMinuteAgo
+        )
+          liveStats.history.cpu.shift();
       }
       if (event.global_stats.memory !== undefined) {
         liveStats.avgMemory = Math.round(event.global_stats.memory);
         liveStats.history.memory.push([ts, event.global_stats.memory]);
+        while (
+          liveStats.history.memory.length > 0 &&
+          liveStats.history.memory[0][0] < oneMinuteAgo
+        )
+          liveStats.history.memory.shift();
       }
       if (event.global_stats.disk !== undefined) {
         liveStats.avgDisk = Math.round(event.global_stats.disk);
         liveStats.history.disk.push([ts, event.global_stats.disk]);
+        while (
+          liveStats.history.disk.length > 0 &&
+          liveStats.history.disk[0][0] < oneMinuteAgo
+        )
+          liveStats.history.disk.shift();
       }
     }
     recalculateDeviceStats();
@@ -204,8 +237,10 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  socket.off("metrics.updated");
+  socket.off("dashboard.updated");
   socket.off("alert.triggered");
+  socket.emit("leave", "dashboard");
+  socket.emit("leave", "alerts");
 });
 
 const recalculateDeviceStats = () => {
