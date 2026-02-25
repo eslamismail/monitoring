@@ -23,7 +23,6 @@ const stats = ref({ open: 0, acknowledged: 0, resolved: 0 });
 const loading = ref(false);
 const filterStatus = ref("");
 const filterSeverity = ref(null);
-const selected = ref([]);
 
 const fetchData = async (page = 1) => {
   loading.value = true;

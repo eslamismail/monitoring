@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, onMounted, onUnmounted, computed } from "vue";
+import { ref, reactive, onMounted, computed } from "vue";
 import { useRouter } from "vue-router";
 import PageHeader from "../components/PageHeader.vue";
 import { useDeviceStatus } from "../composables/useDeviceStatus";
@@ -9,8 +9,7 @@ import axios from "../utils/axios";
 import socket from "../utils/socket";
 
 const router = useRouter();
-const { getStatusColor, getStatusIcon, getSeverityColor, getMetricColor } =
-  useDeviceStatus();
+const { getStatusColor, getSeverityColor, getMetricColor } = useDeviceStatus();
 const { isDark, baseOptions, createAreaSeries, metricColors } =
   useChartOptions();
 

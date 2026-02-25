@@ -5,7 +5,7 @@ import { STANDARD_OIDS, MetricType } from '#models/metric'
 import { CollectorResult, MetricCollector } from '#services/collectors/collector_interface'
 import logger from '@adonisjs/core/services/logger'
 
-export interface DiskResult extends CollectorResult {
+interface DiskResult extends CollectorResult {
   identifier: string
 }
 

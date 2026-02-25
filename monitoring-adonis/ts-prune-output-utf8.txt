@@ -1,0 +1,24 @@
+﻿\adonisrc.ts:3 - default
+\commands\collect_metrics.ts:6 - default
+\config\app.ts:13 - appKey
+\config\app.ts:18 - http
+\config\auth.ts:17 - default
+\config\bodyparser.ts:55 - default
+\config\cors.ts:19 - default
+\config\database.ts:24 - default
+\config\hash.ts:16 - default
+\config\logger.ts:27 - default
+\config\mail.ts:25 - default
+\app\controllers\device_group_controller.ts:3 - default
+\app\controllers\user_controller.ts:3 - default
+\app\models\alert.ts:7 - AlertOperator (used in module)
+\database\migrations\1771797580281_create_users_table.ts:3 - default
+\database\migrations\1771797580291_create_access_tokens_table.ts:3 - default
+\database\migrations\1771797658435_create_devices_table.ts:3 - default
+\database\migrations\1771797668514_create_device_groups_table.ts:3 - default
+\database\migrations\1771797670031_create_metrics_table.ts:3 - default
+\database\migrations\1771797672639_create_alerts_table.ts:3 - default
+\database\migrations\1771797674776_create_incidents_table.ts:3 - default
+\database\migrations\1771797677134_create_custom_oids_table.ts:3 - default
+\app\services\collectors\disk_collector.ts:8 - DiskResult (used in module)
+\app\services\collectors\network_collector.ts:8 - NetworkInterfaceResult (used in module)

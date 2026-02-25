@@ -5,7 +5,7 @@ import { STANDARD_OIDS, MetricType } from '#models/metric'
 import { MetricCollector } from '#services/collectors/collector_interface'
 import logger from '@adonisjs/core/services/logger'
 
-export interface NetworkInterfaceResult {
+interface NetworkInterfaceResult {
   name: string
   in_octets: number
   out_octets: number

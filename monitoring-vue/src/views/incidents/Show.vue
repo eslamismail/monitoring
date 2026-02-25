@@ -1,7 +1,6 @@
 <script setup>
 import { ref, onMounted } from "vue";
-import { useRoute, useRouter } from "vue-router";
-import PageHeader from "../../components/PageHeader.vue";
+
 import axios from "../../utils/axios";
 import moment from "moment";
 import { useDeviceStatus } from "../../composables/useDeviceStatus";

@@ -12,7 +12,7 @@ import socket from "../../utils/socket";
 import moment from "moment";
 
 const router = useRouter();
-const { getStatusColor, getStatusIcon } = useDeviceStatus();
+const { getStatusColor } = useDeviceStatus();
 
 const devices = ref({ data: [], total: 0, last_page: 1, current_page: 1 });
 const groups = ref([]);

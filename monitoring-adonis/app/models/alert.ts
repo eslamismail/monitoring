@@ -4,7 +4,7 @@ import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import Device from '#models/device'
 import Incident from '#models/incident'
 
-export enum AlertOperator {
+enum AlertOperator {
   GT = 'gt',
   LT = 'lt',
   GTE = 'gte',

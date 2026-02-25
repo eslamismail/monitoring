@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, reactive, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import AppLayout from "../../layouts/AppLayout.vue";
+
 import DeviceProcesses from "./partials/DeviceProcesses.vue";
 import DeviceNetwork from "./partials/DeviceNetwork.vue";
 import ConfirmDialog from "../../components/ConfirmDialog.vue";
@@ -13,8 +13,7 @@ import moment from "moment";
 
 const route = useRoute();
 const router = useRouter();
-const { getStatusColor, getStatusIcon, getSeverityColor, getMetricColor } =
-  useDeviceStatus();
+const { getStatusColor, getSeverityColor, getMetricColor } = useDeviceStatus();
 const { baseOptions, createAreaSeries, metricColors } = useChartOptions();
 
 const device = ref(null);
