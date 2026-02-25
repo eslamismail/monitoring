@@ -487,6 +487,23 @@ const formatValue = (type, value) => {
                       >
                         <span class="font-weight-medium mr-1">{{ key }}:</span>
                         <span>{{ parseFloat(diskObj.value).toFixed(1) }}%</span>
+                        <span
+                          v-if="diskObj.metadata?.total_kb"
+                          class="text-caption text-medium-emphasis ml-1"
+                        >
+                          ({{
+                            Math.round(
+                              (diskObj.metadata.used_kb || 0) / 1024 / 1024,
+                            )
+                          }}
+                          /
+                          {{
+                            Math.round(
+                              (diskObj.metadata.total_kb || 0) / 1024 / 1024,
+                            )
+                          }}
+                          GB)
+                        </span>
                       </div>
                     </div>
                     <span v-else>—</span>
