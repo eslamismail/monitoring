@@ -134,6 +134,7 @@ export default class DevicesService {
       if (info.sysName) {
         device.sysName = String(info.sysName)
         device.name = String(info.sysName)
+        device.sysDescr = String(info.sysDescr)
         await device.save()
       }
     } catch {
@@ -150,8 +151,11 @@ export default class DevicesService {
 
     try {
       const info = await this.snmpService.getSystemInfo(device)
+
       if (info.sysName) {
         device.sysName = String(info.sysName)
+        device.name = String(info.sysName)
+        device.sysDescr = String(info.sysDescr)
         await device.save()
       }
     } catch {

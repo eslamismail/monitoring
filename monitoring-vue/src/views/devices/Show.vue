@@ -30,6 +30,7 @@ const liveLatestMetrics = reactive({
   memory: null,
   disk: {},
   uptime: null,
+  lastPolledAt: null,
 });
 const liveIncidents = ref([]);
 const liveNetworkStats = reactive({});
@@ -39,6 +40,7 @@ const metricsLog = ref([]);
 const cpuChartOptions = computed(() => ({
   ...baseOptions.value,
   chart: { ...baseOptions.value.chart, height: 250 },
+  yAxis: { ...baseOptions.value.yAxis, max: null },
   series: [
     createAreaSeries(
       "CPU Load",
@@ -52,6 +54,7 @@ const cpuChartOptions = computed(() => ({
 const memoryChartOptions = computed(() => ({
   ...baseOptions.value,
   chart: { ...baseOptions.value.chart, height: 250 },
+  yAxis: { ...baseOptions.value.yAxis, max: null },
   series: [
     createAreaSeries(
       "Memory Usage",
@@ -91,6 +94,12 @@ const fetchData = async () => {
         liveLatestMetrics.cpu = metricsRes.data.latest.cpu;
         liveLatestMetrics.memory = metricsRes.data.latest.memory;
         liveLatestMetrics.uptime = metricsRes.data.latest.uptime;
+
+        if (liveLatestMetrics.cpu?.timestamp) {
+          liveLatestMetrics.lastPolledAt = new Date(
+            liveLatestMetrics.cpu.timestamp,
+          ).getTime();
+        }
 
         // Disk metrics require special mapped keys since they come as an object of partitions
         if (metricsRes.data.latest.disk) {
@@ -146,6 +155,8 @@ onMounted(() => {
       const ts = event.updated_at
         ? new Date(event.updated_at).getTime()
         : Date.now();
+
+      liveLatestMetrics.lastPolledAt = ts;
 
       // Create a temporary object to hold new disk states to preserve reactivity
       const newDiskMetrics = { ...liveLatestMetrics.disk };
@@ -221,6 +232,37 @@ const formatValue = (type, value) => {
   }
   return `${parseFloat(value).toFixed(1)}%`;
 };
+
+const formatBytes = (bytes) => {
+  if (bytes === 0) return "0 B";
+  const k = 1024;
+  const sizes = ["B", "KB", "MB", "GB", "TB", "PB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
+};
+
+const formatDiskSpace = (metadataStr) => {
+  if (!metadataStr) return "";
+  let meta = metadataStr;
+  if (typeof meta === "string") {
+    try {
+      meta = JSON.parse(meta);
+    } catch (e) {
+      return "";
+    }
+  }
+
+  if (meta.total_blocks !== undefined) {
+    // If allocation_units is provided, use it, otherwise default to 4096 bytes (standard SNMP block size)
+    const blockSize = meta.allocation_units || 4096;
+
+    const usedBytes = (meta.used_blocks || 0) * blockSize;
+    const totalBytes = (meta.total_blocks || 0) * blockSize;
+    return `${formatBytes(usedBytes)} / ${formatBytes(totalBytes)}`;
+  }
+
+  return "";
+};
 </script>
 
 <template>
@@ -265,6 +307,11 @@ const formatValue = (type, value) => {
           <div class="text-body-2 text-medium-emphasis">
             <v-icon size="14">mdi-ip-network</v-icon>
             {{ device.ip_address }} • SNMPv{{ device.snmp_version }}
+            <span v-if="liveLatestMetrics.lastPolledAt" class="ml-2">
+              <v-icon size="14">mdi-clock-outline</v-icon>
+              Last Polled:
+              {{ moment(liveLatestMetrics.lastPolledAt).format("hh:mm:ss A") }}
+            </span>
           </div>
         </div>
         <div class="d-flex gap-2">
@@ -366,20 +413,9 @@ const formatValue = (type, value) => {
                         ></v-progress-linear>
                         <div
                           class="text-caption text-medium-emphasis mt-1 text-right"
-                          v-if="diskData.metadata?.total_kb"
+                          v-if="formatDiskSpace(diskData.metadata)"
                         >
-                          {{
-                            Math.round(
-                              (diskData.metadata.used_kb || 0) / 1024 / 1024,
-                            )
-                          }}
-                          /
-                          {{
-                            Math.round(
-                              (diskData.metadata.total_kb || 0) / 1024 / 1024,
-                            )
-                          }}
-                          GB
+                          {{ formatDiskSpace(diskData.metadata) }}
                         </div>
                       </v-col>
                     </v-row>

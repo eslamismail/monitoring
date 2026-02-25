@@ -8,6 +8,7 @@ const router = useRouter();
 const route = useRoute();
 
 const step = ref(1);
+const loading = ref(true);
 const testing = ref(false);
 const testResult = ref(null);
 const groups = ref([]);
@@ -49,12 +50,15 @@ const pollingIntervals = [
   { title: "5 minutes", value: 300 },
 ];
 
+// Eagerly load API requests immediately before the component is mounted
+const initDataPromise = Promise.all([
+  axios.get("/device-groups"),
+  axios.get(`/devices/${route.params.id}`),
+]);
+
 onMounted(async () => {
   try {
-    const [groupsRes, deviceRes] = await Promise.all([
-      axios.get("/device-groups"),
-      axios.get(`/devices/${route.params.id}`),
-    ]);
+    const [groupsRes, deviceRes] = await initDataPromise;
     groups.value = groupsRes.data;
     const device = deviceRes.data.device;
 
@@ -74,6 +78,8 @@ onMounted(async () => {
     }
   } catch (err) {
     console.error("Failed to fetch device data:", err);
+  } finally {
+    loading.value = false;
   }
 });
 
@@ -118,7 +124,15 @@ const submit = async () => {
       subtitle="Update SNMP monitoring configuration"
     />
 
-    <v-row justify="center">
+    <div
+      v-if="loading"
+      class="d-flex align-center justify-center fill-height"
+      style="min-height: 400px"
+    >
+      <v-progress-circular indeterminate color="primary" />
+    </div>
+
+    <v-row v-else justify="center">
       <v-col cols="12" lg="10">
         <v-stepper
           v-model="step"
