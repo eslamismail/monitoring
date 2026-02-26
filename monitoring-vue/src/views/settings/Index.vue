@@ -161,464 +161,479 @@ const resetDefaults = () => {
 
       <v-form @submit.prevent="saveSettings">
         <v-card variant="flat" class="border">
-          <v-tabs v-model="activeTab" color="primary" grow>
-            <v-tab value="general" prepend-icon="mdi-cog-outline">
-              General
-            </v-tab>
-            <v-tab value="notifications" prepend-icon="mdi-bell-outline">
-              Notifications
-            </v-tab>
-            <v-tab value="smtp" prepend-icon="mdi-email-fast-outline">
-              SMTP / Email
-            </v-tab>
-            <v-tab value="dashboard" prepend-icon="mdi-monitor-dashboard">
-              Dashboard
-            </v-tab>
-            <v-tab value="appearance" prepend-icon="mdi-palette-outline">
-              Appearance
-            </v-tab>
-          </v-tabs>
+          <v-row no-gutters>
+            <v-col cols="auto" class="settings-sidebar">
+              <v-tabs
+                v-model="activeTab"
+                direction="vertical"
+                color="primary"
+                class="settings-tabs"
+              >
+                <v-tab value="general" prepend-icon="mdi-cog-outline">
+                  General
+                </v-tab>
+                <v-tab value="notifications" prepend-icon="mdi-bell-outline">
+                  Notifications
+                </v-tab>
+                <v-tab value="smtp" prepend-icon="mdi-email-fast-outline">
+                  SMTP / Email
+                </v-tab>
+                <v-tab value="dashboard" prepend-icon="mdi-monitor-dashboard">
+                  Dashboard
+                </v-tab>
+                <v-tab value="appearance" prepend-icon="mdi-palette-outline">
+                  Appearance
+                </v-tab>
+              </v-tabs>
+            </v-col>
 
-          <v-divider />
+            <v-divider vertical />
 
-          <v-tabs-window v-model="activeTab">
-            <!-- ── General Monitoring ── -->
-            <v-tabs-window-item value="general">
-              <v-card-text class="pa-6">
-                <div class="text-h6 mb-1">General Monitoring</div>
-                <div class="text-body-2 text-medium-emphasis mb-5">
-                  Core polling and data retention settings
-                </div>
-
-                <v-row>
-                  <v-col cols="12" md="6">
-                    <v-text-field
-                      v-model.number="form.polling_interval"
-                      label="Polling Interval"
-                      type="number"
-                      suffix="seconds"
-                      min="5"
-                      max="3600"
-                      hint="How often devices are polled for metrics (5–3600s)"
-                      persistent-hint
-                      variant="outlined"
-                      density="comfortable"
-                      prepend-inner-icon="mdi-timer-outline"
-                    />
-                  </v-col>
-
-                  <v-col cols="12" md="6">
-                    <v-text-field
-                      v-model.number="form.data_retention_days"
-                      label="Data Retention"
-                      type="number"
-                      suffix="days"
-                      min="1"
-                      max="365"
-                      hint="How long collected metrics are kept before cleanup (1–365 days)"
-                      persistent-hint
-                      variant="outlined"
-                      density="comfortable"
-                      prepend-inner-icon="mdi-database-clock-outline"
-                    />
-                  </v-col>
-                </v-row>
-              </v-card-text>
-            </v-tabs-window-item>
-
-            <!-- ── Notifications ── -->
-            <v-tabs-window-item value="notifications">
-              <v-card-text class="pa-6">
-                <div class="text-h6 mb-1">Notifications</div>
-                <div class="text-body-2 text-medium-emphasis mb-5">
-                  Email and sound alert preferences
-                </div>
-
-                <div class="d-flex align-center justify-space-between mb-4">
-                  <div>
-                    <div class="text-body-1 font-weight-medium">
-                      Email Notifications
+            <v-col class="settings-content">
+              <v-tabs-window v-model="activeTab">
+                <!-- ── General Monitoring ── -->
+                <v-tabs-window-item value="general">
+                  <v-card-text class="pa-6">
+                    <div class="text-h6 mb-1">General Monitoring</div>
+                    <div class="text-body-2 text-medium-emphasis mb-5">
+                      Core polling and data retention settings
                     </div>
-                    <div class="text-caption text-medium-emphasis">
-                      Receive email alerts for critical incidents
+
+                    <v-row>
+                      <v-col cols="12" md="6">
+                        <v-text-field
+                          v-model.number="form.polling_interval"
+                          label="Polling Interval"
+                          type="number"
+                          suffix="seconds"
+                          min="5"
+                          max="3600"
+                          hint="How often devices are polled for metrics (5–3600s)"
+                          persistent-hint
+                          variant="outlined"
+                          density="comfortable"
+                          prepend-inner-icon="mdi-timer-outline"
+                        />
+                      </v-col>
+
+                      <v-col cols="12" md="6">
+                        <v-text-field
+                          v-model.number="form.data_retention_days"
+                          label="Data Retention"
+                          type="number"
+                          suffix="days"
+                          min="1"
+                          max="365"
+                          hint="How long collected metrics are kept before cleanup (1–365 days)"
+                          persistent-hint
+                          variant="outlined"
+                          density="comfortable"
+                          prepend-inner-icon="mdi-database-clock-outline"
+                        />
+                      </v-col>
+                    </v-row>
+                  </v-card-text>
+                </v-tabs-window-item>
+
+                <!-- ── Notifications ── -->
+                <v-tabs-window-item value="notifications">
+                  <v-card-text class="pa-6">
+                    <div class="text-h6 mb-1">Notifications</div>
+                    <div class="text-body-2 text-medium-emphasis mb-5">
+                      Email and sound alert preferences
                     </div>
-                  </div>
-                  <v-switch
-                    v-model="form.email_notifications"
-                    color="primary"
-                    hide-details
-                    inset
-                  />
-                </div>
 
-                <v-text-field
-                  v-model="form.notification_email"
-                  label="Notification Email"
-                  type="email"
-                  :disabled="!form.email_notifications"
-                  hint="Where to send email alerts"
-                  persistent-hint
-                  variant="outlined"
-                  density="comfortable"
-                  class="mb-4"
-                  prepend-inner-icon="mdi-email-outline"
-                />
-
-                <v-divider class="mb-4" />
-
-                <div class="d-flex align-center justify-space-between">
-                  <div>
-                    <div class="text-body-1 font-weight-medium">
-                      Sound Notifications
+                    <div class="d-flex align-center justify-space-between mb-4">
+                      <div>
+                        <div class="text-body-1 font-weight-medium">
+                          Email Notifications
+                        </div>
+                        <div class="text-caption text-medium-emphasis">
+                          Receive email alerts for critical incidents
+                        </div>
+                      </div>
+                      <v-switch
+                        v-model="form.email_notifications"
+                        color="primary"
+                        hide-details
+                        inset
+                      />
                     </div>
-                    <div class="text-caption text-medium-emphasis">
-                      Play an audible alert for real-time incidents
-                    </div>
-                  </div>
-                  <v-switch
-                    v-model="form.sound_notifications"
-                    color="primary"
-                    hide-details
-                    inset
-                  />
-                </div>
-              </v-card-text>
-            </v-tabs-window-item>
 
-            <!-- ── SMTP / Email ── -->
-            <v-tabs-window-item value="smtp">
-              <v-card-text class="pa-6">
-                <div class="text-h6 mb-1">SMTP Configuration</div>
-                <div class="text-body-2 text-medium-emphasis mb-5">
-                  Configure the outgoing mail server used for alert
-                  notifications
-                </div>
-
-                <v-row>
-                  <v-col cols="12" md="8">
                     <v-text-field
-                      v-model="form.smtp_host"
-                      label="SMTP Host"
-                      placeholder="smtp.example.com"
-                      hint="Hostname or IP of your mail server"
-                      persistent-hint
-                      variant="outlined"
-                      density="comfortable"
-                      prepend-inner-icon="mdi-server-outline"
-                    />
-                  </v-col>
-
-                  <v-col cols="12" md="4">
-                    <v-text-field
-                      v-model.number="form.smtp_port"
-                      label="Port"
-                      type="number"
-                      min="1"
-                      max="65535"
-                      hint="Common ports: 25, 465 (SSL), 587 (TLS)"
-                      persistent-hint
-                      variant="outlined"
-                      density="comfortable"
-                      prepend-inner-icon="mdi-ethernet"
-                    />
-                  </v-col>
-
-                  <v-col cols="12" md="6">
-                    <v-text-field
-                      v-model="form.smtp_username"
-                      label="Username"
-                      hint="Leave blank if no authentication required"
-                      persistent-hint
-                      variant="outlined"
-                      density="comfortable"
-                      prepend-inner-icon="mdi-account-outline"
-                      autocomplete="off"
-                    />
-                  </v-col>
-
-                  <v-col cols="12" md="6">
-                    <v-text-field
-                      v-model="form.smtp_password"
-                      label="Password"
-                      :type="showSmtpPassword ? 'text' : 'password'"
-                      :append-inner-icon="
-                        showSmtpPassword ? 'mdi-eye-off' : 'mdi-eye'
-                      "
-                      @click:append-inner="showSmtpPassword = !showSmtpPassword"
-                      hint="Leave blank if no authentication required"
-                      persistent-hint
-                      variant="outlined"
-                      density="comfortable"
-                      prepend-inner-icon="mdi-lock-outline"
-                      autocomplete="new-password"
-                    />
-                  </v-col>
-
-                  <v-col cols="12" md="6">
-                    <v-text-field
-                      v-model="form.smtp_from_address"
-                      label="From Address"
+                      v-model="form.notification_email"
+                      label="Notification Email"
                       type="email"
-                      placeholder="monitoring@example.com"
-                      hint="Sender address for outgoing emails"
+                      :disabled="!form.email_notifications"
+                      hint="Where to send email alerts"
                       persistent-hint
                       variant="outlined"
                       density="comfortable"
-                      prepend-inner-icon="mdi-email-edit-outline"
+                      class="mb-4"
+                      prepend-inner-icon="mdi-email-outline"
                     />
-                  </v-col>
 
-                  <v-col cols="12" md="6" class="d-flex align-center">
-                    <div>
-                      <div class="text-body-1 font-weight-medium">
-                        Use TLS / SSL
+                    <v-divider class="mb-4" />
+
+                    <div class="d-flex align-center justify-space-between">
+                      <div>
+                        <div class="text-body-1 font-weight-medium">
+                          Sound Notifications
+                        </div>
+                        <div class="text-caption text-medium-emphasis">
+                          Play an audible alert for real-time incidents
+                        </div>
                       </div>
-                      <div class="text-caption text-medium-emphasis">
-                        Enable for port 465 (SSL) or STARTTLS on port 587
-                      </div>
+                      <v-switch
+                        v-model="form.sound_notifications"
+                        color="primary"
+                        hide-details
+                        inset
+                      />
                     </div>
-                    <v-spacer />
-                    <v-switch
-                      v-model="form.smtp_secure"
-                      color="primary"
-                      hide-details
-                      inset
-                    />
-                  </v-col>
-                </v-row>
+                  </v-card-text>
+                </v-tabs-window-item>
 
-                <v-divider class="my-5" />
-
-                <v-slide-y-transition>
-                  <v-alert
-                    v-if="smtpTestResult"
-                    type="success"
-                    variant="tonal"
-                    closable
-                    class="mb-4"
-                    @click:close="smtpTestResult = ''"
-                  >
-                    {{ smtpTestResult }}
-                  </v-alert>
-                </v-slide-y-transition>
-
-                <v-slide-y-transition>
-                  <v-alert
-                    v-if="smtpTestError"
-                    type="error"
-                    variant="tonal"
-                    closable
-                    class="mb-4"
-                    @click:close="smtpTestError = ''"
-                  >
-                    {{ smtpTestError }}
-                  </v-alert>
-                </v-slide-y-transition>
-
-                <v-btn
-                  variant="outlined"
-                  color="primary"
-                  :loading="testingSmtp"
-                  :disabled="!form.smtp_host || !form.notification_email"
-                  prepend-icon="mdi-email-check-outline"
-                  @click="testSmtpConnection"
-                >
-                  Send Test Email
-                </v-btn>
-                <div class="text-caption text-medium-emphasis mt-2">
-                  Sends a test email to the notification address configured in
-                  the Notifications tab. Settings are saved automatically before
-                  sending.
-                </div>
-              </v-card-text>
-            </v-tabs-window-item>
-
-            <!-- ── Dashboard Display ── -->
-            <v-tabs-window-item value="dashboard">
-              <v-card-text class="pa-6">
-                <div class="text-h6 mb-1">Dashboard Display</div>
-                <div class="text-body-2 text-medium-emphasis mb-5">
-                  Control real-time chart behavior
-                </div>
-
-                <v-row>
-                  <v-col cols="12" md="6">
-                    <v-text-field
-                      v-model.number="form.dashboard_refresh_rate"
-                      label="Refresh Rate"
-                      type="number"
-                      suffix="seconds"
-                      min="1"
-                      max="60"
-                      hint="How often the dashboard polls for new data (1–60s)"
-                      persistent-hint
-                      variant="outlined"
-                      density="comfortable"
-                      prepend-inner-icon="mdi-refresh"
-                    />
-                  </v-col>
-
-                  <v-col cols="12" md="6">
-                    <v-text-field
-                      v-model.number="form.chart_time_window"
-                      label="Chart Time Window"
-                      type="number"
-                      suffix="seconds"
-                      min="10"
-                      max="3600"
-                      hint="How much historical data charts display (10–3600s)"
-                      persistent-hint
-                      variant="outlined"
-                      density="comfortable"
-                      prepend-inner-icon="mdi-chart-timeline-variant"
-                    />
-                  </v-col>
-                </v-row>
-              </v-card-text>
-            </v-tabs-window-item>
-
-            <!-- ── Appearance & Branding ── -->
-            <v-tabs-window-item value="appearance">
-              <v-card-text class="pa-6">
-                <div class="text-h6 mb-1">Appearance & Branding</div>
-                <div class="text-body-2 text-medium-emphasis mb-5">
-                  Customize theme, colors, and app name
-                </div>
-
-                <v-row>
-                  <!-- Theme Toggle -->
-                  <v-col cols="12" md="6">
-                    <div class="text-body-1 font-weight-medium mb-1">Theme</div>
-                    <div class="text-caption text-medium-emphasis mb-3">
-                      Choose between dark and light mode
+                <!-- ── SMTP / Email ── -->
+                <v-tabs-window-item value="smtp">
+                  <v-card-text class="pa-6">
+                    <div class="text-h6 mb-1">SMTP Configuration</div>
+                    <div class="text-body-2 text-medium-emphasis mb-5">
+                      Configure the outgoing mail server used for alert
+                      notifications
                     </div>
-                    <v-btn-toggle
-                      v-model="form.theme"
-                      mandatory
-                      color="primary"
+
+                    <v-row>
+                      <v-col cols="12" md="8">
+                        <v-text-field
+                          v-model="form.smtp_host"
+                          label="SMTP Host"
+                          placeholder="smtp.example.com"
+                          hint="Hostname or IP of your mail server"
+                          persistent-hint
+                          variant="outlined"
+                          density="comfortable"
+                          prepend-inner-icon="mdi-server-outline"
+                        />
+                      </v-col>
+
+                      <v-col cols="12" md="4">
+                        <v-text-field
+                          v-model.number="form.smtp_port"
+                          label="Port"
+                          type="number"
+                          min="1"
+                          max="65535"
+                          hint="Common ports: 25, 465 (SSL), 587 (TLS)"
+                          persistent-hint
+                          variant="outlined"
+                          density="comfortable"
+                          prepend-inner-icon="mdi-ethernet"
+                        />
+                      </v-col>
+
+                      <v-col cols="12" md="6">
+                        <v-text-field
+                          v-model="form.smtp_username"
+                          label="Username"
+                          hint="Leave blank if no authentication required"
+                          persistent-hint
+                          variant="outlined"
+                          density="comfortable"
+                          prepend-inner-icon="mdi-account-outline"
+                          autocomplete="off"
+                        />
+                      </v-col>
+
+                      <v-col cols="12" md="6">
+                        <v-text-field
+                          v-model="form.smtp_password"
+                          label="Password"
+                          :type="showSmtpPassword ? 'text' : 'password'"
+                          :append-inner-icon="
+                            showSmtpPassword ? 'mdi-eye-off' : 'mdi-eye'
+                          "
+                          @click:append-inner="
+                            showSmtpPassword = !showSmtpPassword
+                          "
+                          hint="Leave blank if no authentication required"
+                          persistent-hint
+                          variant="outlined"
+                          density="comfortable"
+                          prepend-inner-icon="mdi-lock-outline"
+                          autocomplete="new-password"
+                        />
+                      </v-col>
+
+                      <v-col cols="12" md="6">
+                        <v-text-field
+                          v-model="form.smtp_from_address"
+                          label="From Address"
+                          type="email"
+                          placeholder="monitoring@example.com"
+                          hint="Sender address for outgoing emails"
+                          persistent-hint
+                          variant="outlined"
+                          density="comfortable"
+                          prepend-inner-icon="mdi-email-edit-outline"
+                        />
+                      </v-col>
+
+                      <v-col cols="12" md="6" class="d-flex align-center">
+                        <div>
+                          <div class="text-body-1 font-weight-medium">
+                            Use TLS / SSL
+                          </div>
+                          <div class="text-caption text-medium-emphasis">
+                            Enable for port 465 (SSL) or STARTTLS on port 587
+                          </div>
+                        </div>
+                        <v-spacer />
+                        <v-switch
+                          v-model="form.smtp_secure"
+                          color="primary"
+                          hide-details
+                          inset
+                        />
+                      </v-col>
+                    </v-row>
+
+                    <v-divider class="my-5" />
+
+                    <v-slide-y-transition>
+                      <v-alert
+                        v-if="smtpTestResult"
+                        type="success"
+                        variant="tonal"
+                        closable
+                        class="mb-4"
+                        @click:close="smtpTestResult = ''"
+                      >
+                        {{ smtpTestResult }}
+                      </v-alert>
+                    </v-slide-y-transition>
+
+                    <v-slide-y-transition>
+                      <v-alert
+                        v-if="smtpTestError"
+                        type="error"
+                        variant="tonal"
+                        closable
+                        class="mb-4"
+                        @click:close="smtpTestError = ''"
+                      >
+                        {{ smtpTestError }}
+                      </v-alert>
+                    </v-slide-y-transition>
+
+                    <v-btn
                       variant="outlined"
-                      density="comfortable"
-                      rounded="lg"
+                      color="primary"
+                      :loading="testingSmtp"
+                      :disabled="!form.smtp_host || !form.notification_email"
+                      prepend-icon="mdi-email-check-outline"
+                      @click="testSmtpConnection"
                     >
-                      <v-btn value="light" prepend-icon="mdi-weather-sunny">
-                        Light
-                      </v-btn>
-                      <v-btn value="dark" prepend-icon="mdi-weather-night">
-                        Dark
-                      </v-btn>
-                    </v-btn-toggle>
-                  </v-col>
-
-                  <!-- App Name -->
-                  <v-col cols="12" md="6">
-                    <v-text-field
-                      v-model="form.app_name"
-                      label="Application Name"
-                      hint="Displayed in the sidebar and app bar"
-                      persistent-hint
-                      variant="outlined"
-                      density="comfortable"
-                      prepend-inner-icon="mdi-rename-outline"
-                      maxlength="40"
-                      counter
-                    />
-                  </v-col>
-
-                  <!-- Primary Color -->
-                  <v-col cols="12" md="6">
-                    <div class="text-body-1 font-weight-medium mb-1">
-                      Primary Color
+                      Send Test Email
+                    </v-btn>
+                    <div class="text-caption text-medium-emphasis mt-2">
+                      Sends a test email to the notification address configured
+                      in the Notifications tab. Settings are saved automatically
+                      before sending.
                     </div>
-                    <div class="text-caption text-medium-emphasis mb-3">
-                      Used for buttons, active items, and accents
+                  </v-card-text>
+                </v-tabs-window-item>
+
+                <!-- ── Dashboard Display ── -->
+                <v-tabs-window-item value="dashboard">
+                  <v-card-text class="pa-6">
+                    <div class="text-h6 mb-1">Dashboard Display</div>
+                    <div class="text-body-2 text-medium-emphasis mb-5">
+                      Control real-time chart behavior
                     </div>
-                    <div class="d-flex align-center ga-3">
-                      <v-menu
-                        v-model="primaryMenu"
-                        :close-on-content-click="false"
-                        location="bottom start"
-                      >
-                        <template v-slot:activator="{ props }">
-                          <v-btn
-                            v-bind="props"
-                            :color="form.primary_color"
-                            variant="flat"
-                            size="40"
-                            rounded="lg"
-                            class="color-swatch elevation-2"
-                          >
-                            <v-icon color="white" size="20"
-                              >mdi-eyedropper</v-icon
-                            >
-                          </v-btn>
-                        </template>
-                        <v-color-picker
-                          v-model="form.primary_color"
-                          mode="hexa"
-                          show-swatches
-                          elevation="4"
+
+                    <v-row>
+                      <v-col cols="12" md="6">
+                        <v-text-field
+                          v-model.number="form.dashboard_refresh_rate"
+                          label="Refresh Rate"
+                          type="number"
+                          suffix="seconds"
+                          min="1"
+                          max="60"
+                          hint="How often the dashboard polls for new data (1–60s)"
+                          persistent-hint
+                          variant="outlined"
+                          density="comfortable"
+                          prepend-inner-icon="mdi-refresh"
                         />
-                      </v-menu>
-                      <v-text-field
-                        v-model="form.primary_color"
-                        variant="outlined"
-                        density="compact"
-                        hide-details
-                        style="max-width: 140px"
-                        prepend-inner-icon="mdi-pound"
-                      />
-                    </div>
-                  </v-col>
+                      </v-col>
 
-                  <!-- Secondary Color -->
-                  <v-col cols="12" md="6">
-                    <div class="text-body-1 font-weight-medium mb-1">
-                      Secondary Color
-                    </div>
-                    <div class="text-caption text-medium-emphasis mb-3">
-                      Used for secondary buttons and UI elements
-                    </div>
-                    <div class="d-flex align-center ga-3">
-                      <v-menu
-                        v-model="secondaryMenu"
-                        :close-on-content-click="false"
-                        location="bottom start"
-                      >
-                        <template v-slot:activator="{ props }">
-                          <v-btn
-                            v-bind="props"
-                            :color="form.secondary_color"
-                            variant="flat"
-                            size="40"
-                            rounded="lg"
-                            class="color-swatch elevation-2"
-                          >
-                            <v-icon color="white" size="20"
-                              >mdi-eyedropper</v-icon
-                            >
-                          </v-btn>
-                        </template>
-                        <v-color-picker
-                          v-model="form.secondary_color"
-                          mode="hexa"
-                          show-swatches
-                          elevation="4"
+                      <v-col cols="12" md="6">
+                        <v-text-field
+                          v-model.number="form.chart_time_window"
+                          label="Chart Time Window"
+                          type="number"
+                          suffix="seconds"
+                          min="10"
+                          max="3600"
+                          hint="How much historical data charts display (10–3600s)"
+                          persistent-hint
+                          variant="outlined"
+                          density="comfortable"
+                          prepend-inner-icon="mdi-chart-timeline-variant"
                         />
-                      </v-menu>
-                      <v-text-field
-                        v-model="form.secondary_color"
-                        variant="outlined"
-                        density="compact"
-                        hide-details
-                        style="max-width: 140px"
-                        prepend-inner-icon="mdi-pound"
-                      />
+                      </v-col>
+                    </v-row>
+                  </v-card-text>
+                </v-tabs-window-item>
+
+                <!-- ── Appearance & Branding ── -->
+                <v-tabs-window-item value="appearance">
+                  <v-card-text class="pa-6">
+                    <div class="text-h6 mb-1">Appearance & Branding</div>
+                    <div class="text-body-2 text-medium-emphasis mb-5">
+                      Customize theme, colors, and app name
                     </div>
-                  </v-col>
-                </v-row>
-              </v-card-text>
-            </v-tabs-window-item>
-          </v-tabs-window>
+
+                    <v-row>
+                      <!-- Theme Toggle -->
+                      <v-col cols="12" md="6">
+                        <div class="text-body-1 font-weight-medium mb-1">
+                          Theme
+                        </div>
+                        <div class="text-caption text-medium-emphasis mb-3">
+                          Choose between dark and light mode
+                        </div>
+                        <v-btn-toggle
+                          v-model="form.theme"
+                          mandatory
+                          color="primary"
+                          variant="outlined"
+                          density="comfortable"
+                          rounded="lg"
+                        >
+                          <v-btn value="light" prepend-icon="mdi-weather-sunny">
+                            Light
+                          </v-btn>
+                          <v-btn value="dark" prepend-icon="mdi-weather-night">
+                            Dark
+                          </v-btn>
+                        </v-btn-toggle>
+                      </v-col>
+
+                      <!-- App Name -->
+                      <v-col cols="12" md="6">
+                        <v-text-field
+                          v-model="form.app_name"
+                          label="Application Name"
+                          hint="Displayed in the sidebar and app bar"
+                          persistent-hint
+                          variant="outlined"
+                          density="comfortable"
+                          prepend-inner-icon="mdi-rename-outline"
+                          maxlength="40"
+                          counter
+                        />
+                      </v-col>
+
+                      <!-- Primary Color -->
+                      <v-col cols="12" md="6">
+                        <div class="text-body-1 font-weight-medium mb-1">
+                          Primary Color
+                        </div>
+                        <div class="text-caption text-medium-emphasis mb-3">
+                          Used for buttons, active items, and accents
+                        </div>
+                        <div class="d-flex align-center ga-3">
+                          <v-menu
+                            v-model="primaryMenu"
+                            :close-on-content-click="false"
+                            location="bottom start"
+                          >
+                            <template v-slot:activator="{ props }">
+                              <v-btn
+                                v-bind="props"
+                                :color="form.primary_color"
+                                variant="flat"
+                                size="40"
+                                rounded="lg"
+                                class="color-swatch elevation-2"
+                              >
+                                <v-icon color="white" size="20"
+                                  >mdi-eyedropper</v-icon
+                                >
+                              </v-btn>
+                            </template>
+                            <v-color-picker
+                              v-model="form.primary_color"
+                              mode="hexa"
+                              show-swatches
+                              elevation="4"
+                            />
+                          </v-menu>
+                          <v-text-field
+                            v-model="form.primary_color"
+                            variant="outlined"
+                            density="compact"
+                            hide-details
+                            style="max-width: 140px"
+                            prepend-inner-icon="mdi-pound"
+                          />
+                        </div>
+                      </v-col>
+
+                      <!-- Secondary Color -->
+                      <v-col cols="12" md="6">
+                        <div class="text-body-1 font-weight-medium mb-1">
+                          Secondary Color
+                        </div>
+                        <div class="text-caption text-medium-emphasis mb-3">
+                          Used for secondary buttons and UI elements
+                        </div>
+                        <div class="d-flex align-center ga-3">
+                          <v-menu
+                            v-model="secondaryMenu"
+                            :close-on-content-click="false"
+                            location="bottom start"
+                          >
+                            <template v-slot:activator="{ props }">
+                              <v-btn
+                                v-bind="props"
+                                :color="form.secondary_color"
+                                variant="flat"
+                                size="40"
+                                rounded="lg"
+                                class="color-swatch elevation-2"
+                              >
+                                <v-icon color="white" size="20"
+                                  >mdi-eyedropper</v-icon
+                                >
+                              </v-btn>
+                            </template>
+                            <v-color-picker
+                              v-model="form.secondary_color"
+                              mode="hexa"
+                              show-swatches
+                              elevation="4"
+                            />
+                          </v-menu>
+                          <v-text-field
+                            v-model="form.secondary_color"
+                            variant="outlined"
+                            density="compact"
+                            hide-details
+                            style="max-width: 140px"
+                            prepend-inner-icon="mdi-pound"
+                          />
+                        </div>
+                      </v-col>
+                    </v-row>
+                  </v-card-text>
+                </v-tabs-window-item>
+              </v-tabs-window>
+            </v-col>
+          </v-row>
         </v-card>
 
         <!-- ── Actions ── -->
@@ -651,5 +666,17 @@ const resetDefaults = () => {
   min-width: 40px !important;
   width: 40px !important;
   height: 40px !important;
+}
+
+.settings-sidebar {
+  min-width: 200px;
+}
+
+.settings-sidebar .v-tabs {
+  height: 100%;
+}
+
+.settings-content {
+  min-height: 400px;
 }
 </style>
