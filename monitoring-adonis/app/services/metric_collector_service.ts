@@ -7,9 +7,11 @@ import MetricCollectorFactory from '#services/metric_collector_factory'
 import DiskCollector from '#services/collectors/disk_collector'
 import NetworkCollector from '#services/collectors/network_collector'
 import AlertEngineService from '#services/alert_engine_service'
+import SettingsService from '#services/settings_service'
 import ws from '#services/ws_service'
 import logger from '@adonisjs/core/services/logger'
 import pMap from 'p-map'
+import db from '@adonisjs/lucid/services/db'
 
 export enum DeviceStatus {
   ONLINE = 'online',
@@ -25,7 +27,8 @@ export default class MetricCollectorService {
     private factory: MetricCollectorFactory,
     protected diskCollector: DiskCollector,
     protected networkCollector: NetworkCollector,
-    private alertEngine: AlertEngineService
+    private alertEngine: AlertEngineService,
+    private settingsService: SettingsService
   ) {}
 
   async collectForDevice(
@@ -136,6 +139,12 @@ export default class MetricCollectorService {
         device_id: device.id,
         metrics: metricsData,
         status: device.status,
+        device_data: {
+          sys_name: device.sysName,
+          sys_location: device.sysLocation,
+          sys_descr: device.sysDescr,
+          ip_address: device.ipAddress,
+        },
       })
     } catch (e: any) {
       success = false
@@ -170,11 +179,18 @@ export default class MetricCollectorService {
 
   async collectAll(): Promise<void> {
     const now = DateTime.now()
-    // Find devices that need polling
+
+    // Read global polling interval from settings (fallback for devices without a custom interval)
+    const globalInterval = await this.settingsService.get<number>('polling_interval', 60)
+
+    // Find devices that need polling — use per-device interval if set, otherwise use global setting
     const devices = await Device.query().where((query) => {
       query
         .whereNull('last_polled_at')
-        .orWhereRaw(`last_polled_at < DATE_SUB(?, INTERVAL polling_interval SECOND)`, [now.toSQL()])
+        .orWhereRaw(
+          `last_polled_at < DATE_SUB(?, INTERVAL COALESCE(NULLIF(polling_interval, 0), ?) SECOND)`,
+          [now.toSQL(), globalInterval]
+        )
     })
 
     // Use p-map to limit concurrency (e.g. 10 devices at a time)
@@ -201,6 +217,27 @@ export default class MetricCollectorService {
       } catch (e: any) {
         logger.error(`Failed to emit bulk dashboard update: ${e.message}`)
       }
+    }
+
+    // Run data retention cleanup
+    await this.cleanupOldMetrics()
+  }
+
+  /**
+   * Delete metrics older than `data_retention_days` (from settings, default 30 days).
+   */
+  private async cleanupOldMetrics(): Promise<void> {
+    try {
+      const retentionDays = await this.settingsService.get<number>('data_retention_days', 30)
+      const cutoff = DateTime.now().minus({ days: retentionDays }).toFormat('yyyy-MM-dd HH:mm:ss')
+
+      const result = await db.from('metrics').where('collected_at', '<', cutoff).delete()
+
+      if (result[0] > 0) {
+        logger.info(`Data retention: deleted ${result[0]} metrics older than ${retentionDays} days`)
+      }
+    } catch (e: any) {
+      logger.error(`Data retention cleanup failed: ${e.message}`)
     }
   }
 

@@ -19,7 +19,7 @@ router.post('/auth/login', [AuthController, 'login'])
 router
   .group(() => {
     router.get('/auth/me', [AuthController, 'me'])
-    router.patch('/auth/profile', [AuthController, 'updateProfile'])
+    router.put('/auth/profile', [AuthController, 'updateProfile'])
     router.post('/auth/logout', [AuthController, 'logout'])
   })
   .use(middleware.auth())
@@ -48,6 +48,7 @@ const AlertController = () => import('#controllers/alert_controller')
 const IncidentController = () => import('#controllers/incident_controller')
 const DeviceGroupsController = () => import('#controllers/device_groups_controller')
 const UsersController = () => import('#controllers/users_controller')
+const SettingsController = () => import('#controllers/settings_controller')
 
 router
   .group(() => {
@@ -89,5 +90,8 @@ router
     router.get('/incidents/:id/history', [IncidentController, 'history'])
     router.post('/incidents/:id/acknowledge', [IncidentController, 'acknowledge'])
     router.post('/incidents/:id/resolve', [IncidentController, 'resolve'])
+
+    router.get('/settings', [SettingsController, 'index'])
+    router.put('/settings', [SettingsController, 'update'])
   })
   .use(middleware.auth())

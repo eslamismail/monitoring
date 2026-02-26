@@ -41,7 +41,7 @@ function parseArgs() {
 const ARGS = parseArgs();
 
 const TARGET_CPU = Math.min(100, Math.max(0, parseInt(ARGS.cpu) || 90));
-const TARGET_RAM_MB = Math.max(0, parseInt(ARGS.ram) || 1024 * 5);
+const TARGET_RAM_MB = Math.max(0, parseInt(ARGS.ram) || 1024 * 10);
 const DURATION = parseInt(ARGS.duration) || 30;
 const NUM_CORES = Math.min(
   os.cpus().length,

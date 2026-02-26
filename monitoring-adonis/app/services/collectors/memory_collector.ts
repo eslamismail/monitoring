@@ -46,9 +46,9 @@ export default class MemoryCollector implements MetricCollector {
       const sizes = await this.snmp.walk(device, STANDARD_OIDS.hrStorageSize)
       const usedArr = await this.snmp.walk(device, STANDARD_OIDS.hrStorageUsed)
 
-      for (let i = 0; i < types.length; i++) {
+      for (const [i, type_] of types.entries()) {
         // .1.3.6.1.2.1.25.2.1.2 is hrStorageRam
-        if (String(types[i]).includes('1.3.6.1.2.1.25.2.1.2')) {
+        if (String(type_).includes('1.3.6.1.2.1.25.2.1.2')) {
           const totalBlocks = Number(sizes[i] ?? 0)
           const usedBlocks = Number(usedArr[i] ?? 0)
           if (totalBlocks > 0) {

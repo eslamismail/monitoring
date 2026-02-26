@@ -79,6 +79,12 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import("../views/profile/Edit.vue"),
     meta: { requiresAuth: true },
   },
+  {
+    path: "/settings",
+    name: "settings",
+    component: () => import("../views/settings/Index.vue"),
+    meta: { requiresAuth: true },
+  },
 ];
 
 const router = createRouter({

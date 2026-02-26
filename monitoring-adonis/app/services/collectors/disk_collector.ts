@@ -59,8 +59,8 @@ export default class DiskCollector implements MetricCollector {
       const usedArr = await this.snmp.walk(device, STANDARD_OIDS.hrStorageUsed)
 
       const results: DiskResult[] = []
-      for (let i = 0; i < descriptions.length; i++) {
-        const desc = String(descriptions[i] ?? '')
+      for (const [i, description] of descriptions.entries()) {
+        const desc = String(description ?? '')
         const totalBlocks = Number(sizes[i] ?? 0)
         const usedBlocks = Number(usedArr[i] ?? 0)
         if (totalBlocks === 0) continue

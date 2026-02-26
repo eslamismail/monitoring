@@ -55,11 +55,15 @@ onMounted(() => {
   fetchData();
 
   socket.on("alert.triggered", (event) => {
-    // Only add to the list if we are viewing page 1 and open incidents
-    if (filterStatus.value === "open" && incidents.value.current_page === 1) {
+    // Only add to the list if we are viewing page 1 and (looking at open incidents or all incidents)
+    const isViewingOpen = filterStatus.value === "open" || !filterStatus.value;
+    const isFirstPage = incidents.value.meta.current_page === 1;
+
+    if (isViewingOpen && isFirstPage) {
+      if (!incidents.value.data) incidents.value.data = [];
       incidents.value.data.unshift({
         id: event.incident_id,
-        device_name: event.device_name,
+        device: { name: event.device_name },
         message: event.message,
         severity: event.severity,
         status: "open",
@@ -72,18 +76,44 @@ onMounted(() => {
     }
     stats.value.open++;
   });
+
+  socket.on("incident.updated", (event) => {
+    // Find the incident in the current table page
+    const idx = incidents.value.data.findIndex(
+      (inc) => inc.id === event.incident_id,
+    );
+
+    if (idx !== -1) {
+      // If the current filter doesn't match the new status (e.g., viewing 'Open' but it changed to 'Resolved')
+      // we remove the item from the list for a truly live feel
+      if (filterStatus.value && filterStatus.value !== event.status) {
+        incidents.value.data.splice(idx, 1);
+      } else {
+        // Otherwise just visually update it
+        incidents.value.data[idx].status = event.status;
+      }
+    }
+
+    // Always update global stats at the top
+    if (event.stats) {
+      stats.value.open = event.stats.open;
+      stats.value.acknowledged = event.stats.acknowledged;
+      stats.value.resolved = event.stats.resolved_24h;
+    }
+  });
 });
 
 onUnmounted(() => {
   socket.off("alert.triggered");
+  socket.off("incident.updated");
 });
 
 watch([filterStatus, filterSeverity], () => fetchData(1));
 
 const acknowledgeIncident = async (id) => {
   try {
+    // Event will be caught by the socket to update the UI
     await axios.post(`/incidents/${id}/acknowledge`);
-    fetchData(incidents.value.current_page);
   } catch (err) {
     console.error("Acknowledge failed:", err);
   }
@@ -91,14 +121,23 @@ const acknowledgeIncident = async (id) => {
 
 const resolveIncident = async (id) => {
   try {
+    // Event will be caught by the socket to update the UI
     await axios.post(`/incidents/${id}/resolve`);
-    fetchData(incidents.value.current_page);
   } catch (err) {
     console.error("Resolve failed:", err);
   }
 };
 
 const onPageChange = (page) => fetchData(page);
+
+const tableHeaders = [
+  { title: "Severity", key: "severity", sortable: false },
+  { title: "Device", key: "device", sortable: false },
+  { title: "Message", key: "message", sortable: false },
+  { title: "Status", key: "status", sortable: false },
+  { title: "Triggered", key: "triggered_at", sortable: false },
+  { title: "Actions", key: "actions", sortable: false, align: "end" },
+];
 </script>
 
 <template>
@@ -162,82 +201,81 @@ const onPageChange = (page) => fetchData(page);
     />
 
     <v-card v-else class="mt-4">
-      <v-table hover>
-        <thead>
-          <tr>
-            <th>Severity</th>
-            <th>Device</th>
-            <th>Message</th>
-            <th>Status</th>
-            <th>Triggered</th>
-            <th class="text-end">Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="inc in incidents.data"
-            :key="inc.id"
-            @click="
-              router.push({
-                name: 'incidents.show',
-                params: { id: inc.id },
-              })
-            "
-            style="cursor: pointer"
+      <v-data-table
+        :headers="tableHeaders"
+        :items="incidents.data"
+        hover
+        hide-default-footer
+        :items-per-page="15"
+        @click:row="
+          (e, { item }) =>
+            router.push({ name: 'incidents.show', params: { id: item.id } })
+        "
+        class="cursor-pointer"
+      >
+        <template v-slot:item.severity="{ item }">
+          <v-chip :color="getSeverityColor(item.severity)" size="small">
+            <v-icon start size="14">{{
+              getSeverityIcon(item.severity)
+            }}</v-icon>
+            {{ item.severity }}
+          </v-chip>
+        </template>
+
+        <template v-slot:item.device="{ item }">
+          {{ item.device?.name || item.device_name }}
+        </template>
+
+        <template v-slot:item.status="{ item }">
+          <v-chip
+            :color="getIncidentStatusColor(item.status)"
+            size="small"
+            variant="tonal"
           >
-            <td>
-              <v-chip :color="getSeverityColor(inc.severity)" size="small">
-                <v-icon start size="14">{{
-                  getSeverityIcon(inc.severity)
-                }}</v-icon
-                >{{ inc.severity }}
-              </v-chip>
-            </td>
-            <td>{{ inc.device_name }}</td>
-            <td>{{ inc.message }}</td>
-            <td>
-              <v-chip
-                :color="getIncidentStatusColor(inc.status)"
-                size="small"
-                variant="tonal"
-              >
-                <v-icon start size="14">{{
-                  getIncidentStatusIcon(inc.status)
-                }}</v-icon
-                >{{ inc.status }}
-              </v-chip>
-            </td>
-            <td>
-              <span class="text-caption">{{
-                moment(inc.triggered_at).fromNow()
-              }}</span>
-            </td>
-            <td class="text-end" @click.stop>
-              <v-btn
-                v-if="inc.status === 'open'"
-                icon
-                variant="text"
-                color="warning"
-                @click="acknowledgeIncident(inc.id)"
-                ><v-icon>mdi-eye</v-icon></v-btn
-              >
-              <v-btn
-                v-if="inc.status !== 'resolved'"
-                icon
-                variant="text"
-                color="success"
-                @click="resolveIncident(inc.id)"
-                ><v-icon>mdi-check</v-icon></v-btn
-              >
-            </td>
-          </tr>
-        </tbody>
-      </v-table>
-      <v-divider v-if="incidents.last_page > 1" />
-      <div v-if="incidents.last_page > 1" class="pa-4 d-flex justify-center">
+            <v-icon start size="14">{{
+              getIncidentStatusIcon(item.status)
+            }}</v-icon>
+            {{ item.status }}
+          </v-chip>
+        </template>
+
+        <template v-slot:item.triggered_at="{ item }">
+          <span class="text-caption">{{
+            moment(item.triggered_at).fromNow()
+          }}</span>
+        </template>
+
+        <template v-slot:item.actions="{ item }">
+          <div class="d-flex justify-end" @click.stop>
+            <v-btn
+              v-if="item.status === 'open'"
+              icon
+              variant="text"
+              color="warning"
+              @click="acknowledgeIncident(item.id)"
+              ><v-icon>mdi-eye</v-icon></v-btn
+            >
+            <v-btn
+              v-if="item.status !== 'resolved'"
+              icon
+              variant="text"
+              color="success"
+              @click="resolveIncident(item.id)"
+              ><v-icon>mdi-check</v-icon></v-btn
+            >
+          </div>
+        </template>
+
+        <template #bottom></template>
+      </v-data-table>
+      <v-divider v-if="incidents.meta.last_page > 1" />
+      <div
+        v-if="incidents.meta.last_page > 1"
+        class="pa-4 d-flex justify-center"
+      >
         <v-pagination
-          v-model="incidents.current_page"
-          :length="incidents.last_page"
+          v-model="incidents.meta.current_page"
+          :length="incidents.meta.last_page"
           @update:model-value="onPageChange"
           total-visible="7"
         />

@@ -1,6 +1,19 @@
 <script setup>
 import { computed, ref, reactive, onMounted, onUnmounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import { Line } from "vue-chartjs";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  TimeScale,
+  Filler,
+  Tooltip,
+  Legend,
+} from "chart.js";
+import "chartjs-adapter-date-fns";
 
 import DeviceProcesses from "./partials/DeviceProcesses.vue";
 import DeviceNetwork from "./partials/DeviceNetwork.vue";
@@ -11,10 +24,21 @@ import axios from "../../utils/axios";
 import socket from "../../utils/socket";
 import moment from "moment";
 
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  TimeScale,
+  Filler,
+  Tooltip,
+  Legend,
+);
+
 const route = useRoute();
 const router = useRouter();
 const { getStatusColor, getSeverityColor, getMetricColor } = useDeviceStatus();
-const { baseOptions, createAreaSeries, metricColors } = useChartOptions();
+const { baseLineOptions, createLineDataset, metricColors } = useChartOptions();
 
 const device = ref(null);
 const loading = ref(true);
@@ -36,28 +60,32 @@ const liveNetworkStats = reactive({});
 const history = reactive({ cpu: [], memory: [], disk: {} });
 const metricsLog = ref([]);
 
-const cpuChartOptions = computed(() => ({
-  ...baseOptions.value,
-  chart: { ...baseOptions.value.chart, height: 250 },
-  yAxis: { ...baseOptions.value.yAxis, max: null },
-  series: [
-    createAreaSeries(
+const deviceChartOptions = computed(() => ({
+  ...baseLineOptions.value,
+  scales: {
+    ...baseLineOptions.value.scales,
+    y: {
+      ...baseLineOptions.value.scales.y,
+    },
+  },
+}));
+
+const cpuChartData = computed(() => ({
+  datasets: [
+    createLineDataset(
       "CPU Load",
-      history.cpu.map((p) => [...p]),
+      history.cpu.map((p) => ({ x: p[0], y: p[1] })),
       metricColors.cpu.light,
       metricColors.cpu.dark,
     ),
   ],
 }));
 
-const memoryChartOptions = computed(() => ({
-  ...baseOptions.value,
-  chart: { ...baseOptions.value.chart, height: 250 },
-  yAxis: { ...baseOptions.value.yAxis, max: null },
-  series: [
-    createAreaSeries(
+const memoryChartData = computed(() => ({
+  datasets: [
+    createLineDataset(
       "Memory Usage",
-      history.memory.map((p) => [...p]),
+      history.memory.map((p) => ({ x: p[0], y: p[1] })),
       metricColors.memory.light,
       metricColors.memory.dark,
     ),
@@ -115,6 +143,7 @@ const fetchData = async () => {
 
 onMounted(() => {
   fetchData();
+
   socket.on("connect", () => {
     isConnected.value = true;
   });
@@ -149,6 +178,16 @@ onMounted(() => {
     if (metricsLog.value.length > 5) metricsLog.value.pop();
     isConnected.value = true;
     if (event.status && device.value) device.value.status = event.status;
+    if (event.device_data && device.value) {
+      if (event.device_data.sys_name !== undefined)
+        device.value.sys_name = event.device_data.sys_name;
+      if (event.device_data.sys_location !== undefined)
+        device.value.sys_location = event.device_data.sys_location;
+      if (event.device_data.sys_descr !== undefined)
+        device.value.sys_descr = event.device_data.sys_descr;
+      if (event.device_data.ip_address !== undefined)
+        device.value.ip_address = event.device_data.ip_address;
+    }
 
     if (event.metrics) {
       const ts = event.updated_at
@@ -358,7 +397,12 @@ const formatDiskSpace = (metadataStr) => {
                     <div class="text-h6 mb-4">
                       {{ formatValue("cpu", liveLatestMetrics.cpu?.value) }}
                     </div>
-                    <highcharts :options="cpuChartOptions" />
+                    <div style="height: 250px">
+                      <Line
+                        :data="cpuChartData"
+                        :options="deviceChartOptions"
+                      />
+                    </div>
                   </v-card>
                 </v-col>
                 <v-col cols="12" md="12">
@@ -369,7 +413,12 @@ const formatDiskSpace = (metadataStr) => {
                         formatValue("memory", liveLatestMetrics.memory?.value)
                       }}
                     </div>
-                    <highcharts :options="memoryChartOptions" />
+                    <div style="height: 250px">
+                      <Line
+                        :data="memoryChartData"
+                        :options="deviceChartOptions"
+                      />
+                    </div>
                   </v-card>
                 </v-col>
               </v-row>
@@ -573,6 +622,10 @@ const formatDiskSpace = (metadataStr) => {
               <v-list-item
                 title="Description"
                 :subtitle="device.sys_descr || '—'"
+              />
+              <v-list-item
+                title="Poll Interval"
+                :subtitle="`${device.polling_interval} seconds`"
               />
             </v-list>
           </v-card>

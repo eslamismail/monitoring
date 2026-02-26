@@ -3,9 +3,11 @@ import Device from '#models/device'
 import Metric from '#models/metric'
 import Incident, { IncidentStatus } from '#models/incident'
 import db from '@adonisjs/lucid/services/db'
+import SettingsService from '#services/settings_service'
 
 @inject()
 export default class DashboardService {
+  constructor(private settingsService: SettingsService) {}
   async getStats() {
     try {
       const row = await db
@@ -99,8 +101,9 @@ export default class DashboardService {
 
   async getChartData() {
     try {
-      // 60 seconds rolling window for HTOP style realtime dashboard
-      const since = new Date(Date.now() - 60 * 1000)
+      // Read chart_time_window from settings (default 60 seconds)
+      const chartTimeWindow = await this.settingsService.get<number>('chart_time_window', 60)
+      const since = new Date(Date.now() - chartTimeWindow * 1000)
 
       // Using raw query for group by with DATE_FORMAT down to the second, formatting as ISO 8601 so JS parses as UTC safely
       const rows = await db

@@ -78,9 +78,9 @@ export default class DeviceController {
     const minutes = request.input('minutes')
     return this.devicesService.getMetrics(
       params.id,
-      limit ? parseInt(limit, 10) : undefined,
-      hours ? parseInt(hours, 10) : undefined,
-      minutes ? parseInt(minutes, 10) : undefined
+      limit ? Number.parseInt(limit, 10) : undefined,
+      hours ? Number.parseInt(hours, 10) : undefined,
+      minutes ? Number.parseInt(minutes, 10) : undefined
     )
   }
 

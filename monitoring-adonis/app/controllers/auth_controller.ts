@@ -2,7 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { inject } from '@adonisjs/core'
 import AuthService from '#services/auth_service'
 import User from '#models/user'
-import { registerValidator, loginValidator } from '#validators/auth'
+import { registerValidator, loginValidator, updateProfileValidator } from '#validators/auth'
 
 @inject()
 export default class AuthController {
@@ -34,7 +34,7 @@ export default class AuthController {
 
   async updateProfile({ request, auth }: HttpContext) {
     const user = auth.getUserOrFail()
-    const data = request.all()
+    const data = await request.validateUsing(updateProfileValidator, { meta: { userId: user.id } })
     return this.authService.updateProfile(user, data)
   }
 

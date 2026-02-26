@@ -21,3 +21,19 @@ export const loginValidator = vine.compile(
     password: vine.string(),
   })
 )
+export const updateProfileValidator = vine.compile(
+  vine.object({
+    name: vine.string().trim().minLength(2).optional(),
+    email: vine
+      .string()
+      .trim()
+      .email()
+      .unique(async (db, value, field) => {
+        const userId = field.meta.userId
+        const user = await db.from('users').whereNot('id', userId).where('email', value).first()
+        return !user
+      })
+      .optional(),
+    password: vine.string().minLength(4).confirmed().optional(),
+  })
+)

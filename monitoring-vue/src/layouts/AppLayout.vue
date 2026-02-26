@@ -3,9 +3,12 @@ import { ref, computed, onMounted, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useTheme } from "vuetify";
 import { useAuthStore } from "../stores/auth";
+import { useSettingsStore } from "../stores/settings";
 import socket from "../utils/socket";
+import axios from "../utils/axios";
 
 const auth = useAuthStore();
+const settingsStore = useSettingsStore();
 
 // Watch for authentication changes
 watch(
@@ -25,9 +28,7 @@ const theme = useTheme();
 const drawer = ref(true);
 const rail = ref(false);
 const currentTime = ref("");
-const soundEnabled = ref(
-  localStorage.getItem("sound_notifications") !== "false",
-);
+const soundEnabled = ref(true);
 
 const alertSnackbar = ref({
   show: false,
@@ -62,6 +63,10 @@ const toggleTheme = () => {
 const toggleSound = () => {
   soundEnabled.value = !soundEnabled.value;
   localStorage.setItem("sound_notifications", soundEnabled.value.toString());
+  // Persist to backend settings as well
+  axios
+    .put("/settings", { settings: { sound_notifications: soundEnabled.value } })
+    .catch(console.error);
 };
 
 const playNotificationSound = () => {
@@ -77,7 +82,11 @@ const playNotificationSound = () => {
   }
 };
 
-onMounted(() => {
+onMounted(async () => {
+  // Fetch settings from backend
+  await settingsStore.fetchSettings();
+  soundEnabled.value = settingsStore.soundEnabled;
+
   const savedTheme = localStorage.getItem("theme");
   if (savedTheme) {
     if (theme.change) {
@@ -93,9 +102,29 @@ onMounted(() => {
   // Socket.io integration
   if (auth.isAuthenticated) {
     socket.connect();
+
+    // Fetch initial notification count
+    axios
+      .get("/incidents/stats")
+      .then((res) => {
+        if (res.data) {
+          notificationCount.value = res.data.open;
+        }
+      })
+      .catch(console.error);
+
     socket.on("alert.triggered", (e) => {
       showGlobalAlert(e);
+      // Wait for incident.updated to fix the exact count, or optimistically increment
+      // showGlobalAlert already does notificationCount.value++
     });
+
+    socket.on("incident.updated", (event) => {
+      if (event.stats) {
+        notificationCount.value = event.stats.open;
+      }
+    });
+
     socket.on("metrics.updated", (e) => {
       if (e.status === "offline") showGlobalStatusAlert(e);
     });
@@ -162,6 +191,12 @@ const managementNavItems = computed(() => {
       icon: "mdi-bell-outline",
       activeIcon: "mdi-bell",
       route: "alerts.index",
+    },
+    {
+      title: "Settings",
+      icon: "mdi-cog-outline",
+      activeIcon: "mdi-cog",
+      route: "settings",
     },
   ];
   if (auth.isAdmin) {

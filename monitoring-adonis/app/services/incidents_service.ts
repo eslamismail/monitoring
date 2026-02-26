@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import Incident, { IncidentStatus } from '#models/incident'
 import { DateTime } from 'luxon'
+import ws from '#services/ws_service'
 
 @inject()
 export default class IncidentsService {
@@ -63,6 +64,15 @@ export default class IncidentsService {
     inc.acknowledgedBy = userId
     if (notes) inc.notes = notes
     await inc.save()
+
+    const stats = await this.getStats()
+    ws.io?.emit('incident.updated', {
+      incident_id: inc.id,
+      status: inc.status,
+      device_id: inc.deviceId,
+      stats: stats,
+    })
+
     return inc
   }
 
@@ -72,6 +82,15 @@ export default class IncidentsService {
     inc.resolvedAt = DateTime.now()
     if (notes) inc.notes = notes
     await inc.save()
+
+    const stats = await this.getStats()
+    ws.io?.emit('incident.updated', {
+      incident_id: inc.id,
+      status: inc.status,
+      device_id: inc.deviceId,
+      stats: stats,
+    })
+
     return inc
   }
 }

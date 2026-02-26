@@ -3,25 +3,8 @@
 > eslint .
 
 
-D:\projects\databases\replication-v1\Monitoring\monitoring-adonis\app\controllers\device_controller.ts
-  81:15  error  Prefer `Number.parseInt` over `parseInt`  @unicorn/prefer-number-properties
-  82:15  error  Prefer `Number.parseInt` over `parseInt`  @unicorn/prefer-number-properties
-  83:17  error  Prefer `Number.parseInt` over `parseInt`  @unicorn/prefer-number-properties
-
-D:\projects\databases\replication-v1\Monitoring\monitoring-adonis\app\controllers\device_group_controller.ts
-  3:45  error  Replace `ΓÅÄ}` with `}ΓÅÄ`  prettier/prettier
-
-D:\projects\databases\replication-v1\Monitoring\monitoring-adonis\app\controllers\user_controller.ts
-  3:38  error  Replace `ΓÅÄ}` with `}ΓÅÄ`  prettier/prettier
-
-D:\projects\databases\replication-v1\Monitoring\monitoring-adonis\app\middleware\auth_middleware.ts
-  25:2  error  Insert `ΓÅÄ`  prettier/prettier
-
-D:\projects\databases\replication-v1\Monitoring\monitoring-adonis\app\services\collectors\disk_collector.ts
-  62:7  error  Use a `for-of` loop instead of this `for` loop  @unicorn/no-for-loop
-
 D:\projects\databases\replication-v1\Monitoring\monitoring-adonis\app\services\collectors\memory_collector.ts
-  49:7  error  Use a `for-of` loop instead of this `for` loop  @unicorn/no-for-loop
+  49:22  error  Variable name `type_` must match one of the following formats: camelCase, UPPER_CASE, PascalCase  @typescript-eslint/naming-convention
 
 D:\projects\databases\replication-v1\Monitoring\monitoring-adonis\app\services\dashboard_service.ts
   48:18  error  'row' is already declared in the upper scope on line 11 column 13  @typescript-eslint/no-shadow
@@ -29,17 +12,5 @@ D:\projects\databases\replication-v1\Monitoring\monitoring-adonis\app\services\d
 D:\projects\databases\replication-v1\Monitoring\monitoring-adonis\app\services\snmp_service.ts
   233:12  error  Prefer `Number.isNaN` over `isNaN`  @unicorn/prefer-number-properties
 
-D:\projects\databases\replication-v1\Monitoring\monitoring-adonis\config\auth.ts
-  11:44  error  Insert `,`  prettier/prettier
-  28:2   error  Insert `ΓÅÄ`  prettier/prettier
-
-D:\projects\databases\replication-v1\Monitoring\monitoring-adonis\config\database.ts
-  24:24  error  Insert `ΓÅÄ`  prettier/prettier
-
-D:\projects\databases\replication-v1\Monitoring\monitoring-adonis\start\kernel.ts
-  35:13  error  Replace `()┬╖=>┬╖import('@adonisjs/core/bodyparser_middleware'),┬╖()┬╖=>┬╖import('@adonisjs/auth/initialize_auth_middleware')` with `ΓÅÄ┬╖┬╖()┬╖=>┬╖import('@adonisjs/core/bodyparser_middleware'),ΓÅÄ┬╖┬╖()┬╖=>┬╖import('@adonisjs/auth/initialize_auth_middleware'),ΓÅÄ`  prettier/prettier
-  42:52  error  Insert `,`                                                                                                                                                                                                                                               prettier/prettier
-
-Γ£û 15 problems (15 errors, 0 warnings)
-  13 errors and 0 warnings potentially fixable with the `--fix` option.
+Γ£û 3 problems (3 errors, 0 warnings)
 

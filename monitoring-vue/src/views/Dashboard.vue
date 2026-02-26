@@ -1,25 +1,53 @@
 <script setup>
-import { ref, reactive, onMounted, computed } from "vue";
+import { ref, reactive, onMounted, onUnmounted, computed } from "vue";
 import { useRouter } from "vue-router";
+import { Line, Doughnut } from "vue-chartjs";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  TimeScale,
+  Filler,
+  Tooltip,
+  Legend,
+  ArcElement,
+} from "chart.js";
+import "chartjs-adapter-date-fns";
 import PageHeader from "../components/PageHeader.vue";
 import { useDeviceStatus } from "../composables/useDeviceStatus";
 import { useChartOptions } from "../composables/useChartOptions";
+import { useSettingsStore } from "../stores/settings";
 import moment from "moment";
 import axios from "../utils/axios";
 import socket from "../utils/socket";
 
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  TimeScale,
+  Filler,
+  Tooltip,
+  Legend,
+  ArcElement,
+);
+
 const router = useRouter();
 const { getStatusColor, getSeverityColor, getMetricColor } = useDeviceStatus();
-const { isDark, baseOptions, createAreaSeries, metricColors } =
+const { isDark, baseLineOptions, createLineDataset, metricColors } =
   useChartOptions();
+const settingsStore = useSettingsStore();
 
-// State
-const stats = ref(null);
+// ─── State ───────────────────────────────────────────────────────────
 const liveDevices = ref([]);
 const liveIncidents = ref([]);
 const lastUpdated = ref(new Date());
 const isConnected = ref(false);
 const loading = ref(true);
+let refreshTimer = null;
 
 const liveStats = reactive({
   devices: { total: 0, online: 0, offline: 0, warning: 0, critical: 0 },
@@ -30,111 +58,98 @@ const liveStats = reactive({
   history: { cpu: [], memory: [], disk: [] },
 });
 
-const baseChartOverride = computed(() => ({
-  ...baseOptions.value,
-  chart: { ...baseOptions.value.chart, animation: false }, // Turn off massive redraw animations for fast polling
-  xAxis: {
-    ...baseOptions.value.xAxis,
-    tickLength: 0,
-  },
-}));
-
-const cpuChartOptions = computed(() => ({
-  ...baseChartOverride.value,
-  series: [
-    createAreaSeries(
+// ─── Chart Data ──────────────────────────────────────────────────────
+const cpuChartData = computed(() => ({
+  datasets: [
+    createLineDataset(
       "Avg CPU Load",
-      liveStats.history.cpu.map((p) => [...p]),
+      liveStats.history.cpu.map((p) => ({ x: p[0], y: p[1] })),
       metricColors.cpu.light,
       metricColors.cpu.dark,
     ),
   ],
 }));
 
-const memoryChartOptions = computed(() => ({
-  ...baseChartOverride.value,
-  series: [
-    createAreaSeries(
+const memoryChartData = computed(() => ({
+  datasets: [
+    createLineDataset(
       "Avg Memory Usage",
-      liveStats.history.memory.map((p) => [...p]),
+      liveStats.history.memory.map((p) => ({ x: p[0], y: p[1] })),
       metricColors.memory.light,
       metricColors.memory.dark,
     ),
   ],
 }));
 
-const diskChartOptions = computed(() => ({
-  ...baseChartOverride.value,
-  series: [
-    createAreaSeries(
+const diskChartData = computed(() => ({
+  datasets: [
+    createLineDataset(
       "Avg Disk Usage",
-      liveStats.history.disk.map((p) => [...p]),
+      liveStats.history.disk.map((p) => ({ x: p[0], y: p[1] })),
       metricColors.disk.light,
       metricColors.disk.dark,
     ),
   ],
 }));
 
-const deviceStatusChartOptions = computed(() => ({
-  chart: { type: "pie", backgroundColor: "transparent", height: 280 },
-  title: { text: null },
-  credits: { enabled: false },
-  plotOptions: {
-    pie: {
-      allowPointSelect: true,
-      cursor: "pointer",
-      dataLabels: { enabled: false },
-      showInLegend: true,
-      innerSize: "65%",
-      borderWidth: 0,
-    },
-  },
-  legend: { itemStyle: { color: isDark.value ? "#CBD5E1" : "#374151" } },
-  series: [
+const deviceStatusChartData = computed(() => ({
+  labels: ["Online", "Offline", "Warning", "Critical"],
+  datasets: [
     {
-      name: "Devices",
       data: [
-        {
-          name: "Online",
-          y: liveStats.devices.online,
-          color: isDark.value ? "#34D399" : "#059669",
-        },
-        {
-          name: "Offline",
-          y: liveStats.devices.offline,
-          color: isDark.value ? "#F87171" : "#DC2626",
-        },
-        {
-          name: "Warning",
-          y: liveStats.devices.warning,
-          color: isDark.value ? "#FBBF24" : "#D97706",
-        },
-        {
-          name: "Critical",
-          y: liveStats.devices.critical,
-          color: isDark.value ? "#FB923C" : "#EA580C",
-        },
+        liveStats.devices.online,
+        liveStats.devices.offline,
+        liveStats.devices.warning,
+        liveStats.devices.critical,
       ],
+      backgroundColor: isDark.value
+        ? ["#34D399", "#F87171", "#FBBF24", "#FB923C"]
+        : ["#059669", "#DC2626", "#D97706", "#EA580C"],
+      borderWidth: 0,
     },
   ],
 }));
 
-// Fetch initial data
+const deviceStatusChartOptions = computed(() => ({
+  responsive: true,
+  maintainAspectRatio: false,
+  cutout: "65%",
+  plugins: {
+    legend: {
+      position: "bottom",
+      labels: {
+        color: isDark.value ? "#CBD5E1" : "#374151",
+        padding: 16,
+      },
+    },
+    tooltip: {
+      backgroundColor: isDark.value
+        ? "rgba(22, 32, 50, 0.95)"
+        : "rgba(255, 255, 255, 0.95)",
+      titleColor: isDark.value ? "#94A3B8" : "#64748B",
+      bodyColor: isDark.value ? "#E2E8F0" : "#1E293B",
+      borderColor: isDark.value ? "#1E3048" : "#E2E8F0",
+      borderWidth: 1,
+    },
+  },
+}));
+
+// ─── Data Fetching ───────────────────────────────────────────────────
 const fetchData = async () => {
   try {
-    const [statsRes, devicesRes, chartRes] = await Promise.all([
+    const [statsRes, devicesRes, chartRes, incidentsRes] = await Promise.all([
       axios.get("/dashboard/stats"),
       axios.get("/dashboard/devices"),
       axios.get("/dashboard/chart"),
+      axios.get("/incidents?status=open"),
     ]);
 
-    stats.value = statsRes.data;
-    Object.assign(liveStats, {
-      ...statsRes.data,
-      incidents: statsRes.data.active_incidents,
-    });
+    liveStats.devices = statsRes.data.devices;
+    liveStats.incidents = statsRes.data.active_incidents;
+    liveStats.avgCpu = Math.round(statsRes.data.cpu || 0);
+    liveStats.avgMemory = Math.round(statsRes.data.memory || 0);
+    liveStats.avgDisk = Math.round(statsRes.data.disk || 0);
 
-    // Initialize chart history
     const hCpu = [];
     const hMem = [];
     const hDisk = [];
@@ -152,95 +167,22 @@ const fetchData = async () => {
     liveStats.history.disk = hDisk;
 
     liveDevices.value = devicesRes.data;
-    liveIncidents.value = statsRes.data.recent_incidents || [];
-
-    // Load incidents from stats or separate endpoint if needed
-    const incidentsRes = await axios.get("/incidents?status=open");
     liveIncidents.value = incidentsRes.data;
+    lastUpdated.value = new Date();
   } catch (err) {
-    if (err.response) {
-      console.error("Dashboard API Error:", err.response.data);
-    }
-    console.error("Failed to fetch dashboard data:", err);
+    console.error(
+      "Failed to fetch dashboard data:",
+      err?.response?.data || err,
+    );
   } finally {
     loading.value = false;
   }
 };
 
-onMounted(() => {
-  fetchData();
-
-  socket.on("connect", () => {
-    isConnected.value = true;
-  });
-  socket.on("disconnect", () => {
-    isConnected.value = false;
-  });
-
-  socket.emit("join", "dashboard");
-  socket.emit("join", "alerts");
-
-  socket.on("dashboard.updated", (event) => {
-    lastUpdated.value = new Date();
-    // Update live lists and stats...
-    if (event.device_id) {
-      const idx = liveDevices.value.findIndex((d) => d.id === event.device_id);
-      if (idx !== -1) liveDevices.value[idx].status = event.status;
-    }
-
-    if (event.global_stats) {
-      const ts = new Date(event.updated_at).getTime();
-      const oneMinuteAgo = ts - 60 * 1000;
-
-      if (event.global_stats.cpu !== undefined) {
-        liveStats.avgCpu = Math.round(event.global_stats.cpu);
-        liveStats.history.cpu.push([ts, event.global_stats.cpu]);
-        while (
-          liveStats.history.cpu.length > 0 &&
-          liveStats.history.cpu[0][0] < oneMinuteAgo
-        )
-          liveStats.history.cpu.shift();
-      }
-      if (event.global_stats.memory !== undefined) {
-        liveStats.avgMemory = Math.round(event.global_stats.memory);
-        liveStats.history.memory.push([ts, event.global_stats.memory]);
-        while (
-          liveStats.history.memory.length > 0 &&
-          liveStats.history.memory[0][0] < oneMinuteAgo
-        )
-          liveStats.history.memory.shift();
-      }
-      if (event.global_stats.disk !== undefined) {
-        liveStats.avgDisk = Math.round(event.global_stats.disk);
-        liveStats.history.disk.push([ts, event.global_stats.disk]);
-        while (
-          liveStats.history.disk.length > 0 &&
-          liveStats.history.disk[0][0] < oneMinuteAgo
-        )
-          liveStats.history.disk.shift();
-      }
-    }
-    recalculateDeviceStats();
-  });
-
-  socket.on("alert.triggered", (event) => {
-    liveIncidents.value.unshift({
-      id: event.incident_id,
-      device_name: event.device_name,
-      message: event.message,
-      severity: event.severity,
-      triggered_at: event.updated_at,
-    });
-    liveStats.incidents++;
-  });
-});
-
-onUnmounted(() => {
-  socket.off("dashboard.updated");
-  socket.off("alert.triggered");
-  socket.emit("leave", "dashboard");
-  socket.emit("leave", "alerts");
-});
+// ─── Helpers ─────────────────────────────────────────────────────────
+const trimHistory = (arr, cutoff) => {
+  while (arr.length > 0 && arr[0][0] < cutoff) arr.shift();
+};
 
 const recalculateDeviceStats = () => {
   const s = {
@@ -255,6 +197,86 @@ const recalculateDeviceStats = () => {
   });
   liveStats.devices = s;
 };
+
+// ─── WebSocket Handlers ──────────────────────────────────────────────
+const onConnect = () => {
+  isConnected.value = true;
+};
+const onDisconnect = () => {
+  isConnected.value = false;
+};
+
+const onDashboardUpdated = (event) => {
+  lastUpdated.value = new Date();
+
+  if (event.device_id) {
+    const idx = liveDevices.value.findIndex((d) => d.id === event.device_id);
+    if (idx !== -1) liveDevices.value[idx].status = event.status;
+  }
+
+  if (event.global_stats) {
+    const ts = new Date(event.updated_at).getTime();
+    const windowMs = settingsStore.chartTimeWindow * 1000;
+    const cutoff = ts - windowMs;
+
+    if (event.global_stats.cpu !== undefined) {
+      liveStats.avgCpu = Math.round(event.global_stats.cpu);
+      const arr = [...liveStats.history.cpu, [ts, event.global_stats.cpu]];
+      liveStats.history.cpu = arr.filter((p) => p[0] >= cutoff);
+    }
+    if (event.global_stats.memory !== undefined) {
+      liveStats.avgMemory = Math.round(event.global_stats.memory);
+      const arr = [
+        ...liveStats.history.memory,
+        [ts, event.global_stats.memory],
+      ];
+      liveStats.history.memory = arr.filter((p) => p[0] >= cutoff);
+    }
+    if (event.global_stats.disk !== undefined) {
+      liveStats.avgDisk = Math.round(event.global_stats.disk);
+      const arr = [...liveStats.history.disk, [ts, event.global_stats.disk]];
+      liveStats.history.disk = arr.filter((p) => p[0] >= cutoff);
+    }
+  }
+
+  recalculateDeviceStats();
+};
+
+const onAlertTriggered = (event) => {
+  liveIncidents.value.unshift({
+    id: event.incident_id,
+    device_name: event.device_name,
+    message: event.message,
+    severity: event.severity,
+    triggered_at: event.updated_at,
+  });
+  liveStats.incidents++;
+};
+
+// ─── Lifecycle ───────────────────────────────────────────────────────
+onMounted(() => {
+  fetchData();
+
+  const refreshMs = settingsStore.dashboardRefreshRate * 1000;
+  refreshTimer = setInterval(fetchData, refreshMs);
+
+  socket.on("connect", onConnect);
+  socket.on("disconnect", onDisconnect);
+  socket.emit("join", "dashboard");
+  socket.emit("join", "alerts");
+  socket.on("dashboard.updated", onDashboardUpdated);
+  socket.on("alert.triggered", onAlertTriggered);
+});
+
+onUnmounted(() => {
+  if (refreshTimer) clearInterval(refreshTimer);
+  socket.off("connect", onConnect);
+  socket.off("disconnect", onDisconnect);
+  socket.off("dashboard.updated", onDashboardUpdated);
+  socket.off("alert.triggered", onAlertTriggered);
+  socket.emit("leave", "dashboard");
+  socket.emit("leave", "alerts");
+});
 </script>
 
 <template>
@@ -308,7 +330,9 @@ const recalculateDeviceStats = () => {
               >{{ liveStats.avgCpu }}%</v-chip
             >
           </div>
-          <highcharts :options="cpuChartOptions" />
+          <div style="height: 200px">
+            <Line :data="cpuChartData" :options="baseLineOptions" />
+          </div>
         </v-card>
       </v-col>
       <v-col cols="12" md="4">
@@ -327,7 +351,9 @@ const recalculateDeviceStats = () => {
               >{{ liveStats.avgMemory }}%</v-chip
             >
           </div>
-          <highcharts :options="memoryChartOptions" />
+          <div style="height: 200px">
+            <Line :data="memoryChartData" :options="baseLineOptions" />
+          </div>
         </v-card>
       </v-col>
       <v-col cols="12" md="4">
@@ -346,7 +372,9 @@ const recalculateDeviceStats = () => {
               >{{ liveStats.avgDisk }}%</v-chip
             >
           </div>
-          <highcharts :options="diskChartOptions" />
+          <div style="height: 200px">
+            <Line :data="diskChartData" :options="baseLineOptions" />
+          </div>
         </v-card>
       </v-col>
     </v-row>
@@ -355,7 +383,12 @@ const recalculateDeviceStats = () => {
       <v-col cols="12" md="4">
         <v-card class="pa-4 h-100">
           <div class="text-body-1 font-weight-bold mb-4">Device Health</div>
-          <highcharts :options="deviceStatusChartOptions" />
+          <div style="height: 250px">
+            <Doughnut
+              :data="deviceStatusChartData"
+              :options="deviceStatusChartOptions"
+            />
+          </div>
           <v-divider class="my-3" />
           <div class="d-flex justify-space-around">
             <div class="text-center">

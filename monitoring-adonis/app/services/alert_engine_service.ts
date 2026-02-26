@@ -6,9 +6,12 @@ import Incident, { IncidentStatus } from '#models/incident'
 import ws from '#services/ws_service'
 import logger from '@adonisjs/core/services/logger'
 import mail from '@adonisjs/mail/services/main'
+import SettingsService from '#services/settings_service'
 
 @inject()
 export default class AlertEngineService {
+  constructor(private settingsService: SettingsService) {}
+
   async evaluateDevice(device: Device, metrics: any[]): Promise<void> {
     // Fetch device-specific + global alerts
     const alerts = await Alert.query()
@@ -53,8 +56,8 @@ export default class AlertEngineService {
 
       if (!existing) {
         const incident = await this.createIncident(alert, value, device)
-        // Emit via WebSocket
-        ws.io?.to('dashboard').emit('alert.triggered', {
+        // Emit globally so all authenticated clients receive the notification
+        ws.io?.emit('alert.triggered', {
           incident_id: incident.id,
           device_id: incident.deviceId,
           device_name: device.name,
@@ -62,11 +65,6 @@ export default class AlertEngineService {
           message: incident.message,
           status: incident.status,
           triggered_at: incident.triggeredAt.toISO(),
-        })
-        ws.io?.to('alerts').emit('alert.triggered', {
-          incident_id: incident.id,
-          device_id: incident.deviceId,
-          severity: incident.severity,
         })
 
         // Fire email notification asynchronously
@@ -162,6 +160,13 @@ export default class AlertEngineService {
   }
 
   private async sendEmailNotification(incident: Incident, device: Device) {
+    // Check if email notifications are enabled in settings
+    const emailEnabled = await this.settingsService.get<boolean>('email_notifications', false)
+    if (!emailEnabled) {
+      logger.info('Email notifications disabled in settings, skipping.')
+      return
+    }
+
     if (
       incident.severity !== AlertSeverity.CRITICAL &&
       incident.severity !== AlertSeverity.WARNING
@@ -169,8 +174,11 @@ export default class AlertEngineService {
       return
     }
 
-    // Fallback email wrapper
-    const adminEmail = process.env.ADMIN_EMAIL || 'admin@localhost'
+    // Use notification_email from settings, fall back to ADMIN_EMAIL env var
+    const adminEmail = await this.settingsService.get<string>(
+      'notification_email',
+      process.env.ADMIN_EMAIL || 'admin@localhost'
+    )
 
     await mail.send((message) => {
       message
