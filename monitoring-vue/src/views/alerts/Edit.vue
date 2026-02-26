@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, onMounted } from "vue";
+import { ref, reactive, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import PageHeader from "../../components/PageHeader.vue";
 import axios from "../../utils/axios";
@@ -28,6 +28,7 @@ const metricTypes = [
   { title: "Memory Usage", value: "memory", icon: "mdi-memory" },
   { title: "Disk Usage", value: "disk", icon: "mdi-harddisk" },
   { title: "Uptime", value: "uptime", icon: "mdi-clock-check" },
+  { title: "Offline Status", value: "offline", icon: "mdi-lan-disconnect" },
 ];
 
 const operators = [
@@ -61,6 +62,16 @@ onMounted(async () => {
     loading.value = false;
   }
 });
+
+watch(
+  () => form.metric_type,
+  (newType) => {
+    if (newType === "offline") {
+      form.operator = "eq";
+      form.threshold = 1;
+    }
+  },
+);
 
 const submit = async () => {
   processing.value = true;
@@ -116,20 +127,31 @@ const submit = async () => {
                 :items="operators"
                 item-title="title"
                 item-value="value"
+                :disabled="form.metric_type === 'offline'"
             /></v-col>
-            <v-col cols="12" sm="4"
-              ><v-text-field
+            <v-col cols="12" sm="4">
+              <v-text-field
                 v-model.number="form.threshold"
                 label="Threshold"
                 type="number"
-                :suffix="form.metric_type === 'uptime' ? ' minutes' : ' %'"
+                :disabled="form.metric_type === 'offline'"
+                :suffix="
+                  form.metric_type === 'uptime'
+                    ? ' minutes'
+                    : form.metric_type === 'offline'
+                      ? ''
+                      : ' %'
+                "
                 :hint="
                   form.metric_type === 'uptime' && form.threshold >= 60
                     ? `≈ ${(form.threshold / 60).toFixed(2)} hours`
-                    : ''
+                    : form.metric_type === 'offline'
+                      ? 'Offline = 1, Online = 0'
+                      : ''
                 "
                 persistent-hint
-            /></v-col>
+              />
+            </v-col>
           </v-row>
 
           <v-select

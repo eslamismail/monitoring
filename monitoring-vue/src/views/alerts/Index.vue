@@ -163,7 +163,9 @@ const deleteAlert = async () => {
                   ? alert.threshold >= 60
                     ? (alert.threshold / 60).toFixed(1) + "h"
                     : alert.threshold + "m"
-                  : alert.threshold + "%"
+                  : alert.metric_type === "offline"
+                    ? alert.threshold
+                    : alert.threshold + "%"
               }}</v-chip
             >
           </v-card-text>

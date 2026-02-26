@@ -154,7 +154,7 @@ onMounted(() => {
   const deviceId = route.params.id;
   socket.emit("join", `device.${deviceId}`);
 
-  socket.on("device.updated", (event) => {
+  socket.on(`device.${deviceId}.updated`, (event) => {
     console.log("updated", moment().format("hh:mm:ss A"));
 
     const timeStr = moment().format("hh:mm:ss A");
@@ -231,8 +231,9 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  const deviceId = route.params.id;
-  socket.off("device.updated");
+  const deviceId = device.value.id;
+
+  socket.off(`device.${deviceId}.updated`);
   socket.emit("leave", `device.${deviceId}`);
 });
 
@@ -621,6 +622,7 @@ const formatDiskSpace = (metadataStr) => {
               />
               <v-list-item
                 title="Description"
+                lines="3"
                 :subtitle="device.sys_descr || '—'"
               />
               <v-list-item

@@ -51,61 +51,61 @@ const fetchData = async (page = 1) => {
 
 import { onUnmounted } from "vue";
 
+const onAlertTriggered = (event) => {
+  // Only add to the list if we are viewing page 1 and (looking at open incidents or all incidents)
+  const isViewingOpen = filterStatus.value === "open" || !filterStatus.value;
+  const isFirstPage = incidents.value.meta.current_page === 1;
+
+  if (isViewingOpen && isFirstPage) {
+    if (!incidents.value.data) incidents.value.data = [];
+    incidents.value.data.unshift({
+      id: event.incident_id,
+      device: { name: event.device_name },
+      message: event.message,
+      severity: event.severity,
+      status: "open",
+      triggered_at: event.updated_at || new Date().toISOString(),
+    });
+    // Pop the last one if we exceed the page items
+    if (incidents.value.data.length > 15) {
+      incidents.value.data.pop();
+    }
+  }
+  stats.value.open++;
+};
+
+const onIncidentUpdated = (event) => {
+  // Find the incident in the current table page
+  const idx = incidents.value.data.findIndex(
+    (inc) => inc.id === event.incident_id,
+  );
+
+  if (idx !== -1) {
+    if (filterStatus.value && filterStatus.value !== event.status) {
+      incidents.value.data.splice(idx, 1);
+    } else {
+      incidents.value.data[idx].status = event.status;
+    }
+  }
+
+  // Always update global stats at the top
+  if (event.stats) {
+    stats.value.open = event.stats.open;
+    stats.value.acknowledged = event.stats.acknowledged;
+    stats.value.resolved = event.stats.resolved_24h;
+  }
+};
+
 onMounted(() => {
   fetchData();
 
-  socket.on("alert.triggered", (event) => {
-    // Only add to the list if we are viewing page 1 and (looking at open incidents or all incidents)
-    const isViewingOpen = filterStatus.value === "open" || !filterStatus.value;
-    const isFirstPage = incidents.value.meta.current_page === 1;
-
-    if (isViewingOpen && isFirstPage) {
-      if (!incidents.value.data) incidents.value.data = [];
-      incidents.value.data.unshift({
-        id: event.incident_id,
-        device: { name: event.device_name },
-        message: event.message,
-        severity: event.severity,
-        status: "open",
-        triggered_at: event.updated_at || new Date().toISOString(),
-      });
-      // Pop the last one if we exceed the page items
-      if (incidents.value.data.length > 15) {
-        incidents.value.data.pop();
-      }
-    }
-    stats.value.open++;
-  });
-
-  socket.on("incident.updated", (event) => {
-    // Find the incident in the current table page
-    const idx = incidents.value.data.findIndex(
-      (inc) => inc.id === event.incident_id,
-    );
-
-    if (idx !== -1) {
-      // If the current filter doesn't match the new status (e.g., viewing 'Open' but it changed to 'Resolved')
-      // we remove the item from the list for a truly live feel
-      if (filterStatus.value && filterStatus.value !== event.status) {
-        incidents.value.data.splice(idx, 1);
-      } else {
-        // Otherwise just visually update it
-        incidents.value.data[idx].status = event.status;
-      }
-    }
-
-    // Always update global stats at the top
-    if (event.stats) {
-      stats.value.open = event.stats.open;
-      stats.value.acknowledged = event.stats.acknowledged;
-      stats.value.resolved = event.stats.resolved_24h;
-    }
-  });
+  socket.on("alert.triggered", onAlertTriggered);
+  socket.on("incident.updated", onIncidentUpdated);
 });
 
 onUnmounted(() => {
-  socket.off("alert.triggered");
-  socket.off("incident.updated");
+  socket.off("alert.triggered", onAlertTriggered);
+  socket.off("incident.updated", onIncidentUpdated);
 });
 
 watch([filterStatus, filterSeverity], () => fetchData(1));

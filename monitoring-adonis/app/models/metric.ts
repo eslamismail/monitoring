@@ -12,6 +12,7 @@ export enum MetricType {
   UPTIME = 'uptime',
   GPU = 'gpu',
   CUSTOM = 'custom',
+  OFFLINE = 'offline',
 }
 
 export const STANDARD_OIDS: Record<string, string> = {

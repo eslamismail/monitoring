@@ -44,17 +44,14 @@ const notificationCount = ref(0);
 const toggleTheme = () => {
   document.documentElement.classList.add("theme-transitioning");
   const newTheme = theme.global.current.value.dark ? "light" : "dark";
+  settingsStore.settings.theme = newTheme;
+  settingsStore.applyTheme();
 
-  if (typeof theme.global.name.value !== "undefined") {
-    // fallback
-  }
-  if (theme.change) {
-    theme.change(newTheme);
-  } else {
-    theme.global.name.value = newTheme;
-  }
+  // Persist to backend
+  axios
+    .put("/settings", { settings: { theme: newTheme } })
+    .catch(console.error);
 
-  localStorage.setItem("theme", newTheme);
   setTimeout(() => {
     document.documentElement.classList.remove("theme-transitioning");
   }, 500);
@@ -69,32 +66,24 @@ const toggleSound = () => {
     .catch(console.error);
 };
 
+// Pre-load notification sound once
+const notificationAudio = new Audio("/notification.mp3");
+notificationAudio.volume = 0.5;
+
 const playNotificationSound = () => {
   if (!soundEnabled.value) return;
   try {
-    const audio = new Audio(
-      "https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3",
-    );
-    audio.volume = 0.5;
-    audio.play().catch((e) => console.warn("Audio blocked:", e));
+    notificationAudio.currentTime = 0;
+    notificationAudio.play().catch((e) => console.warn("Audio blocked:", e));
   } catch (error) {
     console.error("Sound failed:", error);
   }
 };
 
 onMounted(async () => {
-  // Fetch settings from backend
+  // Fetch settings from backend (also applies theme & colors)
   await settingsStore.fetchSettings();
   soundEnabled.value = settingsStore.soundEnabled;
-
-  const savedTheme = localStorage.getItem("theme");
-  if (savedTheme) {
-    if (theme.change) {
-      theme.change(savedTheme);
-    } else {
-      theme.global.name.value = savedTheme;
-    }
-  }
 
   updateTime();
   setInterval(updateTime, 60000);
@@ -102,6 +91,7 @@ onMounted(async () => {
   // Socket.io integration
   if (auth.isAuthenticated) {
     socket.connect();
+    socket.emit("join", "alerts");
 
     // Fetch initial notification count
     axios
@@ -231,7 +221,9 @@ const logout = () => {
             <v-icon color="primary">mdi-monitor-cellphone</v-icon>
           </v-avatar>
           <div>
-            <span class="font-weight-bold text-body-1">SNMP Monitor</span>
+            <span class="font-weight-bold text-body-1">{{
+              settingsStore.appName
+            }}</span>
             <div
               class="text-caption text-medium-emphasis d-none d-sm-block"
               style="margin-top: -2px; font-size: 0.65rem"
@@ -434,7 +426,7 @@ const logout = () => {
 
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
-            <component :is="Component" />
+            <component :is="Component" :key="route.fullPath" />
           </transition>
         </router-view>
       </v-container>

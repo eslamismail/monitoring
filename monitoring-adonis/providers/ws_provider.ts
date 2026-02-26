@@ -38,7 +38,7 @@ export default class WsProvider {
         const collector = await this.app.container.make(MetricCollectorService)
         const logger = await this.app.container.make('logger')
 
-        // Every 10 seconds, check if any devices are due for an update based on their polling interval
+        // Every 1 seconds, check if any devices are due for an update based on their polling interval
         const seconds = 1
         setInterval(async () => {
           logger.info('Collecting metrics for devices')

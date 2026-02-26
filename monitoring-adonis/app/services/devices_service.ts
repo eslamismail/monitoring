@@ -171,9 +171,23 @@ export default class DevicesService {
   }
 
   async testConnection(data: any) {
-    // We need a temporary device object that SnmpService can use
+    // The frontend sends snake_case keys but Device model uses camelCase
+    const mapped: any = {
+      ipAddress: data.ip_address || data.ipAddress,
+      snmpVersion: Number(data.snmp_version ?? data.snmpVersion ?? 2),
+      snmpCommunity: data.snmp_community || data.snmpCommunity || 'public',
+      snmpPort: Number(data.snmp_port ?? data.snmpPort ?? 161),
+      snmpTimeout: Number(data.snmp_timeout ?? data.snmpTimeout ?? 5),
+      snmpRetries: Number(data.snmp_retries ?? data.snmpRetries ?? 1),
+      snmpUsername: data.snmp_username || data.snmpUsername || '',
+      snmpAuthProtocol: data.snmp_auth_protocol || data.snmpAuthProtocol || 'SHA',
+      snmpAuthPassword: data.snmp_auth_password || data.snmpAuthPassword || '',
+      snmpPrivProtocol: data.snmp_priv_protocol || data.snmpPrivProtocol || 'AES',
+      snmpPrivPassword: data.snmp_priv_password || data.snmpPrivPassword || '',
+      snmpSecurityLevel: data.snmp_security_level || data.snmpSecurityLevel || 'noAuthNoPriv',
+    }
     const tempDevice = new Device()
-    tempDevice.merge(data)
+    tempDevice.merge(mapped)
 
     const result = await this.snmpService.testConnection(tempDevice)
     if (result.success) {

@@ -5,7 +5,7 @@ import Alert, { AlertSeverity } from '#models/alert'
 import Incident, { IncidentStatus } from '#models/incident'
 import ws from '#services/ws_service'
 import logger from '@adonisjs/core/services/logger'
-import mail from '@adonisjs/mail/services/main'
+import nodemailer from 'nodemailer'
 import SettingsService from '#services/settings_service'
 
 @inject()
@@ -34,9 +34,11 @@ export default class AlertEngineService {
           await this.checkAlert(alert, metricValues[key], device)
         }
       } else {
-        // Wildcard: match all metrics of this type
+        // Wildcard or exact metric (like offline without an identifier)
         for (const [k, v] of Object.entries(metricValues)) {
-          if (k.startsWith(alert.metricType)) {
+          // It's a match if the key IS exactly the metricType (e.g. 'offline' === 'offline')
+          // OR if it starts with metricType: (e.g. 'disk:C:' starts with 'disk:')
+          if (k === alert.metricType || k.startsWith(`${alert.metricType}:`)) {
             await this.checkAlert(alert, v, device)
           }
         }
@@ -56,8 +58,8 @@ export default class AlertEngineService {
 
       if (!existing) {
         const incident = await this.createIncident(alert, value, device)
-        // Emit globally so all authenticated clients receive the notification
-        ws.io?.emit('alert.triggered', {
+        // Emit to 'alerts' room so all authenticated clients receive the notification
+        this.emitWs('alerts', 'alert.triggered', {
           incident_id: incident.id,
           device_id: incident.deviceId,
           device_name: device.name,
@@ -109,6 +111,7 @@ export default class AlertEngineService {
       .where('device_id', device.id)
       .where('severity', AlertSeverity.CRITICAL)
       .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
+      .where('message', '!=', 'Device went offline')
       .count('* as total')
 
     const hasCritical = Number(criticalIncidents[0].$extras.total) > 0
@@ -117,6 +120,7 @@ export default class AlertEngineService {
       .where('device_id', device.id)
       .where('severity', AlertSeverity.WARNING)
       .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
+      .where('message', '!=', 'Device went offline')
       .count('* as total')
 
     const hasWarning = !hasCritical && Number(warningIncidents[0].$extras.total) > 0
@@ -133,6 +137,10 @@ export default class AlertEngineService {
   }
 
   private buildMessage(alert: Alert, value: number): string {
+    if (alert.metricType === 'offline') {
+      return value === 1 ? 'Device went offline' : 'Device connectivity restored'
+    }
+
     const opText: Record<string, string> = {
       gt: 'exceeded',
       gte: 'reached or exceeded',
@@ -174,31 +182,72 @@ export default class AlertEngineService {
       return
     }
 
-    // Use notification_email from settings, fall back to ADMIN_EMAIL env var
+    // Read SMTP configuration from DB settings
+    const smtpHost = await this.settingsService.get<string>('smtp_host', '')
+    if (!smtpHost) {
+      logger.warn('SMTP host not configured in settings, skipping email notification.')
+      return
+    }
+
+    const smtpPort = await this.settingsService.get<number>('smtp_port', 587)
+    const smtpUsername = await this.settingsService.get<string>('smtp_username', '')
+    const smtpPassword = await this.settingsService.get<string>('smtp_password', '')
+    const smtpSecure = await this.settingsService.get<boolean>('smtp_secure', false)
+    const fromAddress = await this.settingsService.get<string>(
+      'smtp_from_address',
+      'monitoring@localhost'
+    )
+
     const adminEmail = await this.settingsService.get<string>(
       'notification_email',
       process.env.ADMIN_EMAIL || 'admin@localhost'
     )
 
-    await mail.send((message) => {
-      message
-        .to(adminEmail)
-        .from(process.env.MAIL_FROM_ADDRESS || 'monitoring@localhost')
-        .subject(`[${incident.severity.toUpperCase()}] Device Alert: ${device.name}`).html(`
-          <div style="font-family: sans-serif; padding: 20px;">
-            <h2 style="color: ${incident.severity === AlertSeverity.CRITICAL ? '#dc2626' : '#d97706'}">
-              New Alert Triggered
-            </h2>
-            <p><strong>Device:</strong> ${device.name} (${device.ipAddress})</p>
-            <p><strong>Severity:</strong> ${incident.severity.toUpperCase()}</p>
-            <p><strong>Message:</strong> ${incident.message}</p>
-            <p><strong>Time:</strong> ${incident.triggeredAt.toISO()}</p>
-            <hr />
-            <p><small>This is an automated message from your SNMP Monitoring Platform.</small></p>
-          </div>
-        `)
+    const transport = nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpSecure,
+      auth: smtpUsername && smtpPassword ? { user: smtpUsername, pass: smtpPassword } : undefined,
+    })
+
+    await transport.sendMail({
+      from: fromAddress,
+      to: adminEmail,
+      subject: `[${incident.severity.toUpperCase()}] Device Alert: ${device.name}`,
+      html: `
+        <div style="font-family: sans-serif; padding: 20px;">
+          <h2 style="color: ${incident.severity === AlertSeverity.CRITICAL ? '#dc2626' : '#d97706'}">
+            New Alert Triggered
+          </h2>
+          <p><strong>Device:</strong> ${device.name} (${device.ipAddress})</p>
+          <p><strong>Severity:</strong> ${incident.severity.toUpperCase()}</p>
+          <p><strong>Message:</strong> ${incident.message}</p>
+          <p><strong>Time:</strong> ${incident.triggeredAt.toISO()}</p>
+          <hr />
+          <p><small>This is an automated message from your SNMP Monitoring Platform.</small></p>
+        </div>
+      `,
     })
 
     logger.info(`Email sent to ${adminEmail} for incident ${incident.id}`)
+  }
+
+  private async emitWs(room: string, event: string, payload: any) {
+    const app = await import('@adonisjs/core/services/app').then((m) => m.default)
+    const isBackgroundJob = app.getEnvironment() !== 'web'
+
+    if (isBackgroundJob) {
+      try {
+        await fetch('http://localhost:3333/api/internal/broadcast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ room, event, payload }),
+        })
+      } catch (err: any) {
+        logger.error(`IPC Broadcast Failed: ${err.message}`)
+      }
+    } else {
+      ws.io?.to(room).emit(event, payload)
+    }
   }
 }

@@ -93,5 +93,6 @@ router
 
     router.get('/settings', [SettingsController, 'index'])
     router.put('/settings', [SettingsController, 'update'])
+    router.post('/settings/test-smtp', [SettingsController, 'testSmtp'])
   })
   .use(middleware.auth())

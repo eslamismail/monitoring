@@ -20,12 +20,30 @@ export default class SnmpService {
         ...options,
       }
 
-      const userOptions: any = {
-        name: device.snmpUsername || '',
-        level: this.mapSecurityLevel(device.snmpSecurityLevel),
+      // Determine effective security level — fall back if priv fields are missing
+      let effectiveLevel = device.snmpSecurityLevel?.toLowerCase() || 'noauthnopriv'
+      if (effectiveLevel === 'authpriv' && !device.snmpPrivPassword) {
+        effectiveLevel = 'authnopriv'
+        logger.warn(
+          `Device ${device.id}: authPriv selected but no priv password — falling back to authNoPriv`
+        )
+      }
+      if (
+        (effectiveLevel === 'authnopriv' || effectiveLevel === 'authpriv') &&
+        !device.snmpAuthPassword
+      ) {
+        effectiveLevel = 'noauthnopriv'
+        logger.warn(
+          `Device ${device.id}: auth required but no auth password — falling back to noAuthNoPriv`
+        )
       }
 
-      if (device.snmpAuthPassword) {
+      const userOptions: any = {
+        name: device.snmpUsername || '',
+        level: this.mapSecurityLevel(effectiveLevel),
+      }
+
+      if (device.snmpAuthPassword && effectiveLevel !== 'noauthnopriv') {
         userOptions.authProtocol =
           device.snmpAuthProtocol?.toLowerCase() === 'sha'
             ? snmp.AuthProtocols.sha
@@ -33,7 +51,7 @@ export default class SnmpService {
         userOptions.authKey = device.snmpAuthPassword
       }
 
-      if (device.snmpPrivPassword) {
+      if (device.snmpPrivPassword && effectiveLevel === 'authpriv') {
         userOptions.privProtocol =
           device.snmpPrivProtocol?.toLowerCase() === 'aes'
             ? snmp.PrivProtocols.aes

@@ -118,6 +118,7 @@ export default class MetricCollectorService {
       device.lastSuccessfulPollAt = now
       await device.save()
       if (metricsData.length > 0) {
+        metricsData.push(this.buildMetricData(device, MetricType.OFFLINE, 0, '', now, undefined))
         const savedMetrics = await Metric.createMany(metricsData)
         await this.alertEngine.evaluateDevice(device, savedMetrics)
       }
@@ -135,7 +136,7 @@ export default class MetricCollectorService {
         })
       }
 
-      await this.emitWs(`device.${device.id}`, 'device.updated', {
+      await this.emitWs(`device.${device.id}`, `device.${device.id}.updated`, {
         device_id: device.id,
         metrics: metricsData,
         status: device.status,
@@ -153,6 +154,10 @@ export default class MetricCollectorService {
       device.lastPolledAt = now
       await device.save()
 
+      // Trigger pseudo-metric=1 to fire 'offline' alerts
+      const fakeMetric = this.buildMetricData(device, MetricType.OFFLINE, 1, '', now, undefined)
+      await this.alertEngine.evaluateDevice(device, [fakeMetric])
+
       if (emitDashboard) {
         const dashboardStats = await this.getDashboardStats()
         await this.emitWs('dashboard', 'dashboard.updated', {
@@ -165,7 +170,7 @@ export default class MetricCollectorService {
         })
       }
 
-      await this.emitWs(`device.${device.id}`, 'device.updated', {
+      await this.emitWs(`device.${device.id}`, `device.${device.id}.updated`, {
         device_id: device.id,
         metrics: [],
         status: device.status,

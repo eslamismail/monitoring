@@ -170,6 +170,20 @@ const submit = async () => {
                       type="password"
                   /></v-col>
                 </v-row>
+                <v-row v-if="form.snmp_security_level === 'authPriv'">
+                  <v-col cols="6"
+                    ><v-select
+                      v-model="form.snmp_priv_protocol"
+                      label="Privacy Protocol"
+                      :items="['DES', 'AES']"
+                  /></v-col>
+                  <v-col cols="6"
+                    ><v-text-field
+                      v-model="form.snmp_priv_password"
+                      label="Privacy Password"
+                      type="password"
+                  /></v-col>
+                </v-row>
               </template>
             </v-card>
           </template>

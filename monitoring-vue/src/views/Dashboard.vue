@@ -263,7 +263,6 @@ onMounted(() => {
   socket.on("connect", onConnect);
   socket.on("disconnect", onDisconnect);
   socket.emit("join", "dashboard");
-  socket.emit("join", "alerts");
   socket.on("dashboard.updated", onDashboardUpdated);
   socket.on("alert.triggered", onAlertTriggered);
 });
@@ -275,7 +274,6 @@ onUnmounted(() => {
   socket.off("dashboard.updated", onDashboardUpdated);
   socket.off("alert.triggered", onAlertTriggered);
   socket.emit("leave", "dashboard");
-  socket.emit("leave", "alerts");
 });
 </script>
 
