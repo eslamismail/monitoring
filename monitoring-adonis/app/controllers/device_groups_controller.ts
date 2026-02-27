@@ -1,29 +1,47 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { inject } from '@adonisjs/core'
 import DeviceGroupsService from '#services/device_groups_service'
+import { storeDeviceGroupValidator, updateDeviceGroupValidator } from '#validators/device_group'
 
 @inject()
 export default class DeviceGroupsController {
-  constructor(private service: DeviceGroupsService) {}
+  constructor(private deviceGroupsService: DeviceGroupsService) {}
 
+  /**
+   * List all device groups.
+   */
   async index() {
-    return this.service.findAll()
+    return this.deviceGroupsService.findAll()
   }
 
+  /**
+   * Create a new device group.
+   */
   async store({ request }: HttpContext) {
-    return this.service.create(request.all())
+    const data = await request.validateUsing(storeDeviceGroupValidator)
+    return this.deviceGroupsService.create(data)
   }
 
+  /**
+   * Show a single device group with its devices.
+   */
   async show({ params }: HttpContext) {
-    return this.service.findOne(params.id)
+    return this.deviceGroupsService.findOne(params.id)
   }
 
+  /**
+   * Update a device group.
+   */
   async update({ params, request }: HttpContext) {
-    return this.service.update(params.id, request.all())
+    const data = await request.validateUsing(updateDeviceGroupValidator)
+    return this.deviceGroupsService.update(params.id, data)
   }
 
+  /**
+   * Delete a device group.
+   */
   async destroy({ params }: HttpContext) {
-    await this.service.remove(params.id)
+    await this.deviceGroupsService.remove(params.id)
     return { success: true }
   }
 }

@@ -245,4 +245,27 @@ export default class DevicesService {
   async getGroups() {
     return DeviceGroup.query().orderBy('name', 'asc')
   }
+
+  async getMetricsHistory(
+    id: number,
+    query: { page?: number; limit?: number; metric_type?: string; hours?: number }
+  ) {
+    const page = query.page || 1
+    const limit = query.limit || 25
+    const hours = query.hours || 24
+    const since = new Date(Date.now() - hours * 60 * 60 * 1000)
+
+    const qb = Metric.query()
+      .where('device_id', id)
+      .where('collected_at', '>=', since)
+      .whereNotIn('metric_type', ['offline'])
+
+    if (query.metric_type) {
+      qb.where('metric_type', query.metric_type)
+    }
+
+    const result = await qb.orderBy('collected_at', 'desc').paginate(page, limit)
+
+    return result
+  }
 }

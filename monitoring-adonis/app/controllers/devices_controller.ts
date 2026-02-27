@@ -1,0 +1,111 @@
+import type { HttpContext } from '@adonisjs/core/http'
+import { inject } from '@adonisjs/core'
+import DevicesService from '#services/devices_service'
+import {
+  storeDeviceValidator,
+  updateDeviceValidator,
+  testConnectionValidator,
+} from '#validators/device'
+
+@inject()
+export default class DevicesController {
+  constructor(private devicesService: DevicesService) {}
+
+  /**
+   * List devices with optional filtering and pagination.
+   */
+  async index({ request }: HttpContext) {
+    const query = request.qs()
+    return this.devicesService.findAll(query)
+  }
+
+  /**
+   * Create a new device.
+   */
+  async store({ request, auth }: HttpContext) {
+    const data = await request.validateUsing(storeDeviceValidator)
+    const user = auth.getUserOrFail()
+    return this.devicesService.create(data, user.id)
+  }
+
+  /**
+   * Get device groups.
+   */
+  async groups() {
+    return this.devicesService.getGroups()
+  }
+
+  /**
+   * Test SNMP connection to a device.
+   */
+  async testConnection({ request }: HttpContext) {
+    const data = await request.validateUsing(testConnectionValidator)
+    return this.devicesService.testConnection(data)
+  }
+
+  /**
+   * Show device details with metrics and incidents.
+   */
+  async show({ params }: HttpContext) {
+    return this.devicesService.getShowData(params.id)
+  }
+
+  /**
+   * Update device details.
+   */
+  async update({ params, request }: HttpContext) {
+    const data = await request.validateUsing(updateDeviceValidator)
+    return this.devicesService.update(params.id, data)
+  }
+
+  /**
+   * Delete a device.
+   */
+  async destroy({ params }: HttpContext) {
+    await this.devicesService.remove(params.id)
+    return { success: true }
+  }
+
+  /**
+   * Trigger a manual poll for a device.
+   */
+  async poll({ params }: HttpContext) {
+    await this.devicesService.poll(params.id)
+    return { success: true }
+  }
+
+  /**
+   * Get device metrics history (for charts).
+   */
+  async metrics({ params, request }: HttpContext) {
+    const limit = request.input('limit')
+    const hours = request.input('hours')
+    const minutes = request.input('minutes')
+    return this.devicesService.getMetrics(
+      params.id,
+      limit ? Number.parseInt(limit, 10) : undefined,
+      hours ? Number.parseInt(hours, 10) : undefined,
+      minutes ? Number.parseInt(minutes, 10) : undefined
+    )
+  }
+
+  /**
+   * Get running processes on a device.
+   */
+  async processes({ params }: HttpContext) {
+    return this.devicesService.getProcesses(params.id)
+  }
+
+  /**
+   * Get paginated metrics history for a device (for data table).
+   */
+  async metricsHistory({ params, request }: HttpContext) {
+    const query = {
+      page: request.input('page') ? Number(request.input('page')) : undefined,
+      limit: request.input('limit') ? Number(request.input('limit')) : undefined,
+      metric_type: request.input('metric_type') || undefined,
+      hours: request.input('hours') ? Number(request.input('hours')) : undefined,
+    }
+    return this.devicesService.getMetricsHistory(params.id, query)
+  }
+}

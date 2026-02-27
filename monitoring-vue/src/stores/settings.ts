@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
-import axios from "../utils/axios";
-import { vuetify } from "../plugins/vuetify";
+import { settingsService } from "@api";
+import { vuetify } from "@plugins/vuetify";
 
 export const useSettingsStore = defineStore("settings", {
   state: () => ({
@@ -34,7 +34,7 @@ export const useSettingsStore = defineStore("settings", {
   actions: {
     async fetchSettings() {
       try {
-        const { data } = await axios.get("/settings");
+        const data = await settingsService.getAll();
         // Merge fetched settings over defaults
         Object.keys(data).forEach((key) => {
           if (data[key] !== undefined && data[key] !== null) {

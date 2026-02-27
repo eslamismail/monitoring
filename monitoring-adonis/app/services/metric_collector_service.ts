@@ -2,24 +2,17 @@ import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
 import Device from '#models/device'
 import Metric, { MetricType } from '#models/metric'
-import Incident, { IncidentStatus } from '#models/incident'
 import MetricCollectorFactory from '#services/metric_collector_factory'
 import DiskCollector from '#services/collectors/disk_collector'
 import NetworkCollector from '#services/collectors/network_collector'
 import AlertEngineService from '#services/alert_engine_service'
 import SettingsService from '#services/settings_service'
-import ws from '#services/ws_service'
+import DashboardService from '#services/dashboard_service'
+import BroadcastService from '#services/broadcast_service'
+import { DeviceStatus } from '../enums/device_status.js'
 import logger from '@adonisjs/core/services/logger'
 import pMap from 'p-map'
 import db from '@adonisjs/lucid/services/db'
-
-export enum DeviceStatus {
-  ONLINE = 'online',
-  OFFLINE = 'offline',
-  WARNING = 'warning',
-  CRITICAL = 'critical',
-  UNKNOWN = 'unknown',
-}
 
 @inject()
 export default class MetricCollectorService {
@@ -28,9 +21,15 @@ export default class MetricCollectorService {
     protected diskCollector: DiskCollector,
     protected networkCollector: NetworkCollector,
     private alertEngine: AlertEngineService,
-    private settingsService: SettingsService
+    private settingsService: SettingsService,
+    private dashboardService: DashboardService,
+    private broadcastService: BroadcastService
   ) {}
 
+  /**
+   * Collect all metrics for a single device, evaluate alerts,
+   * update device status, and broadcast results via WebSocket.
+   */
   async collectForDevice(
     device: Device,
     emitDashboard: boolean = true
@@ -102,9 +101,6 @@ export default class MetricCollectorService {
             }
           }
         } catch (e: any) {
-          console.log(
-            `Collector ${collector.getType()} failed for device ${device.id}: ${e.message}`
-          )
           logger.debug(
             `Collector ${collector.getType()} failed for device ${device.id}: ${e.message}`
           )
@@ -117,26 +113,20 @@ export default class MetricCollectorService {
       device.lastPolledAt = now
       device.lastSuccessfulPollAt = now
       await device.save()
+
       if (metricsData.length > 0) {
         metricsData.push(this.buildMetricData(device, MetricType.OFFLINE, 0, '', now, undefined))
         const savedMetrics = await Metric.createMany(metricsData)
         await this.alertEngine.evaluateDevice(device, savedMetrics)
       }
 
-      // Emit via WebSocket regardless of new metrics saved (updates lastPolledAt and status)
+      // Emit dashboard update via WebSocket
       if (emitDashboard) {
-        const dashboardStats = await this.getDashboardStats()
-        await this.emitWs('dashboard', 'dashboard.updated', {
-          device_id: device.id,
-          device_name: device.name,
-          last_polled_at: device.lastPolledAt,
-          status: device.status,
-          global_stats: dashboardStats,
-          updated_at: new Date().toISOString(),
-        })
+        await this.emitDashboardUpdate(device)
       }
 
-      await this.emitWs(`device.${device.id}`, `device.${device.id}.updated`, {
+      // Emit device-specific update
+      await this.broadcastService.emit(`device.${device.id}`, `device.${device.id}.updated`, {
         device_id: device.id,
         metrics: metricsData,
         status: device.status,
@@ -159,18 +149,10 @@ export default class MetricCollectorService {
       await this.alertEngine.evaluateDevice(device, [fakeMetric])
 
       if (emitDashboard) {
-        const dashboardStats = await this.getDashboardStats()
-        await this.emitWs('dashboard', 'dashboard.updated', {
-          device_id: device.id,
-          device_name: device.name,
-          last_polled_at: device.lastPolledAt,
-          status: device.status,
-          global_stats: dashboardStats,
-          updated_at: new Date().toISOString(),
-        })
+        await this.emitDashboardUpdate(device)
       }
 
-      await this.emitWs(`device.${device.id}`, `device.${device.id}.updated`, {
+      await this.broadcastService.emit(`device.${device.id}`, `device.${device.id}.updated`, {
         device_id: device.id,
         metrics: [],
         status: device.status,
@@ -182,6 +164,9 @@ export default class MetricCollectorService {
     return { success, device_id: device.id, metrics_count: metricsData.length }
   }
 
+  /**
+   * Collect metrics for all devices that are due for polling.
+   */
   async collectAll(): Promise<void> {
     const now = DateTime.now()
 
@@ -199,7 +184,6 @@ export default class MetricCollectorService {
     })
 
     // Use p-map to limit concurrency (e.g. 10 devices at a time)
-    // to prevent Event Loop blocking or overwhelming the network
     await pMap(
       devices,
       async (device) => {
@@ -214,9 +198,12 @@ export default class MetricCollectorService {
 
     if (devices.length > 0) {
       try {
-        const dashboardStats = await this.getDashboardStats()
-        await this.emitWs('dashboard', 'dashboard.updated', {
-          global_stats: dashboardStats,
+        const stats = await this.dashboardService.getStats()
+        const snapshot = await this.dashboardService.getLiveSnapshot()
+        await this.broadcastService.emit('dashboard', 'dashboard.updated', {
+          global_stats: stats,
+          devices: snapshot.devices,
+          incidents: snapshot.incidents,
           updated_at: new Date().toISOString(),
         })
       } catch (e: any) {
@@ -246,84 +233,31 @@ export default class MetricCollectorService {
     }
   }
 
-  async getDashboardStats(): Promise<Record<string, any>> {
-    const totalCount = await Device.query().count('* as total')
-    const onlineCount = await Device.query().where('status', 'online').count('* as total')
-    const offlineCount = await Device.query().where('status', 'offline').count('* as total')
-    const warningCount = await Device.query().where('status', 'warning').count('* as total')
-    const criticalCount = await Device.query().where('status', 'critical').count('* as total')
-
-    const activeIncidents = await Incident.query()
-      .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
-      .count('* as total')
-
-    // @ts-ignore
-    const db = await import('@adonisjs/lucid/services/db').then((m) => m.default)
-    const averages = await db
-      .from('metrics')
-      .select('metric_type')
-      .select(db.raw('AVG(value) as avg_value'))
-      .whereIn('id', (query: any) => {
-        query
-          .from('metrics')
-          .select(db.raw('MAX(id)'))
-          .whereIn('metric_type', ['cpu', 'memory', 'disk'])
-          .groupBy('device_id', 'metric_type')
+  /**
+   * Emit a consolidated dashboard update via WebSocket.
+   */
+  private async emitDashboardUpdate(device: Device): Promise<void> {
+    try {
+      const stats = await this.dashboardService.getStats()
+      const snapshot = await this.dashboardService.getLiveSnapshot()
+      await this.broadcastService.emit('dashboard', 'dashboard.updated', {
+        device_id: device.id,
+        device_name: device.name,
+        last_polled_at: device.lastPolledAt,
+        status: device.status,
+        global_stats: stats,
+        devices: snapshot.devices,
+        incidents: snapshot.incidents,
+        updated_at: new Date().toISOString(),
       })
-      .groupBy('metric_type')
-
-    let avgCpu = 0
-    let avgMemory = 0
-    let avgDisk = 0
-
-    for (const row of averages) {
-      if (row.metric_type === 'cpu') avgCpu = Number(row.avg_value)
-      if (row.metric_type === 'memory') avgMemory = Number(row.avg_value)
-      if (row.metric_type === 'disk') avgDisk = Number(row.avg_value)
-    }
-
-    return {
-      devices: {
-        total: Number(totalCount[0].$extras.total),
-        online: Number(onlineCount[0].$extras.total),
-        offline: Number(offlineCount[0].$extras.total),
-        warning: Number(warningCount[0].$extras.total),
-        critical: Number(criticalCount[0].$extras.total),
-      },
-      active_incidents: Number(activeIncidents[0].$extras.total),
-      cpu: avgCpu,
-      memory: avgMemory,
-      disk: avgDisk,
+    } catch (e: any) {
+      logger.error(`Failed to emit dashboard update: ${e.message}`)
     }
   }
 
-  private async emitWs(room: string, event: string, payload: any) {
-    // Determine whether this service is running inside the background CLI or the main web server
-    const app = await import('@adonisjs/core/services/app').then((m) => m.default)
-    const isBackgroundJob = app.getEnvironment() !== 'web'
-
-    // VERBOSE DEBUG LOGGING
-    logger.info(
-      `[emitWs] Environment: ${app.getEnvironment()} | isBackground: ${isBackgroundJob} | Room: ${room}`
-    )
-
-    if (isBackgroundJob) {
-      try {
-        await fetch('http://localhost:3333/api/internal/broadcast', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ room, event, payload }),
-        })
-        logger.info(`[emitWs] Successfully dispatched IPC payload to web server room: ${room}`)
-      } catch (err: any) {
-        logger.error(`IPC Broadcast Failed: ${err.message}`)
-      }
-    } else {
-      logger.info(`[emitWs] Native WS emit to room: ${room}`)
-      ws.io?.to(room).emit(event, payload)
-    }
-  }
-
+  /**
+   * Build a metric data object ready for bulk insertion.
+   */
   private buildMetricData(
     device: Device,
     type: MetricType,

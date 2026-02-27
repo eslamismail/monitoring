@@ -2,10 +2,10 @@
 import { ref, computed, onMounted, watch } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useTheme } from "vuetify";
-import { useAuthStore } from "../stores/auth";
-import { useSettingsStore } from "../stores/settings";
-import socket from "../utils/socket";
-import axios from "../utils/axios";
+import { useAuthStore } from "@stores/auth";
+import { useSettingsStore } from "@stores/settings";
+import socket from "@utils/socket";
+import axios from "@utils/axios";
 
 const auth = useAuthStore();
 const settingsStore = useSettingsStore();

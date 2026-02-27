@@ -5,8 +5,8 @@
 
 <script setup>
 import { onMounted } from "vue";
-import { useAuthStore } from "./stores/auth";
-import AppLayout from "./layouts/AppLayout.vue";
+import { useAuthStore } from "@stores/auth";
+import AppLayout from "@/layouts/AppLayout.vue";
 
 const auth = useAuthStore();
 

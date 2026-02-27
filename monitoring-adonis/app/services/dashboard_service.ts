@@ -123,4 +123,37 @@ export default class DashboardService {
       throw e
     }
   }
+
+  /**
+   * Lightweight snapshot for WebSocket pushes — devices, incidents, and averages.
+   */
+  async getLiveSnapshot() {
+    // Device list (lightweight)
+    const devices = await Device.query().preload('group')
+    const deviceList = devices.map((d) => ({
+      id: d.id,
+      name: d.name,
+      status: d.status,
+      ip_address: d.ipAddress,
+      group_name: d.group?.name ?? null,
+      last_polled_at: d.lastPolledAt?.toISO() ?? null,
+    }))
+
+    // Recent open incidents (top 10)
+    const incidents = await Incident.query()
+      .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
+      .preload('device')
+      .orderBy('triggered_at', 'desc')
+      .limit(10)
+    const incidentList = incidents.map((i) => ({
+      id: i.id,
+      device_name: i.device?.name ?? 'Unknown',
+      message: i.message,
+      severity: i.severity,
+      status: i.status,
+      triggered_at: i.triggeredAt?.toISO() ?? null,
+    }))
+
+    return { devices: deviceList, incidents: incidentList }
+  }
 }

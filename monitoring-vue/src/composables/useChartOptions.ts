@@ -89,7 +89,7 @@ export function useChartOptions() {
         max: 100,
         ticks: {
           color: isDark.value ? "#94A3B8" : "#64748B",
-          callback: (val: number) => `${val}%`,
+          callback: (val: string | number) => `${Number(val)}%`,
         },
         grid: {
           color: isDark.value ? "#1E3048" : "#E2E8F0",

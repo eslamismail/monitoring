@@ -1,10 +1,15 @@
 import { inject } from '@adonisjs/core'
 import Incident, { IncidentStatus } from '#models/incident'
 import { DateTime } from 'luxon'
-import ws from '#services/ws_service'
+import BroadcastService from '#services/broadcast_service'
 
 @inject()
 export default class IncidentsService {
+  constructor(private broadcastService: BroadcastService) {}
+
+  /**
+   * Get incident statistics: open, acknowledged, resolved in last 24h.
+   */
   async getStats() {
     const open = await Incident.query().where('status', IncidentStatus.OPEN).count('* as total')
     const acknowledged = await Incident.query()
@@ -29,6 +34,9 @@ export default class IncidentsService {
     }
   }
 
+  /**
+   * List incidents with optional filtering and pagination.
+   */
   async findAll(query: {
     status?: string
     device_id?: number
@@ -48,6 +56,9 @@ export default class IncidentsService {
     return qb.orderBy('triggered_at', 'desc').paginate(page, limit)
   }
 
+  /**
+   * Find a single incident by ID.
+   */
   async findOne(id: number) {
     return Incident.query()
       .where('id', id)
@@ -57,6 +68,9 @@ export default class IncidentsService {
       .firstOrFail()
   }
 
+  /**
+   * Acknowledge an incident.
+   */
   async acknowledge(id: number, userId: number, notes?: string) {
     const inc = await this.findOne(id)
     inc.status = IncidentStatus.ACKNOWLEDGED
@@ -66,7 +80,7 @@ export default class IncidentsService {
     await inc.save()
 
     const stats = await this.getStats()
-    ws.io?.emit('incident.updated', {
+    await this.broadcastService.broadcast('incident.updated', {
       incident_id: inc.id,
       status: inc.status,
       device_id: inc.deviceId,
@@ -76,6 +90,9 @@ export default class IncidentsService {
     return inc
   }
 
+  /**
+   * Resolve an incident.
+   */
   async resolve(id: number, notes?: string) {
     const inc = await this.findOne(id)
     inc.status = IncidentStatus.RESOLVED
@@ -84,7 +101,7 @@ export default class IncidentsService {
     await inc.save()
 
     const stats = await this.getStats()
-    ws.io?.emit('incident.updated', {
+    await this.broadcastService.broadcast('incident.updated', {
       incident_id: inc.id,
       status: inc.status,
       device_id: inc.deviceId,

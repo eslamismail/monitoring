@@ -52,6 +52,7 @@ export default defineConfig({
     () => import('@adonisjs/lucid/database_provider'),
     () => import('@adonisjs/auth/auth_provider'),
     () => import('#providers/ws_provider'),
+    () => import('#providers/collector_provider'),
     () => import('@adonisjs/mail/mail_provider'),
   ],
 

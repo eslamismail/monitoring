@@ -1,0 +1,61 @@
+import ws from '#services/ws_service'
+import logger from '@adonisjs/core/services/logger'
+
+/**
+ * Centralized WebSocket broadcast service.
+ *
+ * Handles the decision between native Socket.IO emit (when running in
+ * the web server process) and IPC-based HTTP relay (when running in a
+ * background CLI process such as `monitoring:collect --watch`).
+ */
+export default class BroadcastService {
+  /**
+   * Emit an event to a specific Socket.IO room.
+   *
+   * When running inside the web process the event is emitted directly.
+   * When running in a background process (e.g. ace commands) the payload
+   * is forwarded to the web server via an internal HTTP endpoint.
+   */
+  async emit(room: string, event: string, payload: any): Promise<void> {
+    const app = await import('@adonisjs/core/services/app').then((m) => m.default)
+    const isBackgroundJob = app.getEnvironment() !== 'web'
+
+    if (isBackgroundJob) {
+      try {
+        await fetch('http://localhost:3333/api/internal/broadcast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ room, event, payload }),
+        })
+        logger.debug(`[BroadcastService] IPC relay → room: ${room}, event: ${event}`)
+      } catch (err: any) {
+        logger.error(`[BroadcastService] IPC broadcast failed: ${err.message}`)
+      }
+    } else {
+      ws.io?.to(room).emit(event, payload)
+      logger.debug(`[BroadcastService] Native WS emit → room: ${room}, event: ${event}`)
+    }
+  }
+
+  /**
+   * Emit an event to ALL connected clients (no room filtering).
+   */
+  async broadcast(event: string, payload: any): Promise<void> {
+    const app = await import('@adonisjs/core/services/app').then((m) => m.default)
+    const isBackgroundJob = app.getEnvironment() !== 'web'
+
+    if (isBackgroundJob) {
+      try {
+        await fetch('http://localhost:3333/api/internal/broadcast', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ room: null, event, payload }),
+        })
+      } catch (err: any) {
+        logger.error(`[BroadcastService] IPC broadcast failed: ${err.message}`)
+      }
+    } else {
+      ws.io?.emit(event, payload)
+    }
+  }
+}
