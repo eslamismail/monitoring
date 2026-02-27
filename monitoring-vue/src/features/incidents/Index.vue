@@ -3,7 +3,7 @@ import { ref, onMounted, watch, onUnmounted } from "vue";
 import { useRouter } from "vue-router";
 import PageHeader from "@common/PageHeader.vue";
 import StatCard from "@common/StatCard.vue";
-import EmptyState from "@common/EmptyState.vue";
+import EmptyState from "@base/EmptyState.vue";
 import FilterBar from "@common/FilterBar.vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { incidentService } from "@api";

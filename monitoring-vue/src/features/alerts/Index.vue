@@ -2,7 +2,7 @@
 import { ref, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
 import PageHeader from "@common/PageHeader.vue";
-import EmptyState from "@common/EmptyState.vue";
+import EmptyState from "@base/EmptyState.vue";
 import FilterBar from "@common/FilterBar.vue";
 import ConfirmDialog from "@base/ConfirmDialog.vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";

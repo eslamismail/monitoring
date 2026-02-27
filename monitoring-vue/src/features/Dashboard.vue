@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { ref, reactive, onMounted, onUnmounted, computed } from "vue";
 import { useRouter } from "vue-router";
 import { Line, Doughnut } from "vue-chartjs";
@@ -22,6 +22,7 @@ import { useSettingsStore } from "@stores/settings";
 import { dashboardService } from "@api";
 import moment from "moment";
 import socket from "@utils/socket";
+import type { Device, Incident, PaginatedResponse } from "@types";
 
 ChartJS.register(
   CategoryScale,
@@ -36,18 +37,17 @@ ChartJS.register(
 );
 
 const router = useRouter();
-const { getStatusColor, getSeverityColor, getMetricColor } = useDeviceStatus();
+const { getSeverityColor, getMetricColor } = useDeviceStatus();
 const { isDark, baseLineOptions, createLineDataset, metricColors } =
   useChartOptions();
 const settingsStore = useSettingsStore();
 
 // ─── State ───────────────────────────────────────────────────────────
-const liveDevices = ref([]);
-const liveIncidents = ref([]);
+const liveDevices = ref<Device[]>([]);
+const liveIncidents = ref<Incident[]>([]);
 const lastUpdated = ref(new Date());
 const isConnected = ref(false);
 const loading = ref(true);
-let refreshTimer = null;
 
 const liveStats = reactive({
   devices: { total: 0, online: 0, offline: 0, warning: 0, critical: 0 },
@@ -55,7 +55,11 @@ const liveStats = reactive({
   avgCpu: 0,
   avgMemory: 0,
   avgDisk: 0,
-  history: { cpu: [], memory: [], disk: [] },
+  history: {
+    cpu: [] as [number, number][],
+    memory: [] as [number, number][],
+    disk: [] as [number, number][],
+  },
 });
 
 // ─── Chart Data ──────────────────────────────────────────────────────
@@ -116,7 +120,7 @@ const deviceStatusChartOptions = computed(() => ({
   cutout: "65%",
   plugins: {
     legend: {
-      position: "bottom",
+      position: "bottom" as const,
       labels: {
         color: isDark.value ? "#CBD5E1" : "#374151",
         padding: 16,
@@ -131,7 +135,7 @@ const deviceStatusChartOptions = computed(() => ({
       borderColor: isDark.value ? "#1E3048" : "#E2E8F0",
       borderWidth: 1,
     },
-  },
+  } as const,
 }));
 
 // ─── Data Fetching ───────────────────────────────────────────────────
@@ -150,10 +154,10 @@ const fetchData = async () => {
     liveStats.avgMemory = Math.round(statsRes.memory || 0);
     liveStats.avgDisk = Math.round(statsRes.disk || 0);
 
-    const hCpu = [];
-    const hMem = [];
-    const hDisk = [];
-    chartRes.forEach((row) => {
+    const hCpu: [number, number][] = [];
+    const hMem: [number, number][] = [];
+    const hDisk: [number, number][] = [];
+    chartRes.forEach((row: any) => {
       const rowTime = new Date(row.collected_at).getTime();
       if (row.metric_type === "cpu")
         hCpu.push([rowTime, Number(row.avg_value)]);
@@ -167,9 +171,10 @@ const fetchData = async () => {
     liveStats.history.disk = hDisk;
 
     liveDevices.value = devicesRes;
-    liveIncidents.value = incidentsRes;
+    liveIncidents.value =
+      (incidentsRes as PaginatedResponse<Incident>).data || incidentsRes;
     lastUpdated.value = new Date();
-  } catch (err) {
+  } catch (err: any) {
     console.error(
       "Failed to fetch dashboard data:",
       err?.response?.data || err,
@@ -180,10 +185,6 @@ const fetchData = async () => {
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────
-const trimHistory = (arr, cutoff) => {
-  while (arr.length > 0 && arr[0][0] < cutoff) arr.shift();
-};
-
 const recalculateDeviceStats = () => {
   const s = {
     total: liveDevices.value.length,
@@ -192,8 +193,8 @@ const recalculateDeviceStats = () => {
     warning: 0,
     critical: 0,
   };
-  liveDevices.value.forEach((d) => {
-    if (s[d.status] !== undefined) s[d.status]++;
+  liveDevices.value.forEach((d: Device) => {
+    if ((s as any)[d.status] !== undefined) (s as any)[d.status]++;
   });
   liveStats.devices = s;
 };
@@ -206,7 +207,7 @@ const onDisconnect = () => {
   isConnected.value = false;
 };
 
-const onDashboardUpdated = (event) => {
+const onDashboardUpdated = (event: any) => {
   lastUpdated.value = new Date();
 
   if (event.device_id) {
@@ -221,12 +222,15 @@ const onDashboardUpdated = (event) => {
 
     if (event.global_stats.cpu !== undefined) {
       liveStats.avgCpu = Math.round(event.global_stats.cpu);
-      const arr = [...liveStats.history.cpu, [ts, event.global_stats.cpu]];
+      const arr: [number, number][] = [
+        ...liveStats.history.cpu,
+        [ts, event.global_stats.cpu],
+      ];
       liveStats.history.cpu = arr.filter((p) => p[0] >= cutoff);
     }
     if (event.global_stats.memory !== undefined) {
       liveStats.avgMemory = Math.round(event.global_stats.memory);
-      const arr = [
+      const arr: [number, number][] = [
         ...liveStats.history.memory,
         [ts, event.global_stats.memory],
       ];
@@ -234,7 +238,10 @@ const onDashboardUpdated = (event) => {
     }
     if (event.global_stats.disk !== undefined) {
       liveStats.avgDisk = Math.round(event.global_stats.disk);
-      const arr = [...liveStats.history.disk, [ts, event.global_stats.disk]];
+      const arr: [number, number][] = [
+        ...liveStats.history.disk,
+        [ts, event.global_stats.disk],
+      ];
       liveStats.history.disk = arr.filter((p) => p[0] >= cutoff);
     }
   }
@@ -242,37 +249,60 @@ const onDashboardUpdated = (event) => {
   recalculateDeviceStats();
 };
 
-const onAlertTriggered = (event) => {
+const onAlertTriggered = (event: any) => {
   liveIncidents.value.unshift({
     id: event.incident_id,
     device_name: event.device_name,
     message: event.message,
     severity: event.severity,
     triggered_at: event.updated_at,
-  });
+    status: "open",
+  } as Incident);
   liveStats.incidents++;
+};
+
+const onIncidentUpdated = (event: any) => {
+  // Update local list if status changed or data provided
+  const idx = liveIncidents.value.findIndex(
+    (inc) => inc.id === event.incident_id,
+  );
+  if (idx !== -1) {
+    if (event.status === "resolved") {
+      liveIncidents.value.splice(idx, 1);
+      liveStats.incidents = Math.max(0, liveStats.incidents - 1);
+    } else {
+      liveIncidents.value[idx].status = event.status;
+    }
+  } else if (event.status === "open") {
+    // If it's a new open incident that we missed
+    fetchData();
+  }
+
+  if (event.stats) {
+    liveStats.incidents = event.stats.open;
+  }
 };
 
 // ─── Lifecycle ───────────────────────────────────────────────────────
 onMounted(() => {
   fetchData();
 
-  const refreshMs = settingsStore.dashboardRefreshRate * 1000;
-  refreshTimer = setInterval(fetchData, refreshMs);
-
   socket.on("connect", onConnect);
   socket.on("disconnect", onDisconnect);
   socket.emit("join", "dashboard");
   socket.on("dashboard.updated", onDashboardUpdated);
   socket.on("alert.triggered", onAlertTriggered);
+  socket.on("incident.updated", onIncidentUpdated);
+
+  if (socket.connected) onConnect();
 });
 
 onUnmounted(() => {
-  if (refreshTimer) clearInterval(refreshTimer);
   socket.off("connect", onConnect);
   socket.off("disconnect", onDisconnect);
   socket.off("dashboard.updated", onDashboardUpdated);
   socket.off("alert.triggered", onAlertTriggered);
+  socket.off("incident.updated", onIncidentUpdated);
   socket.emit("leave", "dashboard");
 });
 </script>
