@@ -13,7 +13,7 @@ export default class AuthController {
     const user = await this.authService.register(data)
     const token = await User.accessTokens.create(user)
     return {
-      access_token: token.value!.release(),
+      token: token.value!.release(),
       user: user,
     }
   }
@@ -23,7 +23,7 @@ export default class AuthController {
     const user = await this.authService.login(email, password)
     const token = await User.accessTokens.create(user)
     return {
-      access_token: token.value!.release(),
+      token: token.value!.release(),
       user: user,
     }
   }

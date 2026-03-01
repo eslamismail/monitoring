@@ -248,7 +248,7 @@ export default class SnmpService {
     }
     if (typeof value === 'string') {
       const trimmed = value.trim().replace(/^"|"$/g, '')
-      if (!isNaN(Number(trimmed)) && trimmed !== '') return Number(trimmed)
+      if (!Number.isNaN(Number(trimmed)) && trimmed !== '') return Number(trimmed)
       return trimmed
     }
     return value

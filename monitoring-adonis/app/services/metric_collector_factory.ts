@@ -5,8 +5,8 @@ import CpuCollector from '#services/collectors/cpu_collector'
 import MemoryCollector from '#services/collectors/memory_collector'
 import DiskCollector from '#services/collectors/disk_collector'
 import NetworkCollector from '#services/collectors/network_collector'
-import GpuCollector from '#services/collectors/gpu_collector'
 import UptimeCollector from '#services/collectors/uptime_collector'
+import CustomCollector from '#services/collectors/custom_collector'
 
 @inject()
 export default class MetricCollectorFactory {
@@ -15,8 +15,8 @@ export default class MetricCollectorFactory {
     private memory: MemoryCollector,
     private disk: DiskCollector,
     private network: NetworkCollector,
-    private gpu: GpuCollector,
-    private uptime: UptimeCollector
+    private uptime: UptimeCollector,
+    private custom: CustomCollector
   ) {}
 
   createForDevice(device: Device): MetricCollector[] {
@@ -25,8 +25,8 @@ export default class MetricCollectorFactory {
       this.memory,
       this.disk,
       this.network,
-      this.gpu,
       this.uptime,
+      this.custom,
     ]
     return all.filter((c) => c.supports(device))
   }

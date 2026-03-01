@@ -17,9 +17,13 @@ export const useAuthStore = defineStore("auth", {
       this.loading = true;
       try {
         const data = await authService.login(credentials);
-        this.token = data.token; // My service uses 'token' instead of 'access_token' to be generic
-        localStorage.setItem("token", this.token!);
-        await this.fetchUser();
+        if (data.token) {
+          this.token = data.token;
+          localStorage.setItem("token", this.token!);
+          await this.fetchUser();
+        } else {
+          throw new Error("Login failed: No token received");
+        }
       } finally {
         this.loading = false;
       }

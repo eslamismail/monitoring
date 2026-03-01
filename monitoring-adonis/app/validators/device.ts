@@ -6,6 +6,7 @@ import vine from '@vinejs/vine'
 export const storeDeviceValidator = vine.compile(
   vine.object({
     name: vine.string().trim().minLength(2).maxLength(100),
+    connection_type: vine.enum(['snmp', 'winrm']).optional(),
     hostname: vine.string().trim().optional(),
     ip_address: vine
       .string()
@@ -26,6 +27,11 @@ export const storeDeviceValidator = vine.compile(
     snmp_security_level: vine.enum(['noAuthNoPriv', 'authNoPriv', 'authPriv']).optional(),
     device_group_id: vine.number().optional(),
     polling_interval: vine.number().min(1).optional(),
+    winrm_port: vine.number().range([1, 65535]).optional(),
+    winrm_use_https: vine.boolean().optional(),
+    winrm_username: vine.string().trim().optional(),
+    winrm_password: vine.string().optional(),
+    winrm_verify_ssl: vine.boolean().optional(),
   })
 )
 
@@ -35,6 +41,7 @@ export const storeDeviceValidator = vine.compile(
 export const updateDeviceValidator = vine.compile(
   vine.object({
     name: vine.string().trim().minLength(2).maxLength(100).optional(),
+    connection_type: vine.enum(['snmp', 'winrm']).optional(),
     hostname: vine.string().trim().optional(),
     ip_address: vine
       .string()
@@ -58,6 +65,11 @@ export const updateDeviceValidator = vine.compile(
     polling_interval: vine.number().min(1).optional(),
     status: vine.string().optional(),
     notes: vine.string().maxLength(1000).optional(),
+    winrm_port: vine.number().range([1, 65535]).optional(),
+    winrm_use_https: vine.boolean().optional(),
+    winrm_username: vine.string().trim().optional(),
+    winrm_password: vine.string().optional(),
+    winrm_verify_ssl: vine.boolean().optional(),
   })
 )
 
@@ -83,5 +95,11 @@ export const testConnectionValidator = vine.compile(
     snmp_priv_protocol: vine.enum(['DES', 'AES']).optional(),
     snmp_priv_password: vine.string().optional(),
     snmp_security_level: vine.enum(['noAuthNoPriv', 'authNoPriv', 'authPriv']).optional(),
+    winrm_port: vine.number().range([1, 65535]).optional(),
+    winrm_use_https: vine.boolean().optional(),
+    winrm_username: vine.string().trim().optional(),
+    winrm_password: vine.string().optional(),
+    winrm_verify_ssl: vine.boolean().optional(),
+    connection_type: vine.enum(['snmp', 'winrm']).optional(),
   })
 )

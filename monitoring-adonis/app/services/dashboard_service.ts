@@ -47,10 +47,10 @@ export default class DashboardService {
       let avgMemory = 0
       let avgDisk = 0
 
-      for (const row of averages) {
-        if (row.metric_type === 'cpu') avgCpu = Number(row.avg_value)
-        if (row.metric_type === 'memory') avgMemory = Number(row.avg_value)
-        if (row.metric_type === 'disk') avgDisk = Number(row.avg_value)
+      for (const avgRow of averages) {
+        if (avgRow.metric_type === 'cpu') avgCpu = Number(avgRow.avg_value)
+        if (avgRow.metric_type === 'memory') avgMemory = Number(avgRow.avg_value)
+        if (avgRow.metric_type === 'disk') avgDisk = Number(avgRow.avg_value)
       }
 
       return {
@@ -135,6 +135,8 @@ export default class DashboardService {
       name: d.name,
       status: d.status,
       ip_address: d.ipAddress,
+      sys_name: d.sysName,
+      sys_descr: d.sysDescr,
       group_name: d.group?.name ?? null,
       last_polled_at: d.lastPolledAt?.toISO() ?? null,
     }))

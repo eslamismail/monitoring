@@ -53,6 +53,7 @@ const liveLatestMetrics = reactive({
   cpu: null,
   memory: null,
   disk: {},
+  custom: {},
   uptime: null,
   lastPolledAt: null,
 });
@@ -123,15 +124,24 @@ const fetchData = async () => {
         liveLatestMetrics.memory = metricsRes.data.latest.memory;
         liveLatestMetrics.uptime = metricsRes.data.latest.uptime;
 
-        if (liveLatestMetrics.cpu?.timestamp) {
-          liveLatestMetrics.lastPolledAt = new Date(
-            liveLatestMetrics.cpu.timestamp,
-          ).getTime();
+        const latestTs =
+          metricsRes.data.latest.cpu?.timestamp ||
+          metricsRes.data.latest.memory?.timestamp ||
+          metricsRes.data.latest.uptime?.timestamp;
+
+        if (latestTs) {
+          liveLatestMetrics.lastPolledAt = latestTs;
         }
 
         // Disk metrics require special mapped keys since they come as an object of partitions
         if (metricsRes.data.latest.disk) {
           Object.assign(liveLatestMetrics.disk, metricsRes.data.latest.disk);
+        }
+        if (metricsRes.data.latest.custom) {
+          Object.assign(
+            liveLatestMetrics.custom,
+            metricsRes.data.latest.custom,
+          );
         }
       }
     }
@@ -197,8 +207,9 @@ onMounted(() => {
 
       liveLatestMetrics.lastPolledAt = ts;
 
-      // Create a temporary object to hold new disk states to preserve reactivity
+      // Create temporary objects to hold new disk/custom states to preserve reactivity
       const newDiskMetrics = { ...liveLatestMetrics.disk };
+      const newCustomMetrics = { ...liveLatestMetrics.custom };
 
       const oneHourAgo = ts - 60 * 60 * 1000;
 
@@ -215,6 +226,8 @@ onMounted(() => {
             history.memory.shift();
         } else if (m.metricType === "disk" && m.identifier) {
           newDiskMetrics[m.identifier] = m;
+        } else if (m.metricType === "custom" && m.identifier) {
+          newCustomMetrics[m.identifier] = m;
         } else if (m.metricType && m.metricType.startsWith("network")) {
           const iface = m.identifier || "eth0";
           if (!liveNetworkStats[iface]) liveNetworkStats[iface] = {};
@@ -227,6 +240,7 @@ onMounted(() => {
 
       // Reassign to trigger Vue reactivity
       Object.assign(liveLatestMetrics.disk, newDiskMetrics);
+      Object.assign(liveLatestMetrics.custom, newCustomMetrics);
     }
   });
 });
@@ -299,6 +313,10 @@ const formatDiskSpace = (metadataStr) => {
     const usedBytes = (meta.used_blocks || 0) * blockSize;
     const totalBytes = (meta.total_blocks || 0) * blockSize;
     return `${formatBytes(usedBytes)} / ${formatBytes(totalBytes)}`;
+  } else if (meta.total_kb !== undefined) {
+    const usedBytes = (meta.used_kb || 0) * 1024;
+    const totalBytes = (meta.total_kb || 0) * 1024;
+    return `${formatBytes(usedBytes)} / ${formatBytes(totalBytes)}`;
   }
 
   return "";
@@ -346,7 +364,12 @@ const formatDiskSpace = (metadataStr) => {
           </div>
           <div class="text-body-2 text-medium-emphasis">
             <v-icon size="14">mdi-ip-network</v-icon>
-            {{ device.ip_address }} • SNMPv{{ device.snmp_version }}
+            {{ device.ip_address }} •
+            {{
+              device.connection_type === "winrm"
+                ? "WinRM"
+                : `SNMPv${device.snmp_version}`
+            }}
             <span v-if="liveLatestMetrics.lastPolledAt" class="ml-2">
               <v-icon size="14">mdi-clock-outline</v-icon>
               Last Polled:
@@ -432,6 +455,40 @@ const formatDiskSpace = (metadataStr) => {
                         :options="deviceChartOptions"
                       />
                     </div>
+                  </v-card>
+                </v-col>
+              </v-row>
+
+              <v-row
+                class="mt-4"
+                v-if="Object.keys(liveLatestMetrics.custom).length > 0"
+              >
+                <v-col cols="12">
+                  <v-card class="pa-4 border" variant="flat">
+                    <div class="text-subtitle-2 mb-4">Custom Metrics</div>
+                    <v-row>
+                      <v-col
+                        v-for="(
+                          customData, identifier
+                        ) in liveLatestMetrics.custom"
+                        :key="identifier"
+                        cols="12"
+                        md="4"
+                        lg="3"
+                      >
+                        <v-card variant="outlined" class="pa-3 text-center">
+                          <div class="text-caption text-medium-emphasis mb-1">
+                            {{ identifier }}
+                          </div>
+                          <div class="text-h6 font-weight-bold">
+                            {{ customData.value }}
+                            <span class="text-caption font-weight-medium">{{
+                              customData.unit
+                            }}</span>
+                          </div>
+                        </v-card>
+                      </v-col>
+                    </v-row>
                   </v-card>
                 </v-col>
               </v-row>

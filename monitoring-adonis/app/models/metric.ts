@@ -10,7 +10,6 @@ export enum MetricType {
   NETWORK_IN = 'network_in',
   NETWORK_OUT = 'network_out',
   UPTIME = 'uptime',
-  GPU = 'gpu',
   CUSTOM = 'custom',
   OFFLINE = 'offline',
 }

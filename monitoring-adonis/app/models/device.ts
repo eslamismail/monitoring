@@ -16,6 +16,9 @@ export default class Device extends BaseModel {
   declare name: string
 
   @column()
+  declare connectionType: 'snmp' | 'winrm'
+
+  @column()
   declare hostname: string | null
 
   @column()
@@ -55,10 +58,22 @@ export default class Device extends BaseModel {
   declare snmpRetries: number
 
   @column()
-  declare pollingInterval: number
+  declare winrmPort: number
 
   @column()
-  declare gpuOid: string | null
+  declare winrmUseHttps: boolean
+
+  @column()
+  declare winrmUsername: string | null
+
+  @column({ serializeAs: null })
+  declare winrmPassword: string | null
+
+  @column()
+  declare winrmVerifySsl: boolean
+
+  @column()
+  declare pollingInterval: number
 
   @column()
   declare status: string

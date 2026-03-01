@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import SnmpService from '#services/snmp_service'
+import WinrmService from '#services/winrm_service'
 import Device from '#models/device'
 import { STANDARD_OIDS, MetricType } from '#models/metric'
 import { CollectorResult, MetricCollector } from '#services/collectors/collector_interface'
@@ -7,7 +8,10 @@ import logger from '@adonisjs/core/services/logger'
 
 @inject()
 export default class MemoryCollector implements MetricCollector {
-  constructor(private snmp: SnmpService) {}
+  constructor(
+    private snmp: SnmpService,
+    private winrm: WinrmService
+  ) {}
 
   getType(): string {
     return MetricType.MEMORY
@@ -18,6 +22,11 @@ export default class MemoryCollector implements MetricCollector {
   }
 
   async collect(device: Device): Promise<CollectorResult | null> {
+    if (device.connectionType === 'winrm') {
+      const result = await this.winrm.getMemoryUsage(device)
+      return result ? { value: result.value, unit: result.unit, metadata: result.metadata } : null
+    }
+
     try {
       const [totalReal, availReal] = await Promise.all([
         this.snmp.get(device, STANDARD_OIDS.memTotalReal),
@@ -46,9 +55,9 @@ export default class MemoryCollector implements MetricCollector {
       const sizes = await this.snmp.walk(device, STANDARD_OIDS.hrStorageSize)
       const usedArr = await this.snmp.walk(device, STANDARD_OIDS.hrStorageUsed)
 
-      for (const [i, type_] of types.entries()) {
+      for (const [i, storageType] of types.entries()) {
         // .1.3.6.1.2.1.25.2.1.2 is hrStorageRam
-        if (String(type_).includes('1.3.6.1.2.1.25.2.1.2')) {
+        if (String(storageType).includes('1.3.6.1.2.1.25.2.1.2')) {
           const totalBlocks = Number(sizes[i] ?? 0)
           const usedBlocks = Number(usedArr[i] ?? 0)
           if (totalBlocks > 0) {

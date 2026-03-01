@@ -5,8 +5,11 @@ import Metric, { MetricType } from '#models/metric'
 import MetricCollectorFactory from '#services/metric_collector_factory'
 import DiskCollector from '#services/collectors/disk_collector'
 import NetworkCollector from '#services/collectors/network_collector'
+import CustomCollector from '#services/collectors/custom_collector'
 import AlertEngineService from '#services/alert_engine_service'
 import SettingsService from '#services/settings_service'
+import SnmpService from '#services/snmp_service'
+import WinrmService from '#services/winrm_service'
 import DashboardService from '#services/dashboard_service'
 import BroadcastService from '#services/broadcast_service'
 import { DeviceStatus } from '../enums/device_status.js'
@@ -20,10 +23,13 @@ export default class MetricCollectorService {
     private factory: MetricCollectorFactory,
     protected diskCollector: DiskCollector,
     protected networkCollector: NetworkCollector,
+    protected customCollector: CustomCollector,
     private alertEngine: AlertEngineService,
     private settingsService: SettingsService,
     private dashboardService: DashboardService,
-    private broadcastService: BroadcastService
+    private broadcastService: BroadcastService,
+    private snmpService: SnmpService,
+    private winrmService: WinrmService
   ) {}
 
   /**
@@ -35,7 +41,7 @@ export default class MetricCollectorService {
     emitDashboard: boolean = true
   ): Promise<{ success: boolean; device_id: number; metrics_count: number }> {
     const metricsData: any[] = []
-    const now = DateTime.now()
+    const now = DateTime.now().toUTC()
     let success = true
 
     try {
@@ -84,6 +90,21 @@ export default class MetricCollectorService {
                 )
               )
             }
+          } else if (collector instanceof CustomCollector) {
+            const customs = await this.customCollector.collectAll(device)
+            for (const c of customs) {
+              metricsData.push(
+                this.buildMetricData(
+                  device,
+                  MetricType.CUSTOM,
+                  c.value,
+                  c.unit,
+                  now,
+                  c.identifier,
+                  c.metadata
+                )
+              )
+            }
           } else {
             const result = await collector.collect(device)
             if (result) {
@@ -98,6 +119,8 @@ export default class MetricCollectorService {
                   result.metadata
                 )
               )
+            } else {
+              logger.debug(`Collector ${collector.getType()} returned null for device ${device.id}`)
             }
           }
         } catch (e: any) {
@@ -116,8 +139,35 @@ export default class MetricCollectorService {
 
       if (metricsData.length > 0) {
         metricsData.push(this.buildMetricData(device, MetricType.OFFLINE, 0, '', now, undefined))
-        const savedMetrics = await Metric.createMany(metricsData)
-        await this.alertEngine.evaluateDevice(device, savedMetrics)
+
+        // Filter out any invalid values (null or NaN) before database insertion and broadcast
+        const validMetrics = metricsData.filter((m) => {
+          const val = Number(m.value)
+          const isValid =
+            m.value !== null &&
+            m.value !== undefined &&
+            typeof m.value !== 'object' &&
+            !Number.isNaN(val) &&
+            Number.isFinite(val)
+
+          if (!isValid) {
+            logger.warn(
+              `Filtering out invalid metric for device ${device.id}: type=${m.metricType}, identifier=${m.identifier}, value=${m.value}`
+            )
+          } else {
+            m.value = val
+          }
+          return isValid
+        })
+
+        if (validMetrics.length > 0) {
+          const savedMetrics = await Metric.createMany(validMetrics)
+          await this.alertEngine.evaluateDevice(device, savedMetrics)
+        }
+
+        // Use filtered metrics for broadcast
+        metricsData.length = 0
+        metricsData.push(...validMetrics)
       }
 
       // Emit dashboard update via WebSocket
@@ -161,6 +211,37 @@ export default class MetricCollectorService {
       return { success, device_id: device.id, metrics_count: 0 }
     }
 
+    // After successful metrics collection, check if we need to sync system metadata
+    // Periodic sync: every 12 hours or if metadata is missing
+    const shouldSyncMetadata =
+      !device.sysName ||
+      !device.sysDescr ||
+      !device.lastSuccessfulPollAt ||
+      now.diff(device.lastSuccessfulPollAt, 'hours').hours >= 12
+
+    if (shouldSyncMetadata) {
+      try {
+        const info =
+          device.connectionType === 'winrm'
+            ? await this.winrmService.getSystemInfo(device)
+            : await this.snmpService.getSystemInfo(device)
+
+        if (info && (info.sysName || info.sysDescr)) {
+          if (info.sysName) {
+            device.sysName = String(info.sysName)
+            device.name = `${String(info.sysName)} (${device.connectionType})`
+          }
+          if (info.sysDescr) device.sysDescr = String(info.sysDescr)
+          if (info.sysLocation) device.sysLocation = String(info.sysLocation)
+          if (info.sysContact) device.sysContact = String(info.sysContact)
+          await device.save()
+          logger.debug(`Synchronized metadata for device ${device.id}`)
+        }
+      } catch (err: any) {
+        logger.debug(`Metadata sync failed for device ${device.id}: ${err.message}`)
+      }
+    }
+
     return { success, device_id: device.id, metrics_count: metricsData.length }
   }
 
@@ -168,8 +249,6 @@ export default class MetricCollectorService {
    * Collect metrics for all devices that are due for polling.
    */
   async collectAll(): Promise<void> {
-    const now = DateTime.now()
-
     // Read global polling interval from settings (fallback for devices without a custom interval)
     const globalInterval = await this.settingsService.get<number>('polling_interval', 60)
 
@@ -178,8 +257,8 @@ export default class MetricCollectorService {
       query
         .whereNull('last_polled_at')
         .orWhereRaw(
-          `last_polled_at < DATE_SUB(?, INTERVAL COALESCE(NULLIF(polling_interval, 0), ?) SECOND)`,
-          [now.toSQL(), globalInterval]
+          `last_polled_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL COALESCE(NULLIF(polling_interval, 0), ?) SECOND)`,
+          [globalInterval]
         )
     })
 
@@ -223,11 +302,7 @@ export default class MetricCollectorService {
       const retentionDays = await this.settingsService.get<number>('data_retention_days', 30)
       const cutoff = DateTime.now().minus({ days: retentionDays }).toFormat('yyyy-MM-dd HH:mm:ss')
 
-      const result = await db.from('metrics').where('collected_at', '<', cutoff).delete()
-
-      if (result[0] > 0) {
-        logger.info(`Data retention: deleted ${result[0]} metrics older than ${retentionDays} days`)
-      }
+      db.from('metrics').where('collected_at', '<', cutoff).delete()
     } catch (e: any) {
       logger.error(`Data retention cleanup failed: ${e.message}`)
     }

@@ -1,6 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { inject } from '@adonisjs/core'
-import DevicesService from '#services/devices_service'
+import DevicesService from '../services/devices_service.js'
 import {
   storeDeviceValidator,
   updateDeviceValidator,
@@ -40,6 +40,7 @@ export default class DevicesController {
    */
   async testConnection({ request }: HttpContext) {
     const data = await request.validateUsing(testConnectionValidator)
+
     return this.devicesService.testConnection(data)
   }
 

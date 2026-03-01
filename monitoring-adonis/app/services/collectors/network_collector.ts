@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import SnmpService from '#services/snmp_service'
+import WinrmService from '#services/winrm_service'
 import Device from '#models/device'
 import { STANDARD_OIDS, MetricType } from '#models/metric'
 import { MetricCollector } from '#services/collectors/collector_interface'
@@ -14,7 +15,10 @@ interface NetworkInterfaceResult {
 
 @inject()
 export default class NetworkCollector implements MetricCollector {
-  constructor(private snmp: SnmpService) {}
+  constructor(
+    private snmp: SnmpService,
+    private winrm: WinrmService
+  ) {}
 
   getType(): string {
     return MetricType.NETWORK_IN
@@ -29,6 +33,10 @@ export default class NetworkCollector implements MetricCollector {
   }
 
   async collectAll(device: Device): Promise<NetworkInterfaceResult[]> {
+    if (device.connectionType === 'winrm') {
+      return this.winrm.getNetworkInterfaces(device)
+    }
+
     try {
       const [descriptions, inOctets, outOctets, statuses] = await Promise.all([
         this.snmp.walk(device, STANDARD_OIDS.ifDescr),

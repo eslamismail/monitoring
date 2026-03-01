@@ -1,5 +1,6 @@
 import { inject } from '@adonisjs/core'
 import SnmpService from '#services/snmp_service'
+import WinrmService from '#services/winrm_service'
 import Device from '#models/device'
 import { STANDARD_OIDS, MetricType } from '#models/metric'
 import { CollectorResult, MetricCollector } from '#services/collectors/collector_interface'
@@ -11,7 +12,10 @@ interface DiskResult extends CollectorResult {
 
 @inject()
 export default class DiskCollector implements MetricCollector {
-  constructor(private snmp: SnmpService) {}
+  constructor(
+    private snmp: SnmpService,
+    private winrm: WinrmService
+  ) {}
 
   getType(): string {
     return MetricType.DISK
@@ -27,6 +31,10 @@ export default class DiskCollector implements MetricCollector {
   }
 
   async collectAll(device: Device): Promise<DiskResult[]> {
+    if (device.connectionType === 'winrm') {
+      return this.winrm.getDiskUsage(device)
+    }
+
     // Try UCD-SNMP dskTable first
     try {
       const paths = await this.snmp.walk(device, STANDARD_OIDS.dskPath)

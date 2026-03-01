@@ -1,9 +1,11 @@
+// HMR Kick
 import { inject } from '@adonisjs/core'
 import Device from '#models/device'
 import Metric from '#models/metric'
 import Incident from '#models/incident'
 import DeviceGroup from '#models/device_group'
 import SnmpService from '#services/snmp_service'
+import WinrmService from '#services/winrm_service'
 import MetricCollectorService from '#services/metric_collector_service'
 import db from '@adonisjs/lucid/services/db'
 
@@ -11,6 +13,7 @@ import db from '@adonisjs/lucid/services/db'
 export default class DevicesService {
   constructor(
     private snmpService: SnmpService,
+    private winrmService: WinrmService,
     private collectorService: MetricCollectorService
   ) {}
 
@@ -107,13 +110,16 @@ export default class DevicesService {
       const data = {
         value: m.value,
         unit: m.unit,
-        collected_at: m.collectedAt,
+        timestamp: m.collectedAt.toMillis(),
         metadata: typeof m.metadata === 'string' ? JSON.parse(m.metadata) : m.metadata,
       }
 
       if (m.metricType === 'disk' && m.identifier) {
         if (!result.disk) result.disk = {}
         result.disk[m.identifier] = data
+      } else if (m.metricType === 'custom' && m.identifier) {
+        if (!result.custom) result.custom = {}
+        result.custom[m.identifier] = data
       } else {
         result[m.metricType] = data
       }
@@ -128,13 +134,25 @@ export default class DevicesService {
       status: 'unknown' as any,
     })
 
-    // Attempt SNMP name sync
+    if (data.custom_oids && Array.isArray(data.custom_oids)) {
+      await device.related('customOids').createMany(data.custom_oids)
+    }
+
+    // Attempt initial name sync
     try {
-      const info = await this.snmpService.getSystemInfo(device)
-      if (info.sysName) {
-        device.sysName = String(info.sysName)
-        device.name = String(info.sysName)
-        device.sysDescr = String(info.sysDescr)
+      const info =
+        device.connectionType === 'winrm'
+          ? await this.winrmService.getSystemInfo(device)
+          : await this.snmpService.getSystemInfo(device)
+
+      if (info.sysName || info.sysDescr) {
+        if (info.sysName) {
+          device.sysName = String(info.sysName)
+          device.name = `${String(info.sysName)} (${device.connectionType})`
+        }
+        if (info.sysDescr) device.sysDescr = String(info.sysDescr)
+        if (info.sysLocation) device.sysLocation = String(info.sysLocation)
+        if (info.sysContact) device.sysContact = String(info.sysContact)
         await device.save()
       }
     } catch {
@@ -149,13 +167,25 @@ export default class DevicesService {
     device.merge(data)
     await device.save()
 
-    try {
-      const info = await this.snmpService.getSystemInfo(device)
+    if (data.custom_oids && Array.isArray(data.custom_oids)) {
+      await device.related('customOids').query().delete()
+      await device.related('customOids').createMany(data.custom_oids)
+    }
 
-      if (info.sysName) {
-        device.sysName = String(info.sysName)
-        device.name = String(info.sysName)
-        device.sysDescr = String(info.sysDescr)
+    try {
+      const info =
+        device.connectionType === 'winrm'
+          ? await this.winrmService.getSystemInfo(device)
+          : await this.snmpService.getSystemInfo(device)
+
+      if (info.sysName || info.sysDescr) {
+        if (info.sysName) {
+          device.sysName = String(info.sysName)
+          device.name = `${String(info.sysName)} (${device.connectionType})`
+        }
+        if (info.sysDescr) device.sysDescr = String(info.sysDescr)
+        if (info.sysLocation) device.sysLocation = String(info.sysLocation)
+        if (info.sysContact) device.sysContact = String(info.sysContact)
         await device.save()
       }
     } catch {
@@ -174,6 +204,7 @@ export default class DevicesService {
     // The frontend sends snake_case keys but Device model uses camelCase
     const mapped: any = {
       ipAddress: data.ip_address || data.ipAddress,
+      connectionType: data.connection_type || data.connectionType || 'snmp',
       snmpVersion: Number(data.snmp_version ?? data.snmpVersion ?? 2),
       snmpCommunity: data.snmp_community || data.snmpCommunity || 'public',
       snmpPort: Number(data.snmp_port ?? data.snmpPort ?? 161),
@@ -185,9 +216,19 @@ export default class DevicesService {
       snmpPrivProtocol: data.snmp_priv_protocol || data.snmpPrivProtocol || 'AES',
       snmpPrivPassword: data.snmp_priv_password || data.snmpPrivPassword || '',
       snmpSecurityLevel: data.snmp_security_level || data.snmpSecurityLevel || 'noAuthNoPriv',
+      winrmPort: Number(data.winrm_port ?? data.winrmPort ?? 5985),
+      winrmUsername: data.winrm_username || data.winrmUsername || '',
+      winrmPassword: data.winrm_password || data.winrmPassword || '',
+      winrmUseHttps: Boolean(data.winrm_use_https ?? data.winrmUseHttps),
+      winrmVerifySsl: Boolean(data.winrm_verify_ssl ?? data.winrmVerifySsl),
     }
+
     const tempDevice = new Device()
     tempDevice.merge(mapped)
+
+    if (tempDevice.connectionType === 'winrm') {
+      return this.winrmService.testConnection(tempDevice)
+    }
 
     const result = await this.snmpService.testConnection(tempDevice)
     if (result.success) {
@@ -239,6 +280,9 @@ export default class DevicesService {
 
   async getProcesses(id: number) {
     const device = await this.findOne(id)
+    if (device.connectionType === 'winrm') {
+      return this.winrmService.getProcesses(device)
+    }
     return this.snmpService.getProcesses(device)
   }
 

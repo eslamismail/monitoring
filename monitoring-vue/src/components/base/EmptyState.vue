@@ -16,9 +16,7 @@ defineSlots<{
 </script>
 
 <template>
-  <div
-    class="text-center pa-8 py-16 bg-surface-variant rounded-xl border-dashed"
-  >
+  <div class="text-center pa-8 py-16 rounded-xl border-dashed">
     <v-icon size="64" color="medium-emphasis" class="mb-4">{{ icon }}</v-icon>
     <h2 class="text-h5 font-weight-bold mb-2">{{ title }}</h2>
     <p
