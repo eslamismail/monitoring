@@ -229,4 +229,30 @@ export default class AgentService implements DeviceProtocolService {
       user: p.user ?? null,
     }))
   }
+
+  async getDeviceSpecs(device: Device) {
+    const data = await this.getAllMetrics(device)
+    if (!data) return null
+
+    const cpu = data.cpu
+    const memory = data.memory
+    const disks = data.disk
+    const system = data.system
+
+    let storageTotalGb = 0
+    if (Array.isArray(disks)) {
+      const totalKb = disks.reduce((sum: number, d: any) => sum + (d.metadata?.total_kb || 0), 0)
+      storageTotalGb = Math.round((totalKb / 1024 / 1024) * 100) / 100
+    }
+
+    return {
+      cpuCores: cpu?.cores || null,
+      ramTotalGb: memory?.metadata?.total_kb
+        ? Math.round((memory.metadata.total_kb / 1024 / 1024) * 100) / 100
+        : null,
+      storageTotalGb: storageTotalGb || null,
+      osName: system?.distro || null,
+      osVersion: system?.kernel || null,
+    }
+  }
 }

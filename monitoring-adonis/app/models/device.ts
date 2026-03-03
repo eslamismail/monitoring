@@ -1,12 +1,14 @@
 import { DateTime } from 'luxon'
-import { BaseModel, column, belongsTo, hasMany } from '@adonisjs/lucid/orm'
-import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
+import { BaseModel, column, belongsTo, hasMany, hasOne } from '@adonisjs/lucid/orm'
+import type { BelongsTo, HasMany, HasOne } from '@adonisjs/lucid/types/relations'
+
 import User from '#models/user'
 import DeviceGroup from '#models/device_group'
 import Metric from '#models/metric'
 import Alert from '#models/alert'
 import Incident from '#models/incident'
 import CustomOid from '#models/custom_oid'
+import DeviceSpec from '#models/device_spec'
 
 export default class Device extends BaseModel {
   @column({ isPrimary: true })
@@ -88,8 +90,16 @@ export default class Device extends BaseModel {
   declare status: string
 
   @column({
-    prepare: (value: any) => JSON.stringify(value),
-    consume: (value: string) => JSON.parse(value),
+    prepare: (value: any) => (value ? JSON.stringify(value) : null),
+    consume: (value: any) => {
+      if (!value || value === '[object Object]') return []
+      if (Array.isArray(value)) return value
+      try {
+        return JSON.parse(value)
+      } catch {
+        return []
+      }
+    },
   })
   declare tags: string[] | null
 
@@ -149,4 +159,8 @@ export default class Device extends BaseModel {
   // @ts-ignore
   @hasMany(() => CustomOid)
   declare customOids: HasMany<typeof CustomOid>
+
+  // @ts-ignore
+  @hasOne(() => DeviceSpec)
+  declare spec: HasOne<typeof DeviceSpec>
 }

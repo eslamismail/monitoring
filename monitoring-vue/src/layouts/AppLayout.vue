@@ -168,6 +168,7 @@ const mainNavItems = [
   },
   {
     title: "Incidents",
+
     icon: "mdi-alert-circle-outline",
     activeIcon: "mdi-alert-circle",
     route: "incidents.index",

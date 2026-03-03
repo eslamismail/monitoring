@@ -48,12 +48,6 @@ export default class WinrmService implements DeviceProtocolService {
         rejectUnauthorized
       )
 
-      // DEBUG LOG
-      const resVal = JSON.stringify(result)
-      logger.debug(
-        `[WINRM DEBUG] Device ${device.id} raw result: type=${typeof result}, val=${resVal}`
-      )
-
       if (typeof result === 'string') {
         const jsonContent = this.tryExtractJson(result)
         if (jsonContent) {
@@ -387,6 +381,51 @@ export default class WinrmService implements DeviceProtocolService {
     try {
       return this.toSafeNumber(await this.executePs(device, query))
     } catch {
+      return null
+    }
+  }
+
+  public async getDeviceSpecs(device: Device) {
+    const cmd = `
+      $ErrorActionPreference = 'SilentlyContinue';
+      function Get-SystemData($Class) {
+        try { Get-CimInstance $Class } catch { Get-WmiObject $Class }
+      };
+      $cpu = Get-SystemData Win32_Processor;
+      $os = Get-SystemData Win32_OperatingSystem;
+      $disks = Get-SystemData Win32_LogicalDisk | Where-Object { $_.DriveType -eq 3 };
+      $cpuCores = ($cpu | Measure-Object -Property NumberOfCores -Sum).Sum;
+      if (!$cpuCores) { $cpuCores = ($cpu | Measure-Object).Count };
+      if (!$cpuCores) { $cpuCores = 1 };
+      $ramKb = if ($os.TotalVisibleMemorySize) { [double]$os.TotalVisibleMemorySize } else { 0 };
+      if (!$ramKb -and $os.TotalPhysicalMemory) { $ramKb = [double]$os.TotalPhysicalMemory / 1kb };
+      $storageBytes = ($disks | Measure-Object -Property Size -Sum).Sum;
+      @{
+        cpuCores = [int]$cpuCores;
+        ramTotalGb = [math]::Round($ramKb / 1MB, 2);
+        storageTotalGb = [math]::Round($storageBytes / 1GB, 2);
+        osName = if ($os.Caption) { $os.Caption } else { 'Windows' };
+        osVersion = if ($os.Version) { $os.Version } else { '' };
+      } | ConvertTo-Json;
+    `.trim()
+
+    try {
+      const rawResult = await this.executePs(device, cmd)
+      const result = this.ensureObject(rawResult)
+
+      if (!result) return null
+
+      // Since executePs normalizes keys to lowercase, we map them back to what MetricCollectorService expects
+      return {
+        cpuCores: result.cpucores !== undefined ? result.cpucores : result.cpuCores,
+        ramTotalGb: result.ramtotalgb !== undefined ? result.ramtotalgb : result.ramTotalGb,
+        storageTotalGb:
+          result.storagetotalgb !== undefined ? result.storagetotalgb : result.storageTotalGb,
+        osName: result.osname !== undefined ? result.osname : result.osName,
+        osVersion: result.osversion !== undefined ? result.osversion : result.osVersion,
+      }
+    } catch (err) {
+      logger.error(`Failed to get device specs for WinRM device ${device.id}: ${err.message}`)
       return null
     }
   }

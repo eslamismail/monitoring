@@ -38,6 +38,11 @@ const deviceToDelete = ref<Device | null>(null);
 const tableHeaders = [
   { title: "Status", key: "status", width: "50px", sortable: false },
   { title: "Device", key: "name" },
+  { title: "CPU", key: "spec.cpuCores", align: "center" as const },
+  { title: "RAM", key: "spec.ramTotalGb", align: "center" as const },
+  { title: "Storage", key: "spec.storageTotalGb", align: "center" as const },
+  { title: "OS", key: "spec.osName" },
+  { title: "Version", key: "spec.osVersion" },
   {
     title: "IP Address",
     key: "ip_address",
@@ -101,6 +106,23 @@ const fetchData = async (p = page.value) => {
 
 onMounted(() => {
   fetchData();
+  socket.emit("join", "dashboard");
+
+  socket.on("dashboard.updated", (event: any) => {
+    if (event.devices && Array.isArray(event.devices)) {
+      // Create a map for quick lookup
+      const deviceMap = new Map(event.devices.map((d: any) => [d.id, d]));
+
+      // Update current page data
+      devices.value.data = devices.value.data.map((d) => {
+        const updated = deviceMap.get(d.id);
+        if (updated) {
+          return { ...d, ...updated };
+        }
+        return d;
+      });
+    }
+  });
 
   socket.on("metrics.updated", (event: any) => {
     if (event.device_id && event.status) {
@@ -113,7 +135,9 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  socket.off("dashboard.updated");
   socket.off("metrics.updated");
+  socket.emit("leave", "dashboard");
 });
 
 watch([status, group], () => {
@@ -305,6 +329,41 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
         <template v-slot:item.ip_address="{ item }">
           <code>{{ item.ip_address }}</code>
         </template>
+        <template v-slot:item.spec.cpuCores="{ item }">
+          <span v-if="item.spec?.cpuCores" class="text-caption"
+            >{{ item.spec.cpuCores }} Cores</span
+          >
+          <span v-else class="text-medium-emphasis">—</span>
+        </template>
+        <template v-slot:item.spec.ramTotalGb="{ item }">
+          <span v-if="item.spec?.ramTotalGb" class="text-caption"
+            >{{ item.spec.ramTotalGb }} GB</span
+          >
+          <span v-else class="text-medium-emphasis">—</span>
+        </template>
+        <template v-slot:item.spec.storageTotalGb="{ item }">
+          <span v-if="item.spec?.storageTotalGb" class="text-caption"
+            >{{ item.spec.storageTotalGb }} GB</span
+          >
+          <span v-else class="text-medium-emphasis">—</span>
+        </template>
+        <template v-slot:item.spec.osName="{ item }">
+          <div class="d-flex align-center" v-if="item.spec?.osName">
+            <v-icon size="14" class="mr-1" color="medium-emphasis">{{
+              item.spec.osName.toLowerCase().includes("windows")
+                ? "mdi-microsoft-windows"
+                : "mdi-linux"
+            }}</v-icon>
+            <span class="text-caption">{{ item.spec.osName }}</span>
+          </div>
+          <span v-else class="text-medium-emphasis">—</span>
+        </template>
+        <template v-slot:item.spec.osVersion="{ item }">
+          <span v-if="item.spec?.osVersion" class="text-caption">{{
+            item.spec.osVersion
+          }}</span>
+          <span v-else class="text-medium-emphasis">—</span>
+        </template>
         <template v-slot:item.actions="{ item }">
           <div @click.stop>
             <v-btn
@@ -379,6 +438,53 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
             <div class="text-body-2 text-medium-emphasis d-flex align-center">
               <v-icon size="14" class="mr-1">mdi-ip-network</v-icon>
               {{ device.ip_address }}
+            </div>
+
+            <div v-if="device.spec" class="mt-2 d-flex flex-wrap gap-2">
+              <v-chip
+                size="x-small"
+                variant="tonal"
+                color="info"
+                density="comfortable"
+              >
+                <v-icon start size="12">mdi-cpu-64-bit</v-icon>
+                {{ device.spec.cpuCores }}
+              </v-chip>
+              <v-chip
+                size="x-small"
+                variant="tonal"
+                color="secondary"
+                density="comfortable"
+              >
+                <v-icon start size="12">mdi-memory</v-icon>
+                {{ device.spec.ramTotalGb }}G
+              </v-chip>
+              <v-chip
+                size="x-small"
+                variant="tonal"
+                color="success"
+                density="comfortable"
+              >
+                <v-icon start size="12">mdi-harddisk</v-icon>
+                {{ device.spec.storageTotalGb }}G
+              </v-chip>
+              <v-chip
+                v-if="device.spec.osName"
+                size="x-small"
+                variant="tonal"
+                color="orange"
+                density="comfortable"
+              >
+                <v-icon start size="12">{{
+                  device.spec.osName.toLowerCase().includes("windows")
+                    ? "mdi-microsoft-windows"
+                    : "mdi-linux"
+                }}</v-icon>
+                {{ device.spec.osName }}
+              </v-chip>
+            </div>
+            <div v-else class="mt-2 text-caption text-medium-emphasis italic">
+              No specs collected
             </div>
 
             <v-divider class="my-3"></v-divider>

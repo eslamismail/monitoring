@@ -139,6 +139,263 @@ const copyCommand = (command: string) => {
             </v-timeline>
           </v-card-text>
         </v-card>
+
+        <v-card class="glass-card mb-6" rounded="xl" elevation="0">
+          <v-card-text class="pa-6">
+            <h2 class="text-h6 font-weight-bold mb-4 d-flex align-center">
+              <v-icon color="primary" class="mr-2">mdi-server-network</v-icon>
+              Running in Background (Production)
+            </h2>
+            <div class="text-body-2 text-medium-emphasis mb-4">
+              To ensure the agent stays running after closing the terminal or
+              server restart, use a process manager.
+            </div>
+
+            <v-expansion-panels variant="accordion">
+              <v-expansion-panel elevation="0" class="bg-transparent">
+                <v-expansion-panel-title class="font-weight-bold">
+                  <v-icon color="success" class="mr-2"
+                    >mdi-numeric-1-box</v-icon
+                  >
+                  Option 1: Using PM2 (Recommended)
+                </v-expansion-panel-title>
+                <v-expansion-panel-text>
+                  <p class="text-body-2 mb-2">
+                    PM2 is the easiest way to manage Node.js processes.
+                  </p>
+                  <v-card
+                    variant="tonal"
+                    class="bg-surface-variant rounded-lg mb-3"
+                  >
+                    <div class="pa-3">
+                      <div class="d-flex align-center mb-1">
+                        <code class="text-body-2 flex-grow-1"
+                          >npm install -g pm2</code
+                        >
+                        <v-btn
+                          icon="mdi-content-copy"
+                          size="x-small"
+                          variant="text"
+                          @click="copyCommand('npm install -g pm2')"
+                        ></v-btn>
+                      </div>
+                      <div class="d-flex align-center mb-1">
+                        <code class="text-body-2 flex-grow-1"
+                          >pm2 start src/index.js --name
+                          "monitoring-agent"</code
+                        >
+                        <v-btn
+                          icon="mdi-content-copy"
+                          size="x-small"
+                          variant="text"
+                          @click="
+                            copyCommand(
+                              'pm2 start src/index.js --name monitoring-agent',
+                            )
+                          "
+                        ></v-btn>
+                      </div>
+                      <div class="d-flex align-center">
+                        <code class="text-body-2 flex-grow-1"
+                          >pm2 save && pm2 startup</code
+                        >
+                        <v-btn
+                          icon="mdi-content-copy"
+                          size="x-small"
+                          variant="text"
+                          @click="copyCommand('pm2 save && pm2 startup')"
+                        ></v-btn>
+                      </div>
+                    </div>
+                  </v-card>
+                </v-expansion-panel-text>
+              </v-expansion-panel>
+
+              <v-expansion-panel elevation="0" class="bg-transparent">
+                <v-expansion-panel-title class="font-weight-bold">
+                  <v-icon color="info" class="mr-2">mdi-numeric-2-box</v-icon>
+                  Option 2: Using Systemd (Linux)
+                </v-expansion-panel-title>
+                <v-expansion-panel-text>
+                  <p class="text-body-2 mb-2">
+                    Create a service file at
+                    <code>/etc/systemd/system/monitoring-agent.service</code>:
+                  </p>
+                  <v-card
+                    variant="tonal"
+                    class="bg-surface-variant rounded-lg mb-3"
+                  >
+                    <pre class="pa-3 text-caption overflow-x-auto">
+[Unit]
+Description=Monitoring Node Agent
+After=network.target
+
+[Service]
+Type=simple
+User=your-user
+WorkingDirectory=/path/to/agent
+ExecStart=/usr/bin/node src/index.js
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target</pre
+                    >
+                  </v-card>
+                  <div
+                    class="d-flex align-center mb-1 bg-surface pa-2 rounded-lg"
+                  >
+                    <code class="text-body-2 flex-grow-1"
+                      >sudo systemctl enable --now monitoring-agent</code
+                    >
+                    <v-btn
+                      icon="mdi-content-copy"
+                      size="x-small"
+                      variant="text"
+                      @click="
+                        copyCommand(
+                          'sudo systemctl enable --now monitoring-agent',
+                        )
+                      "
+                    ></v-btn>
+                  </div>
+                </v-expansion-panel-text>
+              </v-expansion-panel>
+
+              <v-expansion-panel elevation="0" class="bg-transparent">
+                <v-expansion-panel-title class="font-weight-bold">
+                  <v-icon color="orange" class="mr-2">mdi-numeric-3-box</v-icon>
+                  Option 3: Using Supervisor (Linux)
+                </v-expansion-panel-title>
+                <v-expansion-panel-text>
+                  <p class="text-body-2 mb-2">
+                    Create configuration at
+                    <code>/etc/supervisor/conf.d/monitoring-agent.conf</code>:
+                  </p>
+                  <v-card
+                    variant="tonal"
+                    class="bg-surface-variant rounded-lg mb-3"
+                  >
+                    <pre class="pa-3 text-caption overflow-x-auto">
+[program:monitoring-agent]
+directory=/path/to/agent
+command=node src/index.js
+autostart=true
+autorestart=true
+user=your-user</pre
+                    >
+                  </v-card>
+                  <div
+                    class="d-flex align-center mb-1 bg-surface pa-2 rounded-lg"
+                  >
+                    <code class="text-body-2 flex-grow-1"
+                      >sudo supervisorctl update && sudo supervisorctl start
+                      monitoring-agent</code
+                    >
+                    <v-btn
+                      icon="mdi-content-copy"
+                      size="x-small"
+                      variant="text"
+                      @click="
+                        copyCommand(
+                          'sudo supervisorctl update && sudo supervisorctl start monitoring-agent',
+                        )
+                      "
+                    ></v-btn>
+                  </div>
+                </v-expansion-panel-text>
+              </v-expansion-panel>
+              <v-expansion-panel elevation="0" class="bg-transparent">
+                <v-expansion-panel-title class="font-weight-bold">
+                  <v-icon color="blue-lighten-2" class="mr-2"
+                    >mdi-microsoft-windows</v-icon
+                  >
+                  Option 4: Windows Service (NSSM)
+                </v-expansion-panel-title>
+                <v-expansion-panel-text>
+                  <p class="text-body-2 mb-2">
+                    Use
+                    <a
+                      href="https://nssm.cc/"
+                      target="_blank"
+                      class="text-primary text-decoration-none"
+                      >NSSM</a
+                    >
+                    (Non-Sucking Service Manager) to run the agent as a Windows
+                    service:
+                  </p>
+                  <v-card
+                    variant="tonal"
+                    class="bg-surface-variant rounded-lg mb-3"
+                  >
+                    <div class="pa-3">
+                      <div class="d-flex align-center mb-1">
+                        <code class="text-body-2 flex-grow-1"
+                          >nssm install monitoring-agent</code
+                        >
+                        <v-btn
+                          icon="mdi-content-copy"
+                          size="x-small"
+                          variant="text"
+                          @click="copyCommand('nssm install monitoring-agent')"
+                        ></v-btn>
+                      </div>
+                      <div class="text-caption text-medium-emphasis">
+                        In the UI: Set Path to <code>node.exe</code>, Startup
+                        directory to agent folder, and Arguments to
+                        <code>src/index.js</code>
+                      </div>
+                    </div>
+                  </v-card>
+                  <div
+                    class="d-flex align-center mb-1 bg-surface pa-2 rounded-lg"
+                  >
+                    <code class="text-body-2 flex-grow-1"
+                      >nssm start monitoring-agent</code
+                    >
+                    <v-btn
+                      icon="mdi-content-copy"
+                      size="x-small"
+                      variant="text"
+                      @click="copyCommand('nssm start monitoring-agent')"
+                    ></v-btn>
+                  </div>
+                </v-expansion-panel-text>
+              </v-expansion-panel>
+
+              <v-expansion-panel elevation="0" class="bg-transparent">
+                <v-expansion-panel-title class="font-weight-bold">
+                  <v-icon color="blue-darken-2" class="mr-2"
+                    >mdi-clock-outline</v-icon
+                  >
+                  Option 5: Windows Task Scheduler
+                </v-expansion-panel-title>
+                <v-expansion-panel-text>
+                  <p class="text-body-2 mb-2">
+                    Create a task to run the agent on system startup:
+                  </p>
+                  <v-card
+                    variant="tonal"
+                    class="bg-surface-variant rounded-lg mb-3"
+                  >
+                    <div class="pa-3 text-caption">
+                      1. Open <strong>Task Scheduler</strong> > Create Basic
+                      Task.<br />
+                      2. Trigger:
+                      <strong>When the computer starts</strong>.<br />
+                      3. Action: <strong>Start a program</strong>.<br />
+                      4. Program/script: <code>node.exe</code> (full path).<br />
+                      5. Add arguments:
+                      <code>C:\path\to\agent\src\index.js</code>.<br />
+                      6. Finish and check "Open properties...".<br />
+                      7. In Properties: select
+                      <strong>Run whether user is logged on or not</strong>.
+                    </div>
+                  </v-card>
+                </v-expansion-panel-text>
+              </v-expansion-panel>
+            </v-expansion-panels>
+          </v-card-text>
+        </v-card>
       </v-col>
 
       <v-col cols="12" md="4">

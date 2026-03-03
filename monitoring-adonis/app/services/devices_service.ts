@@ -29,6 +29,7 @@ export default class DevicesService {
     const { default: DeviceModel } = await import('#models/device')
     const qb = DeviceModel.query()
       .preload('group')
+      .preload('spec')
       .withCount('alerts', (q) => q.where('is_active', true).as('active_alerts_count'))
 
     if (query.search) {
@@ -57,6 +58,7 @@ export default class DevicesService {
       .preload('group')
       .preload('alerts')
       .preload('customOids')
+      .preload('spec')
       .firstOrFail()
     return device
   }

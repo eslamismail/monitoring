@@ -2,7 +2,7 @@ import snmp from 'net-snmp'
 import Device from '#models/device'
 import { STANDARD_OIDS } from '#models/metric'
 import logger from '@adonisjs/core/services/logger'
-import { DeviceProtocolService } from '#services/collectors/collector_interface'
+import { DeviceProtocolService, DeviceSpecs } from '#services/collectors/collector_interface'
 
 export default class SnmpService implements DeviceProtocolService {
   /** Build a net-snmp session for the given device */
@@ -178,7 +178,7 @@ export default class SnmpService implements DeviceProtocolService {
     }
   }
 
-  /** Fetch standard system info OIDs */
+  /** Fetch standard system info OIDs in a single request */
   public async getSystemInfo(device: Device): Promise<Record<string, any>> {
     const oidMap: Record<string, string> = {
       sysDescr: STANDARD_OIDS.sysDescr,
@@ -188,15 +188,33 @@ export default class SnmpService implements DeviceProtocolService {
       sysUpTime: STANDARD_OIDS.sysUpTime,
     }
 
+    const oids = Object.values(oidMap).map((o) => (o.startsWith('.') ? o.slice(1) : o))
+    const names = Object.keys(oidMap)
     const result: Record<string, any> = {}
-    for (const [name, oid] of Object.entries(oidMap)) {
-      try {
-        result[name] = await this.get(device, oid)
-      } catch {
-        result[name] = null
-      }
-    }
-    return result
+
+    return new Promise((resolve) => {
+      const session = this.createSession(device)
+      session.get(oids, (error: any, varbinds: any[]) => {
+        this.closeSession(session)
+
+        if (error) {
+          logger.debug(
+            `SNMP getSystemInfo batched failed for device ${device.id}: ${error.message}`
+          )
+          return resolve({})
+        }
+
+        for (let i = 0; i < names.length; i++) {
+          const vb = varbinds[i]
+          if (vb && !snmp.isVarbindError(vb)) {
+            result[names[i]] = this.cleanValue(vb.value)
+          } else {
+            result[names[i]] = null
+          }
+        }
+        resolve(result)
+      })
+    })
   }
 
   public async getProcesses(device: Device): Promise<any[]> {
@@ -463,6 +481,115 @@ export default class SnmpService implements DeviceProtocolService {
     } catch (e: any) {
       logger.debug(`Custom query failed for device ${device.id}: ${e.message}`)
       return null
+    }
+  }
+
+  private identifyOs(sysDescr: string): { osName: string | null; osVersion: string | null } {
+    if (!sysDescr) return { osName: null, osVersion: null }
+
+    const desc = sysDescr.toLowerCase()
+    let osName: string | null = null
+    let osVersion: string | null = null
+
+    if (desc.includes('windows')) {
+      osName = 'Windows'
+      const match =
+        sysDescr.match(/version\s+([\d\.]+)/i) || sysDescr.match(/windows\s+([\w\.\s]+)/i)
+      osVersion = match ? match[1].trim() : null
+    } else if (desc.includes('linux')) {
+      osName = 'Linux'
+      const match = sysDescr.match(/linux\s+version\s+([\d\.-]+)/i) || sysDescr.match(/#(\d+.*?) /)
+      osVersion = match ? match[1].trim() : null
+
+      if (desc.includes('ubuntu')) osName = 'Ubuntu'
+      else if (desc.includes('debian')) osName = 'Debian'
+      else if (desc.includes('centos')) osName = 'CentOS'
+      else if (desc.includes('red hat')) osName = 'Red Hat'
+    } else if (desc.includes('cisco')) {
+      osName = 'Cisco IOS'
+      const match =
+        sysDescr.match(/version\s+([\d\.\(\)\w]+)/i) ||
+        sysDescr.match(/software\s+\(([\w\d\-]+)\),\s+version\s+([\d\.]+)/i)
+      osVersion = match ? match[1] : null
+    }
+
+    return { osName, osVersion }
+  }
+
+  public async getDeviceSpecs(device: Device): Promise<DeviceSpecs | null> {
+    let cpuCores: number | null = null
+    try {
+      const loads = await this.walk(device, STANDARD_OIDS.hrProcessorLoad)
+      cpuCores = loads.length > 0 ? loads.length : null
+    } catch {}
+
+    let ramTotalGb: number | null = null
+    let storageTotalGb: number | null = null
+
+    try {
+      const [types, units, sizes, descriptions] = await Promise.all([
+        this.walk(device, STANDARD_OIDS.hrStorageType),
+        this.walk(device, STANDARD_OIDS.hrStorageAllocationUnits),
+        this.walk(device, STANDARD_OIDS.hrStorageSize),
+        this.walk(device, STANDARD_OIDS.hrStorageDescr),
+      ])
+
+      const RAM_TYPE = '.1.3.6.1.2.1.25.2.1.2'
+      const DISK_TYPE = '.1.3.6.1.2.1.25.2.1.4'
+
+      let totalRamBytes = 0
+      let totalDiskBytes = 0
+
+      for (let i = 0; i < types.length; i++) {
+        const type = String(types[i])
+        const unit = Number(units[i] || 0)
+        const size = Number(sizes[i] || 0)
+        const desc = String(descriptions[i] || '').toLowerCase()
+
+        if (type === RAM_TYPE || desc.includes('physical memory') || desc.includes('ram')) {
+          totalRamBytes += size * unit
+        } else if (type === DISK_TYPE || desc.startsWith('/') || desc.match(/^[a-z]:\\/)) {
+          totalDiskBytes += size * unit
+        }
+      }
+
+      if (totalRamBytes > 0) {
+        ramTotalGb = Math.round((totalRamBytes / 1024 / 1024 / 1024) * 100) / 100
+      }
+      if (totalDiskBytes > 0) {
+        storageTotalGb = Math.round((totalDiskBytes / 1024 / 1024 / 1024) * 100) / 100
+      }
+    } catch (e: any) {
+      logger.debug(`SNMP getDeviceSpecs hrStorageTable failed: ${e.message}`)
+    }
+
+    // Fallbacks
+    if (!ramTotalGb) {
+      try {
+        const total = await this.get(device, STANDARD_OIDS.hrMemorySize)
+        if (total) {
+          ramTotalGb = Math.round((Number(total) / 1024 / 1024) * 100) / 100
+        }
+      } catch {}
+    }
+
+    if (!ramTotalGb) {
+      try {
+        const total = await this.get(device, STANDARD_OIDS.memTotalReal)
+        if (total) {
+          ramTotalGb = Math.round((Number(total) / 1024 / 1024) * 100) / 100
+        }
+      } catch {}
+    }
+
+    const { osName, osVersion } = this.identifyOs(device.sysDescr || '')
+
+    return {
+      cpuCores: cpuCores || null,
+      ramTotalGb,
+      storageTotalGb,
+      osName: osName || null,
+      osVersion: osVersion || null,
     }
   }
 }

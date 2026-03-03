@@ -14,6 +14,7 @@ import AgentService from '#services/agent_service'
 import DashboardService from '#services/dashboard_service'
 import BroadcastService from '#services/broadcast_service'
 import { DeviceStatus } from '../enums/device_status.js'
+import { DeviceSpecs } from '#services/collectors/collector_interface'
 import logger from '@adonisjs/core/services/logger'
 import pMap from 'p-map'
 import db from '@adonisjs/lucid/services/db'
@@ -136,7 +137,6 @@ export default class MetricCollectorService {
 
       device.status = DeviceStatus.ONLINE
       device.lastPolledAt = now
-      device.lastSuccessfulPollAt = now
       await device.save()
 
       if (metricsData.length > 0) {
@@ -196,12 +196,11 @@ export default class MetricCollectorService {
           identifier: m.identifier,
         })
 
-        const metadata = typeof m.metadata === 'string' ? JSON.parse(m.metadata) : m.metadata
         const data = {
           value: m.value,
           unit: m.unit,
           timestamp: m.collectedAt.toMillis(),
-          metadata: metadata,
+          metadata: m.metadata,
         }
 
         if (m.metricType === 'disk' && m.identifier) {
@@ -227,13 +226,14 @@ export default class MetricCollectorService {
           sys_location: device.sysLocation,
           sys_descr: device.sysDescr,
           ip_address: device.ipAddress,
+          spec: device.spec,
         },
       })
     } catch (e: any) {
       success = false
       logger.error(`Metric collection failed for device ${device.id}: ${e.message}`)
       device.status = DeviceStatus.OFFLINE
-      device.lastPolledAt = now
+
       await device.save()
 
       // Trigger pseudo-metric=1 to fire 'offline' alerts
@@ -242,6 +242,17 @@ export default class MetricCollectorService {
 
       if (emitDashboard) {
         await this.emitDashboardUpdate(device)
+      }
+
+      // Persist the offline metric so history is recorded
+      try {
+        const metricModule = await import('#models/metric')
+        const MetricModel = metricModule.default
+        if (MetricModel) {
+          await MetricModel.create(fakeMetric)
+        }
+      } catch (err: any) {
+        logger.error(`Failed to save offline metric for device ${device.id}: ${err.message}`)
       }
 
       await this.broadcastService.emit(`device.${device.id}`, `device.${device.id}.updated`, {
@@ -256,35 +267,91 @@ export default class MetricCollectorService {
     }
 
     // After successful metrics collection, check if we need to sync system metadata
-    // Periodic sync: every 12 hours or if metadata is missing
+    // Periodic sync: every 12 hours or if metadata/specs are missing
+    await device.load('spec')
+    const hasMissingSpecs =
+      !device.spec ||
+      device.spec.cpuCores === null ||
+      device.spec.ramTotalGb === null ||
+      device.spec.osName === null
+
+    const isTimeForSync =
+      !device.lastSuccessfulPollAt || now.diff(device.lastSuccessfulPollAt, 'hours').hours >= 1
+
     const shouldSyncMetadata =
-      !device.sysName ||
-      !device.sysDescr ||
-      !device.lastSuccessfulPollAt ||
-      now.diff(device.lastSuccessfulPollAt, 'hours').hours >= 12
+      (!device.sysName || !device.sysDescr || hasMissingSpecs || isTimeForSync) && isTimeForSync
 
     if (shouldSyncMetadata) {
       try {
-        const info =
+        const protocolService =
           device.connectionType === 'winrm'
-            ? await this.winrmService.getSystemInfo(device)
+            ? this.winrmService
             : device.connectionType === 'local_agent'
-              ? await this.agentService.getSystemInfo(device)
-              : await this.snmpService.getSystemInfo(device)
+              ? this.agentService
+              : this.snmpService
+
+        const info = await protocolService.getSystemInfo(device)
+        let metadataChanged = false
 
         if (info && (info.sysName || info.sysDescr)) {
-          if (info.sysName) {
+          if (info.sysName && device.sysName !== String(info.sysName)) {
             device.sysName = String(info.sysName)
             device.name = `${String(info.sysName)} (${device.connectionType})`
+            metadataChanged = true
           }
-          if (info.sysDescr) device.sysDescr = String(info.sysDescr)
-          if (info.sysLocation) device.sysLocation = String(info.sysLocation)
-          if (info.sysContact) device.sysContact = String(info.sysContact)
-          await device.save()
+          if (info.sysDescr && device.sysDescr !== String(info.sysDescr)) {
+            device.sysDescr = String(info.sysDescr)
+            metadataChanged = true
+          }
+          if (info.sysLocation && device.sysLocation !== String(info.sysLocation)) {
+            device.sysLocation = String(info.sysLocation)
+            metadataChanged = true
+          }
+          if (info.sysContact && device.sysContact !== String(info.sysContact)) {
+            device.sysContact = String(info.sysContact)
+            metadataChanged = true
+          }
+
           logger.debug(`Synchronized metadata for device ${device.id}`)
         }
+
+        // Always update this if the protocol service call didn't throw,
+        // marking a successful communication attempt for metadata.
+        device.lastSuccessfulPollAt = now
+        metadataChanged = true
+
+        if (metadataChanged) {
+          await device.save()
+        }
+
+        // Sync Specs
+        const specs = (await protocolService.getDeviceSpecs(device)) as DeviceSpecs | null
+        logger.debug(`Synchronized specs for device ${device.id}: ${JSON.stringify(specs)}`)
+        if (specs) {
+          const deviceSpecModule = await import('#models/device_spec')
+          const DeviceSpec = deviceSpecModule.default
+          await DeviceSpec.updateOrCreate(
+            { deviceId: device.id },
+            {
+              deviceId: device.id,
+              cpuCores: specs.cpuCores ?? specs.cpucores,
+              ramTotalGb: specs.ramTotalGb ?? specs.ramtotalgb,
+              storageTotalGb: specs.storageTotalGb ?? specs.storagetotalgb,
+              osName: specs.osName ?? specs.osname,
+              osVersion: specs.osVersion ?? specs.osversion,
+            }
+          )
+          // Refresh the spec relation on the device instance to avoid stale data in events
+          await device.load('spec')
+          logger.debug(`Synchronized hardware specs for device ${device.id}`)
+
+          // CRITICAL: Emit update so the frontend sees the new specs in real-time
+          if (emitDashboard) {
+            await this.emitDashboardUpdate(device)
+          }
+        }
       } catch (err: any) {
-        logger.debug(`Metadata sync failed for device ${device.id}: ${err.message}`)
+        logger.debug(`Metadata/Specs sync failed for device ${device.id}: ${err.message}`)
       }
     }
 
@@ -325,7 +392,7 @@ export default class MetricCollectorService {
           logger.error(`collectForDevice failed via p-map: ${e.message}`)
         }
       },
-      { concurrency: 10 }
+      { concurrency: 30 }
     )
 
     if (devices.length > 0) {
@@ -355,7 +422,7 @@ export default class MetricCollectorService {
       const retentionDays = await this.settingsService.get<number>('data_retention_days', 30)
       const cutoff = DateTime.now().minus({ days: retentionDays }).toFormat('yyyy-MM-dd HH:mm:ss')
 
-      db.from('metrics').where('collected_at', '<', cutoff).delete()
+      await db.from('metrics').where('collected_at', '<', cutoff).delete()
     } catch (e: any) {
       logger.error(`Data retention cleanup failed: ${e.message}`)
     }
@@ -401,7 +468,7 @@ export default class MetricCollectorService {
       value: value,
       unit: unit,
       identifier: identifier,
-      metadata: metadata ? JSON.stringify(metadata) : null,
+      metadata: metadata || null,
       collectedAt: collectedAt,
     }
   }

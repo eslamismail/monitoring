@@ -37,6 +37,7 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import("@features/devices/Show.vue"),
     meta: { requiresAuth: true },
   },
+
   {
     path: "/alerts",
     name: "alerts.index",

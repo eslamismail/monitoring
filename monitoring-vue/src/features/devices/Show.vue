@@ -201,6 +201,8 @@ onMounted(() => {
         device.value.sys_descr = event.device_data.sys_descr;
       if (event.device_data.ip_address !== undefined)
         device.value.ip_address = event.device_data.ip_address;
+      if (event.device_data.spec !== undefined)
+        device.value.spec = event.device_data.spec;
     }
 
     const metricsArray2 = event.raw_metrics || event.metrics || [];
@@ -720,6 +722,43 @@ const formatDiskSpace = (metadataStr) => {
                 lines="3"
                 :subtitle="device.sys_descr || '—'"
               />
+              <v-divider class="my-2" />
+              <v-list-item title="Hardware Specs">
+                <template v-slot:subtitle>
+                  <div v-if="device.spec" class="d-flex flex-column gap-1 mt-1">
+                    <div class="d-flex align-center">
+                      <v-icon size="14" class="mr-1">mdi-cpu-64-bit</v-icon>
+                      <span>{{ device.spec.cpu_cores || "—" }} CPU Cores</span>
+                    </div>
+                    <div class="d-flex align-center">
+                      <v-icon size="14" class="mr-1">mdi-memory</v-icon>
+                      <span>{{ device.spec.ram_total_gb || "—" }} GB RAM</span>
+                    </div>
+                    <div class="d-flex align-center">
+                      <v-icon size="14" class="mr-1">mdi-harddisk</v-icon>
+                      <span
+                        >{{ device.spec.storage_total_gb || "—" }} GB Total
+                        Storage</span
+                      >
+                    </div>
+                    <div class="d-flex align-center" v-if="device.spec.os_name">
+                      <v-icon size="14" class="mr-1">{{
+                        device.spec.os_name.toLowerCase().includes("windows")
+                          ? "mdi-microsoft-windows"
+                          : "mdi-linux"
+                      }}</v-icon>
+                      <span
+                        >{{ device.spec.os_name }}
+                        {{ device.spec.os_version }}</span
+                      >
+                    </div>
+                  </div>
+                  <div v-else class="text-caption italic mt-1">
+                    No hardware specs collected yet
+                  </div>
+                </template>
+              </v-list-item>
+              <v-divider class="my-2" />
               <v-list-item
                 title="Poll Interval"
                 :subtitle="`${device.polling_interval} seconds`"

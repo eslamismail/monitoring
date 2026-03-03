@@ -77,27 +77,27 @@ export default class DashboardService {
     const devices = await DeviceModel.query().preload('group')
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
 
-    const results = await Promise.all(
-      devices.map(async (device) => {
-        // Lucid doesn't have a direct equivalent for TypeORM's complex IN subquery in one line easily,
-        // so we use a raw or a more manual query.
-        const { default: MetricModel } = await import('#models/metric')
-        const latestMetrics = await MetricModel.query()
-          .where('device_id', device.id)
-          .whereIn('id', (query) => {
-            query
-              .from('metrics')
-              .groupBy('metric_type', 'identifier', 'device_id')
-              .select(db.raw('MAX(id)'))
-              .where('device_id', device.id)
-          })
+    const { default: MetricModel } = await import('#models/metric')
+    const allLatestMetrics = await MetricModel.query()
+      .whereIn('id', (query) => {
+        query
+          .from('metrics')
+          .select(db.raw('MAX(id)'))
           .where('collected_at', '>=', oneHourAgo)
-          .select('metric_type', 'value', 'unit', 'identifier', 'collected_at')
-
-        return { device, latest_metrics: latestMetrics }
+          .groupBy('device_id', 'metric_type', 'identifier')
       })
-    )
-    return results
+      .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at')
+
+    const metricsMap: Record<number, any[]> = {}
+    for (const m of allLatestMetrics) {
+      if (!metricsMap[m.deviceId]) metricsMap[m.deviceId] = []
+      metricsMap[m.deviceId].push(m)
+    }
+
+    return devices.map((device) => ({
+      device,
+      latest_metrics: metricsMap[device.id] || [],
+    }))
   }
 
   async getChartData() {
@@ -131,7 +131,7 @@ export default class DashboardService {
   async getLiveSnapshot() {
     // Device list (lightweight)
     const { default: DeviceModel } = await import('#models/device')
-    const devices = await DeviceModel.query().preload('group')
+    const devices = await DeviceModel.query().preload('group').preload('spec')
     const deviceList = devices.map((d) => ({
       id: d.id,
       name: d.name,
@@ -141,6 +141,15 @@ export default class DashboardService {
       sys_descr: d.sysDescr,
       group_name: d.group?.name ?? null,
       last_polled_at: d.lastPolledAt?.toISO() ?? null,
+      spec: d.spec
+        ? {
+            cpuCores: d.spec.cpuCores,
+            ramTotalGb: d.spec.ramTotalGb,
+            storageTotalGb: d.spec.storageTotalGb,
+            osName: d.spec.osName,
+            osVersion: d.spec.osVersion,
+          }
+        : null,
     }))
 
     // Recent open incidents (top 10)

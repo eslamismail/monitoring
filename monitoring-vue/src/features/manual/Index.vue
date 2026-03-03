@@ -16,6 +16,11 @@ const tabs = [
     title: "Node Agent Integration",
     icon: "mdi-download-network-outline",
   },
+  {
+    value: "deployment",
+    title: "Deployment & Setup",
+    icon: "mdi-cloud-upload-outline",
+  },
   { value: "settings", title: "Settings & Profile", icon: "mdi-cog-outline" },
 ];
 </script>
@@ -301,6 +306,121 @@ const tabs = [
                   </v-list-item-subtitle>
                 </v-list-item>
               </v-list>
+            </v-window-item>
+
+            <!-- Deployment & Setup -->
+            <v-window-item value="deployment">
+              <h2 class="text-h5 font-weight-bold mb-4">Deployment & Setup</h2>
+              <p class="text-body-1 mb-6">
+                Follow these steps to deploy the various components of the
+                Network Monitoring Platform to a production environment.
+              </p>
+
+              <!-- Backend Deployment -->
+              <v-card
+                variant="outlined"
+                class="mb-6 rounded-lg overflow-hidden"
+              >
+                <v-toolbar color="primary" density="compact">
+                  <v-toolbar-title class="text-subtitle-1 font-weight-bold">
+                    1. Backend (AdonisJS)
+                  </v-toolbar-title>
+                </v-toolbar>
+                <v-card-text>
+                  <p class="mb-4">
+                    The backend handles data collection, API requests, and
+                    database management.
+                  </p>
+                  <v-alert
+                    density="compact"
+                    variant="tonal"
+                    color="warning"
+                    icon="mdi-alert-circle"
+                    class="mb-4"
+                  >
+                    Ensure your <code>.env</code> file is properly configured.
+                  </v-alert>
+                  <div
+                    class="bg-grey-darken-4 pa-3 rounded font-monospace mb-4"
+                  >
+                    <div class="text-grey-lighten-1">
+                      # Install dependencies
+                    </div>
+                    <div class="text-white">npm install</div>
+                    <div class="text-grey-lighten-1 mt-2">
+                      # Build for production
+                    </div>
+                    <div class="text-white">node ace build</div>
+                    <div class="text-grey-lighten-1 mt-2"># Run migrations</div>
+                    <div class="text-white">node ace migration:run --force</div>
+                    <div class="text-grey-lighten-1 mt-2">
+                      # Start production server
+                    </div>
+                    <div class="text-white">node build/bin/server.js</div>
+                  </div>
+                </v-card-text>
+              </v-card>
+
+              <!-- Frontend Deployment -->
+              <v-card
+                variant="outlined"
+                class="mb-6 rounded-lg overflow-hidden"
+              >
+                <v-toolbar color="secondary" density="compact">
+                  <v-toolbar-title class="text-subtitle-1 font-weight-bold">
+                    2. Frontend (Vue 3 / Vite)
+                  </v-toolbar-title>
+                </v-toolbar>
+                <v-card-text>
+                  <p class="mb-4">
+                    The frontend is a static single-page application that can be
+                    hosted on Nginx, Apache, or any static hosting service.
+                  </p>
+                  <div
+                    class="bg-grey-darken-4 pa-3 rounded font-monospace mb-4"
+                  >
+                    <div class="text-grey-lighten-1">
+                      # Install dependencies
+                    </div>
+                    <div class="text-white">npm install</div>
+                    <div class="text-grey-lighten-1 mt-2">
+                      # Build for production
+                    </div>
+                    <div class="text-white">npm run build</div>
+                  </div>
+                  <p class="text-body-2 text-medium-emphasis mb-0">
+                    The build output will be in the <code>dist/</code> folder.
+                  </p>
+                </v-card-text>
+              </v-card>
+
+              <!-- Node Agent Deployment -->
+              <v-card
+                variant="outlined"
+                class="mb-0 rounded-lg overflow-hidden"
+              >
+                <v-toolbar color="surface-variant" density="compact">
+                  <v-toolbar-title class="text-subtitle-1 font-weight-bold">
+                    3. Local Node Agent
+                  </v-toolbar-title>
+                </v-toolbar>
+                <v-card-text>
+                  <p class="mb-4">
+                    Deploy this lightweight agent to target servers that cannot
+                    be reached via SNMP or WinRM.
+                  </p>
+                  <div class="bg-grey-darken-4 pa-3 rounded font-monospace">
+                    <div class="text-grey-lighten-1">
+                      # Install dependencies
+                    </div>
+                    <div class="text-white">npm install</div>
+                    <div class="text-grey-lighten-1 mt-2">
+                      # Start the service
+                    </div>
+                    <div class="text-white">npm start</div>
+                  </div>
+                </v-card-text>
+              </v-card>
             </v-window-item>
           </v-window>
         </v-col>

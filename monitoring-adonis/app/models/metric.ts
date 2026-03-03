@@ -24,6 +24,7 @@ export const STANDARD_OIDS: Record<string, string> = {
   hrProcessorLoad: '.1.3.6.1.2.1.25.3.3.1.2',
   hrStorageType: '.1.3.6.1.2.1.25.2.3.1.2',
   hrStorageDescr: '.1.3.6.1.2.1.25.2.3.1.3',
+  hrStorageAllocationUnits: '.1.3.6.1.2.1.25.2.3.1.4',
   hrStorageSize: '.1.3.6.1.2.1.25.2.3.1.5',
   hrStorageUsed: '.1.3.6.1.2.1.25.2.3.1.6',
   hrMemorySize: '.1.3.6.1.2.1.25.2.2.0',
@@ -67,8 +68,19 @@ export default class Metric extends BaseModel {
   declare unit: string | null
 
   @column({
-    prepare: (value: any) => JSON.stringify(value),
-    consume: (value: string) => JSON.parse(value),
+    prepare: (value: any) => {
+      if (!value) return null
+      return typeof value === 'object' ? JSON.stringify(value) : value
+    },
+    consume: (value: any) => {
+      if (!value || value === '[object Object]') return null
+      if (typeof value === 'object') return value
+      try {
+        return JSON.parse(value)
+      } catch {
+        return value
+      }
+    },
   })
   declare metadata: Record<string, any> | null
 

@@ -7,6 +7,20 @@ export interface CollectorResult {
   metadata?: Record<string, any>
 }
 
+export interface DeviceSpecs {
+  cpuCores: number | null
+  ramTotalGb: number | null
+  storageTotalGb: number | null
+  osName: string | null
+  osVersion: string | null
+  // Lowercase variants for WinRM normalization compatibility
+  cpucores?: number | null
+  ramtotalgb?: number | null
+  storagetotalgb?: number | null
+  osname?: string | null
+  osversion?: string | null
+}
+
 export interface MetricCollector {
   getType(): string
   supports(device: Device): boolean
@@ -23,4 +37,5 @@ export interface DeviceProtocolService {
   getSystemInfo(device: Device): Promise<Record<string, any>>
   getUptime(device: Device): Promise<number | null>
   executeCustomQuery(device: Device, query: string): Promise<number | null>
+  getDeviceSpecs(device: Device): Promise<DeviceSpecs | null>
 }

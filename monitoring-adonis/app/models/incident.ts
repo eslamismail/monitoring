@@ -59,6 +59,8 @@ export default class Incident extends BaseModel {
   declare device: BelongsTo<typeof Device>
 
   // @ts-ignore
-  @belongsTo(() => User)
+  @belongsTo(() => User, {
+    foreignKey: 'acknowledgedBy',
+  })
   declare acknowledgedByUser: BelongsTo<typeof User>
 }
