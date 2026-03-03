@@ -319,10 +319,16 @@ export default class WinrmService implements DeviceProtocolService {
   public async getNetworkInterfaces(device: Device): Promise<any[]> {
     const cmd = `
       $nics = Get-CimInstance Win32_PerfRawData_Tcpip_NetworkInterface;
+      $states = Get-NetAdapter | Select-Object Name, Status;
       foreach ($n in $nics) {
         $in = if ($n.BytesReceivedPersec) { [decimal]$n.BytesReceivedPersec } else { [decimal]0 };
         $out = if ($n.BytesSentPersec) { [decimal]$n.BytesSentPersec } else { [decimal]0 };
-        'NET_DATA|{0}|{1}|{2}' -f $n.Name, $in, $out;
+        $status = 'unknown';
+        $match = $states | Where-Object { $_.Name -eq $n.Name };
+        if ($match) {
+          $status = if ($match.Status -eq 'Up') { 'up' } else { 'down' };
+        }
+        'NET_DATA|{0}|{1}|{2}|{3}' -f $n.Name, $in, $out, $status;
       }
     `.trim()
 
@@ -338,7 +344,7 @@ export default class WinrmService implements DeviceProtocolService {
             name: parts[1],
             in_octets: Number(parts[2]),
             out_octets: Number(parts[3]),
-            status: 'up',
+            status: parts[4] || 'unknown',
           })
         }
       }

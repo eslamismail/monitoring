@@ -211,13 +211,24 @@ onMounted(() => {
 
       liveLatestMetrics.lastPolledAt = ts;
 
-      // Create temporary objects to hold new disk/custom states to preserve reactivity
+      // Create temporary objects to hold new disk/custom/network states to preserve reactivity
       const newDiskMetrics = { ...liveLatestMetrics.disk };
       const newCustomMetrics = { ...liveLatestMetrics.custom };
+      const newNetworkStats = { ...liveNetworkStats };
+      let networkChanged = false;
 
       const oneHourAgo = ts - 60 * 60 * 1000;
 
       metricsArray2.forEach((m) => {
+        // Ensure metadata is parsed if it's a string
+        if (m.metadata && typeof m.metadata === "string") {
+          try {
+            m.metadata = JSON.parse(m.metadata);
+          } catch (e) {
+            console.warn("Failed to parse metric metadata", e);
+          }
+        }
+
         if (m.metricType === "cpu") {
           liveLatestMetrics.cpu = m;
           history.cpu.push([ts, m.value]);
@@ -233,10 +244,11 @@ onMounted(() => {
         } else if (m.metricType === "custom" && m.identifier) {
           newCustomMetrics[m.identifier] = m;
         } else if (m.metricType && m.metricType.startsWith("network")) {
-          const iface = m.identifier || "eth0";
-          if (!liveNetworkStats[iface]) liveNetworkStats[iface] = {};
-          if (m.metricType === "network_in") liveNetworkStats[iface].in = m;
-          else liveNetworkStats[iface].out = m;
+          const iface = m.identifier || "unknown";
+          if (!newNetworkStats[iface]) newNetworkStats[iface] = {};
+          if (m.metricType === "network_in") newNetworkStats[iface].in = m;
+          else newNetworkStats[iface].out = m;
+          networkChanged = true;
         } else if (m.metricType === "uptime") {
           liveLatestMetrics.uptime = m;
         }
@@ -245,6 +257,14 @@ onMounted(() => {
       // Reassign to trigger Vue reactivity
       Object.assign(liveLatestMetrics.disk, newDiskMetrics);
       Object.assign(liveLatestMetrics.custom, newCustomMetrics);
+      if (networkChanged) {
+        // We use Object.assign to keep the same reference if possible,
+        // but for DeviceNetwork to see a single "deep" change,
+        // we should ideally replace the whole nested objects if needed.
+        Object.entries(newNetworkStats).forEach(([iface, stats]) => {
+          liveNetworkStats[iface] = stats;
+        });
+      }
     }
   });
 });

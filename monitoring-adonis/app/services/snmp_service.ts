@@ -404,25 +404,39 @@ export default class SnmpService implements DeviceProtocolService {
 
   public async getNetworkInterfaces(device: Device): Promise<any[]> {
     try {
-      const [descriptions, inOctets, outOctets, statuses] = await Promise.all([
-        this.walk(device, STANDARD_OIDS.ifDescr),
-        this.walk(device, STANDARD_OIDS.ifInOctets),
-        this.walk(device, STANDARD_OIDS.ifOutOctets),
-        this.walk(device, STANDARD_OIDS.ifOperStatus),
-      ])
+      // Fetch both 32-bit and 64-bit counters + descriptions and status
+      const [descriptions, inOctets, outOctets, inHCOctets, outHCOctets, statuses] =
+        await Promise.all([
+          this.walk(device, STANDARD_OIDS.ifDescr),
+          this.walk(device, STANDARD_OIDS.ifInOctets),
+          this.walk(device, STANDARD_OIDS.ifOutOctets),
+          this.walk(device, STANDARD_OIDS.ifHCInOctets).catch(() => []), // 64-bit counters might not be supported
+          this.walk(device, STANDARD_OIDS.ifHCOutOctets).catch(() => []),
+          this.walk(device, STANDARD_OIDS.ifOperStatus),
+        ])
 
       const statusMap: Record<number, string> = {
         1: 'up',
         2: 'down',
         3: 'testing',
+        4: 'unknown',
+        5: 'dormant',
+        6: 'notPresent',
+        7: 'lowerLayerDown',
       }
 
-      return descriptions.slice(0, 10).map((desc, i) => ({
-        name: String(desc),
-        in_octets: Number(inOctets[i] ?? 0),
-        out_octets: Number(outOctets[i] ?? 0),
-        status: statusMap[Number(statuses[i] ?? 2)] ?? 'unknown',
-      }))
+      return descriptions.slice(0, 15).map((desc, i) => {
+        // Use 64-bit counters if available, otherwise fallback to 32-bit
+        const rx = inHCOctets[i] !== undefined ? Number(inHCOctets[i]) : Number(inOctets[i] ?? 0)
+        const tx = outHCOctets[i] !== undefined ? Number(outHCOctets[i]) : Number(outOctets[i] ?? 0)
+
+        return {
+          name: String(desc),
+          in_octets: rx,
+          out_octets: tx,
+          status: statusMap[Number(statuses[i] ?? 2)] ?? 'unknown',
+        }
+      })
     } catch (e: any) {
       logger.debug(`Network collect failed for device ${device.id}: ${e.message}`)
       return []

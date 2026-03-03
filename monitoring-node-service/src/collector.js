@@ -247,7 +247,7 @@ export class SystemCollector {
       try {
         const [ifaces, stats] = await this.withTimeout(
           Promise.all([si.networkInterfaces(), si.networkStats()]),
-          3000,
+          8000, // Increased from 3000 to handle slow Windows responses
         );
 
         if (!Array.isArray(ifaces)) {
@@ -256,8 +256,15 @@ export class SystemCollector {
 
         return ifaces.map((iface) => {
           const stat = Array.isArray(stats)
-            ? stats.find((s) => s?.iface === iface?.iface)
+            ? stats.find(
+                (s) =>
+                  s?.iface === iface?.iface ||
+                  (s?.iface &&
+                    iface?.iface &&
+                    s.iface.toLowerCase() === iface.iface.toLowerCase()),
+              )
             : null;
+
           return {
             name: iface.iface || "unknown",
             status: iface.operstate === "up" ? "up" : "down",

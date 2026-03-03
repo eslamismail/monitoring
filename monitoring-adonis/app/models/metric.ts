@@ -32,6 +32,8 @@ export const STANDARD_OIDS: Record<string, string> = {
   ifOutOctets: '.1.3.6.1.2.1.2.2.1.16',
   ifSpeed: '.1.3.6.1.2.1.2.2.1.5',
   ifOperStatus: '.1.3.6.1.2.1.2.2.1.8',
+  ifHCInOctets: '.1.3.6.1.2.1.31.1.1.1.6',
+  ifHCOutOctets: '.1.3.6.1.2.1.31.1.1.1.10',
 
   // Processes (HOST-RESOURCES-MIB)
   hrSWRunIndex: '.1.3.6.1.2.1.25.4.2.1.1',
