@@ -47,6 +47,9 @@ const activeTab = ref("overview");
 const isConnected = ref(false);
 const isPolling = ref(false);
 
+const currentTime = ref(Date.now());
+let timer = null;
+
 const deleteDialog = ref(false);
 
 const liveLatestMetrics = reactive({
@@ -154,6 +157,10 @@ const fetchData = async () => {
 
 onMounted(() => {
   fetchData();
+
+  timer = setInterval(() => {
+    currentTime.value = Date.now();
+  }, 1000);
 
   socket.on("connect", () => {
     isConnected.value = true;
@@ -272,6 +279,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  if (timer) clearInterval(timer);
   const deviceId = device.value.id;
 
   socket.off(`device.${deviceId}.updated`);
@@ -301,15 +309,36 @@ const deleteDevice = async () => {
 };
 
 const formatValue = (type, value) => {
-  if (value === null || value === undefined) return "—";
   if (type === "uptime") {
-    const days = Math.floor(value / 86400);
-    const hours = Math.floor((value % 86400) / 3600);
-    const minutes = Math.floor((value % 3600) / 60);
+    const uptimeData = liveLatestMetrics.uptime;
+    if (
+      !uptimeData ||
+      uptimeData.value === null ||
+      uptimeData.value === undefined
+    )
+      return "—";
+
+    const baseValue = Number(uptimeData.value);
+    if (isNaN(baseValue)) return "—";
+
+    const collectedAt = new Date(
+      uptimeData.collectedAt || uptimeData.collected_at || uptimeData.timestamp,
+    ).getTime();
+
+    if (isNaN(collectedAt)) return "—";
+
+    const elapsed = Math.floor((currentTime.value - collectedAt) / 1000);
+    const currentUptime = Math.max(0, baseValue + elapsed);
+
+    const days = Math.floor(currentUptime / 86400);
+    const hours = Math.floor((currentUptime % 86400) / 3600);
+    const minutes = Math.floor((currentUptime % 3600) / 60);
+
     return days > 0
       ? `${days}d ${hours}h ${minutes}m`
       : `${hours}h ${minutes}m`;
   }
+  if (value === null || value === undefined) return "—";
   return `${parseFloat(value).toFixed(1)}%`;
 };
 

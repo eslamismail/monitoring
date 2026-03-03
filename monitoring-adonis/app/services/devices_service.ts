@@ -48,7 +48,39 @@ export default class DevicesService {
       qb.where('device_group_id', query.group)
     }
 
-    return qb.orderBy('name', 'asc').paginate(page, limit)
+    const result = await qb.orderBy('name', 'asc').paginate(page, limit)
+
+    // Fetch latest uptime for these devices
+    const deviceIds = result.map((d) => d.id)
+    if (deviceIds.length > 0) {
+      const { default: MetricModel } = await import('#models/metric')
+      const uptimes = await MetricModel.query()
+        .whereIn('id', (q) => {
+          q.from('metrics')
+            .select(db.raw('MAX(id)'))
+            .whereIn('device_id', deviceIds)
+            .where('metric_type', 'uptime')
+            .groupBy('device_id')
+        })
+        .select('device_id', 'value', 'collected_at')
+
+      const uptimeMap: Record<number, any> = {}
+      for (const m of uptimes) {
+        uptimeMap[m.deviceId] = {
+          value: Number(m.value),
+          collected_at: m.collectedAt.toISO(),
+        }
+      }
+
+      // Attach to device extras or a virtual property if desired,
+      // but simpler to just map the JSON output if possible.
+      // For now, let's just append it to the data objects.
+      for (const device of result) {
+        device.$extras.uptime = uptimeMap[device.id] || null
+      }
+    }
+
+    return result
   }
 
   async findOne(id: number) {

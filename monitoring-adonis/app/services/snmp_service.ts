@@ -493,9 +493,23 @@ export default class SnmpService implements DeviceProtocolService {
 
     if (desc.includes('windows')) {
       osName = 'Windows'
-      const match =
-        sysDescr.match(/version\s+([\d\.]+)/i) || sysDescr.match(/windows\s+([\w\.\s]+)/i)
-      osVersion = match ? match[1].trim() : null
+      // Try to get a more specific version from sysDescr first
+      const buildMatch = sysDescr.match(/build\s+(\d+)/i)
+      const versionMatch = sysDescr.match(/version\s+([\d\.]+)/i)
+
+      if (buildMatch) {
+        osVersion = versionMatch
+          ? `${versionMatch[1]} (Build ${buildMatch[1]})`
+          : `Build ${buildMatch[1]}`
+      } else {
+        osVersion = versionMatch ? versionMatch[1].trim() : null
+      }
+
+      // If it's just reporting 6.3 (NT version), try to find "Windows 11" or "Windows 10" etc.
+      const marketingMatch = sysDescr.match(/Windows\s+([\d\.\w\s]+?)(?=\s|$|version|build)/i)
+      if (marketingMatch && (!osVersion || osVersion === '6.3')) {
+        osVersion = marketingMatch[1].trim()
+      }
     } else if (desc.includes('linux')) {
       osName = 'Linux'
       const match = sysDescr.match(/linux\s+version\s+([\d\.-]+)/i) || sysDescr.match(/#(\d+.*?) /)

@@ -394,7 +394,8 @@ export default class WinrmService implements DeviceProtocolService {
       $cpu = Get-SystemData Win32_Processor;
       $os = Get-SystemData Win32_OperatingSystem;
       $disks = Get-SystemData Win32_LogicalDisk | Where-Object { $_.DriveType -eq 3 };
-      $cpuCores = ($cpu | Measure-Object -Property NumberOfCores -Sum).Sum;
+      $cpuCores = ($cpu | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum;
+      if (!$cpuCores) { $cpuCores = ($cpu | Measure-Object -Property NumberOfCores -Sum).Sum };
       if (!$cpuCores) { $cpuCores = ($cpu | Measure-Object).Count };
       if (!$cpuCores) { $cpuCores = 1 };
       $ramKb = if ($os.TotalVisibleMemorySize) { [double]$os.TotalVisibleMemorySize } else { 0 };

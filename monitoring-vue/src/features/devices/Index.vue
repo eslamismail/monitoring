@@ -9,10 +9,14 @@ import ConfirmDialog from "@base/ConfirmDialog.vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { deviceService } from "@api";
 import socket from "@utils/socket";
+import { formatUptime } from "@utils/format";
 import type { Device, DeviceGroup, PaginatedResponse } from "@types";
 
 const router = useRouter();
 const { getStatusColor } = useDeviceStatus();
+
+const currentTime = ref(Date.now());
+let timer: any = null;
 
 const devices = ref<PaginatedResponse<Device>>({
   data: [],
@@ -40,9 +44,10 @@ const tableHeaders = [
   { title: "Device", key: "name" },
   { title: "CPU", key: "spec.cpuCores", align: "center" as const },
   { title: "RAM", key: "spec.ramTotalGb", align: "center" as const },
-  { title: "Storage", key: "spec.storageTotalGb", align: "center" as const },
+  { title: "Uptime", key: "uptime", align: "center" as const },
   { title: "OS", key: "spec.osName" },
   { title: "Version", key: "spec.osVersion" },
+  { title: "Polling", key: "polling_interval", align: "center" as const },
   {
     title: "IP Address",
     key: "ip_address",
@@ -74,6 +79,17 @@ const statusOptions = [
     color: "error",
   },
 ];
+
+const getUptimeValue = (device: any) => {
+  const uptimeData = device.uptime || device.$extras?.uptime;
+  if (!uptimeData) return null;
+
+  const baseValue = Number(uptimeData.value);
+  const collectedAt = new Date(uptimeData.collected_at).getTime();
+  const elapsed = Math.floor((currentTime.value - collectedAt) / 1000);
+
+  return Math.max(0, baseValue + elapsed);
+};
 
 const fetchData = async (p = page.value) => {
   loading.value = true;
@@ -108,6 +124,10 @@ onMounted(() => {
   fetchData();
   socket.emit("join", "dashboard");
 
+  timer = setInterval(() => {
+    currentTime.value = Date.now();
+  }, 1000);
+
   socket.on("dashboard.updated", (event: any) => {
     if (event.devices && Array.isArray(event.devices)) {
       // Create a map for quick lookup
@@ -135,6 +155,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  if (timer) clearInterval(timer);
   socket.off("dashboard.updated");
   socket.off("metrics.updated");
   socket.emit("leave", "dashboard");
@@ -341,11 +362,10 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
           >
           <span v-else class="text-medium-emphasis">—</span>
         </template>
-        <template v-slot:item.spec.storageTotalGb="{ item }">
-          <span v-if="item.spec?.storageTotalGb" class="text-caption"
-            >{{ item.spec.storageTotalGb }} GB</span
-          >
-          <span v-else class="text-medium-emphasis">—</span>
+        <template v-slot:item.uptime="{ item }">
+          <v-chip size="x-small" label variant="tonal" color="info">
+            {{ formatUptime(getUptimeValue(item) || 0) }}
+          </v-chip>
         </template>
         <template v-slot:item.spec.osName="{ item }">
           <div class="d-flex align-center" v-if="item.spec?.osName">
@@ -363,6 +383,11 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
             item.spec.osVersion
           }}</span>
           <span v-else class="text-medium-emphasis">—</span>
+        </template>
+        <template v-slot:item.polling_interval="{ item }">
+          <v-chip size="x-small" label variant="tonal" color="secondary">
+            {{ formatUptime(item.polling_interval || 0) }}
+          </v-chip>
         </template>
         <template v-slot:item.actions="{ item }">
           <div @click.stop>
@@ -462,11 +487,11 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
               <v-chip
                 size="x-small"
                 variant="tonal"
-                color="success"
+                color="info"
                 density="comfortable"
               >
-                <v-icon start size="12">mdi-harddisk</v-icon>
-                {{ device.spec.storageTotalGb }}G
+                <v-icon start size="12">mdi-clock-outline</v-icon>
+                {{ formatUptime(getUptimeValue(device) || 0) }}
               </v-chip>
               <v-chip
                 v-if="device.spec.osName"
@@ -481,6 +506,15 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
                     : "mdi-linux"
                 }}</v-icon>
                 {{ device.spec.osName }}
+              </v-chip>
+              <v-chip
+                size="x-small"
+                variant="tonal"
+                color="secondary"
+                density="comfortable"
+              >
+                <v-icon start size="12">mdi-refresh</v-icon>
+                {{ formatUptime(device.polling_interval || 0) }}
               </v-chip>
             </div>
             <div v-else class="mt-2 text-caption text-medium-emphasis italic">

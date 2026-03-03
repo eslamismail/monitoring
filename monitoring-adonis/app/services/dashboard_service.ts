@@ -129,9 +129,28 @@ export default class DashboardService {
    * Lightweight snapshot for WebSocket pushes — devices, incidents, and averages.
    */
   async getLiveSnapshot() {
-    // Device list (lightweight)
     const { default: DeviceModel } = await import('#models/device')
     const devices = await DeviceModel.query().preload('group').preload('spec')
+
+    const { default: MetricModel } = await import('#models/metric')
+    const latestUptimeMetrics = await MetricModel.query()
+      .whereIn('id', (query) => {
+        query
+          .from('metrics')
+          .select(db.raw('MAX(id)'))
+          .where('metric_type', 'uptime')
+          .groupBy('device_id')
+      })
+      .select('device_id', 'value', 'collected_at')
+
+    const uptimeMap: Record<number, { value: number; collected_at: string }> = {}
+    for (const m of latestUptimeMetrics) {
+      uptimeMap[m.deviceId] = {
+        value: Number(m.value),
+        collected_at: m.collectedAt.toISO()!,
+      }
+    }
+
     const deviceList = devices.map((d) => ({
       id: d.id,
       name: d.name,
@@ -141,6 +160,7 @@ export default class DashboardService {
       sys_descr: d.sysDescr,
       group_name: d.group?.name ?? null,
       last_polled_at: d.lastPolledAt?.toISO() ?? null,
+      uptime: uptimeMap[d.id] || null,
       spec: d.spec
         ? {
             cpuCores: d.spec.cpuCores,
