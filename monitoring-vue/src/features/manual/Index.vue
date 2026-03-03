@@ -10,6 +10,11 @@ const tabs = [
     icon: "mdi-rocket-launch-outline",
   },
   { value: "devices", title: "Managing Devices", icon: "mdi-server-network" },
+  {
+    value: "requirements",
+    title: "Server Requirements",
+    icon: "mdi-server-security",
+  },
   { value: "alerts", title: "Alerts & Incidents", icon: "mdi-alert-outline" },
   {
     value: "agent",
@@ -198,6 +203,145 @@ const tabs = [
                   </v-card>
                 </v-col>
               </v-row>
+            </v-window-item>
+
+            <!-- Server Requirements -->
+            <v-window-item value="requirements">
+              <h2 class="text-h5 font-weight-bold mb-4">Server Requirements</h2>
+              <p class="text-body-1 mb-6">
+                Before deploying the Network Monitoring Platform, ensure your
+                host server meets the following requirements for optimal
+                performance.
+              </p>
+
+              <v-row>
+                <v-col cols="12" md="6">
+                  <h3
+                    class="text-subtitle-1 font-weight-bold mb-3 d-flex align-center"
+                  >
+                    <v-icon color="primary" start>mdi-cpu-64-bit</v-icon>
+                    Hardware Requirements
+                  </h3>
+                  <v-list
+                    density="compact"
+                    class="bg-transparent border rounded-lg"
+                  >
+                    <v-list-item>
+                      <template v-slot:prepend
+                        ><v-icon size="small">mdi-check</v-icon></template
+                      >
+                      <v-list-item-title
+                        ><strong>CPU:</strong> 1 Core (Min), 2+ Cores
+                        (Rec)</v-list-item-title
+                      >
+                    </v-list-item>
+                    <v-list-item>
+                      <template v-slot:prepend
+                        ><v-icon size="small">mdi-check</v-icon></template
+                      >
+                      <v-list-item-title
+                        ><strong>RAM:</strong> 2 GB (Min), 4 GB
+                        (Rec)</v-list-item-title
+                      >
+                    </v-list-item>
+                    <v-list-item>
+                      <template v-slot:prepend
+                        ><v-icon size="small">mdi-check</v-icon></template
+                      >
+                      <v-list-item-title
+                        ><strong>Disk:</strong> 20 GB SSD
+                        (Min)</v-list-item-title
+                      >
+                    </v-list-item>
+                  </v-list>
+                </v-col>
+
+                <v-col cols="12" md="6">
+                  <h3
+                    class="text-subtitle-1 font-weight-bold mb-3 d-flex align-center"
+                  >
+                    <v-icon color="secondary" start
+                      >mdi-application-brackets</v-icon
+                    >
+                    Software Stack
+                  </h3>
+                  <v-list
+                    density="compact"
+                    class="bg-transparent border rounded-lg"
+                  >
+                    <v-list-item>
+                      <template v-slot:prepend
+                        ><v-icon size="small">mdi-check</v-icon></template
+                      >
+                      <v-list-item-title
+                        ><strong>Node.js:</strong> Version 20.x or
+                        higher</v-list-item-title
+                      >
+                    </v-list-item>
+                    <v-list-item>
+                      <template v-slot:prepend
+                        ><v-icon size="small">mdi-check</v-icon></template
+                      >
+                      <v-list-item-title
+                        ><strong>Database:</strong> MySQL / MariaDB
+                        8.0+</v-list-item-title
+                      >
+                    </v-list-item>
+                    <v-list-item>
+                      <template v-slot:prepend
+                        ><v-icon size="small">mdi-check</v-icon></template
+                      >
+                      <v-list-item-title
+                        ><strong>Process Manager:</strong> PM2
+                        (Recommended)</v-list-item-title
+                      >
+                    </v-list-item>
+                  </v-list>
+                </v-col>
+              </v-row>
+
+              <h3
+                class="text-subtitle-1 font-weight-bold mt-6 mb-3 d-flex align-center"
+              >
+                <v-icon color="warning" start>mdi-lan-connect</v-icon>
+                Network & Port Access
+              </h3>
+              <v-table class="border rounded-lg">
+                <thead class="bg-surface-variant">
+                  <tr>
+                    <th>Component</th>
+                    <th>Port</th>
+                    <th>Direction</th>
+                    <th>Description</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>API Server</strong></td>
+                    <td><code>3333</code></td>
+                    <td>Inbound</td>
+                    <td>Backend Communication</td>
+                  </tr>
+                  <tr>
+                    <td><strong>SNMP Monitoring</strong></td>
+                    <td><code>161</code></td>
+                    <td>Outbound</td>
+                    <td>Querying target devices</td>
+                  </tr>
+                  <tr>
+                    <td><strong>WinRM (HTTP/S)</strong></td>
+                    <td><code>5985/5986</code></td>
+                    <td>Outbound</td>
+                    <td>Windows Management</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Node Agent</strong></td>
+                    <td><code>3001</code></td>
+                    <td>Outbound</td>
+                    <td>Local Agent Communication</td>
+                  </tr>
+                </tbody>
+              </v-table>
             </v-window-item>
 
             <!-- Node Agent Integration -->
