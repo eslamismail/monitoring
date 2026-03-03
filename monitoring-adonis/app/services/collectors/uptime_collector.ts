@@ -1,17 +1,28 @@
 import { inject } from '@adonisjs/core'
 import SnmpService from '#services/snmp_service'
 import WinrmService from '#services/winrm_service'
+import AgentService from '#services/agent_service'
 import Device from '#models/device'
-import { STANDARD_OIDS, MetricType } from '#models/metric'
-import { CollectorResult, MetricCollector } from '#services/collectors/collector_interface'
-import logger from '@adonisjs/core/services/logger'
+import { MetricType } from '../../enums/metric_type.js'
+import {
+  CollectorResult,
+  MetricCollector,
+  DeviceProtocolService,
+} from '#services/collectors/collector_interface'
 
 @inject()
 export default class UptimeCollector implements MetricCollector {
   constructor(
     private snmp: SnmpService,
-    private winrm: WinrmService
+    private winrm: WinrmService,
+    private agent: AgentService
   ) {}
+
+  private getService(device: Device): DeviceProtocolService {
+    if (device.connectionType === 'winrm') return this.winrm
+    if (device.connectionType === 'local_agent') return this.agent
+    return this.snmp
+  }
 
   getType(): string {
     return MetricType.UPTIME
@@ -22,21 +33,7 @@ export default class UptimeCollector implements MetricCollector {
   }
 
   async collect(device: Device): Promise<CollectorResult | null> {
-    if (device.connectionType === 'winrm') {
-      const info = await this.winrm.getSystemInfo(device)
-      return info.sysUpTime !== undefined ? { value: Number(info.sysUpTime), unit: 's' } : null
-    }
-
-    try {
-      // sysUpTime is in centiseconds (1/100 of a second)
-      const uptime = await this.snmp.get(device, STANDARD_OIDS.sysUpTime)
-      if (uptime !== null) {
-        const seconds = Math.floor(Number(uptime) / 100)
-        return { value: seconds, unit: 's' }
-      }
-    } catch (e: any) {
-      logger.debug(`Uptime collect failed for device ${device.id}: ${e.message}`)
-    }
-    return null
+    const uptime = await this.getService(device).getUptime(device)
+    return uptime !== null ? { value: uptime, unit: 's' } : null
   }
 }

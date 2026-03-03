@@ -36,6 +36,9 @@ const form = reactive({
   winrm_username: "",
   winrm_password: "",
   winrm_verify_ssl: false,
+  agent_port: 3001,
+  agent_token: "",
+  agent_use_https: false,
   device_group_id: null,
   notes: "",
   custom_oids: [],
@@ -46,8 +49,10 @@ watch(
   (newType) => {
     if (newType === "snmp") {
       form.snmp_port = 161;
-    } else {
+    } else if (newType === "winrm") {
       form.winrm_port = 5985;
+    } else {
+      form.agent_port = 3001;
     }
   },
 );
@@ -57,8 +62,10 @@ const steps = computed(() => {
 
   if (form.connection_type === "snmp") {
     baseSteps.push({ title: "SNMP Config", icon: "mdi-network-outline" });
-  } else {
+  } else if (form.connection_type === "winrm") {
     baseSteps.push({ title: "WinRM Config", icon: "mdi-windows" });
+  } else {
+    baseSteps.push({ title: "Agent Config", icon: "mdi-robot-outline" });
   }
 
   baseSteps.push(
@@ -79,13 +86,18 @@ const pollingIntervals = [
 ];
 
 const currentPort = computed({
-  get: () =>
-    form.connection_type === "snmp" ? form.snmp_port : form.winrm_port,
+  get: () => {
+    if (form.connection_type === "snmp") return form.snmp_port;
+    if (form.connection_type === "winrm") return form.winrm_port;
+    return form.agent_port;
+  },
   set: (val) => {
     if (form.connection_type === "snmp") {
       form.snmp_port = val;
-    } else {
+    } else if (form.connection_type === "winrm") {
       form.winrm_port = val;
+    } else {
+      form.agent_port = val;
     }
   },
 });
@@ -324,7 +336,7 @@ const removeCustomMetric = (index) => {
                             </v-card>
                           </v-item>
                         </v-col>
-                        <v-col cols="12" sm="6">
+                        <v-col cols="12" sm="4">
                           <v-item
                             v-slot:default="{ isSelected, toggle }"
                             value="winrm"
@@ -365,6 +377,47 @@ const removeCustomMetric = (index) => {
                             </v-card>
                           </v-item>
                         </v-col>
+                        <v-col cols="12" sm="4">
+                          <v-item
+                            v-slot:default="{ isSelected, toggle }"
+                            value="local_agent"
+                          >
+                            <v-card
+                              :color="isSelected ? 'primary' : 'surface'"
+                              :variant="isSelected ? 'flat' : 'outlined'"
+                              class="protocol-card pa-4 py-8 text-center cursor-pointer h-100"
+                              @click="toggle"
+                            >
+                              <v-icon
+                                :color="isSelected ? 'white' : 'primary'"
+                                size="32"
+                                class="mb-3"
+                                >mdi-robot-outline</v-icon
+                              >
+                              <div
+                                :class="
+                                  isSelected
+                                    ? 'text-white'
+                                    : 'text-high-emphasis'
+                                "
+                                class="font-weight-bold text-h6"
+                              >
+                                Local Agent
+                              </div>
+                              <p
+                                :class="
+                                  isSelected
+                                    ? 'text-white'
+                                    : 'text-medium-emphasis'
+                                "
+                                class="text-caption mt-2"
+                              >
+                                Lightweight Node.js agent for deep OS metrics
+                                and real-time monitoring.
+                              </p>
+                            </v-card>
+                          </v-item>
+                        </v-col>
                       </v-row>
                     </v-item-group>
                   </v-col>
@@ -388,7 +441,11 @@ const removeCustomMetric = (index) => {
                       variant="outlined"
                       bg-color="surface"
                       :placeholder="
-                        form.connection_type === 'snmp' ? '161' : '5985'
+                        form.connection_type === 'snmp'
+                          ? '161'
+                          : form.connection_type === 'winrm'
+                            ? '5985'
+                            : '3001'
                       "
                     />
                   </v-col>
@@ -514,7 +571,7 @@ const removeCustomMetric = (index) => {
                 </template>
 
                 <!-- WINRM CONFIG -->
-                <template v-else>
+                <template v-else-if="form.connection_type === 'winrm'">
                   <div class="step-header mb-8">
                     <h3 class="text-h5 font-weight-bold mb-2">
                       WinRM Configuration
@@ -576,6 +633,52 @@ const removeCustomMetric = (index) => {
                       class="mt-2"
                     />
                   </v-expand-transition>
+                </template>
+
+                <!-- LOCAL AGENT CONFIG -->
+                <template v-else-if="form.connection_type === 'local_agent'">
+                  <div class="step-header mb-8">
+                    <h3 class="text-h5 font-weight-bold mb-2">
+                      Local Agent Configuration
+                    </h3>
+                    <p class="text-body-2 text-medium-emphasis">
+                      Update connection details for the monitoring agent.
+                    </p>
+                  </div>
+
+                  <v-row>
+                    <v-col cols="12" sm="8">
+                      <v-text-field
+                        v-model.number="form.agent_port"
+                        label="Agent Port"
+                        type="number"
+                        variant="outlined"
+                        bg-color="surface"
+                        hint="Default is 3001"
+                        persistent-hint
+                      />
+                    </v-col>
+                    <v-col cols="12" sm="4" class="d-flex align-center">
+                      <v-switch
+                        v-model="form.agent_use_https"
+                        label="Use HTTPS"
+                        color="primary"
+                        hide-details
+                      />
+                    </v-col>
+                  </v-row>
+
+                  <v-text-field
+                    v-model="form.agent_token"
+                    label="Access Token"
+                    placeholder="Enter the secure token"
+                    variant="outlined"
+                    bg-color="surface"
+                    class="mt-4"
+                    prepend-inner-icon="mdi-key-variant"
+                    hint="Leave blank to keep current token"
+                    persistent-hint
+                  />
                 </template>
               </v-window-item>
 
@@ -737,7 +840,9 @@ const removeCustomMetric = (index) => {
                         {{
                           form.connection_type === "snmp"
                             ? "OID"
-                            : "PowerShell command"
+                            : form.connection_type === "local_agent"
+                              ? "Shell command"
+                              : "PowerShell command"
                         }}.
                       </p>
                     </div>
@@ -764,12 +869,16 @@ const removeCustomMetric = (index) => {
                           :label="
                             form.connection_type === 'snmp'
                               ? 'OID'
-                              : 'PS Command'
+                              : form.connection_type === 'local_agent'
+                                ? 'Shell Command'
+                                : 'PS Command'
                           "
                           :placeholder="
                             form.connection_type === 'snmp'
                               ? '.1.3.6...'
-                              : '(Get-Process).Count'
+                              : form.connection_type === 'local_agent'
+                                ? 'echo 1'
+                                : '(Get-Process).Count'
                           "
                           variant="outlined"
                           density="compact"

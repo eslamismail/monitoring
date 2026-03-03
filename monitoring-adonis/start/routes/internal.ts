@@ -9,6 +9,12 @@ router.post('/api/internal/broadcast', async ({ request, response }) => {
 
   const { room, event, payload } = request.body()
   const ws = await import('#services/ws_service').then((m) => m.default)
-  ws.io?.to(room).emit(event, payload)
+
+  if (room) {
+    ws.io?.to(room).emit(event, payload)
+  } else {
+    ws.io?.emit(event, payload)
+  }
+
   return response.ok({ success: true })
 })

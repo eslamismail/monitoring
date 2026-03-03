@@ -1,7 +1,5 @@
 import { inject } from '@adonisjs/core'
-import Device from '#models/device'
-import Metric from '#models/metric'
-import Incident, { IncidentStatus } from '#models/incident'
+import { IncidentStatus } from '../enums/incident_status.js'
 import db from '@adonisjs/lucid/services/db'
 import SettingsService from '#services/settings_service'
 
@@ -19,11 +17,12 @@ export default class DashboardService {
         .select(db.raw("SUM(CASE WHEN status = 'critical' THEN 1 ELSE 0 END) as critical"))
         .first()
 
-      const activeIncidents = await Incident.query()
+      const { default: IncidentModel } = await import('#models/incident')
+      const activeIncidents = await IncidentModel.query()
         .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
         .count('* as total')
 
-      const recentIncidents = await Incident.query()
+      const recentIncidents = await IncidentModel.query()
         .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
         .preload('alert')
         .preload('device')
@@ -74,14 +73,16 @@ export default class DashboardService {
   }
 
   async getDevicesWithLatestMetrics() {
-    const devices = await Device.query().preload('group')
+    const { default: DeviceModel } = await import('#models/device')
+    const devices = await DeviceModel.query().preload('group')
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
 
     const results = await Promise.all(
       devices.map(async (device) => {
         // Lucid doesn't have a direct equivalent for TypeORM's complex IN subquery in one line easily,
         // so we use a raw or a more manual query.
-        const latestMetrics = await Metric.query()
+        const { default: MetricModel } = await import('#models/metric')
+        const latestMetrics = await MetricModel.query()
           .where('device_id', device.id)
           .whereIn('id', (query) => {
             query
@@ -129,7 +130,8 @@ export default class DashboardService {
    */
   async getLiveSnapshot() {
     // Device list (lightweight)
-    const devices = await Device.query().preload('group')
+    const { default: DeviceModel } = await import('#models/device')
+    const devices = await DeviceModel.query().preload('group')
     const deviceList = devices.map((d) => ({
       id: d.id,
       name: d.name,
@@ -142,7 +144,8 @@ export default class DashboardService {
     }))
 
     // Recent open incidents (top 10)
-    const incidents = await Incident.query()
+    const { default: IncidentModel } = await import('#models/incident')
+    const incidents = await IncidentModel.query()
       .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
       .preload('device')
       .orderBy('triggered_at', 'desc')

@@ -68,6 +68,12 @@ const routes: Array<RouteRecordRaw> = [
     meta: { requiresAuth: true },
   },
   {
+    path: "/agent-guide",
+    name: "agent.guide",
+    component: () => import("@features/agent/Guide.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
     path: "/login",
     name: "login",
     component: () => import("@features/auth/Login.vue"),
@@ -89,6 +95,12 @@ const routes: Array<RouteRecordRaw> = [
     path: "/settings",
     name: "settings",
     component: () => import("@features/settings/Index.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: "/manual",
+    name: "manual",
+    component: () => import("@features/manual/Index.vue"),
     meta: { requiresAuth: true },
   },
 ];

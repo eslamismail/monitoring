@@ -1,0 +1,10 @@
+export enum MetricType {
+  CPU = 'cpu',
+  MEMORY = 'memory',
+  DISK = 'disk',
+  NETWORK_IN = 'network_in',
+  NETWORK_OUT = 'network_out',
+  UPTIME = 'uptime',
+  CUSTOM = 'custom',
+  OFFLINE = 'offline',
+}

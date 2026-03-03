@@ -5,11 +5,7 @@ import Alert from '#models/alert'
 import Device from '#models/device'
 import User from '#models/user'
 
-export enum IncidentStatus {
-  OPEN = 'open',
-  ACKNOWLEDGED = 'acknowledged',
-  RESOLVED = 'resolved',
-}
+import { IncidentStatus } from '../enums/incident_status.js'
 
 export default class Incident extends BaseModel {
   @column({ isPrimary: true })
@@ -54,12 +50,15 @@ export default class Incident extends BaseModel {
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 
+  // @ts-ignore
   @belongsTo(() => Alert)
   declare alert: BelongsTo<typeof Alert>
 
+  // @ts-ignore
   @belongsTo(() => Device)
   declare device: BelongsTo<typeof Device>
 
-  @belongsTo(() => User, { foreignKey: 'acknowledgedBy' })
+  // @ts-ignore
+  @belongsTo(() => User)
   declare acknowledgedByUser: BelongsTo<typeof User>
 }

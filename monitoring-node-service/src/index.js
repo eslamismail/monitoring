@@ -1,0 +1,180 @@
+import express from "express";
+import dotenv from "dotenv";
+import { SystemCollector } from "./collector.js";
+
+dotenv.config({ override: true });
+
+const app = express();
+const port = process.env.PORT || 3001;
+const collector = new SystemCollector();
+app.use(express.json());
+
+// Basic Auth & Logging Middleware
+const AUTH_TOKEN = process.env.AUTH_TOKEN || "secure-token";
+app.use((req, res, next) => {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url} - START`);
+  const start = Date.now();
+
+  res.on("finish", () => {
+    console.log(
+      `[${new Date().toISOString()}] ${req.method} ${req.url} - END (${Date.now() - start}ms)`,
+    );
+  });
+
+  // Enforce x-auth-token header
+  const token = req.headers["x-auth-token"];
+
+  if (!token || token !== AUTH_TOKEN) {
+    return res
+      .status(401)
+      .json({ error: "Unauthorized: Invalid or missing token" });
+  }
+
+  next();
+});
+
+app.get("/health", (req, res) => {
+  res.json({ status: "OK", timestamp: new Date().toISOString() });
+});
+
+app.get("/system", async (req, res) => {
+  try {
+    const data = await collector.getSystemInfo();
+    res.json(data);
+  } catch (error) {
+    console.error("System info error:", error); // FIX 3: Add error logging
+    res.status(500).json({ error: "Failed to collect system info" });
+  }
+});
+
+app.get("/cpu", async (req, res) => {
+  try {
+    const data = await collector.getCpuMetrics();
+    res.json(data);
+  } catch (error) {
+    console.error("CPU metrics error:", error);
+    res.status(500).json({ error: "Failed to collect CPU metrics" });
+  }
+});
+
+app.get("/memory", async (req, res) => {
+  try {
+    const data = await collector.getMemoryMetrics();
+    res.json(data);
+  } catch (error) {
+    console.error("Memory metrics error:", error);
+    res.status(500).json({ error: "Failed to collect memory metrics" });
+  }
+});
+
+app.get("/disk", async (req, res) => {
+  try {
+    const data = await collector.getDiskMetrics();
+    res.json(data);
+  } catch (error) {
+    console.error("Disk metrics error:", error);
+    res.status(500).json({ error: "Failed to collect disk metrics" });
+  }
+});
+
+app.get("/network", async (req, res) => {
+  try {
+    const data = await collector.getNetworkMetrics();
+    res.json(data);
+  } catch (error) {
+    console.error("Network metrics error:", error);
+    res.status(500).json({ error: "Failed to collect network metrics" });
+  }
+});
+
+app.get("/processes", async (req, res) => {
+  try {
+    const data = await collector.getProcesses();
+    res.json(data);
+  } catch (error) {
+    console.error("Processes error:", error);
+    res.status(500).json({ error: "Failed to collect processes" });
+  }
+});
+
+app.post("/execute", async (req, res) => {
+  try {
+    const { command } = req.body;
+    if (!command) {
+      return res.status(400).json({ error: "Command is required" });
+    }
+
+    // FIX 5: Add security check - don't allow dangerous commands
+    const dangerousCommands = [
+      "rm",
+      "sudo",
+      "chmod",
+      "chown",
+      "dd",
+      "mkfs",
+      "format",
+    ];
+    const commandLower = command.toLowerCase();
+    if (dangerousCommands.some((cmd) => commandLower.includes(cmd))) {
+      return res
+        .status(403)
+        .json({ error: "Command contains forbidden operations" });
+    }
+
+    const result = await collector.executeCommand(command);
+    res.json({ result });
+  } catch (error) {
+    console.error("Command execution error:", error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Aggregate endpoint for full snapshot
+app.get("/all", async (req, res) => {
+  try {
+    // FIX 6: Execute sequentially to dramatically reduce peak CPU spikes from concurrent processes
+    const response = {
+      timestamp: new Date().toISOString(),
+    };
+
+    const keys = ["system", "cpu", "memory", "disk", "network"];
+    const fetchers = [
+      () => collector.getSystemInfo(),
+      () => collector.getCpuMetrics(),
+      () => collector.getMemoryMetrics(),
+      () => collector.getDiskMetrics(),
+      () => collector.getNetworkMetrics(),
+    ];
+
+    for (let i = 0; i < fetchers.length; i++) {
+      try {
+        response[keys[i]] = await fetchers[i]();
+      } catch (error) {
+        response[keys[i]] = {
+          error: `Failed to fetch ${keys[i]} metrics`,
+        };
+        console.error(`Error fetching ${keys[i]}:`, error);
+      }
+    }
+
+    res.json(response);
+  } catch (error) {
+    console.error("All metrics error:", error);
+    res.status(500).json({ error: "Failed to collect all metrics" });
+  }
+});
+
+// FIX 7: Add 404 handler for undefined routes
+app.use((req, res) => {
+  res.status(404).json({ error: "Endpoint not found" });
+});
+
+// FIX 8: Add error handling middleware
+app.use((err, req, res, next) => {
+  console.error("Unhandled error:", err);
+  res.status(500).json({ error: "Internal server error" });
+});
+
+app.listen(port, "0.0.0.0", () => {
+  console.log(`Monitoring service running on http://0.0.0.0:${port}`);
+});

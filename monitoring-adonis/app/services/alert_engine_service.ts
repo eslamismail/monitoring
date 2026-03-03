@@ -1,8 +1,10 @@
 import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
 import Device from '#models/device'
-import Alert, { AlertSeverity } from '#models/alert'
-import Incident, { IncidentStatus } from '#models/incident'
+import Alert from '#models/alert'
+import { AlertSeverity } from '../enums/alert_enums.js'
+import Incident from '#models/incident'
+import { IncidentStatus } from '../enums/incident_status.js'
 import BroadcastService from '#services/broadcast_service'
 import MailService from '#services/mail_service'
 import logger from '@adonisjs/core/services/logger'
@@ -19,8 +21,15 @@ export default class AlertEngineService {
    */
   async evaluateDevice(device: Device, metrics: any[]): Promise<void> {
     // Fetch device-specific + global alerts
-    const alerts = await Alert.query()
-      .where((query) => {
+    const alertModule = await import('#models/alert')
+    const AlertModel = alertModule.default
+    if (!AlertModel) {
+      throw new Error(
+        `AlertModel is undefined! Module keys: ${Object.keys(alertModule).join(', ')}`
+      )
+    }
+    const alerts = await AlertModel.query()
+      .where((query: any) => {
         query.where('device_id', device.id).orWhereNull('device_id')
       })
       .andWhere('is_active', true)
@@ -56,7 +65,8 @@ export default class AlertEngineService {
    */
   private async checkAlert(alert: Alert, value: number, device: Device): Promise<void> {
     if (alert.evaluate(value)) {
-      const existing = await Incident.query()
+      const { default: IncidentModel } = await import('#models/incident')
+      const existing = await IncidentModel.query()
         .where('alert_id', alert.id)
         .where('device_id', device.id)
         .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
@@ -87,7 +97,8 @@ export default class AlertEngineService {
       }
     } else {
       // Auto-resolve open incidents for this alert+device
-      await Incident.query()
+      const { default: IncidentModel } = await import('#models/incident')
+      await IncidentModel.query()
         .where('alert_id', alert.id)
         .where('device_id', device.id)
         .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
@@ -103,8 +114,9 @@ export default class AlertEngineService {
    * Create a new incident record for a triggered alert.
    */
   async createIncident(alert: Alert, triggeredValue: number, device: Device): Promise<Incident> {
+    const { default: IncidentModel } = await import('#models/incident')
     const message = this.buildMessage(alert, triggeredValue)
-    const incident = await Incident.create({
+    const incident = await IncidentModel.create({
       alertId: alert.id,
       deviceId: device.id,
       status: IncidentStatus.OPEN,
@@ -124,7 +136,8 @@ export default class AlertEngineService {
    * Update device status based on active incidents.
    */
   private async updateDeviceStatus(device: Device): Promise<void> {
-    const criticalIncidents = await Incident.query()
+    const { default: IncidentModel } = await import('#models/incident')
+    const criticalIncidents = await IncidentModel.query()
       .where('device_id', device.id)
       .where('severity', AlertSeverity.CRITICAL)
       .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
@@ -133,7 +146,7 @@ export default class AlertEngineService {
 
     const hasCritical = Number(criticalIncidents[0].$extras.total) > 0
 
-    const warningIncidents = await Incident.query()
+    const warningIncidents = await IncidentModel.query()
       .where('device_id', device.id)
       .where('severity', AlertSeverity.WARNING)
       .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])

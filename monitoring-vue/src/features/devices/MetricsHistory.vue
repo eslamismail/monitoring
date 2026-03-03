@@ -16,7 +16,6 @@ import {
 import "chartjs-adapter-date-fns";
 import PageHeader from "@common/PageHeader.vue";
 import { deviceService } from "@api";
-import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { useChartOptions } from "@composables/useChartOptions";
 import moment from "moment";
 
@@ -33,7 +32,6 @@ ChartJS.register(
 
 const route = useRoute();
 const router = useRouter();
-const { getStatusColor } = useDeviceStatus();
 const { baseLineOptions, createLineDataset, metricColors } = useChartOptions();
 
 const deviceId = route.params.id as string;

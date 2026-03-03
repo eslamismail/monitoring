@@ -22,6 +22,7 @@ export default class DeviceGroup extends BaseModel {
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 
+  // @ts-ignore
   @hasMany(() => Device)
   declare devices: HasMany<typeof Device>
 }

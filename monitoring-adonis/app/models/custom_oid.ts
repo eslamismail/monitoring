@@ -18,6 +18,7 @@ export default class CustomOid extends BaseModel {
   @column()
   declare unit: string | null
 
+  // @ts-ignore
   @belongsTo(() => Device)
   declare device: BelongsTo<typeof Device>
 }

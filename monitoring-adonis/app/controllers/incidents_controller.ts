@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { inject } from '@adonisjs/core'
 import IncidentsService from '#services/incidents_service'
+import User from '#models/user'
 import { updateIncidentStatusValidator } from '#validators/settings'
 
 @inject()
@@ -43,7 +44,7 @@ export default class IncidentsController {
    * Acknowledge an incident.
    */
   async acknowledge({ params, auth, request }: HttpContext) {
-    const user = auth.getUserOrFail()
+    const user = auth.getUserOrFail() as unknown as User
     const { notes } = await request.validateUsing(updateIncidentStatusValidator)
     return this.incidentsService.acknowledge(params.id, user.id, notes)
   }

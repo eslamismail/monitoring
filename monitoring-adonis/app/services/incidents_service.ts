@@ -1,5 +1,5 @@
 import { inject } from '@adonisjs/core'
-import Incident, { IncidentStatus } from '#models/incident'
+import { IncidentStatus } from '../enums/incident_status.js'
 import { DateTime } from 'luxon'
 import BroadcastService from '#services/broadcast_service'
 
@@ -11,13 +11,16 @@ export default class IncidentsService {
    * Get incident statistics: open, acknowledged, resolved in last 24h.
    */
   async getStats() {
-    const open = await Incident.query().where('status', IncidentStatus.OPEN).count('* as total')
-    const acknowledged = await Incident.query()
+    const { default: IncidentModel } = await import('#models/incident')
+    const open = await IncidentModel.query()
+      .where('status', IncidentStatus.OPEN)
+      .count('* as total')
+    const acknowledged = await IncidentModel.query()
       .where('status', IncidentStatus.ACKNOWLEDGED)
       .count('* as total')
 
     const twentyFourHoursAgo = DateTime.now().minus({ hours: 24 })
-    const resolved24h = await Incident.query()
+    const resolved24h = await IncidentModel.query()
       .where('status', IncidentStatus.RESOLVED)
       .where('resolved_at', '>=', twentyFourHoursAgo.toJSDate())
       .count('* as total')
@@ -47,7 +50,8 @@ export default class IncidentsService {
     const page = query.page || 1
     const limit = query.limit || 15
 
-    const qb = Incident.query().preload('alert').preload('device')
+    const { default: IncidentModel } = await import('#models/incident')
+    const qb = IncidentModel.query().preload('alert').preload('device')
 
     if (query.status) qb.where('status', query.status)
     if (query.device_id) qb.where('device_id', query.device_id)
@@ -60,7 +64,8 @@ export default class IncidentsService {
    * Find a single incident by ID.
    */
   async findOne(id: number) {
-    return Incident.query()
+    const { default: IncidentModel } = await import('#models/incident')
+    return IncidentModel.query()
       .where('id', id)
       .preload('alert')
       .preload('device')

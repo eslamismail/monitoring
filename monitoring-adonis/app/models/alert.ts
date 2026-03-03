@@ -4,19 +4,7 @@ import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import Device from '#models/device'
 import Incident from '#models/incident'
 
-export enum AlertOperator {
-  GT = 'gt',
-  LT = 'lt',
-  GTE = 'gte',
-  LTE = 'lte',
-  EQ = 'eq',
-}
-
-export enum AlertSeverity {
-  INFO = 'info',
-  WARNING = 'warning',
-  CRITICAL = 'critical',
-}
+import { AlertOperator, AlertSeverity } from '../enums/alert_enums.js'
 
 export default class Alert extends BaseModel {
   @column({ isPrimary: true })
@@ -55,9 +43,12 @@ export default class Alert extends BaseModel {
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 
+  // @ts-ignore
   @belongsTo(() => Device)
   declare device: BelongsTo<typeof Device>
 
+  // @ts-ignore
+  // @ts-ignore
   @hasMany(() => Incident)
   declare incidents: HasMany<typeof Incident>
 

@@ -1,0 +1,232 @@
+import Device from '#models/device'
+import got from 'got'
+import logger from '@adonisjs/core/services/logger'
+import { DeviceProtocolService } from '#services/collectors/collector_interface'
+
+export default class AgentService implements DeviceProtocolService {
+  private cache = new Map<number, { promise: Promise<any | null>; timestamp: number }>()
+  private cacheTTL = 5000 // 5 seconds
+  // private data: any = {}
+
+  constructor() {
+    // this.data = this.getAllMetrics()
+  }
+
+  private getBaseUrl(device: Device): string {
+    const protocol = device.agentUseHttps ? 'https' : 'http'
+    const port = device.agentPort || 3001
+    return `${protocol}://${device.ipAddress}:${port}`
+  }
+
+  private async request(device: Device, endpoint: string): Promise<any | null> {
+    if (!device.agentToken) {
+      logger.warn(`Device ${device.id} has no agent token configured`)
+      return null
+    }
+
+    const url = `${this.getBaseUrl(device)}${endpoint}`
+
+    try {
+      const response = await got(url, {
+        headers: {
+          'x-auth-token': device.agentToken,
+        },
+        timeout: {
+          request: 10000,
+        },
+      }).json<any>()
+
+      logger.info(`Agent request successful for device ${device.id} → ${endpoint}`)
+      return response
+    } catch (error: any) {
+      logger.error(`Agent request failed for device ${device.id} → ${endpoint}: ${error.message}`)
+      return null
+    }
+  }
+
+  private async getAllMetrics(device: Device): Promise<any | null> {
+    const cached = this.cache.get(device.id)
+
+    // If we have a cached promise (either pending or resolved) and it's fresh, return it
+    if (cached && Date.now() - cached.timestamp < this.cacheTTL) {
+      return cached.promise
+    }
+
+    // Create a new promise for the request
+    const promise = this.request(device, '/all')
+
+    // Cache the promise immediately so concurrent calls wait on the same promise
+    this.cache.set(device.id, {
+      promise,
+      timestamp: Date.now(),
+    })
+
+    try {
+      const data = await promise
+      // If the request failed, we might want to clear it from cache so the next call retries immediately
+      if (!data) {
+        this.cache.delete(device.id)
+      }
+      return data
+    } catch (error) {
+      this.cache.delete(device.id)
+      throw error
+    }
+  }
+
+  async getSystemInfo(device: Device): Promise<Record<string, any>> {
+    const data = await this.getAllMetrics(device)
+    let system = data?.system
+
+    if (!system) {
+      system = await this.request(device, '/system')
+    }
+
+    if (!system) return {}
+
+    return {
+      sysName: system.sysName ?? null,
+      sysDescr: system.sysDescr ?? null,
+      sysLocation: system.sysLocation ?? null,
+      sysContact: system.sysContact ?? null,
+      sysUpTime: system.sysUpTime ?? null,
+    }
+  }
+
+  async getCpuLoad(device: Device): Promise<number | null> {
+    const data = await this.getAllMetrics(device)
+    let cpu = data?.cpu
+
+    if (cpu === undefined) {
+      cpu = await this.request(device, '/cpu')
+    }
+
+    if (typeof cpu === 'number') return cpu
+
+    if (typeof cpu === 'object' && cpu?.currentLoad !== undefined) {
+      const value = Number(cpu.currentLoad)
+      return Number.isNaN(value) ? null : value
+    }
+
+    return null
+  }
+
+  async getMemoryUsage(
+    device: Device
+  ): Promise<{ value: number; unit: string; metadata: any } | null> {
+    const data = await this.getAllMetrics(device)
+    let memory = data?.memory
+
+    if (!memory) {
+      memory = await this.request(device, '/memory')
+    }
+
+    if (!memory) return null
+
+    return {
+      value: Number(memory.value) || 0,
+      unit: memory.unit || '%',
+      metadata: memory.metadata || {},
+    }
+  }
+
+  async getDiskUsage(device: Device): Promise<any[]> {
+    const data = await this.getAllMetrics(device)
+    let disk = data?.disk
+
+    if (!Array.isArray(disk)) {
+      disk = await this.request(device, '/disk')
+    }
+
+    if (!Array.isArray(disk)) return []
+
+    return disk.map((d: any) => ({
+      identifier: d.identifier ?? null,
+      value: Number(d.value) || 0,
+      unit: d.unit || '%',
+      metadata: d.metadata || {},
+    }))
+  }
+
+  async getNetworkInterfaces(device: Device): Promise<any[]> {
+    const data = await this.getAllMetrics(device)
+    let network = data?.network
+
+    if (!Array.isArray(network)) {
+      network = await this.request(device, '/network')
+    }
+
+    if (!Array.isArray(network)) return []
+
+    return network.map((iface: any) => ({
+      name: iface.name ?? null,
+      status: iface.status === 'up' ? 'up' : 'down',
+      in_octets: Number(iface.in_octets) || 0,
+      out_octets: Number(iface.out_octets) || 0,
+    }))
+  }
+
+  async getUptime(device: Device): Promise<number | null> {
+    const data = await this.getAllMetrics(device)
+    let system = data?.system
+
+    if (!system) {
+      system = await this.request(device, '/system')
+    }
+
+    if (!system?.sysUpTime) return null
+
+    const value = Number(system.sysUpTime)
+    return Number.isNaN(value) ? null : value
+  }
+
+  async executeCustomQuery(device: Device, query: string): Promise<number | null> {
+    if (!device.agentToken) {
+      logger.warn(`Device ${device.id} has no agent token configured`)
+      return null
+    }
+
+    const url = `${this.getBaseUrl(device)}/execute`
+
+    try {
+      const response = await got
+        .post(url, {
+          headers: {
+            'x-auth-token': device.agentToken,
+          },
+          json: {
+            command: query,
+          },
+          timeout: {
+            request: 10000,
+          },
+        })
+        .json<any>()
+
+      if (response?.result !== undefined) {
+        const value = Number.parseFloat(response.result)
+        return Number.isNaN(value) ? null : value
+      }
+
+      return null
+    } catch (error: any) {
+      logger.error(`Agent execute failed for device ${device.id}: ${error.message}`)
+      return null
+    }
+  }
+
+  async getProcesses(device: Device): Promise<any[]> {
+    const data = await this.request(device, '/processes')
+
+    if (!Array.isArray(data)) return []
+
+    return data.map((p: any) => ({
+      pid: p.pid ?? null,
+      name: p.name ?? null,
+      cpu_percent: Number(p.cpu_percent) || 0,
+      memory: p.memory ?? null,
+      status: p.status ?? null,
+      user: p.user ?? null,
+    }))
+  }
+}

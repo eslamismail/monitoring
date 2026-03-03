@@ -3,16 +3,7 @@ import { BaseModel, column, belongsTo } from '@adonisjs/lucid/orm'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import Device from '#models/device'
 
-export enum MetricType {
-  CPU = 'cpu',
-  MEMORY = 'memory',
-  DISK = 'disk',
-  NETWORK_IN = 'network_in',
-  NETWORK_OUT = 'network_out',
-  UPTIME = 'uptime',
-  CUSTOM = 'custom',
-  OFFLINE = 'offline',
-}
+import { MetricType } from '../enums/metric_type.js'
 
 export const STANDARD_OIDS: Record<string, string> = {
   sysUpTime: '.1.3.6.1.2.1.1.3.0',
@@ -82,6 +73,7 @@ export default class Metric extends BaseModel {
   @column.dateTime()
   declare collectedAt: DateTime
 
+  // @ts-ignore
   @belongsTo(() => Device)
   declare device: BelongsTo<typeof Device>
 }

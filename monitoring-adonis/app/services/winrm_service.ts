@@ -1,8 +1,9 @@
 import { runPowershell } from 'winrm-client' // Adjusted path
 import Device from '#models/device'
 import logger from '@adonisjs/core/services/logger'
+import { DeviceProtocolService } from '#services/collectors/collector_interface'
 
-export default class WinrmService {
+export default class WinrmService implements DeviceProtocolService {
   private getOptions(device: Device) {
     if (!device.ipAddress) {
       throw new Error('Device IP address is missing')
@@ -147,6 +148,12 @@ export default class WinrmService {
     }
   }
 
+  /** Uptime */
+  public async getUptime(device: Device): Promise<number | null> {
+    const info = await this.getSystemInfo(device)
+    return info.sysUpTime !== undefined ? Number(info.sysUpTime) : null
+  }
+
   /** System Info */
   public async getSystemInfo(device: Device): Promise<Record<string, any>> {
     const cmd = `
@@ -162,7 +169,14 @@ export default class WinrmService {
     `.trim()
 
     try {
-      return this.ensureObject(await this.executePs(device, cmd)) ?? {}
+      const result = this.ensureObject(await this.executePs(device, cmd)) ?? {}
+      return {
+        sysName: result.sysname,
+        sysDescr: result.sysdescr,
+        sysUpTime: result.sysuptime,
+        sysLocation: result.syslocation,
+        sysContact: result.syscontact,
+      }
     } catch {
       return {}
     }

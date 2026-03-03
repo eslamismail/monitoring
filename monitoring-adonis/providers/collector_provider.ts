@@ -26,12 +26,18 @@ export default class CollectorProvider {
 
       logger.info('Starting background metric collection loop...')
 
+      let isCollecting = false
+
       // Check for due devices every 1 second
       setInterval(async () => {
+        if (isCollecting) return
+        isCollecting = true
         try {
           await collector.collectAll()
         } catch (error: any) {
           logger.error(`[CollectorProvider] Background collection loop error: ${error.message}`)
+        } finally {
+          isCollecting = false
         }
       }, 1000)
     } catch (err: any) {

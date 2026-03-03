@@ -2,8 +2,9 @@ import snmp from 'net-snmp'
 import Device from '#models/device'
 import { STANDARD_OIDS } from '#models/metric'
 import logger from '@adonisjs/core/services/logger'
+import { DeviceProtocolService } from '#services/collectors/collector_interface'
 
-export default class SnmpService {
+export default class SnmpService implements DeviceProtocolService {
   /** Build a net-snmp session for the given device */
   private createSession(device: Device): any {
     const options: any = {
@@ -252,5 +253,202 @@ export default class SnmpService {
       return trimmed
     }
     return value
+  }
+
+  public async getCpuLoad(device: Device): Promise<number | null> {
+    try {
+      const loads = await this.walk(device, STANDARD_OIDS.hrProcessorLoad)
+      if (loads.length > 0) {
+        const validLoads = loads.map((l) => Number(l)).filter((l) => !Number.isNaN(l))
+        if (validLoads.length > 0) {
+          return validLoads.reduce((a, b) => a + b, 0) / validLoads.length
+        }
+      }
+    } catch (e: any) {
+      logger.debug(`hrProcessorLoad failed for device ${device.id}: ${e.message}`)
+    }
+
+    try {
+      const load = await this.get(device, STANDARD_OIDS.laLoadInt)
+      if (load !== null) return Number(load)
+    } catch (e: any) {
+      logger.debug(`laLoadInt fallback failed for device ${device.id}: ${e.message}`)
+    }
+
+    return null
+  }
+
+  public async getMemoryUsage(
+    device: Device
+  ): Promise<{ value: number; unit: string; metadata: any } | null> {
+    try {
+      const [totalReal, availReal] = await Promise.all([
+        this.get(device, STANDARD_OIDS.memTotalReal),
+        this.get(device, STANDARD_OIDS.memAvailReal),
+      ])
+
+      if (totalReal && availReal && Number(totalReal) > 0) {
+        const usedPercent = ((Number(totalReal) - Number(availReal)) / Number(totalReal)) * 100
+        return {
+          value: Math.round(usedPercent * 100) / 100,
+          unit: '%',
+          metadata: {
+            total_kb: Number(totalReal),
+            avail_kb: Number(availReal),
+            used_kb: Number(totalReal) - Number(availReal),
+          },
+        }
+      }
+    } catch (e: any) {
+      logger.debug(`UCD-SNMP memory failed for device ${device.id}: ${e.message}`)
+    }
+
+    try {
+      const types = await this.walk(device, STANDARD_OIDS.hrStorageType)
+      const sizes = await this.walk(device, STANDARD_OIDS.hrStorageSize)
+      const usedArr = await this.walk(device, STANDARD_OIDS.hrStorageUsed)
+
+      for (const [i, storageType] of types.entries()) {
+        if (String(storageType).includes('1.3.6.1.2.1.25.2.1.2')) {
+          const totalBlocks = Number(sizes[i] ?? 0)
+          const usedBlocks = Number(usedArr[i] ?? 0)
+          if (totalBlocks > 0) {
+            const pct = (usedBlocks / totalBlocks) * 100
+            return {
+              value: Math.round(pct * 100) / 100,
+              unit: '%',
+              metadata: {
+                total_blocks: totalBlocks,
+                used_blocks: usedBlocks,
+              },
+            }
+          }
+        }
+      }
+    } catch (e: any) {
+      logger.debug(`hrStorageTable fallback failed for device ${device.id}: ${e.message}`)
+    }
+
+    try {
+      const total = await this.get(device, STANDARD_OIDS.hrMemorySize)
+      if (total) {
+        return {
+          value: 0,
+          unit: '%',
+          metadata: { total_kb: Number(total) },
+        }
+      }
+    } catch (e: any) {
+      logger.debug(`hrMemorySize fallback failed: ${e.message}`)
+    }
+    return null
+  }
+
+  public async getDiskUsage(device: Device): Promise<any[]> {
+    try {
+      const paths = await this.walk(device, STANDARD_OIDS.dskPath)
+      if (paths.length > 0) {
+        const [percents, totals, used] = await Promise.all([
+          this.walk(device, STANDARD_OIDS.dskPercent),
+          this.walk(device, STANDARD_OIDS.dskTotal),
+          this.walk(device, STANDARD_OIDS.dskUsed),
+        ])
+
+        return paths.map((path, i) => ({
+          value: Number(percents[i] ?? 0),
+          unit: '%',
+          identifier: String(path),
+          metadata: {
+            total_kb: Number(totals[i] ?? 0),
+            used_kb: Number(used[i] ?? 0),
+            path: String(path),
+          },
+        }))
+      }
+    } catch (e: any) {
+      logger.debug(`dskTable failed for device ${device.id}: ${e.message}`)
+    }
+
+    try {
+      const descriptions = await this.walk(device, STANDARD_OIDS.hrStorageDescr)
+      const sizes = await this.walk(device, STANDARD_OIDS.hrStorageSize)
+      const usedArr = await this.walk(device, STANDARD_OIDS.hrStorageUsed)
+
+      const results: any[] = []
+      for (const [i, description] of descriptions.entries()) {
+        const desc = String(description ?? '')
+        const totalBlocks = Number(sizes[i] ?? 0)
+        const usedBlocks = Number(usedArr[i] ?? 0)
+        if (totalBlocks === 0) continue
+        if (!desc.startsWith('/') && !desc.match(/^[A-Z]:\\/)) continue
+
+        const pct = (usedBlocks / totalBlocks) * 100
+        results.push({
+          value: Math.round(pct * 100) / 100,
+          unit: '%',
+          identifier: desc,
+          metadata: {
+            total_blocks: totalBlocks,
+            used_blocks: usedBlocks,
+            path: desc,
+          },
+        })
+      }
+      return results
+    } catch (e: any) {
+      logger.debug(`hrStorageTable fallback failed for device ${device.id}: ${e.message}`)
+    }
+
+    return []
+  }
+
+  public async getNetworkInterfaces(device: Device): Promise<any[]> {
+    try {
+      const [descriptions, inOctets, outOctets, statuses] = await Promise.all([
+        this.walk(device, STANDARD_OIDS.ifDescr),
+        this.walk(device, STANDARD_OIDS.ifInOctets),
+        this.walk(device, STANDARD_OIDS.ifOutOctets),
+        this.walk(device, STANDARD_OIDS.ifOperStatus),
+      ])
+
+      const statusMap: Record<number, string> = {
+        1: 'up',
+        2: 'down',
+        3: 'testing',
+      }
+
+      return descriptions.slice(0, 10).map((desc, i) => ({
+        name: String(desc),
+        in_octets: Number(inOctets[i] ?? 0),
+        out_octets: Number(outOctets[i] ?? 0),
+        status: statusMap[Number(statuses[i] ?? 2)] ?? 'unknown',
+      }))
+    } catch (e: any) {
+      logger.debug(`Network collect failed for device ${device.id}: ${e.message}`)
+      return []
+    }
+  }
+
+  public async getUptime(device: Device): Promise<number | null> {
+    try {
+      const uptime = await this.get(device, STANDARD_OIDS.sysUpTime)
+      if (uptime !== null) {
+        return Math.floor(Number(uptime) / 100)
+      }
+    } catch (e: any) {
+      logger.debug(`Uptime collect failed for device ${device.id}: ${e.message}`)
+    }
+    return null
+  }
+
+  public async executeCustomQuery(device: Device, query: string): Promise<number | null> {
+    try {
+      const raw = await this.get(device, query)
+      const value = typeof raw === 'number' ? raw : Number(raw)
+      return !Number.isNaN(value) ? value : null
+    } catch (e: any) {
+      logger.debug(`Custom query failed for device ${device.id}: ${e.message}`)
+      return null
+    }
   }
 }

@@ -1,18 +1,20 @@
 import { inject } from '@adonisjs/core'
-import DeviceGroup from '#models/device_group'
 
 @inject()
 export default class DeviceGroupsService {
   async findAll() {
-    return DeviceGroup.query().orderBy('name', 'asc')
+    const { default: DeviceGroupModel } = await import('#models/device_group')
+    return DeviceGroupModel.query().orderBy('name', 'asc')
   }
 
   async findOne(id: number) {
-    return DeviceGroup.query().where('id', id).preload('devices').firstOrFail()
+    const { default: DeviceGroupModel } = await import('#models/device_group')
+    return DeviceGroupModel.query().where('id', id).preload('devices').firstOrFail()
   }
 
   async create(data: any) {
-    return DeviceGroup.create(data)
+    const { default: DeviceGroupModel } = await import('#models/device_group')
+    return DeviceGroupModel.create(data)
   }
 
   async update(id: number, data: any) {

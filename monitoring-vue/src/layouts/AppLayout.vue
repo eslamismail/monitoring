@@ -183,6 +183,18 @@ const managementNavItems = computed(() => {
       route: "alerts.index",
     },
     {
+      title: "Agent Guide",
+      icon: "mdi-download-network-outline",
+      activeIcon: "mdi-download-network",
+      route: "agent.guide",
+    },
+    {
+      title: "User Manual",
+      icon: "mdi-book-open-blank-variant-outline",
+      activeIcon: "mdi-book-open-blank-variant",
+      route: "manual",
+    },
+    {
       title: "Settings",
       icon: "mdi-cog-outline",
       activeIcon: "mdi-cog",

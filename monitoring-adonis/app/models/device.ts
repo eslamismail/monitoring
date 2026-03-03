@@ -16,7 +16,7 @@ export default class Device extends BaseModel {
   declare name: string
 
   @column()
-  declare connectionType: 'snmp' | 'winrm'
+  declare connectionType: 'snmp' | 'winrm' | 'local_agent'
 
   @column()
   declare hostname: string | null
@@ -73,6 +73,15 @@ export default class Device extends BaseModel {
   declare winrmVerifySsl: boolean
 
   @column()
+  declare agentPort: number
+
+  @column({ serializeAs: null })
+  declare agentToken: string | null
+
+  @column()
+  declare agentUseHttps: boolean
+
+  @column()
   declare pollingInterval: number
 
   @column()
@@ -117,21 +126,27 @@ export default class Device extends BaseModel {
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 
+  // @ts-ignore
   @belongsTo(() => User)
   declare user: BelongsTo<typeof User>
 
+  // @ts-ignore
   @belongsTo(() => DeviceGroup)
   declare group: BelongsTo<typeof DeviceGroup>
 
+  // @ts-ignore
   @hasMany(() => Metric)
   declare metrics: HasMany<typeof Metric>
 
+  // @ts-ignore
   @hasMany(() => Alert)
   declare alerts: HasMany<typeof Alert>
 
+  // @ts-ignore
   @hasMany(() => Incident)
   declare incidents: HasMany<typeof Incident>
 
+  // @ts-ignore
   @hasMany(() => CustomOid)
   declare customOids: HasMany<typeof CustomOid>
 }

@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
 import Device from '#models/device'
-import Metric, { MetricType } from '#models/metric'
+import { MetricType } from '../enums/metric_type.js'
 import MetricCollectorFactory from '#services/metric_collector_factory'
 import DiskCollector from '#services/collectors/disk_collector'
 import NetworkCollector from '#services/collectors/network_collector'
@@ -10,6 +10,7 @@ import AlertEngineService from '#services/alert_engine_service'
 import SettingsService from '#services/settings_service'
 import SnmpService from '#services/snmp_service'
 import WinrmService from '#services/winrm_service'
+import AgentService from '#services/agent_service'
 import DashboardService from '#services/dashboard_service'
 import BroadcastService from '#services/broadcast_service'
 import { DeviceStatus } from '../enums/device_status.js'
@@ -29,7 +30,8 @@ export default class MetricCollectorService {
     private dashboardService: DashboardService,
     private broadcastService: BroadcastService,
     private snmpService: SnmpService,
-    private winrmService: WinrmService
+    private winrmService: WinrmService,
+    private agentService: AgentService
   ) {}
 
   /**
@@ -161,7 +163,14 @@ export default class MetricCollectorService {
         })
 
         if (validMetrics.length > 0) {
-          const savedMetrics = await Metric.createMany(validMetrics)
+          const metricModule = await import('#models/metric')
+          const MetricModel = metricModule.default
+          if (!MetricModel) {
+            throw new Error(
+              `MetricModel is undefined! Module keys: ${Object.keys(metricModule).join(', ')}`
+            )
+          }
+          const savedMetrics = await MetricModel.createMany(validMetrics)
           await this.alertEngine.evaluateDevice(device, savedMetrics)
         }
 
@@ -175,10 +184,43 @@ export default class MetricCollectorService {
         await this.emitDashboardUpdate(device)
       }
 
+      // Format metrics to match what the frontend expects from getShowData/getLatestMetrics
+      const groupedMetrics: Record<string, any[]> = {}
+      const latestMetrics: Record<string, any> = {}
+
+      for (const m of metricsData) {
+        if (!groupedMetrics[m.metricType]) groupedMetrics[m.metricType] = []
+        groupedMetrics[m.metricType].push({
+          value: Number(m.value),
+          timestamp: m.collectedAt.toMillis(),
+          identifier: m.identifier,
+        })
+
+        const metadata = typeof m.metadata === 'string' ? JSON.parse(m.metadata) : m.metadata
+        const data = {
+          value: m.value,
+          unit: m.unit,
+          timestamp: m.collectedAt.toMillis(),
+          metadata: metadata,
+        }
+
+        if (m.metricType === 'disk' && m.identifier) {
+          if (!latestMetrics.disk) latestMetrics.disk = {}
+          latestMetrics.disk[m.identifier] = data
+        } else if (m.metricType === 'custom' && m.identifier) {
+          if (!latestMetrics.custom) latestMetrics.custom = {}
+          latestMetrics.custom[m.identifier] = data
+        } else {
+          latestMetrics[m.metricType] = data
+        }
+      }
+
       // Emit device-specific update
       await this.broadcastService.emit(`device.${device.id}`, `device.${device.id}.updated`, {
         device_id: device.id,
-        metrics: metricsData,
+        metrics: groupedMetrics,
+        latestMetrics: latestMetrics,
+        raw_metrics: metricsData, // fallback
         status: device.status,
         device_data: {
           sys_name: device.sysName,
@@ -204,7 +246,9 @@ export default class MetricCollectorService {
 
       await this.broadcastService.emit(`device.${device.id}`, `device.${device.id}.updated`, {
         device_id: device.id,
-        metrics: [],
+        metrics: {},
+        latestMetrics: {},
+        raw_metrics: [],
         status: device.status,
       })
 
@@ -224,7 +268,9 @@ export default class MetricCollectorService {
         const info =
           device.connectionType === 'winrm'
             ? await this.winrmService.getSystemInfo(device)
-            : await this.snmpService.getSystemInfo(device)
+            : device.connectionType === 'local_agent'
+              ? await this.agentService.getSystemInfo(device)
+              : await this.snmpService.getSystemInfo(device)
 
         if (info && (info.sysName || info.sysDescr)) {
           if (info.sysName) {
@@ -253,7 +299,14 @@ export default class MetricCollectorService {
     const globalInterval = await this.settingsService.get<number>('polling_interval', 60)
 
     // Find devices that need polling — use per-device interval if set, otherwise use global setting
-    const devices = await Device.query().where((query) => {
+    const deviceModule = await import('#models/device')
+    const DeviceModel = deviceModule.default
+    if (!DeviceModel) {
+      throw new Error(
+        `DeviceModel is undefined for collectAll! Module keys: ${Object.keys(deviceModule).join(', ')}`
+      )
+    }
+    const devices = await DeviceModel.query().where((query: any) => {
       query
         .whereNull('last_polled_at')
         .orWhereRaw(
@@ -267,7 +320,7 @@ export default class MetricCollectorService {
       devices,
       async (device) => {
         try {
-          await this.collectForDevice(device, false)
+          await this.collectForDevice(device as any, false)
         } catch (e: any) {
           logger.error(`collectForDevice failed via p-map: ${e.message}`)
         }

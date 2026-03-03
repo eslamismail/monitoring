@@ -2,9 +2,9 @@ import { inject } from '@adonisjs/core'
 import nodemailer from 'nodemailer'
 import logger from '@adonisjs/core/services/logger'
 import SettingsService from '#services/settings_service'
-import type Incident from '#models/incident'
-import type Device from '#models/device'
-import { AlertSeverity } from '#models/alert'
+import Incident from '#models/incident'
+import Device from '#models/device'
+import { AlertSeverity } from '../enums/alert_enums.js'
 
 /**
  * Centralized mail service.

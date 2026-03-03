@@ -1,5 +1,4 @@
 import { inject } from '@adonisjs/core'
-import Alert from '#models/alert'
 
 @inject()
 export default class AlertsService {
@@ -7,7 +6,8 @@ export default class AlertsService {
     const page = query.page || 1
     const limit = query.limit || 15
 
-    const qb = Alert.query().preload('device')
+    const { default: AlertModel } = await import('#models/alert')
+    const qb = AlertModel.query().preload('device')
 
     if (query.device_id) {
       qb.where('device_id', query.device_id)
@@ -21,12 +21,14 @@ export default class AlertsService {
   }
 
   async findOne(id: number) {
-    return Alert.query().where('id', id).preload('device').firstOrFail()
+    const { default: AlertModel } = await import('#models/alert')
+    return AlertModel.query().where('id', id).preload('device').firstOrFail()
   }
 
   async create(data: any) {
     try {
-      return await Alert.create({
+      const { default: AlertModel } = await import('#models/alert')
+      return await AlertModel.create({
         name: data.name,
         deviceId: data.device_id !== undefined ? data.device_id : data.deviceId,
         metricType: data.metric_type || data.metricType,

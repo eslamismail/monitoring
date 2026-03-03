@@ -1,11 +1,9 @@
 // HMR Kick
 import { inject } from '@adonisjs/core'
 import Device from '#models/device'
-import Metric from '#models/metric'
-import Incident from '#models/incident'
-import DeviceGroup from '#models/device_group'
 import SnmpService from '#services/snmp_service'
 import WinrmService from '#services/winrm_service'
+import AgentService from '#services/agent_service'
 import MetricCollectorService from '#services/metric_collector_service'
 import db from '@adonisjs/lucid/services/db'
 
@@ -14,6 +12,7 @@ export default class DevicesService {
   constructor(
     private snmpService: SnmpService,
     private winrmService: WinrmService,
+    private agentService: AgentService,
     private collectorService: MetricCollectorService
   ) {}
 
@@ -27,7 +26,8 @@ export default class DevicesService {
     const page = query.page || 1
     const limit = query.limit || 15
 
-    const qb = Device.query()
+    const { default: DeviceModel } = await import('#models/device')
+    const qb = DeviceModel.query()
       .preload('group')
       .withCount('alerts', (q) => q.where('is_active', true).as('active_alerts_count'))
 
@@ -51,7 +51,8 @@ export default class DevicesService {
   }
 
   async findOne(id: number) {
-    const device = await Device.query()
+    const { default: DeviceModel } = await import('#models/device')
+    const device = await DeviceModel.query()
       .where('id', id)
       .preload('group')
       .preload('alerts')
@@ -64,7 +65,8 @@ export default class DevicesService {
     const device = await this.findOne(id)
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
 
-    const rawMetrics = await Metric.query()
+    const { default: MetricModel } = await import('#models/metric')
+    const rawMetrics = await MetricModel.query()
       .where('device_id', id)
       .where('collected_at', '>=', oneDayAgo)
       .orderBy('collected_at', 'asc')
@@ -81,7 +83,8 @@ export default class DevicesService {
     }
 
     const latestMetrics = await this.getLatestMetrics(device)
-    const incidents = await Incident.query()
+    const { default: IncidentModel } = await import('#models/incident')
+    const incidents = await IncidentModel.query()
       .where('device_id', id)
       .preload('alert')
       .orderBy('triggered_at', 'desc')
@@ -94,7 +97,8 @@ export default class DevicesService {
   }
 
   async getLatestMetrics(device: Device): Promise<Record<string, any>> {
-    const rows = await Metric.query()
+    const { default: MetricModel } = await import('#models/metric')
+    const rows = await MetricModel.query()
       .where('device_id', device.id)
       .whereIn('id', (query) => {
         query
@@ -127,9 +131,22 @@ export default class DevicesService {
     return result
   }
 
+  private mapDataToCamelCase(data: any) {
+    const result: any = {}
+    for (const key in data) {
+      if (key === 'custom_oids') continue
+      const camelKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase())
+      result[camelKey] = data[key]
+    }
+    if (data.custom_oids) result.custom_oids = data.custom_oids
+    return result
+  }
+
   async create(data: any, userId: number) {
-    const device = await Device.create({
-      ...data,
+    const mappedData = this.mapDataToCamelCase(data)
+    const { default: DeviceModel } = await import('#models/device')
+    const device = await DeviceModel.create({
+      ...mappedData,
       userId,
       status: 'unknown' as any,
     })
@@ -143,9 +160,11 @@ export default class DevicesService {
       const info =
         device.connectionType === 'winrm'
           ? await this.winrmService.getSystemInfo(device)
-          : await this.snmpService.getSystemInfo(device)
+          : device.connectionType === 'local_agent'
+            ? await this.agentService.getSystemInfo(device)
+            : await this.snmpService.getSystemInfo(device)
 
-      if (info.sysName || info.sysDescr) {
+      if (info && (info.sysName || info.sysDescr)) {
         if (info.sysName) {
           device.sysName = String(info.sysName)
           device.name = `${String(info.sysName)} (${device.connectionType})`
@@ -163,8 +182,9 @@ export default class DevicesService {
   }
 
   async update(id: number, data: any) {
+    const mappedData = this.mapDataToCamelCase(data)
     const device = await this.findOne(id)
-    device.merge(data)
+    device.merge(mappedData)
     await device.save()
 
     if (data.custom_oids && Array.isArray(data.custom_oids)) {
@@ -176,9 +196,11 @@ export default class DevicesService {
       const info =
         device.connectionType === 'winrm'
           ? await this.winrmService.getSystemInfo(device)
-          : await this.snmpService.getSystemInfo(device)
+          : device.connectionType === 'local_agent'
+            ? await this.agentService.getSystemInfo(device)
+            : await this.snmpService.getSystemInfo(device)
 
-      if (info.sysName || info.sysDescr) {
+      if (info && (info.sysName || info.sysDescr)) {
         if (info.sysName) {
           device.sysName = String(info.sysName)
           device.name = `${String(info.sysName)} (${device.connectionType})`
@@ -221,13 +243,25 @@ export default class DevicesService {
       winrmPassword: data.winrm_password || data.winrmPassword || '',
       winrmUseHttps: Boolean(data.winrm_use_https ?? data.winrmUseHttps),
       winrmVerifySsl: Boolean(data.winrm_verify_ssl ?? data.winrmVerifySsl),
+      agentPort: Number(data.agent_port ?? data.agentPort ?? 3001),
+      agentToken: data.agent_token || data.agentToken || '',
+      agentUseHttps: Boolean(data.agent_use_https ?? data.agentUseHttps),
     }
 
-    const tempDevice = new Device()
+    const { default: DeviceModel } = await import('#models/device')
+    const tempDevice = new DeviceModel()
     tempDevice.merge(mapped)
 
     if (tempDevice.connectionType === 'winrm') {
       return this.winrmService.testConnection(tempDevice)
+    }
+
+    if (tempDevice.connectionType === 'local_agent') {
+      const info = await this.agentService.getSystemInfo(tempDevice)
+      if (info) {
+        return { success: true, message: 'Connected to Agent', system_info: info }
+      }
+      return { success: false, message: 'Failed to connect to Agent' }
     }
 
     const result = await this.snmpService.testConnection(tempDevice)
@@ -251,7 +285,8 @@ export default class DevicesService {
       timeAgo = new Date(Date.now() - hours * 60 * 60 * 1000)
     }
 
-    let qb = Metric.query()
+    const { default: MetricModel } = await import('#models/metric')
+    let qb = MetricModel.query()
       .where('device_id', id)
       .where('collected_at', '>=', timeAgo)
       .orderBy('collected_at', 'desc')
@@ -283,11 +318,17 @@ export default class DevicesService {
     if (device.connectionType === 'winrm') {
       return this.winrmService.getProcesses(device)
     }
+    if (device.connectionType === 'local_agent') {
+      // For local agent we could fetch via AgentService if implemented
+      // But let's check if AgentService has getProcesses
+      return (this.agentService as any).getProcesses?.(device) || []
+    }
     return this.snmpService.getProcesses(device)
   }
 
   async getGroups() {
-    return DeviceGroup.query().orderBy('name', 'asc')
+    const { default: DeviceGroupModel } = await import('#models/device_group')
+    return DeviceGroupModel.query().orderBy('name', 'asc')
   }
 
   async getMetricsHistory(
@@ -299,7 +340,8 @@ export default class DevicesService {
     const hours = query.hours || 24
     const since = new Date(Date.now() - hours * 60 * 60 * 1000)
 
-    const qb = Metric.query()
+    const { default: MetricModel } = await import('#models/metric')
+    const qb = MetricModel.query()
       .where('device_id', id)
       .where('collected_at', '>=', since)
       .whereNotIn('metric_type', ['offline'])

@@ -10,7 +10,7 @@ export default class AuthController {
 
   async register({ request }: HttpContext) {
     const data = await request.validateUsing(registerValidator)
-    const user = await this.authService.register(data)
+    const user = (await this.authService.register(data)) as User
     const token = await User.accessTokens.create(user)
     return {
       token: token.value!.release(),
@@ -20,7 +20,7 @@ export default class AuthController {
 
   async login({ request }: HttpContext) {
     const { email, password } = await request.validateUsing(loginValidator)
-    const user = await this.authService.login(email, password)
+    const user = (await this.authService.login(email, password)) as User
     const token = await User.accessTokens.create(user)
     return {
       token: token.value!.release(),
@@ -33,13 +33,13 @@ export default class AuthController {
   }
 
   async updateProfile({ request, auth }: HttpContext) {
-    const user = auth.getUserOrFail()
+    const user = auth.getUserOrFail() as unknown as User
     const data = await request.validateUsing(updateProfileValidator, { meta: { userId: user.id } })
     return this.authService.updateProfile(user, data)
   }
 
   async logout({ auth }: HttpContext) {
-    const user = auth.getUserOrFail()
+    const user = auth.getUserOrFail() as unknown as User
     const token = auth.user!.currentAccessToken
     if (token) {
       await User.accessTokens.delete(user, token.identifier)

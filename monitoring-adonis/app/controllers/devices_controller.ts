@@ -1,6 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { inject } from '@adonisjs/core'
 import DevicesService from '../services/devices_service.js'
+import User from '#models/user'
 import {
   storeDeviceValidator,
   updateDeviceValidator,
@@ -24,7 +25,7 @@ export default class DevicesController {
    */
   async store({ request, auth }: HttpContext) {
     const data = await request.validateUsing(storeDeviceValidator)
-    const user = auth.getUserOrFail()
+    const user = auth.getUserOrFail() as unknown as User
     return this.devicesService.create(data, user.id)
   }
 

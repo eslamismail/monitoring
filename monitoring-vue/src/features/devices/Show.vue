@@ -177,13 +177,16 @@ onMounted(() => {
       disk: {},
     };
 
-    event.metrics.forEach((m) => {
-      if (m.metricType === "cpu") newLog.cpu = m.value;
-      if (m.metricType === "memory") newLog.memory = m.value;
-      if (m.metricType === "disk" && m.identifier) {
-        newLog.disk[m.identifier] = m;
-      }
-    });
+    const metricsArray = event.raw_metrics || event.metrics || [];
+    if (Array.isArray(metricsArray)) {
+      metricsArray.forEach((m) => {
+        if (m.metricType === "cpu") newLog.cpu = m.value;
+        if (m.metricType === "memory") newLog.memory = m.value;
+        if (m.metricType === "disk" && m.identifier) {
+          newLog.disk[m.identifier] = m;
+        }
+      });
+    }
 
     metricsLog.value.unshift(newLog);
     if (metricsLog.value.length > 5) metricsLog.value.pop();
@@ -200,7 +203,8 @@ onMounted(() => {
         device.value.ip_address = event.device_data.ip_address;
     }
 
-    if (event.metrics) {
+    const metricsArray2 = event.raw_metrics || event.metrics || [];
+    if (Array.isArray(metricsArray2) && metricsArray2.length > 0) {
       const ts = event.updated_at
         ? new Date(event.updated_at).getTime()
         : Date.now();
@@ -213,7 +217,7 @@ onMounted(() => {
 
       const oneHourAgo = ts - 60 * 60 * 1000;
 
-      event.metrics.forEach((m) => {
+      metricsArray2.forEach((m) => {
         if (m.metricType === "cpu") {
           liveLatestMetrics.cpu = m;
           history.cpu.push([ts, m.value]);
@@ -368,7 +372,9 @@ const formatDiskSpace = (metadataStr) => {
             {{
               device.connection_type === "winrm"
                 ? "WinRM"
-                : `SNMPv${device.snmp_version}`
+                : device.connection_type === "local_agent"
+                  ? "Local Agent"
+                  : `SNMPv${device.snmp_version}`
             }}
             <span v-if="liveLatestMetrics.lastPolledAt" class="ml-2">
               <v-icon size="14">mdi-clock-outline</v-icon>

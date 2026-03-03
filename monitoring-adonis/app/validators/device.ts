@@ -6,7 +6,7 @@ import vine from '@vinejs/vine'
 export const storeDeviceValidator = vine.compile(
   vine.object({
     name: vine.string().trim().minLength(2).maxLength(100),
-    connection_type: vine.enum(['snmp', 'winrm']).optional(),
+    connection_type: vine.enum(['snmp', 'winrm', 'local_agent']).optional(),
     hostname: vine.string().trim().optional(),
     ip_address: vine
       .string()
@@ -32,6 +32,9 @@ export const storeDeviceValidator = vine.compile(
     winrm_username: vine.string().trim().optional(),
     winrm_password: vine.string().optional(),
     winrm_verify_ssl: vine.boolean().optional(),
+    agent_port: vine.number().range([1, 65535]).optional(),
+    agent_token: vine.string().trim().optional(),
+    agent_use_https: vine.boolean().optional(),
   })
 )
 
@@ -41,7 +44,7 @@ export const storeDeviceValidator = vine.compile(
 export const updateDeviceValidator = vine.compile(
   vine.object({
     name: vine.string().trim().minLength(2).maxLength(100).optional(),
-    connection_type: vine.enum(['snmp', 'winrm']).optional(),
+    connection_type: vine.enum(['snmp', 'winrm', 'local_agent']).optional(),
     hostname: vine.string().trim().optional(),
     ip_address: vine
       .string()
@@ -70,6 +73,9 @@ export const updateDeviceValidator = vine.compile(
     winrm_username: vine.string().trim().optional(),
     winrm_password: vine.string().optional(),
     winrm_verify_ssl: vine.boolean().optional(),
+    agent_port: vine.number().range([1, 65535]).optional(),
+    agent_token: vine.string().trim().optional(),
+    agent_use_https: vine.boolean().optional(),
   })
 )
 
@@ -100,6 +106,9 @@ export const testConnectionValidator = vine.compile(
     winrm_username: vine.string().trim().optional(),
     winrm_password: vine.string().optional(),
     winrm_verify_ssl: vine.boolean().optional(),
-    connection_type: vine.enum(['snmp', 'winrm']).optional(),
+    agent_port: vine.number().range([1, 65535]).optional(),
+    agent_token: vine.string().trim().optional(),
+    agent_use_https: vine.boolean().optional(),
+    connection_type: vine.enum(['snmp', 'winrm', 'local_agent']).optional(),
   })
 )
