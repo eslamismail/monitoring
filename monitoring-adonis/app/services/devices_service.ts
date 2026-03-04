@@ -3,13 +3,15 @@ import { inject } from '@adonisjs/core'
 import Device from '#models/device'
 import ProtocolResolver from '#services/protocol_resolver'
 import MetricCollectorService from '#services/metric_collector_service'
+import MlPredictionService from '#services/ml_prediction_service'
 import db from '@adonisjs/lucid/services/db'
 
 @inject()
 export default class DevicesService {
   constructor(
     private protocol: ProtocolResolver,
-    private collectorService: MetricCollectorService
+    private collectorService: MetricCollectorService,
+    private mlPredictionService: MlPredictionService
   ) {}
 
   async findAll(query: {
@@ -76,6 +78,59 @@ export default class DevicesService {
     return result
   }
 
+  async getAllAiPredictions() {
+    const { default: DeviceModel } = await import('#models/device')
+    const devices = await DeviceModel.query().preload('group').preload('spec')
+
+    const results = []
+
+    for (const device of devices) {
+      const latestMetrics = await this.getLatestMetrics(device)
+
+      // Prevent running prediction purely if no metrics ever collected
+      if (Object.keys(latestMetrics).length === 0) continue
+
+      let aiPrediction = null
+      try {
+        aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
+      } catch (err) {
+        console.error(`Failed to get AI prediction for device ${device.id}`, err)
+      }
+
+      results.push({
+        id: device.id,
+        name: device.name,
+        ipAddress: device.ipAddress,
+        status: device.status,
+        deviceGroup: device.group?.name || 'Unassigned',
+        spec: device.spec
+          ? {
+              osName: device.spec.osName,
+              osVersion: device.spec.osVersion,
+              cpuCores: device.spec.cpuCores,
+              ramTotalGb: device.spec.ramTotalGb,
+              storageTotalGb: device.spec.storageTotalGb,
+            }
+          : null,
+        metrics: {
+          cpu: latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value).toFixed(2) : 0,
+          memory: latestMetrics.memory?.value ? Number(latestMetrics.memory.value).toFixed(2) : 0,
+          temperature: latestMetrics.temperature?.value
+            ? Number(latestMetrics.temperature.value).toFixed(2)
+            : 0.0,
+        },
+        prediction: aiPrediction,
+      })
+    }
+
+    // Sort so most critical servers appear at the top
+    return results.sort((a, b) => {
+      const aHours = a.prediction?.predictedHours ?? Number.MAX_SAFE_INTEGER
+      const bHours = b.prediction?.predictedHours ?? Number.MAX_SAFE_INTEGER
+      return aHours - bHours
+    })
+  }
+
   async findOne(id: number) {
     const { default: DeviceModel } = await import('#models/device')
     const device = await DeviceModel.query()
@@ -120,7 +175,15 @@ export default class DevicesService {
     // Trigger background collection
     this.collectorService.collectForDevice(device).catch(() => {})
 
-    return { device, metrics, latestMetrics, incidents }
+    // Fetch AI Prediction for this device
+    let aiPrediction = null
+    try {
+      aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
+    } catch (err) {
+      console.error('Failed to get AI prediction:', err)
+    }
+
+    return { device, metrics, latestMetrics, incidents, aiPrediction }
   }
 
   async getLatestMetrics(device: Device): Promise<Record<string, any>> {

@@ -58,6 +58,7 @@
     "@adonisjs/mail": "^9.2.2",
     "@vinejs/vine": "^3.0.1",
     "luxon": "^3.7.2",
+    "ml-random-forest": "^2.1.0",
     "mysql2": "^3.17.4",
     "net-snmp": "^3.26.1",
     "p-map": "^7.0.4",

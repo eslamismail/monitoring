@@ -9,24 +9,47 @@ const tabs = [
     title: "Getting Started",
     icon: "mdi-rocket-launch-outline",
   },
+  {
+    value: "use-cases",
+    title: "Use Cases",
+    icon: "mdi-lightbulb-on-outline",
+  },
   { value: "devices", title: "Managing Devices", icon: "mdi-server-network" },
   {
-    value: "requirements",
-    title: "Server Requirements",
-    icon: "mdi-server-security",
+    value: "metrics-history",
+    title: "Metrics History",
+    icon: "mdi-chart-timeline-variant",
   },
-  { value: "alerts", title: "Alerts & Incidents", icon: "mdi-alert-outline" },
+  {
+    value: "ai-insights",
+    title: "AI Insights",
+    icon: "mdi-robot-outline",
+  },
   {
     value: "agent",
     title: "Node Agent Integration",
     icon: "mdi-download-network-outline",
   },
   {
+    value: "alerts",
+    title: "Alerts & Incidents",
+    icon: "mdi-alert-outline",
+  },
+  {
+    value: "requirements",
+    title: "Server Requirements",
+    icon: "mdi-server-security",
+  },
+  {
     value: "deployment",
     title: "Deployment & Setup",
     icon: "mdi-cloud-upload-outline",
   },
-  { value: "settings", title: "Settings & Profile", icon: "mdi-cog-outline" },
+  {
+    value: "settings",
+    title: "Settings & Profile",
+    icon: "mdi-cog-outline",
+  },
 ];
 </script>
 
@@ -36,7 +59,8 @@ const tabs = [
       <div>
         <h1 class="text-h4 font-weight-bold mb-1">User Manual</h1>
         <p class="text-body-1 text-medium-emphasis">
-          Comprehensive guide to using the Network Monitoring Platform.
+          Comprehensive guide to using and managing the Network Monitoring
+          Platform.
         </p>
       </div>
     </div>
@@ -56,7 +80,7 @@ const tabs = [
               v-for="tab in tabs"
               :key="tab.value"
               :value="tab.value"
-              class="text-left justify-start rounded-lg mb-2"
+              class="text-left justify-start rounded-lg mb-2 pl-4"
               height="48"
             >
               <v-icon start class="mr-3">{{ tab.icon }}</v-icon>
@@ -68,24 +92,25 @@ const tabs = [
         <!-- Content Area -->
         <v-col cols="12" md="9">
           <v-window v-model="activeTab" class="pa-6">
-            <!-- Getting Started -->
+            <!-- 1. Getting Started -->
             <v-window-item value="getting-started">
               <h2 class="text-h5 font-weight-bold mb-4">Getting Started</h2>
               <p class="text-body-1 mb-4">
-                Welcome to the Network Monitoring Platform! This tool helps you
-                monitor your infrastructure, track performance metrics, and
-                respond to incidents in real-time.
+                Welcome to the Network Monitoring Platform! This tool is
+                designed to help you monitor your infrastructure, track
+                performance metrics, and respond to incidents in real-time.
               </p>
 
               <v-card variant="tonal" color="primary" class="mb-6 rounded-lg">
                 <v-card-text>
                   <h3 class="text-h6 mb-2 d-flex align-center">
-                    <v-icon start>mdi-lightbulb-on-outline</v-icon>
+                    <v-icon start class="mr-2">mdi-lightbulb-on-outline</v-icon>
                     Quick Tip
                   </h3>
                   <p class="mb-0">
-                    The Dashboard is your control center. It shows the health of
-                    your devices and any active incidents at a glance.
+                    The Dashboard is your control center. It allows you to see
+                    the health of all your devices and active incidents at a
+                    glance.
                   </p>
                 </v-card-text>
               </v-card>
@@ -93,82 +118,338 @@ const tabs = [
               <h3 class="text-h6 font-weight-bold mb-2">Key Highlights:</h3>
               <v-list class="bg-transparent text-body-1">
                 <v-list-item prepend-icon="mdi-check-circle" class="px-0">
-                  <strong>Multiple Protocols:</strong> Support for SNMP, WinRM,
-                  and custom Node Agents.
+                  <strong>Multi-Protocol Support:</strong> Monitor via SNMP,
+                  WinRM, or our custom Node Agent.
                 </v-list-item>
                 <v-list-item prepend-icon="mdi-check-circle" class="px-0">
-                  <strong>Real-time Metrics:</strong> Collects CPU, Memory,
-                  Disk, and Network stats efficiently.
+                  <strong>Real-time Data:</strong> Collect and monitor CPU,
+                  Memory, Disk, and Network usage efficiently.
                 </v-list-item>
                 <v-list-item prepend-icon="mdi-check-circle" class="px-0">
-                  <strong>Alert Engine:</strong> Define custom thresholds to
-                  keep infrastructure stable.
+                  <strong>Advanced Alert Engine:</strong> Define custom rules
+                  and conditions to receive alerts before critical failures
+                  occur.
+                </v-list-item>
+                <v-list-item prepend-icon="mdi-check-circle" class="px-0">
+                  <strong>Artificial Intelligence (AI):</strong> Analyze
+                  historical data to predict future resource consumption and
+                  prevent bottlenecks.
                 </v-list-item>
               </v-list>
             </v-window-item>
 
-            <!-- Managing Devices -->
+            <!-- 2. Use Cases -->
+            <v-window-item value="use-cases">
+              <h2 class="text-h5 font-weight-bold mb-4">Use Cases</h2>
+              <p class="text-body-1 mb-6">
+                This platform is tailored to fit several scenarios, meeting the
+                needs of system administrators and enterprises to ensure
+                business continuity.
+              </p>
+
+              <v-row>
+                <v-col cols="12" md="6">
+                  <v-card
+                    variant="outlined"
+                    class="h-100 rounded-lg pa-4 border-primary"
+                  >
+                    <h3
+                      class="text-h6 font-weight-bold text-primary mb-2 d-flex align-center"
+                    >
+                      <v-icon start>mdi-shield-check</v-icon>
+                      Proactive Monitoring
+                    </h3>
+                    <p class="text-body-2 text-medium-emphasis">
+                      Instead of waiting for user complaints about system
+                      downtime, the platform reads resource metrics (like CPU
+                      and RAM) and sends alerts before the server maxes out
+                      (e.g., alert when memory exceeds 90% for 5 minutes).
+                    </p>
+                  </v-card>
+                </v-col>
+                <v-col cols="12" md="6">
+                  <v-card
+                    variant="outlined"
+                    class="h-100 rounded-lg pa-4 border-info"
+                  >
+                    <h3
+                      class="text-h6 font-weight-bold text-info mb-2 d-flex align-center"
+                    >
+                      <v-icon start>mdi-chart-line</v-icon>
+                      Capacity Planning
+                    </h3>
+                    <p class="text-body-2 text-medium-emphasis">
+                      By analyzing AI-backed historical data, the system
+                      predicts when a hard drive will fill up or when RAM needs
+                      an upgrade in the next 24 hours or 7 days, giving you time
+                      to procure and install new hardware.
+                    </p>
+                  </v-card>
+                </v-col>
+                <v-col cols="12" md="6">
+                  <v-card
+                    variant="outlined"
+                    class="h-100 rounded-lg pa-4 border-success"
+                  >
+                    <h3
+                      class="text-h6 font-weight-bold text-success mb-2 d-flex align-center"
+                    >
+                      <v-icon start>mdi-file-document-outline</v-icon>
+                      Retrospective Auditing
+                    </h3>
+                    <p class="text-body-2 text-medium-emphasis">
+                      If a failure occurred previously, you can revert to the
+                      "Metrics History" to exactly investigate the resource
+                      state at that specific hour and determine the Root Cause
+                      Analysis (RCA).
+                    </p>
+                  </v-card>
+                </v-col>
+                <v-col cols="12" md="6">
+                  <v-card
+                    variant="outlined"
+                    class="h-100 rounded-lg pa-4 border-warning"
+                  >
+                    <h3
+                      class="text-h6 font-weight-bold text-warning mb-2 d-flex align-center"
+                    >
+                      <v-icon start>mdi-server-network</v-icon>
+                      Unified System Monitoring
+                    </h3>
+                    <p class="text-body-2 text-medium-emphasis">
+                      Whether managing Windows servers via WinRM, network
+                      devices via SNMP, or Linux servers via Node Agent, the
+                      platform aggregates all these diverse devices into a
+                      single, cohesive dashboard.
+                    </p>
+                  </v-card>
+                </v-col>
+              </v-row>
+            </v-window-item>
+
+            <!-- 3. Managing Devices -->
             <v-window-item value="devices">
               <h2 class="text-h5 font-weight-bold mb-4">Managing Devices</h2>
               <p class="text-body-1 mb-4">
-                The Devices section allows you to catalog and monitor servers
-                seamlessly.
+                This interface allows you to add new servers or devices for
+                monitoring, as well as manage their state or remove them.
               </p>
 
               <h3 class="text-h6 font-weight-bold mt-6 mb-2">
-                Adding a Device
+                Adding a New Device
               </h3>
               <p class="text-body-1 mb-4">
-                Navigate to <strong>Devices &rarr; Add Device</strong>. You must
-                provide a hostname or IP address, the OS family, and choose a
-                monitoring protocol:
+                Go to <strong>Managing Devices &larr; Add Device</strong>. To
+                start, you must enter the Hostname or IP address, OS Family, and
+                select the connection protocol:
               </p>
+
               <v-table density="compact" class="border rounded-lg mb-6">
                 <thead>
                   <tr>
                     <th>Protocol</th>
-                    <th>Use Case</th>
+                    <th>Best For</th>
                     <th>Required Details</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
                     <td><strong>SNMP</strong></td>
-                    <td>Linux/Network gear</td>
-                    <td>Community String (e.g., <code>public</code>), Port</td>
+                    <td>Linux Servers & Network Gear</td>
+                    <td>Community String (e.g., <code>public</code>) & Port</td>
                   </tr>
                   <tr>
                     <td><strong>WinRM</strong></td>
-                    <td>Windows Servers</td>
-                    <td>Username, Password, Port</td>
+                    <td>Windows OS Servers</td>
+                    <td>Username, Password, & Port</td>
                   </tr>
                   <tr>
                     <td><strong>Agent</strong></td>
-                    <td>Universal Local Setup</td>
-                    <td>Node Agent running on target machine</td>
+                    <td>Isolated or Closed Environments</td>
+                    <td>Requires installing Node Agent on target device</td>
                   </tr>
                 </tbody>
               </v-table>
 
-              <h3 class="text-h6 font-weight-bold mb-2">
-                Device Details & Metrics
-              </h3>
+              <h3 class="text-h6 font-weight-bold mb-2">Device Details</h3>
               <p class="text-body-1">
-                Clicking on a specific device shows real-time gauges for CPU and
-                Memory, and historical charts representing past performance. If
-                a device goes offline, it will be marked automatically by the
-                background pooling system.
+                Clicking a specific device navigates you to its dedicated card
+                showing live gauges for CPU, memory, and disk usage, alongside
+                24-hour historical charts and system logs from the Agent.
               </p>
             </v-window-item>
 
-            <!-- Alerts & Incidents -->
+            <!-- 4. Metrics History -->
+            <v-window-item value="metrics-history">
+              <h2 class="text-h5 font-weight-bold mb-4">Metrics History</h2>
+              <p class="text-body-1 mb-4">
+                The system stores all resource readings in the database over
+                periods, allowing you to review the historical performance of
+                your servers.
+              </p>
+
+              <v-alert type="info" variant="tonal" class="mb-6">
+                <strong>Fast & Smart Pagination:</strong> The table incorporates
+                advanced server-side pagination, ensuring smooth browsing even
+                through millions of records without lagging your browser.
+              </v-alert>
+
+              <ul class="text-body-1 pl-4 mb-4">
+                <li class="mb-2">
+                  <strong>Data Filtering:</strong> You can filter by specific
+                  device, metric type (CPU, Memory, Disk), or set a fixed
+                  timeframe (e.g., last 6, 12, or 24 hours).
+                </li>
+                <li class="mb-2">
+                  <strong>Dynamic Charts:</strong> Charts automatically sync
+                  with selected filters, plotting data points accurately without
+                  limits to ensure full transparency on resource spikes.
+                </li>
+                <li class="mb-2">
+                  <strong>Exporting Data:</strong> You can easily view,
+                  orchestrate, and identify anomalies by sorting columns in
+                  ascending or descending order.
+                </li>
+              </ul>
+            </v-window-item>
+
+            <!-- 5. AI Insights -->
+            <v-window-item value="ai-insights">
+              <h2 class="text-h5 font-weight-bold mb-4">AI Insights</h2>
+              <p class="text-body-1 mb-4">
+                The platform utilizes Machine Learning Linear Regression
+                algorithms to analyze historical performance logs and predict
+                future consumption trends.
+              </p>
+
+              <v-row class="mb-6">
+                <v-col cols="12" md="6">
+                  <v-card
+                    variant="flat"
+                    border
+                    class="h-100 rounded-lg pa-4 bg-surface"
+                  >
+                    <h3
+                      class="text-subtitle-1 font-weight-bold text-primary mb-2"
+                    >
+                      Anomaly Detection
+                    </h3>
+                    <p class="text-body-2">
+                      The AI compares current readings with historical averages
+                      to detect deviations. If the change percentage crosses a
+                      specific threshold, it highlights it to prevent sudden
+                      failures.
+                    </p>
+                  </v-card>
+                </v-col>
+                <v-col cols="12" md="6">
+                  <v-card
+                    variant="flat"
+                    border
+                    class="h-100 rounded-lg pa-4 bg-surface"
+                  >
+                    <h3
+                      class="text-subtitle-1 font-weight-bold text-secondary mb-2"
+                    >
+                      Trend Prediction
+                    </h3>
+                    <p class="text-body-2">
+                      Models forecast CPU and RAM statuses for the next 24 hours
+                      up to 7 days based on recent device behavior. If it nears
+                      100%, the system gives an estimated alert time before
+                      resource exhaustion.
+                    </p>
+                  </v-card>
+                </v-col>
+              </v-row>
+
+              <h3 class="text-h6 font-weight-bold mb-2">
+                Reading AI Indicators:
+              </h3>
+              <v-list density="compact" class="bg-transparent text-body-1">
+                <v-list-item>
+                  <v-icon color="success" size="small" class="mr-2"
+                    >mdi-trending-up</v-icon
+                  >
+                  <strong>Stable:</strong> The timeline indicator shows the
+                  device will remain in a safe operational zone.
+                </v-list-item>
+                <v-list-item>
+                  <v-icon color="warning" size="small" class="mr-2"
+                    >mdi-trending-neutral</v-icon
+                  >
+                  <strong>Growing:</strong> Consumption is steadily rising;
+                  prepare for future upgrades.
+                </v-list-item>
+                <v-list-item>
+                  <v-icon color="error" size="small" class="mr-2"
+                    >mdi-trending-down</v-icon
+                  >
+                  <strong>Critical:</strong> Resources are nearing depletion
+                  based on live graphs; immediate intervention is required.
+                </v-list-item>
+              </v-list>
+            </v-window-item>
+
+            <!-- 6. Node Agent Integration -->
+            <v-window-item value="agent">
+              <h2 class="text-h5 font-weight-bold mb-4">
+                Node Agent Integration
+              </h2>
+              <p class="text-body-1 mb-4">
+                Our bespoke Node Agent is a highly lightweight software tool
+                built with Node.js. It's locally installed on servers to gather
+                and securely transmit metrics over HTTP.
+              </p>
+
+              <v-alert type="info" variant="tonal" class="mb-6">
+                For complete installation and setup commands, please visit the
+                detailed
+                <a
+                  href="/agent-guide"
+                  class="font-weight-bold text-decoration-none"
+                  >Agent Guide</a
+                >
+                page.
+              </v-alert>
+
+              <h3 class="text-h6 font-weight-bold mb-2">
+                New Feature: Continuous Background Operation
+              </h3>
+              <p class="text-body-1 mb-4">
+                Capability added to run the Agent persistently in the background
+                without termination when closing the terminal session.
+              </p>
+
+              <ul class="text-body-1 pl-4 mb-4">
+                <li class="mb-2">
+                  <strong>Using PM2 (Recommended):</strong> Process manager for
+                  Node.js guaranteeing background operation and auto-restart
+                  upon server rebots. Run:
+                  <code>pm2 start server.js --name monitoring-agent</code>
+                </li>
+                <li class="mb-2">
+                  <strong>Using Systemd (Linux):</strong> You can create an OS
+                  service making Linux manage the Agent natively as a system
+                  component.
+                </li>
+                <li class="mb-2">
+                  <strong>Security & Auth:</strong> Every request from main
+                  server must be paired with an
+                  <code>AUTH_TOKEN</code> registered in the Agent's `.env` file
+                  to block unauthorized query attempts.
+                </li>
+              </ul>
+            </v-window-item>
+
+            <!-- 7. Alerts & Incidents -->
             <v-window-item value="alerts">
               <h2 class="text-h5 font-weight-bold mb-4">
-                Alerting & Incident Management
+                Alerts & Incident Management
               </h2>
               <p class="text-body-1 mb-6">
-                The platform monitors your metrics against custom thresholds to
-                proactively detect issues before they become outages.
+                The platform monitors system metrics against custom boundaries
+                to proactively warn you of issues before causing system outages.
               </p>
 
               <v-row class="mb-6">
@@ -177,12 +458,14 @@ const tabs = [
                     <h3
                       class="text-h6 font-weight-bold mb-2 text-primary d-flex align-center"
                     >
-                      <v-icon start color="primary">mdi-playlist-check</v-icon>
+                      <v-icon start class="mr-2" color="primary"
+                        >mdi-playlist-check</v-icon
+                      >
                       1. Defining Alert Rules
                     </h3>
                     <p class="text-body-2 mb-3">
-                      An Alert Rule is the logic that monitors a specific
-                      metric.
+                      An Alert Rule acts as the logic overseeing a specific
+                      performance metric.
                     </p>
                     <v-list density="compact" class="bg-transparent">
                       <v-list-item class="px-0">
@@ -193,7 +476,7 @@ const tabs = [
                           ></v-icon
                         ></template>
                         <v-list-item-title
-                          >Select Metric (CPU, RAM, etc.)</v-list-item-title
+                          >Select Metric (e.g., CPU, Memory)</v-list-item-title
                         >
                       </v-list-item>
                       <v-list-item class="px-0">
@@ -204,7 +487,7 @@ const tabs = [
                           ></v-icon
                         ></template>
                         <v-list-item-title
-                          >Define Threshold (e.g., > 90%)</v-list-item-title
+                          >Threshold Limit (e.g., > 90%)</v-list-item-title
                         >
                       </v-list-item>
                       <v-list-item class="px-0">
@@ -215,7 +498,8 @@ const tabs = [
                           ></v-icon
                         ></template>
                         <v-list-item-title
-                          >Set Duration (e.g., for 5 mins)</v-list-item-title
+                          >Duration (e.g., sustained for 5 continuous minutes
+                          before warning)</v-list-item-title
                         >
                       </v-list-item>
                     </v-list>
@@ -227,12 +511,12 @@ const tabs = [
                     <h3
                       class="text-h6 font-weight-bold mb-2 text-error d-flex align-center"
                     >
-                      <v-icon start color="error">mdi-fire</v-icon>
-                      2. Incident Creation
+                      <v-icon start class="mr-2" color="error">mdi-fire</v-icon>
+                      2. Incident Triggering
                     </h3>
                     <p class="text-body-2 mb-3">
-                      When a rule condition is met, an Incident is automatically
-                      opened.
+                      When a custom rule condition is fully met, the system
+                      opens a new incident.
                     </p>
                     <v-chip-group>
                       <v-chip color="error" variant="flat" size="small"
@@ -246,8 +530,8 @@ const tabs = [
                       >
                     </v-chip-group>
                     <p class="text-caption mt-2 text-medium-emphasis">
-                      Severity depends on how far the metric deviates from the
-                      norm.
+                      Severity relies on how drastically the metric distances
+                      from the safest line alongside metric's nature.
                     </p>
                   </v-card>
                 </v-col>
@@ -258,62 +542,49 @@ const tabs = [
                 side="end"
                 align="start"
                 density="compact"
-                class="mb-6"
+                class="mb-6 mr-4"
+                truncate-line="start"
               >
                 <v-timeline-item dot-color="error" size="small">
                   <div class="d-flex justify-space-between">
                     <div>
                       <strong>Triggered</strong>
                       <p class="text-caption">
-                        System detects a threshold breach.
+                        System has just logged the breach.
                       </p>
                     </div>
                   </div>
                 </v-timeline-item>
-
                 <v-timeline-item dot-color="warning" size="small">
                   <div class="d-flex justify-space-between">
                     <div>
                       <strong>Acknowledged</strong>
                       <p class="text-caption">
-                        A team member starts investigating.
+                        A technician noticed the incident and is investigating.
                       </p>
                     </div>
                   </div>
                 </v-timeline-item>
-
                 <v-timeline-item dot-color="success" size="small">
                   <div class="d-flex justify-space-between">
                     <div>
                       <strong>Resolved</strong>
                       <p class="text-caption">
-                        The issue is fixed and the metric is normal again.
+                        Loophole patched and optimal resource levels restored.
                       </p>
                     </div>
                   </div>
                 </v-timeline-item>
               </v-timeline>
-
-              <v-alert
-                type="warning"
-                variant="tonal"
-                border="start"
-                density="compact"
-              >
-                <template v-slot:title>Multi-Stage Notifications</template>
-                Alerts can escalate! If an incident stays in "Triggered" state
-                for too long without acknowledgment, the system can notify
-                additional supervisors.
-              </v-alert>
             </v-window-item>
 
-            <!-- Server Requirements -->
+            <!-- 8. Server Requirements -->
             <v-window-item value="requirements">
               <h2 class="text-h5 font-weight-bold mb-4">Server Requirements</h2>
               <p class="text-body-1 mb-6">
-                Before deploying the Network Monitoring Platform, ensure your
-                host server meets the following requirements for optimal
-                performance.
+                Before installing the platform (Backend & Frontend), verify the
+                following specifications are met on the host server to assure
+                processing speed and efficacy.
               </p>
 
               <v-row>
@@ -321,48 +592,46 @@ const tabs = [
                   <h3
                     class="text-subtitle-1 font-weight-bold mb-3 d-flex align-center"
                   >
-                    <v-icon color="primary" start>mdi-cpu-64-bit</v-icon>
+                    <v-icon color="primary" start class="mr-2"
+                      >mdi-cpu-64-bit</v-icon
+                    >
                     Hardware Requirements
                   </h3>
                   <v-list
                     density="compact"
                     class="bg-transparent border rounded-lg"
                   >
-                    <v-list-item>
-                      <template v-slot:prepend
+                    <v-list-item
+                      ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
-                      >
-                      <v-list-item-title
-                        ><strong>CPU:</strong> 1 Core (Min), 2+ Cores
-                        (Rec)</v-list-item-title
-                      >
-                    </v-list-item>
-                    <v-list-item>
-                      <template v-slot:prepend
+                      ><v-list-item-title
+                        ><strong>CPU:</strong> Dual-Core equivalent
+                        (Recommended)</v-list-item-title
+                      ></v-list-item
+                    >
+                    <v-list-item
+                      ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
-                      >
-                      <v-list-item-title
-                        ><strong>RAM:</strong> 2 GB (Min), 4 GB
-                        (Rec)</v-list-item-title
-                      >
-                    </v-list-item>
-                    <v-list-item>
-                      <template v-slot:prepend
+                      ><v-list-item-title
+                        ><strong>RAM:</strong> 2 GB minimum (4 GB
+                        Recommended)</v-list-item-title
+                      ></v-list-item
+                    >
+                    <v-list-item
+                      ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
-                      >
-                      <v-list-item-title
-                        ><strong>Disk:</strong> 20 GB SSD
-                        (Min)</v-list-item-title
-                      >
-                    </v-list-item>
+                      ><v-list-item-title
+                        ><strong>Storage:</strong> Faster SSD, minimum 20 GB
+                        capacities</v-list-item-title
+                      ></v-list-item
+                    >
                   </v-list>
                 </v-col>
-
                 <v-col cols="12" md="6">
                   <h3
                     class="text-subtitle-1 font-weight-bold mb-3 d-flex align-center"
                   >
-                    <v-icon color="secondary" start
+                    <v-icon color="secondary" start class="mr-2"
                       >mdi-application-brackets</v-icon
                     >
                     Software Stack
@@ -371,33 +640,30 @@ const tabs = [
                     density="compact"
                     class="bg-transparent border rounded-lg"
                   >
-                    <v-list-item>
-                      <template v-slot:prepend
+                    <v-list-item
+                      ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
-                      >
-                      <v-list-item-title
-                        ><strong>Node.js:</strong> Version 20.x or
-                        higher</v-list-item-title
-                      >
-                    </v-list-item>
-                    <v-list-item>
-                      <template v-slot:prepend
+                      ><v-list-item-title
+                        ><strong>Runtime:</strong> Node.js version
+                        20+</v-list-item-title
+                      ></v-list-item
+                    >
+                    <v-list-item
+                      ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
-                      >
-                      <v-list-item-title
-                        ><strong>Database:</strong> MySQL / MariaDB
-                        8.0+</v-list-item-title
-                      >
-                    </v-list-item>
-                    <v-list-item>
-                      <template v-slot:prepend
+                      ><v-list-item-title
+                        ><strong>Database:</strong> Modern MySQL / MariaDB
+                        databases</v-list-item-title
+                      ></v-list-item
+                    >
+                    <v-list-item
+                      ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
-                      >
-                      <v-list-item-title
-                        ><strong>Process Manager:</strong> PM2
-                        (Recommended)</v-list-item-title
-                      >
-                    </v-list-item>
+                      ><v-list-item-title
+                        ><strong>Manager:</strong> PM2 assuring service
+                        survivability</v-list-item-title
+                      ></v-list-item
+                    >
                   </v-list>
                 </v-col>
               </v-row>
@@ -405,8 +671,10 @@ const tabs = [
               <h3
                 class="text-subtitle-1 font-weight-bold mt-6 mb-3 d-flex align-center"
               >
-                <v-icon color="warning" start>mdi-lan-connect</v-icon>
-                Network & Port Access
+                <v-icon color="warning" start class="mr-2"
+                  >mdi-lan-connect</v-icon
+                >
+                Network Ports
               </h3>
               <v-table class="border rounded-lg">
                 <thead class="bg-surface-variant">
@@ -419,76 +687,131 @@ const tabs = [
                 </thead>
                 <tbody>
                   <tr>
-                    <td><strong>API Server</strong></td>
+                    <td><strong>Backend App Server</strong></td>
                     <td><code>3333</code></td>
                     <td>Inbound</td>
-                    <td>Backend Communication</td>
+                    <td>Accept requests & renders UI elements</td>
                   </tr>
                   <tr>
                     <td><strong>SNMP Monitoring</strong></td>
                     <td><code>161</code></td>
                     <td>Outbound</td>
-                    <td>Querying target devices</td>
+                    <td>Queries isolated device data</td>
                   </tr>
                   <tr>
-                    <td><strong>WinRM (HTTP/S)</strong></td>
+                    <td><strong>WinRM Monitoring</strong></td>
                     <td><code>5985/5986</code></td>
                     <td>Outbound</td>
-                    <td>Windows Management</td>
+                    <td>Queries logic executions on Windows instances</td>
                   </tr>
                   <tr>
                     <td><strong>Node Agent</strong></td>
                     <td><code>3001</code></td>
                     <td>Outbound</td>
-                    <td>Local Agent Communication</td>
+                    <td>Requests metric data from agent endpoints</td>
                   </tr>
                 </tbody>
               </v-table>
             </v-window-item>
 
-            <!-- Node Agent Integration -->
-            <v-window-item value="agent">
-              <h2 class="text-h5 font-weight-bold mb-4">
-                Node Agent Integration
-              </h2>
-              <p class="text-body-1 mb-4">
-                The local Node Agent is a lightweight JavaScript service
-                providing secure and fast metrics over HTTP.
+            <!-- 9. Deployment & Setup -->
+            <v-window-item value="deployment">
+              <h2 class="text-h5 font-weight-bold mb-4">Deployment & Setup</h2>
+              <p class="text-body-1 mb-6">
+                Follow these commands to build and run all platform parts inside
+                a production space.
               </p>
 
-              <v-alert type="info" variant="tonal" class="mb-6" border="start">
-                For complete installation commands, visit the
-                <a
-                  href="/agent-guide"
-                  class="font-weight-bold text-decoration-none"
-                  >Agent Guide</a
-                >
-                page.
-              </v-alert>
+              <!-- Backend Deployment -->
+              <v-card
+                variant="outlined"
+                class="mb-6 rounded-lg overflow-hidden border-primary"
+              >
+                <v-toolbar color="primary" density="compact">
+                  <v-toolbar-title class="text-subtitle-1 font-weight-bold"
+                    >1. Backend (AdonisJS)</v-toolbar-title
+                  >
+                </v-toolbar>
+                <v-card-text>
+                  <p class="mb-4">
+                    Backend receives monitoring metrics, powers AI prediction
+                    layers, and stores database sequences.
+                  </p>
+                  <v-alert
+                    density="compact"
+                    variant="tonal"
+                    color="warning"
+                    icon="mdi-alert-circle"
+                    class="mb-4"
+                    >Do not forget configuring `.env` utilizing corresponding
+                    MySQL User authentication codes.</v-alert
+                  >
+                  <div
+                    class="bg-grey-darken-4 pa-3 rounded font-monospace mb-4 text-left"
+                  >
+                    <div class="text-grey-lighten-1">
+                      # Install dependencies
+                    </div>
+                    <div class="text-white">npm install</div>
+                    <div class="text-grey-lighten-1 mt-2">
+                      # Build for production
+                    </div>
+                    <div class="text-white">node ace build</div>
+                    <div class="text-grey-lighten-1 mt-2">
+                      # Run migrations & Table setups
+                    </div>
+                    <div class="text-white">node ace migration:run --force</div>
+                    <div class="text-grey-lighten-1 mt-2">
+                      # Start production server (Use PM2 in prod)
+                    </div>
+                    <div class="text-white">node build/bin/server.js</div>
+                  </div>
+                </v-card-text>
+              </v-card>
 
-              <h3 class="text-h6 font-weight-bold mb-2">How it works</h3>
-              <ol class="text-body-1 pl-4 mb-4">
-                <li class="mb-2">Install Node.js on your target server.</li>
-                <li class="mb-2">
-                  Run the provided setup script to clone the agent repository.
-                </li>
-                <li class="mb-2">
-                  Start the agent on port <code>3001</code>. Ensure you set the
-                  <code>AUTH_TOKEN</code> in your <code>.env</code> for secure
-                  communication.
-                </li>
-                <li class="mb-2">
-                  Add the device via the web interface using the "Agent"
-                  protocol.
-                </li>
-              </ol>
+              <!-- Frontend Deployment -->
+              <v-card
+                variant="outlined"
+                class="mb-6 rounded-lg overflow-hidden border-secondary"
+              >
+                <v-toolbar color="secondary" density="compact">
+                  <v-toolbar-title class="text-subtitle-1 font-weight-bold"
+                    >2. Frontend (Vue 3 / Vite)</v-toolbar-title
+                  >
+                </v-toolbar>
+                <v-card-text>
+                  <p class="mb-4">
+                    Web client represents a Single Page Application (SPA),
+                    operating statically by rendering code bundles optionally
+                    served utilizing Nginx or Apache tools.
+                  </p>
+                  <div
+                    class="bg-grey-darken-4 pa-3 rounded font-monospace mb-4 text-left"
+                  >
+                    <div class="text-grey-lighten-1">
+                      # Install dependencies
+                    </div>
+                    <div class="text-white">npm install</div>
+                    <div class="text-grey-lighten-1 mt-2">
+                      # Build for production
+                    </div>
+                    <div class="text-white">npm run build</div>
+                  </div>
+                  <p class="text-body-2 text-medium-emphasis mb-0">
+                    Upon execution, navigate into the created
+                    <code>dist/</code> folder yielding finalized Nginx host
+                    deliverables.
+                  </p>
+                </v-card-text>
+              </v-card>
             </v-window-item>
 
-            <!-- Settings & Profile -->
+            <!-- 10. Settings & Profile -->
             <v-window-item value="settings">
               <h2 class="text-h5 font-weight-bold mb-4">Settings & Profile</h2>
               <p class="text-body-1 mb-4">
-                Customize your monitoring experience.
+                Access settings attributes controlling aesthetic and functional
+                personal preferences exclusively inside your account dashboard.
               </p>
 
               <v-list class="bg-transparent text-body-1">
@@ -504,11 +827,13 @@ const tabs = [
                     </v-avatar>
                   </template>
                   <v-list-item-title class="font-weight-bold mb-1"
-                    >Theme Preferences</v-list-item-title
+                    >Theme Mode</v-list-item-title
                   >
                   <v-list-item-subtitle class="text-wrap">
-                    Toggle between Light and Dark mode using the sun/moon icon
-                    in the top header. This selection is saved to your profile.
+                    Swap to Light / Dark themes by pressing the glowing
+                    celestial Sun/Moon icon housed over the main Navigation
+                    Header targeting ocular comfort constraints depending on
+                    surroundings.
                   </v-list-item-subtitle>
                 </v-list-item>
 
@@ -527,9 +852,9 @@ const tabs = [
                     >Sound Notifications</v-list-item-title
                   >
                   <v-list-item-subtitle class="text-wrap">
-                    Enable or disable audible alerts for incoming real-time
-                    incidents. This is controlled via the speaker icon in the
-                    header.
+                    Audible incident chime signals can be activated or
+                    completely muted swiftly over navigating toward ringing Bell
+                    parameters allowing total absolute silence.
                   </v-list-item-subtitle>
                 </v-list-item>
 
@@ -545,129 +870,16 @@ const tabs = [
                     </v-avatar>
                   </template>
                   <v-list-item-title class="font-weight-bold mb-1"
-                    >Profile Attributes</v-list-item-title
+                    >Profile Details</v-list-item-title
                   >
                   <v-list-item-subtitle class="text-wrap">
-                    Navigate to your Profile from the user dropdown to update
-                    your name, email, or change your password.
+                    Reach user dropdown configuration panel toward top
+                    boundaries to alter mail entries, assign username
+                    pseudonyms, or generate secured new credential passwords
+                    simply.
                   </v-list-item-subtitle>
                 </v-list-item>
               </v-list>
-            </v-window-item>
-
-            <!-- Deployment & Setup -->
-            <v-window-item value="deployment">
-              <h2 class="text-h5 font-weight-bold mb-4">Deployment & Setup</h2>
-              <p class="text-body-1 mb-6">
-                Follow these steps to deploy the various components of the
-                Network Monitoring Platform to a production environment.
-              </p>
-
-              <!-- Backend Deployment -->
-              <v-card
-                variant="outlined"
-                class="mb-6 rounded-lg overflow-hidden"
-              >
-                <v-toolbar color="primary" density="compact">
-                  <v-toolbar-title class="text-subtitle-1 font-weight-bold">
-                    1. Backend (AdonisJS)
-                  </v-toolbar-title>
-                </v-toolbar>
-                <v-card-text>
-                  <p class="mb-4">
-                    The backend handles data collection, API requests, and
-                    database management.
-                  </p>
-                  <v-alert
-                    density="compact"
-                    variant="tonal"
-                    color="warning"
-                    icon="mdi-alert-circle"
-                    class="mb-4"
-                  >
-                    Ensure your <code>.env</code> file is properly configured.
-                  </v-alert>
-                  <div
-                    class="bg-grey-darken-4 pa-3 rounded font-monospace mb-4"
-                  >
-                    <div class="text-grey-lighten-1">
-                      # Install dependencies
-                    </div>
-                    <div class="text-white">npm install</div>
-                    <div class="text-grey-lighten-1 mt-2">
-                      # Build for production
-                    </div>
-                    <div class="text-white">node ace build</div>
-                    <div class="text-grey-lighten-1 mt-2"># Run migrations</div>
-                    <div class="text-white">node ace migration:run --force</div>
-                    <div class="text-grey-lighten-1 mt-2">
-                      # Start production server
-                    </div>
-                    <div class="text-white">node build/bin/server.js</div>
-                  </div>
-                </v-card-text>
-              </v-card>
-
-              <!-- Frontend Deployment -->
-              <v-card
-                variant="outlined"
-                class="mb-6 rounded-lg overflow-hidden"
-              >
-                <v-toolbar color="secondary" density="compact">
-                  <v-toolbar-title class="text-subtitle-1 font-weight-bold">
-                    2. Frontend (Vue 3 / Vite)
-                  </v-toolbar-title>
-                </v-toolbar>
-                <v-card-text>
-                  <p class="mb-4">
-                    The frontend is a static single-page application that can be
-                    hosted on Nginx, Apache, or any static hosting service.
-                  </p>
-                  <div
-                    class="bg-grey-darken-4 pa-3 rounded font-monospace mb-4"
-                  >
-                    <div class="text-grey-lighten-1">
-                      # Install dependencies
-                    </div>
-                    <div class="text-white">npm install</div>
-                    <div class="text-grey-lighten-1 mt-2">
-                      # Build for production
-                    </div>
-                    <div class="text-white">npm run build</div>
-                  </div>
-                  <p class="text-body-2 text-medium-emphasis mb-0">
-                    The build output will be in the <code>dist/</code> folder.
-                  </p>
-                </v-card-text>
-              </v-card>
-
-              <!-- Node Agent Deployment -->
-              <v-card
-                variant="outlined"
-                class="mb-0 rounded-lg overflow-hidden"
-              >
-                <v-toolbar color="surface-variant" density="compact">
-                  <v-toolbar-title class="text-subtitle-1 font-weight-bold">
-                    3. Local Node Agent
-                  </v-toolbar-title>
-                </v-toolbar>
-                <v-card-text>
-                  <p class="mb-4">
-                    Deploy this lightweight agent to target servers that cannot
-                    be reached via SNMP or WinRM.
-                  </p>
-                  <div class="bg-grey-darken-4 pa-3 rounded font-monospace">
-                    <div class="text-grey-lighten-1">
-                      # Install dependencies
-                    </div>
-                    <div class="text-white">npm install</div>
-                    <div class="text-grey-lighten-1 mt-2">
-                      # Start the service
-                    </div>
-                    <div class="text-white">npm start</div>
-                  </div>
-                </v-card-text>
-              </v-card>
             </v-window-item>
           </v-window>
         </v-col>

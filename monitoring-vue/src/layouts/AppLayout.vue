@@ -173,6 +173,12 @@ const mainNavItems = [
     activeIcon: "mdi-alert-circle",
     route: "incidents.index",
   },
+  {
+    title: "AI Insights",
+    icon: "mdi-brain",
+    activeIcon: "mdi-brain",
+    route: "ai.insights",
+  },
 ];
 
 const managementNavItems = computed(() => {
@@ -200,6 +206,12 @@ const managementNavItems = computed(() => {
       icon: "mdi-cog-outline",
       activeIcon: "mdi-cog",
       route: "settings",
+    },
+    {
+      title: "System Logs",
+      icon: "mdi-text-box-search-outline",
+      activeIcon: "mdi-text-box-search",
+      route: "logs.viewer",
     },
   ];
   if (auth.isAdmin) {

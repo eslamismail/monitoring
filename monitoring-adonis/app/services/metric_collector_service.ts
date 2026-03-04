@@ -476,6 +476,7 @@ export default class MetricCollectorService {
           this.collectForDevice(device, false),
           MetricCollectorService.DEVICE_TIMEOUT_MS
         )
+        logger.info(`Successfully collected metrics for device ${device.id}`)
       } catch (e: any) {
         this.recordFailure(device.id)
         logger.error(`collectForDevice failed for device ${device.id}: ${e.message}`)

@@ -17,7 +17,11 @@ const loggerConfig = defineConfig({
       transport: {
         targets: targets()
           .pushIf(!app.inProduction, targets.pretty())
-          .pushIf(app.inProduction, targets.file({ destination: 1 }))
+          .push({
+            target: 'pino/file',
+            options: { destination: app.tmpPath('app.log'), append: true, mkdir: true },
+            level: env.get('LOG_LEVEL'),
+          })
           .toArray(),
       },
     },

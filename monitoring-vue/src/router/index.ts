@@ -37,6 +37,12 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import("@features/devices/Show.vue"),
     meta: { requiresAuth: true },
   },
+  {
+    path: "/ai-insights",
+    name: "ai.insights",
+    component: () => import("@features/ai/AiInsights.vue"),
+    meta: { requiresAuth: true },
+  },
 
   {
     path: "/alerts",
@@ -102,6 +108,12 @@ const routes: Array<RouteRecordRaw> = [
     path: "/manual",
     name: "manual",
     component: () => import("@features/manual/Index.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
+    path: "/logs",
+    name: "logs.viewer",
+    component: () => import("@features/logs/LogViewer.vue"),
     meta: { requiresAuth: true },
   },
 ];

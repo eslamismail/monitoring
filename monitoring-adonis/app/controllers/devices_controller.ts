@@ -37,6 +37,13 @@ export default class DevicesController {
   }
 
   /**
+   * Get batch AI predictions for all active devices.
+   */
+  async getAiPredictions() {
+    return this.devicesService.getAllAiPredictions()
+  }
+
+  /**
    * Test SNMP connection to a device.
    */
   async testConnection({ request }: HttpContext) {

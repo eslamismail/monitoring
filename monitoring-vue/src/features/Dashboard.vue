@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from "vue";
 import { useRouter } from "vue-router";
-import PageHeader from "@common/PageHeader.vue";
 import StatCard from "@common/StatCard.vue";
 import { dashboardService } from "@api";
 import moment from "moment";

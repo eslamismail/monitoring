@@ -36,7 +36,6 @@ export default class AgentService implements DeviceProtocolService {
         },
       }).json<any>()
 
-      logger.info(`Agent request successful for device ${device.id} → ${endpoint}`)
       return response
     } catch (error: any) {
       logger.error(`Agent request failed for device ${device.id} → ${endpoint}: ${error.message}`)
