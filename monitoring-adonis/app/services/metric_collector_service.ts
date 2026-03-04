@@ -19,6 +19,20 @@ import db from '@adonisjs/lucid/services/db'
 
 @inject()
 export default class MetricCollectorService {
+  /* ── Resilience constants ───────────────────────── */
+  private static readonly DEVICE_TIMEOUT_MS = 30_000 // 30s max per device
+  private static readonly CIRCUIT_FAILURE_THRESHOLD = 3 // open circuit after N consecutive failures
+  private static readonly CIRCUIT_COOLDOWN_MS = 5 * 60_000 // 5-minute cooldown before retry
+
+  /* ── Concurrency limits per protocol (bulkhead) ── */
+  private static readonly CONCURRENCY_SNMP = 30
+  private static readonly CONCURRENCY_WINRM = 10
+  private static readonly CONCURRENCY_AGENT = 20
+  private static readonly CONCURRENCY_OFFLINE = 5 // reduced for known-offline devices
+
+  /* ── Circuit breaker state ──────────────────────── */
+  private circuitBreakers = new Map<number, { failures: number; lastFailure: number }>()
+
   constructor(
     private factory: MetricCollectorFactory,
     protected diskCollector: DiskCollector,
@@ -30,6 +44,50 @@ export default class MetricCollectorService {
     private broadcastService: BroadcastService,
     private protocol: ProtocolResolver
   ) {}
+
+  /* ── Timeout helper ─────────────────────────────── */
+  private withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error(`Device collection timed out after ${ms}ms`)),
+        ms
+      )
+      promise
+        .then((v) => {
+          clearTimeout(timer)
+          resolve(v)
+        })
+        .catch((e) => {
+          clearTimeout(timer)
+          reject(e)
+        })
+    })
+  }
+
+  /* ── Circuit breaker helpers ────────────────────── */
+  private isCircuitOpen(deviceId: number): boolean {
+    const entry = this.circuitBreakers.get(deviceId)
+    if (!entry) return false
+    if (entry.failures >= MetricCollectorService.CIRCUIT_FAILURE_THRESHOLD) {
+      if (Date.now() - entry.lastFailure < MetricCollectorService.CIRCUIT_COOLDOWN_MS) {
+        return true // still cooling down
+      }
+      // cooldown expired → half-open, allow one retry
+      entry.failures = 0
+    }
+    return false
+  }
+
+  private recordFailure(deviceId: number): void {
+    const entry = this.circuitBreakers.get(deviceId) || { failures: 0, lastFailure: 0 }
+    entry.failures++
+    entry.lastFailure = Date.now()
+    this.circuitBreakers.set(deviceId, entry)
+  }
+
+  private recordSuccess(deviceId: number): void {
+    this.circuitBreakers.delete(deviceId)
+  }
 
   /**
    * Collect all metrics for a single device, evaluate alerts,
@@ -46,7 +104,8 @@ export default class MetricCollectorService {
     try {
       const collectors = this.factory.createForDevice(device)
 
-      for (const collector of collectors) {
+      // ── Run all collectors in parallel (Promise.allSettled) ──
+      const collectorTasks = collectors.map(async (collector) => {
         try {
           if (collector instanceof DiskCollector) {
             const disks = await this.diskCollector.collectAll(device)
@@ -127,7 +186,9 @@ export default class MetricCollectorService {
             `Collector ${collector.getType()} failed for device ${device.id}: ${e.message}`
           )
         }
-      }
+      })
+
+      await Promise.allSettled(collectorTasks)
 
       if (metricsData.length === 0) throw new Error('No metrics collected')
 
@@ -227,6 +288,7 @@ export default class MetricCollectorService {
       })
     } catch (e: any) {
       success = false
+      this.recordFailure(device.id)
       logger.error(`Metric collection failed for device ${device.id}: ${e.message}`)
       device.status = DeviceStatus.OFFLINE
 
@@ -346,13 +408,18 @@ export default class MetricCollectorService {
       }
     }
 
+    this.recordSuccess(device.id)
     return { success, device_id: device.id, metrics_count: metricsData.length }
   }
 
   /**
    * Collect metrics for all devices that are due for polling.
-   * Concurrency raised to 50 to support 100+ device fleets.
-   * Dashboard broadcast happens once at the end, not per-device.
+   *
+   * Resilience features:
+   * - Circuit breaker:  skip devices that failed N times in a row (5-min cooldown)
+   * - Per-device timeout:  30s max per device prevents one host from blocking others
+   * - Bulkhead isolation:  separate concurrency pools per protocol type
+   * - Priority queueing:  healthy devices polled first with full concurrency
    */
   async collectAll(): Promise<void> {
     // Read global polling interval from settings (fallback for devices without a custom interval)
@@ -366,7 +433,7 @@ export default class MetricCollectorService {
         `DeviceModel is undefined for collectAll! Module keys: ${Object.keys(deviceModule).join(', ')}`
       )
     }
-    const devices = await DeviceModel.query().where((query: any) => {
+    const allDevices = await DeviceModel.query().where((query: any) => {
       query
         .whereNull('last_polled_at')
         .orWhereRaw(
@@ -375,18 +442,60 @@ export default class MetricCollectorService {
         )
     })
 
-    // Use p-map to limit concurrency (50 devices at a time for 100+ fleets)
-    await pMap(
-      devices,
-      async (device) => {
-        try {
-          await this.collectForDevice(device as any, false)
-        } catch (e: any) {
-          logger.error(`collectForDevice failed via p-map: ${e.message}`)
-        }
-      },
-      { concurrency: 50 }
-    )
+    // ── Circuit breaker: filter out devices whose circuit is open ──
+    const devices = (allDevices as Device[]).filter((d) => {
+      if (this.isCircuitOpen(d.id)) {
+        logger.debug(`Circuit open for device ${d.id} — skipping (cooldown active)`)
+        return false
+      }
+      return true
+    })
+
+    if (devices.length === 0) return
+
+    // ── Bulkhead isolation + priority queue ──
+    // Split by protocol
+    const snmp = { healthy: [] as Device[], offline: [] as Device[] }
+    const winrm = { healthy: [] as Device[], offline: [] as Device[] }
+    const agent = { healthy: [] as Device[], offline: [] as Device[] }
+
+    for (const d of devices) {
+      const bucket =
+        d.connectionType === 'winrm' ? winrm : d.connectionType === 'local_agent' ? agent : snmp
+      if (d.status === DeviceStatus.OFFLINE) {
+        bucket.offline.push(d)
+      } else {
+        bucket.healthy.push(d)
+      }
+    }
+
+    // Helper: collect with per-device timeout & failure tracking
+    const safeCollect = async (device: Device) => {
+      try {
+        await this.withTimeout(
+          this.collectForDevice(device, false),
+          MetricCollectorService.DEVICE_TIMEOUT_MS
+        )
+      } catch (e: any) {
+        this.recordFailure(device.id)
+        logger.error(`collectForDevice failed for device ${device.id}: ${e.message}`)
+      }
+    }
+
+    // Phase 1: healthy devices — full concurrency per protocol (parallel bulkheads)
+    await Promise.all([
+      pMap(snmp.healthy, safeCollect, { concurrency: MetricCollectorService.CONCURRENCY_SNMP }),
+      pMap(winrm.healthy, safeCollect, { concurrency: MetricCollectorService.CONCURRENCY_WINRM }),
+      pMap(agent.healthy, safeCollect, { concurrency: MetricCollectorService.CONCURRENCY_AGENT }),
+    ])
+
+    // Phase 2: offline devices — reduced concurrency so they don't delay the healthy batch
+    const allOffline = [...snmp.offline, ...winrm.offline, ...agent.offline]
+    if (allOffline.length > 0) {
+      await pMap(allOffline, safeCollect, {
+        concurrency: MetricCollectorService.CONCURRENCY_OFFLINE,
+      })
+    }
 
     // Single dashboard broadcast at the end of the batch — avoids N expensive queries
     if (devices.length > 0) {

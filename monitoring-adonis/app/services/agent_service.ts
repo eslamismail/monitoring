@@ -4,7 +4,7 @@ import logger from '@adonisjs/core/services/logger'
 import { DeviceProtocolService } from '#services/collectors/collector_interface'
 
 export default class AgentService implements DeviceProtocolService {
-  private cache = new Map<number, { promise: Promise<any | null>; timestamp: number }>()
+  private static cache = new Map<number, { promise: Promise<any | null>; timestamp: number }>()
   private cacheTTL = 5000 // 5 seconds
   // private data: any = {}
 
@@ -45,7 +45,7 @@ export default class AgentService implements DeviceProtocolService {
   }
 
   private async getAllMetrics(device: Device): Promise<any | null> {
-    const cached = this.cache.get(device.id)
+    const cached = AgentService.cache.get(device.id)
 
     // If we have a cached promise (either pending or resolved) and it's fresh, return it
     if (cached && Date.now() - cached.timestamp < this.cacheTTL) {
@@ -56,7 +56,7 @@ export default class AgentService implements DeviceProtocolService {
     const promise = this.request(device, '/all')
 
     // Cache the promise immediately so concurrent calls wait on the same promise
-    this.cache.set(device.id, {
+    AgentService.cache.set(device.id, {
       promise,
       timestamp: Date.now(),
     })
@@ -65,11 +65,11 @@ export default class AgentService implements DeviceProtocolService {
       const data = await promise
       // If the request failed, we might want to clear it from cache so the next call retries immediately
       if (!data) {
-        this.cache.delete(device.id)
+        AgentService.cache.delete(device.id)
       }
       return data
     } catch (error) {
-      this.cache.delete(device.id)
+      AgentService.cache.delete(device.id)
       throw error
     }
   }

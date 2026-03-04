@@ -4,6 +4,8 @@ import logger from '@adonisjs/core/services/logger'
 import { DeviceProtocolService } from '#services/collectors/collector_interface'
 
 export default class WinrmService implements DeviceProtocolService {
+  private static readonly WINRM_TIMEOUT_MS = 15_000 // 15 seconds max per WinRM call
+
   private getOptions(device: Device) {
     if (!device.ipAddress) {
       throw new Error('Device IP address is missing')
@@ -17,6 +19,25 @@ export default class WinrmService implements DeviceProtocolService {
       useHttps: device.winrmUseHttps ?? false,
       rejectUnauthorized: device.winrmVerifySsl ?? true,
     }
+  }
+
+  /** Race a promise against a timeout — prevents hanging on unreachable hosts */
+  private withTimeout<T>(
+    promise: Promise<T>,
+    ms: number = WinrmService.WINRM_TIMEOUT_MS
+  ): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`WinRM request timed out after ${ms}ms`)), ms)
+      promise
+        .then((v) => {
+          clearTimeout(timer)
+          resolve(v)
+        })
+        .catch((e) => {
+          clearTimeout(timer)
+          reject(e)
+        })
+    })
   }
 
   /** Safely convert value to number */
@@ -38,14 +59,16 @@ export default class WinrmService implements DeviceProtocolService {
       .trim()
 
     try {
-      const result = await runPowershell(
-        sanitizedCommand,
-        host,
-        username,
-        password,
-        port,
-        useHttps,
-        rejectUnauthorized
+      const result = await this.withTimeout(
+        runPowershell(
+          sanitizedCommand,
+          host,
+          username,
+          password,
+          port,
+          useHttps,
+          rejectUnauthorized
+        )
       )
 
       if (typeof result === 'string') {
