@@ -196,7 +196,7 @@ onMounted(() => {
     }
 
     metricsLog.value.unshift(newLog);
-    if (metricsLog.value.length > 5) metricsLog.value.pop();
+    if (metricsLog.value.length > 10) metricsLog.value.pop();
     isConnected.value = true;
     if (event.status && device.value) device.value.status = event.status;
     if (event.device_data && device.value) {
@@ -220,11 +220,18 @@ onMounted(() => {
 
       liveLatestMetrics.lastPolledAt = ts;
 
-      // Create temporary objects to hold new disk/custom/network states to preserve reactivity
-      const newDiskMetrics = { ...liveLatestMetrics.disk };
-      const newCustomMetrics = { ...liveLatestMetrics.custom };
-      const newNetworkStats = { ...liveNetworkStats };
-      let networkChanged = false;
+      // Create temporary objects to hold new disk/custom/network states
+      // If the incoming poll contains a certain type, we replace the whole set to drop missing (deleted) items
+      const hasDisk = metricsArray2.some((m) => m.metricType === "disk");
+      const hasCustom = metricsArray2.some((m) => m.metricType === "custom");
+      const hasNetwork = metricsArray2.some((m) =>
+        m.metricType?.startsWith("network"),
+      );
+
+      const newDiskMetrics = hasDisk ? {} : { ...liveLatestMetrics.disk };
+      const newCustomMetrics = hasCustom ? {} : { ...liveLatestMetrics.custom };
+      const newNetworkStats = hasNetwork ? {} : { ...liveNetworkStats };
+      let networkChanged = hasNetwork;
 
       const oneHourAgo = ts - 60 * 60 * 1000;
 
@@ -264,15 +271,18 @@ onMounted(() => {
       });
 
       // Reassign to trigger Vue reactivity
-      Object.assign(liveLatestMetrics.disk, newDiskMetrics);
-      Object.assign(liveLatestMetrics.custom, newCustomMetrics);
+      if (hasDisk) liveLatestMetrics.disk = newDiskMetrics;
+      else Object.assign(liveLatestMetrics.disk, newDiskMetrics);
+
+      if (hasCustom) liveLatestMetrics.custom = newCustomMetrics;
+      else Object.assign(liveLatestMetrics.custom, newCustomMetrics);
+
       if (networkChanged) {
-        // We use Object.assign to keep the same reference if possible,
-        // but for DeviceNetwork to see a single "deep" change,
-        // we should ideally replace the whole nested objects if needed.
-        Object.entries(newNetworkStats).forEach(([iface, stats]) => {
-          liveNetworkStats[iface] = stats;
-        });
+        // Clear old interfaces if we have a fresh set
+        if (hasNetwork) {
+          for (const key in liveNetworkStats) delete liveNetworkStats[key];
+        }
+        Object.assign(liveNetworkStats, newNetworkStats);
       }
     }
   });
@@ -361,17 +371,27 @@ const formatDiskSpace = (metadataStr) => {
     }
   }
 
-  if (meta.total_blocks !== undefined) {
-    // If allocation_units is provided, use it, otherwise default to 4096 bytes (standard SNMP block size)
-    const blockSize = meta.allocation_units || 4096;
+  // Priority 1: Direct KB values (now standardized in backend)
+  if (meta.total_kb !== undefined) {
+    const usedBytes = (Number(meta.used_kb) || 0) * 1024;
+    const totalBytes = (Number(meta.total_kb) || 0) * 1024;
+    return `${formatBytes(usedBytes)} / ${formatBytes(totalBytes)}`;
+  }
 
-    const usedBytes = (meta.used_blocks || 0) * blockSize;
-    const totalBytes = (meta.total_blocks || 0) * blockSize;
+  // Priority 2: SNMP Blocks
+  if (meta.total_blocks !== undefined) {
+    const blockSize = Number(meta.allocation_units) || 4096;
+    const usedBytes = (Number(meta.used_blocks) || 0) * blockSize;
+    const totalBytes = (Number(meta.total_blocks) || 0) * blockSize;
     return `${formatBytes(usedBytes)} / ${formatBytes(totalBytes)}`;
-  } else if (meta.total_kb !== undefined) {
-    const usedBytes = (meta.used_kb || 0) * 1024;
-    const totalBytes = (meta.total_kb || 0) * 1024;
-    return `${formatBytes(usedBytes)} / ${formatBytes(totalBytes)}`;
+  }
+
+  // Priority 3: Full metrics total/used (from some agents)
+  if (meta.total !== undefined && meta.used !== undefined) {
+    // If unit is missing, assume bytes
+    const total = Number(meta.total);
+    const used = Number(meta.used);
+    return `${formatBytes(used)} / ${formatBytes(total)}`;
   }
 
   return "";
@@ -699,21 +719,10 @@ const formatDiskSpace = (metadataStr) => {
                         <span class="font-weight-medium mr-1">{{ key }}:</span>
                         <span>{{ parseFloat(diskObj.value).toFixed(1) }}%</span>
                         <span
-                          v-if="diskObj.metadata?.total_kb"
+                          v-if="formatDiskSpace(diskObj.metadata)"
                           class="text-caption text-medium-emphasis ml-1"
                         >
-                          ({{
-                            Math.round(
-                              (diskObj.metadata.used_kb || 0) / 1024 / 1024,
-                            )
-                          }}
-                          /
-                          {{
-                            Math.round(
-                              (diskObj.metadata.total_kb || 0) / 1024 / 1024,
-                            )
-                          }}
-                          GB)
+                          ({{ formatDiskSpace(diskObj.metadata) }})
                         </span>
                       </div>
                     </div>

@@ -163,46 +163,148 @@ const tabs = [
 
             <!-- Alerts & Incidents -->
             <v-window-item value="alerts">
-              <h2 class="text-h5 font-weight-bold mb-4">Alerts & Incidents</h2>
-              <p class="text-body-1 mb-4">
-                Detect infrastructure issues automatically without staring at
-                screens 24/7.
+              <h2 class="text-h5 font-weight-bold mb-4">
+                Alerting & Incident Management
+              </h2>
+              <p class="text-body-1 mb-6">
+                The platform monitors your metrics against custom thresholds to
+                proactively detect issues before they become outages.
               </p>
 
-              <v-row>
-                <v-col cols="12" sm="6">
-                  <v-card variant="outlined" class="h-100 rounded-lg pa-4">
-                    <h3 class="text-h6 font-weight-bold mb-2 text-primary">
-                      <v-icon start color="primary"
-                        >mdi-bell-ring-outline</v-icon
-                      >
-                      Alert Rules
+              <v-row class="mb-6">
+                <v-col cols="12" md="6">
+                  <v-card variant="flat" border class="h-100 rounded-lg pa-4">
+                    <h3
+                      class="text-h6 font-weight-bold mb-2 text-primary d-flex align-center"
+                    >
+                      <v-icon start color="primary">mdi-playlist-check</v-icon>
+                      1. Defining Alert Rules
                     </h3>
-                    <p class="text-body-2">
-                      Alerts define <strong>conditions</strong>. For example,
-                      "If CPU usage is greater than 90% for 5 minutes, trigger a
-                      Critical Alert." You can map alerts to specific devices or
-                      global groups.
+                    <p class="text-body-2 mb-3">
+                      An Alert Rule is the logic that monitors a specific
+                      metric.
                     </p>
+                    <v-list density="compact" class="bg-transparent">
+                      <v-list-item class="px-0">
+                        <template v-slot:prepend
+                          ><v-icon
+                            icon="mdi-numeric-1-circle"
+                            color="primary"
+                          ></v-icon
+                        ></template>
+                        <v-list-item-title
+                          >Select Metric (CPU, RAM, etc.)</v-list-item-title
+                        >
+                      </v-list-item>
+                      <v-list-item class="px-0">
+                        <template v-slot:prepend
+                          ><v-icon
+                            icon="mdi-numeric-2-circle"
+                            color="primary"
+                          ></v-icon
+                        ></template>
+                        <v-list-item-title
+                          >Define Threshold (e.g., > 90%)</v-list-item-title
+                        >
+                      </v-list-item>
+                      <v-list-item class="px-0">
+                        <template v-slot:prepend
+                          ><v-icon
+                            icon="mdi-numeric-3-circle"
+                            color="primary"
+                          ></v-icon
+                        ></template>
+                        <v-list-item-title
+                          >Set Duration (e.g., for 5 mins)</v-list-item-title
+                        >
+                      </v-list-item>
+                    </v-list>
                   </v-card>
                 </v-col>
-                <v-col cols="12" sm="6">
-                  <v-card variant="outlined" class="h-100 rounded-lg pa-4">
-                    <h3 class="text-h6 font-weight-bold mb-2 text-error">
-                      <v-icon start color="error"
-                        >mdi-alert-octagon-outline</v-icon
-                      >
-                      Incidents
+
+                <v-col cols="12" md="6">
+                  <v-card variant="flat" border class="h-100 rounded-lg pa-4">
+                    <h3
+                      class="text-h6 font-weight-bold mb-2 text-error d-flex align-center"
+                    >
+                      <v-icon start color="error">mdi-fire</v-icon>
+                      2. Incident Creation
                     </h3>
-                    <p class="text-body-2">
-                      When an Alert Rule is triggered, an
-                      <strong>Incident</strong> is created. You can track open
-                      incidents, acknowledge them, or resolve them once the
-                      system is back to normal.
+                    <p class="text-body-2 mb-3">
+                      When a rule condition is met, an Incident is automatically
+                      opened.
+                    </p>
+                    <v-chip-group>
+                      <v-chip color="error" variant="flat" size="small"
+                        >CRITICAL</v-chip
+                      >
+                      <v-chip color="warning" variant="flat" size="small"
+                        >WARNING</v-chip
+                      >
+                      <v-chip color="info" variant="flat" size="small"
+                        >INFO</v-chip
+                      >
+                    </v-chip-group>
+                    <p class="text-caption mt-2 text-medium-emphasis">
+                      Severity depends on how far the metric deviates from the
+                      norm.
                     </p>
                   </v-card>
                 </v-col>
               </v-row>
+
+              <h3 class="text-h6 font-weight-bold mb-3">Incident Lifecycle</h3>
+              <v-timeline
+                side="end"
+                align="start"
+                density="compact"
+                class="mb-6"
+              >
+                <v-timeline-item dot-color="error" size="small">
+                  <div class="d-flex justify-space-between">
+                    <div>
+                      <strong>Triggered</strong>
+                      <p class="text-caption">
+                        System detects a threshold breach.
+                      </p>
+                    </div>
+                  </div>
+                </v-timeline-item>
+
+                <v-timeline-item dot-color="warning" size="small">
+                  <div class="d-flex justify-space-between">
+                    <div>
+                      <strong>Acknowledged</strong>
+                      <p class="text-caption">
+                        A team member starts investigating.
+                      </p>
+                    </div>
+                  </div>
+                </v-timeline-item>
+
+                <v-timeline-item dot-color="success" size="small">
+                  <div class="d-flex justify-space-between">
+                    <div>
+                      <strong>Resolved</strong>
+                      <p class="text-caption">
+                        The issue is fixed and the metric is normal again.
+                      </p>
+                    </div>
+                  </div>
+                </v-timeline-item>
+              </v-timeline>
+
+              <v-alert
+                type="warning"
+                variant="tonal"
+                border="start"
+                density="compact"
+              >
+                <template v-slot:title>Multi-Stage Notifications</template>
+                Alerts can escalate! If an incident stays in "Triggered" state
+                for too long without acknowledgment, the system can notify
+                additional supervisors.
+              </v-alert>
             </v-window-item>
 
             <!-- Server Requirements -->
@@ -372,7 +474,8 @@ const tabs = [
                 </li>
                 <li class="mb-2">
                   Start the agent on port <code>3001</code>. Ensure you set the
-                  <code>x-auth-token</code> header for secure communication.
+                  <code>AUTH_TOKEN</code> in your <code>.env</code> for secure
+                  communication.
                 </li>
                 <li class="mb-2">
                   Add the device via the web interface using the "Agent"

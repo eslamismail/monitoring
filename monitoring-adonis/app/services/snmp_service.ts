@@ -388,26 +388,37 @@ export default class SnmpService implements DeviceProtocolService {
     }
 
     try {
-      const descriptions = await this.walk(device, STANDARD_OIDS.hrStorageDescr)
-      const sizes = await this.walk(device, STANDARD_OIDS.hrStorageSize)
-      const usedArr = await this.walk(device, STANDARD_OIDS.hrStorageUsed)
+      const [descriptions, sizes, usedArr, units] = await Promise.all([
+        this.walk(device, STANDARD_OIDS.hrStorageDescr),
+        this.walk(device, STANDARD_OIDS.hrStorageSize),
+        this.walk(device, STANDARD_OIDS.hrStorageUsed),
+        this.walk(device, STANDARD_OIDS.hrStorageAllocationUnits),
+      ])
 
       const results: any[] = []
       for (const [i, description] of descriptions.entries()) {
         const desc = String(description ?? '')
         const totalBlocks = Number(sizes[i] ?? 0)
         const usedBlocks = Number(usedArr[i] ?? 0)
+        const unit = Number(units[i] ?? 0)
+
         if (totalBlocks === 0) continue
         if (!desc.startsWith('/') && !desc.match(/^[A-Z]:\\/)) continue
 
         const pct = (usedBlocks / totalBlocks) * 100
+        const totalKb = (totalBlocks * unit) / 1024
+        const usedKb = (usedBlocks * unit) / 1024
+
         results.push({
           value: Math.round(pct * 100) / 100,
           unit: '%',
           identifier: desc,
           metadata: {
+            total_kb: Math.round(totalKb),
+            used_kb: Math.round(usedKb),
             total_blocks: totalBlocks,
             used_blocks: usedBlocks,
+            allocation_units: unit,
             path: desc,
           },
         })

@@ -132,14 +132,23 @@ export default class DevicesService {
 
   async getLatestMetrics(device: Device): Promise<Record<string, any>> {
     const { default: MetricModel } = await import('#models/metric')
+    const latestBatches = await db
+      .from('metrics')
+      .where('device_id', device.id)
+      .groupBy('metric_type')
+      .select('metric_type')
+      .select(db.raw('MAX(collected_at) as latest_ts'))
+
+    if (latestBatches.length === 0) return {}
+
     const rows = await MetricModel.query()
       .where('device_id', device.id)
-      .whereIn('id', (query) => {
-        query
-          .from('metrics')
-          .groupBy('metric_type', 'identifier')
-          .select(db.raw('MAX(id)'))
-          .where('device_id', device.id)
+      .andWhere((q) => {
+        for (const batch of latestBatches) {
+          q.orWhere((sq) => {
+            sq.where('metric_type', batch.metric_type).andWhere('collected_at', batch.latest_ts)
+          })
+        }
       })
       .select('metric_type', 'value', 'unit', 'identifier', 'collected_at', 'metadata')
 

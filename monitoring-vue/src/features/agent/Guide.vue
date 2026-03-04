@@ -94,22 +94,54 @@ const copyCommand = (command: string) => {
 
               <v-timeline-item dot-color="primary" size="small">
                 <div class="mb-1 font-weight-bold">4. Configuration (.env)</div>
+                <div class="text-body-2 text-medium-emphasis mb-3">
+                  Create a file named <code>.env</code> in the root directory
+                  and paste the following configuration:
+                </div>
+
+                <v-card
+                  variant="outlined"
+                  class="rounded-lg mb-4 bg-grey-darken-4"
+                >
+                  <div
+                    class="d-flex align-center pa-2 border-b border-white-opacity-10 justify-space-between"
+                  >
+                    <span class="text-caption text-grey-lighten-1 ml-2"
+                      >.env</span
+                    >
+                    <v-btn
+                      icon="mdi-content-copy"
+                      size="x-small"
+                      variant="text"
+                      color="white"
+                      @click="
+                        copyCommand(
+                          'PORT=3001\nAUTH_TOKEN=your_secure_token_here',
+                        )
+                      "
+                    ></v-btn>
+                  </div>
+                  <pre
+                    class="pa-4 text-white text-body-2 overflow-x-auto"
+                  ><code># Network port the agent will listen on
+PORT=3001
+
+# Secure token used to authenticate requests from the central server
+# This MUST match the token configured in the Dashboard device settings
+AUTH_TOKEN=your_secure_token_here</code></pre>
+                </v-card>
+
                 <div class="text-body-2 text-medium-emphasis mb-2">
-                  Duplicate the <code>.env.example</code> file and rename it to
-                  <code>.env</code>. Update the following variables:
+                  <strong>Variable Descriptions:</strong>
                 </div>
                 <ul class="text-body-2 text-medium-emphasis ml-4 mb-3">
-                  <li>
-                    <code>PORT</code>: The port the agent will run on (default
-                    3001)
+                  <li class="mb-1">
+                    <code>PORT</code>: The port the agent uses (Default: 3001).
+                    Add this port to your firewall's inbound rules.
                   </li>
                   <li>
-                    <code>CENTRAL_SERVER_URL</code>: Your central Adonis
-                    monitoring server URL
-                  </li>
-                  <li>
-                    <code>AGENT_AUTH_TOKEN</code>: The secure token matching the
-                    device configuration in your dashboard
+                    <code>AUTH_TOKEN</code>: A secret key to prevent
+                    unauthorized access to your server metrics.
                   </li>
                 </ul>
               </v-timeline-item>

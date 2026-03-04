@@ -29,18 +29,25 @@ export default class DashboardService {
         .orderBy('triggered_at', 'desc')
         .limit(10)
 
-      const averages = await db
+      const latestBatches = await db
         .from('metrics')
-        .select('metric_type')
-        .select(db.raw('AVG(value) as avg_value'))
-        .whereIn('id', (query) => {
-          query
-            .from('metrics')
-            .select(db.raw('MAX(id)'))
-            .whereIn('metric_type', ['cpu', 'memory', 'disk'])
-            .groupBy('device_id', 'metric_type')
-        })
-        .groupBy('metric_type')
+        .whereIn('metric_type', ['cpu', 'memory', 'disk'])
+        .groupBy('device_id', 'metric_type')
+        .select('device_id', 'metric_type')
+        .select(db.raw('MAX(collected_at) as latest_ts'))
+
+      const averages =
+        latestBatches.length > 0
+          ? await db
+              .from('metrics')
+              .select('metric_type')
+              .select(db.raw('AVG(value) as avg_value'))
+              .whereIn(
+                ['device_id', 'metric_type', 'collected_at'],
+                latestBatches.map((b) => [b.device_id, b.metric_type, b.latest_ts])
+              )
+              .groupBy('metric_type')
+          : []
 
       let avgCpu = 0
       let avgMemory = 0
@@ -78,15 +85,22 @@ export default class DashboardService {
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
 
     const { default: MetricModel } = await import('#models/metric')
-    const allLatestMetrics = await MetricModel.query()
-      .whereIn('id', (query) => {
-        query
-          .from('metrics')
-          .select(db.raw('MAX(id)'))
-          .where('collected_at', '>=', oneHourAgo)
-          .groupBy('device_id', 'metric_type', 'identifier')
-      })
-      .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at')
+    const latestBatches = await db
+      .from('metrics')
+      .where('collected_at', '>=', oneHourAgo)
+      .groupBy('device_id', 'metric_type')
+      .select('device_id', 'metric_type')
+      .select(db.raw('MAX(collected_at) as latest_ts'))
+
+    const allLatestMetrics =
+      latestBatches.length > 0
+        ? await MetricModel.query()
+            .whereIn(
+              ['device_id', 'metric_type', 'collected_at'],
+              latestBatches.map((b) => [b.device_id, b.metric_type, b.latest_ts])
+            )
+            .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at')
+        : []
 
     const metricsMap: Record<number, any[]> = {}
     for (const m of allLatestMetrics) {
