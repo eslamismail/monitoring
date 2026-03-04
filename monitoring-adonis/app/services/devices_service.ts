@@ -303,22 +303,27 @@ export default class DevicesService {
     await this.collectorService.collectForDevice(device)
   }
 
-  async getMetrics(id: number, limit?: number, hours: number = 24, minutes?: number) {
+  async getMetrics(
+    id: number,
+    query: { hours?: number; minutes?: number; metric_type?: string } = {}
+  ) {
+    const hours = query.hours ?? 24
     let timeAgo: Date
-    if (minutes) {
-      timeAgo = new Date(Date.now() - minutes * 60 * 1000)
+    if (query.minutes) {
+      timeAgo = new Date(Date.now() - query.minutes * 60 * 1000)
     } else {
       timeAgo = new Date(Date.now() - hours * 60 * 60 * 1000)
     }
 
     const { default: MetricModel } = await import('#models/metric')
-    let qb = MetricModel.query()
+    const qb = MetricModel.query()
       .where('device_id', id)
       .where('collected_at', '>=', timeAgo)
+      .whereNotIn('metric_type', ['offline'])
       .orderBy('collected_at', 'desc')
 
-    if (limit) {
-      qb = qb.limit(limit * 5)
+    if (query.metric_type) {
+      qb.where('metric_type', query.metric_type)
     }
 
     const rawMetrics = await qb

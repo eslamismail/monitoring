@@ -37,16 +37,88 @@ const { baseLineOptions, createLineDataset, metricColors } = useChartOptions();
 const deviceId = route.params.id as string;
 const device = ref<any>(null);
 const loading = ref(true);
+
+// Pagination & Table State
+const tableOptions = ref({ page: 1, itemsPerPage: 15 });
+const totalItems = ref(0);
+const tableLoading = ref(false);
 const historyResponse = ref<any>({ data: [], meta: {} });
+
+// Chart State
 const chartDataResponse = ref<any>({});
 const timeframe = ref(60); // minutes
+const selectedMetricType = ref("all");
 
 const timeframeOptions = [
   { title: "Last 1 Hour", value: 60 },
   { title: "Last 6 Hours", value: 360 },
   { title: "Last 24 Hours", value: 1440 },
   { title: "Last 7 Days", value: 10080 },
+  { title: "Last 30 Days", value: 43200 },
 ];
+
+const metricTypeOptions = [
+  { title: "All Metrics", value: "all" },
+  { title: "CPU", value: "cpu" },
+  { title: "Memory", value: "memory" },
+  { title: "Disk", value: "disk" },
+  { title: "Network In", value: "network_in" },
+  { title: "Network Out", value: "network_out" },
+  { title: "Uptime", value: "uptime" },
+  { title: "Custom", value: "custom" },
+];
+
+const showChart = (type: string) =>
+  selectedMetricType.value === "all" || selectedMetricType.value === type;
+
+/** Summary: count data points per metric type from chart data */
+const metricTypeCounts = computed(() => {
+  const data = chartDataResponse.value;
+  if (!data || typeof data !== "object") return [];
+
+  const iconMap: Record<string, string> = {
+    cpu: "mdi-chip",
+    memory: "mdi-memory",
+    disk: "mdi-harddisk",
+    network_in: "mdi-download-network",
+    network_out: "mdi-upload-network",
+    uptime: "mdi-clock-check-outline",
+    custom: "mdi-tune-variant",
+  };
+  const labelMap: Record<string, string> = {
+    cpu: "CPU",
+    memory: "Memory",
+    disk: "Disk",
+    network_in: "Net In",
+    network_out: "Net Out",
+    uptime: "Uptime",
+    custom: "Custom",
+  };
+
+  return Object.keys(data)
+    .filter((k) => Array.isArray(data[k]) && k !== "offline")
+    .map((k) => ({
+      type: k,
+      label: labelMap[k] || k,
+      icon: iconMap[k] || "mdi-chart-line",
+      count: data[k].length,
+    }))
+    .sort((a, b) => b.count - a.count);
+});
+
+/** Date range string based on selected timeframe */
+const dateRange = computed(() => {
+  const now = new Date();
+  const from = new Date(now.getTime() - timeframe.value * 60 * 1000);
+  return {
+    from: moment(from).format("lll"),
+    to: moment(now).format("lll"),
+  };
+});
+
+const totalDataPoints = computed(() =>
+  metricTypeCounts.value.reduce((sum, m) => sum + m.count, 0),
+);
 
 const chartOptions = computed(() => ({
   ...baseLineOptions.value,
@@ -110,29 +182,69 @@ const memoryChartData = computed(() => ({
   ],
 }));
 
-const fetchHistory = async () => {
+const fetchChartData = async () => {
   loading.value = true;
   try {
     const hours = Math.ceil(timeframe.value / 60);
-    const [devRes, tableRes, chartRes] = await Promise.all([
+    const metricType =
+      selectedMetricType.value !== "all" ? selectedMetricType.value : undefined;
+
+    const [devRes, chartRes] = await Promise.all([
       deviceService.getById(deviceId),
-      deviceService.getMetricsHistory(deviceId, { hours, limit: 50 }),
-      deviceService.getMetrics(deviceId, { hours, limit: 1000 }),
+      deviceService.getMetrics(deviceId, {
+        hours,
+        metric_type: metricType,
+      }),
     ]);
 
     device.value = devRes.device;
-    historyResponse.value = tableRes;
     chartDataResponse.value = chartRes;
   } catch (err) {
-    console.error("Failed to fetch history:", err);
+    console.error("Failed to fetch chart data:", err);
   } finally {
     loading.value = false;
   }
 };
 
-onMounted(fetchHistory);
+const fetchTableData = async () => {
+  tableLoading.value = true;
+  try {
+    const hours = Math.ceil(timeframe.value / 60);
+    const metricType =
+      selectedMetricType.value !== "all" ? selectedMetricType.value : undefined;
 
-const refresh = () => fetchHistory();
+    const tableRes = await deviceService.getMetricsHistory(deviceId, {
+      hours,
+      limit: tableOptions.value.itemsPerPage,
+      page: tableOptions.value.page,
+      metric_type: metricType,
+    });
+
+    historyResponse.value = tableRes;
+    totalItems.value = tableRes.meta?.total || tableRes.data?.length || 0;
+  } catch (err) {
+    console.error("Failed to fetch table data:", err);
+  } finally {
+    tableLoading.value = false;
+  }
+};
+
+const handleFilterChange = () => {
+  // Reset table to first page on filter change
+  tableOptions.value.page = 1;
+  fetchChartData();
+  fetchTableData();
+};
+
+const refresh = () => {
+  fetchChartData();
+  fetchTableData();
+};
+
+onMounted(() => {
+  fetchChartData();
+  // table data will be fetched automatically by v-data-table-server on mount
+});
 </script>
 
 <template>
@@ -174,24 +286,90 @@ const refresh = () => fetchHistory();
           <v-card class="pa-4 border" variant="flat">
             <div class="d-flex align-center justify-space-between mb-4">
               <div class="text-h6 font-weight-bold">History Configuration</div>
-              <div style="width: 250px">
-                <v-select
-                  v-model="timeframe"
-                  :items="timeframeOptions"
-                  label="Time Range"
-                  hide-details
-                  density="compact"
-                  variant="outlined"
-                  @update:model-value="fetchHistory"
-                />
+              <div class="d-flex align-center ga-3">
+                <div style="width: 220px">
+                  <v-select
+                    v-model="selectedMetricType"
+                    :items="metricTypeOptions"
+                    label="Metric Type"
+                    hide-details
+                    density="compact"
+                    variant="outlined"
+                    @update:model-value="handleFilterChange"
+                  />
+                </div>
+                <div style="width: 220px">
+                  <v-select
+                    v-model="timeframe"
+                    :items="timeframeOptions"
+                    label="Time Range"
+                    hide-details
+                    density="compact"
+                    variant="outlined"
+                    @update:model-value="handleFilterChange"
+                  />
+                </div>
               </div>
             </div>
           </v-card>
         </v-col>
       </v-row>
 
-      <v-row>
-        <v-col cols="12" md="6">
+      <!-- Collection Summary -->
+      <v-row class="mb-6">
+        <v-col cols="12">
+          <v-card class="pa-4 border" variant="flat">
+            <div class="d-flex align-center justify-space-between mb-3">
+              <div class="text-h6 font-weight-bold">Collection Summary</div>
+              <div class="text-body-2 text-medium-emphasis">
+                <v-icon size="16" class="mr-1">mdi-calendar-range</v-icon>
+                {{ dateRange.from }} &mdash; {{ dateRange.to }}
+              </div>
+            </div>
+            <v-divider class="mb-4" />
+            <div class="d-flex flex-wrap ga-3">
+              <v-chip
+                v-for="m in metricTypeCounts"
+                :key="m.type"
+                :prepend-icon="m.icon"
+                variant="tonal"
+                label
+                size="default"
+                class="font-weight-medium"
+              >
+                {{ m.label }}
+                <template #append>
+                  <span class="ml-2 font-weight-bold">{{
+                    m.count.toLocaleString()
+                  }}</span>
+                </template>
+              </v-chip>
+              <v-chip
+                v-if="metricTypeCounts.length > 1"
+                prepend-icon="mdi-sigma"
+                color="primary"
+                variant="tonal"
+                label
+                size="default"
+                class="font-weight-medium"
+              >
+                Total
+                <template #append>
+                  <span class="ml-2 font-weight-bold">{{
+                    totalDataPoints.toLocaleString()
+                  }}</span>
+                </template>
+              </v-chip>
+            </div>
+          </v-card>
+        </v-col>
+      </v-row>
+      <v-row v-if="showChart('cpu') || showChart('memory')">
+        <v-col
+          v-if="showChart('cpu')"
+          cols="12"
+          :md="showChart('memory') ? 6 : 12"
+        >
           <v-card class="pa-4 border" variant="flat">
             <div class="text-subtitle-1 font-weight-bold mb-4">
               CPU Utilization (%)
@@ -201,7 +379,11 @@ const refresh = () => fetchHistory();
             </div>
           </v-card>
         </v-col>
-        <v-col cols="12" md="6">
+        <v-col
+          v-if="showChart('memory')"
+          cols="12"
+          :md="showChart('cpu') ? 6 : 12"
+        >
           <v-card class="pa-4 border" variant="flat">
             <div class="text-subtitle-1 font-weight-bold mb-4">
               Memory Utilization (%)
@@ -220,15 +402,19 @@ const refresh = () => fetchHistory();
               >Historical Data Log</v-card-title
             >
             <v-divider />
-            <v-data-table
+            <v-data-table-server
               :headers="[
                 { title: 'Timestamp', key: 'collected_at' },
                 { title: 'Metric', key: 'metric_type' },
-                { title: 'Value', key: 'value' },
-                { title: 'Identifier', key: 'identifier' },
+                { title: 'Value', key: 'value', sortable: false },
+                { title: 'Identifier', key: 'identifier', sortable: false },
               ]"
               :items="historyResponse.data"
-              :loading="loading"
+              :items-length="totalItems"
+              v-model:page="tableOptions.page"
+              v-model:items-per-page="tableOptions.itemsPerPage"
+              :loading="tableLoading"
+              @update:options="fetchTableData"
               hover
               density="comfortable"
             >
@@ -245,7 +431,7 @@ const refresh = () => fetchHistory();
                   >{{ parseFloat(item.value).toFixed(2) }}{{ item.unit }}</span
                 >
               </template>
-            </v-data-table>
+            </v-data-table-server>
           </v-card>
         </v-col>
       </v-row>

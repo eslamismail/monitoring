@@ -80,15 +80,12 @@ export default class DevicesController {
    * Get device metrics history (for charts).
    */
   async metrics({ params, request }: HttpContext) {
-    const limit = request.input('limit')
-    const hours = request.input('hours')
-    const minutes = request.input('minutes')
-    return this.devicesService.getMetrics(
-      params.id,
-      limit ? Number.parseInt(limit, 10) : undefined,
-      hours ? Number.parseInt(hours, 10) : undefined,
-      minutes ? Number.parseInt(minutes, 10) : undefined
-    )
+    const query = {
+      hours: request.input('hours') ? Number(request.input('hours')) : undefined,
+      minutes: request.input('minutes') ? Number(request.input('minutes')) : undefined,
+      metric_type: request.input('metric_type') || undefined,
+    }
+    return this.devicesService.getMetrics(params.id, query)
   }
 
   /**
