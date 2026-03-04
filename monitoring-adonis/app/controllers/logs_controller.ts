@@ -7,15 +7,28 @@ export default class LogsController {
   /**
    * Reads and parses the Pino JSON log file
    */
-  async index({ response }: HttpContext) {
+  async index({ request, response }: HttpContext) {
+    const page = request.input('page', 1)
+    const perPage = request.input('perPage', 50)
+    const search = request.input('search', '').toLowerCase()
+    const level = request.input('level')
+
     const logPath = app.tmpPath('app.log')
 
     // Check if log file exists
     if (!fs.existsSync(logPath)) {
-      return response.ok({ logs: [] })
+      return response.ok({
+        data: [],
+        meta: {
+          total: 0,
+          page,
+          perPage,
+          lastPage: 0,
+        },
+      })
     }
 
-    const logs: any[] = []
+    const allLogs: any[] = []
 
     // Read the log file line by line
     const fileStream = fs.createReadStream(logPath)
@@ -24,13 +37,18 @@ export default class LogsController {
       crlfDelay: Infinity,
     })
 
+    let lineIndex = 0
     for await (const line of rl) {
       if (!line.trim()) continue
       try {
         const parsedLog = JSON.parse(line)
+
         // Map Pino log levels to strings
         let levelString = 'info'
         switch (parsedLog.level) {
+          case 60:
+            levelString = 'fatal'
+            break
           case 50:
             levelString = 'error'
             break
@@ -47,18 +65,25 @@ export default class LogsController {
             break
         }
 
-        // Add additional formatting to make it easier for the frontend
-        logs.push({
-          id: logs.length + 1,
+        // Apply filters
+        if (level && levelString !== level) continue
+        if (search && !(parsedLog.msg || '').toLowerCase().includes(search)) continue
+
+        allLogs.push({
+          id: ++lineIndex,
           time: parsedLog.time,
           level: levelString,
           message: parsedLog.msg || '',
           context: { ...parsedLog },
         })
       } catch (err) {
-        // If it's not JSON, push it as generic string
-        logs.push({
-          id: logs.length + 1,
+        // If it's not JSON, push it as generic string if it matches search
+        const message = line
+        if (search && !message.toLowerCase().includes(search)) continue
+        if (level && level !== 'info') continue // Non-JSON logs are treated as info
+
+        allLogs.push({
+          id: ++lineIndex,
           time: Date.now(),
           level: 'info',
           message: line,
@@ -67,8 +92,24 @@ export default class LogsController {
       }
     }
 
-    // Return the latest logs first
-    return response.ok({ logs: logs.reverse() })
+    // Sort by latest first
+    allLogs.sort((a, b) => b.time - a.time)
+
+    // Manual pagination
+    const total = allLogs.length
+    const lastPage = Math.ceil(total / perPage)
+    const start = (page - 1) * perPage
+    const paginatedLogs = allLogs.slice(start, start + perPage)
+
+    return response.ok({
+      data: paginatedLogs,
+      meta: {
+        total,
+        page,
+        perPage,
+        lastPage,
+      },
+    })
   }
 
   /**

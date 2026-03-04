@@ -5,6 +5,7 @@ import path from 'node:path'
 import { RandomForestRegression as RandomForestRegressor } from 'ml-random-forest'
 import Device from '#models/device'
 import Metric from '#models/metric'
+import { MetricType } from '../enums/metric_type.js'
 
 @inject()
 export default class MlPredictionService {
@@ -36,11 +37,26 @@ export default class MlPredictionService {
     const rawMetrics = await Metric.query()
       .where('device_id', deviceId)
       .where('collected_at', '>=', thirtyDaysAgo)
-      .whereIn('metric_type', ['cpu', 'memory', 'disk', 'temperature'])
+      .whereIn('metric_type', [
+        MetricType.CPU,
+        MetricType.MEMORY,
+        MetricType.DISK,
+        MetricType.PROCESS_STATS,
+      ])
       .orderBy('collected_at', 'asc')
 
-    const grouped: Record<string, { cpu?: number; memory?: number; disk?: number; temp?: number }> =
-      {}
+    const grouped: Record<
+      string,
+      {
+        cpu?: number
+        memory?: number
+        disk?: number
+        temp?: number
+        processes?: number
+        maxCpuProc?: number
+        maxMemProc?: number
+      }
+    > = {}
 
     for (const m of rawMetrics) {
       const timeKey = Math.floor(m.collectedAt.toMillis() / 60000).toString()
@@ -49,11 +65,15 @@ export default class MlPredictionService {
       }
 
       const val = Number(m.value)
-      if (m.metricType === 'cpu') grouped[timeKey].cpu = val
-      else if (m.metricType === 'memory') grouped[timeKey].memory = val
-      else if (m.metricType === 'disk') {
+      if (m.metricType === MetricType.CPU) grouped[timeKey].cpu = val
+      else if (m.metricType === MetricType.MEMORY) grouped[timeKey].memory = val
+      else if (m.metricType === MetricType.DISK) {
         grouped[timeKey].disk = (grouped[timeKey].disk || 0) + val
-      } else if (m.metricType === 'temperature') grouped[timeKey].temp = val
+      } else if (m.metricType === MetricType.PROCESS_STATS) {
+        grouped[timeKey].processes = val
+        grouped[timeKey].maxCpuProc = m.metadata?.max_cpu || 0
+        grouped[timeKey].maxMemProc = m.metadata?.max_mem || 0
+      }
     }
 
     const inputs: number[][] = []
@@ -66,9 +86,13 @@ export default class MlPredictionService {
       const memory = g.memory || 20
       const disk = g.disk || 50
       const temp = g.temp || 40
+      const procs = g.processes || 50
+      const maxCP = g.maxCpuProc || 5
+      const maxMP = g.maxMemProc || 100
 
       const baseLife = 10000 * (cpuCores / 4) * (ramTotalGb / 8) // scale lifespan up if server is beefy
-      const stressFactor = cpu * 2 + memory * 1.5 + temp * 3 + disk * 0.01
+      const stressFactor =
+        cpu * 2 + memory * 1.5 + temp * 3 + disk * 0.01 + procs * 0.5 + maxCP * 2 + maxMP * 0.01
       let hoursToFailure = baseLife / stressFactor + (Math.random() * 10 - 5)
       hoursToFailure = Math.max(hoursToFailure, 0)
 
@@ -85,7 +109,18 @@ export default class MlPredictionService {
       const maxUsersByRam = freeMemory / ramPerUser
       const capacity = Math.floor(Math.min(maxUsersByCpu, maxUsersByRam))
 
-      inputs.push([cpu, memory, disk, temp, cpuCores, ramTotalGb, storageTotalGb])
+      inputs.push([
+        cpu,
+        memory,
+        disk,
+        temp,
+        cpuCores,
+        ramTotalGb,
+        storageTotalGb,
+        procs,
+        maxCP,
+        maxMP,
+      ])
       outputs.push(hoursToFailure)
       capacityOutputs.push(Math.max(capacity, 0))
     }
@@ -97,9 +132,12 @@ export default class MlPredictionService {
         const m = 20 + Math.random() * 80
         const d = 50 + Math.random() * 40
         const t = 30 + Math.random() * 65
+        const p = 40 + Math.random() * 200
+        const mcp = Math.min(Math.random() * c, 95)
+        const mmp = Math.random() * 500
 
         const baseLife = 10000 * (cpuCores / 4) * (ramTotalGb / 8)
-        const stress = c * 2 + m * 1.5 + t * 3 + d * 0.01
+        const stress = c * 2 + m * 1.5 + t * 3 + d * 0.01 + p * 0.5 + mcp * 2 + mmp * 0.01
         const h = Math.max(baseLife / stress + (Math.random() * 10 - 5), 0)
 
         const freeCpu = Math.max(100 - c, 0)
@@ -109,7 +147,7 @@ export default class MlPredictionService {
 
         const cap = Math.floor(Math.min(freeCpu / cpuPerUser, freeMemory / ramPerUser))
 
-        inputs.push([c, m, d, t, cpuCores, ramTotalGb, storageTotalGb])
+        inputs.push([c, m, d, t, cpuCores, ramTotalGb, storageTotalGb, p, mcp, mmp])
         outputs.push(h)
         capacityOutputs.push(Math.max(cap, 0))
       }
@@ -117,7 +155,7 @@ export default class MlPredictionService {
 
     const options = {
       seed: 42,
-      maxFeatures: 7,
+      maxFeatures: 10,
       replacement: false,
       nEstimators: 50,
     }
@@ -176,11 +214,30 @@ export default class MlPredictionService {
 
     const temp = latestMetrics.temperature?.value ? Number(latestMetrics.temperature.value) : 40
 
-    if (isNaN(cpu) || isNaN(memory) || isNaN(disk) || isNaN(temp)) {
+    // Process stats
+    const procStats = latestMetrics[MetricType.PROCESS_STATS] || {}
+    const procCount = procStats.value ? Number(procStats.value) : 50
+    const maxCpuProc = procStats.metadata?.max_cpu || 5
+    const maxMemProc = procStats.metadata?.max_mem || 100
+
+    if (isNaN(cpu) || isNaN(memory) || isNaN(disk)) {
       return null
     }
 
-    const inputFeatures = [[cpu, memory, disk, temp, cpuCores, ramTotalGb, storageTotalGb]]
+    const inputFeatures = [
+      [
+        cpu,
+        memory,
+        disk,
+        temp,
+        cpuCores,
+        ramTotalGb,
+        storageTotalGb,
+        procCount,
+        maxCpuProc,
+        maxMemProc,
+      ],
+    ]
 
     const prediction = model.predict(inputFeatures)
     const predictedHours = prediction[0]
@@ -190,7 +247,13 @@ export default class MlPredictionService {
 
     const solutions: string[] = []
     if (cpu > 80) {
-      solutions.push('Optimize resource-intensive processes or upgrade CPU cores.')
+      if (maxCpuProc > 50) {
+        solutions.push(
+          `High CPU load detected. Process '${procStats.metadata?.top_cpu_name}' is consuming ${maxCpuProc}%. Consider terminating it.`
+        )
+      } else {
+        solutions.push('Optimize resource-intensive processes or upgrade CPU cores.')
+      }
     }
     if (memory > 80) {
       solutions.push('Identify memory leaks or increase physical RAM capacity.')
@@ -200,6 +263,9 @@ export default class MlPredictionService {
     }
     if (temp > 75) {
       solutions.push('Check cooling systems, fans, and server room ventilation.')
+    }
+    if (procCount > 500) {
+      solutions.push('Exhaustive number of processes detected. Check for process fork bombs.')
     }
 
     // Fallback for critical/warning states with no specific metric trigger

@@ -7,4 +7,5 @@ export enum MetricType {
   UPTIME = 'uptime',
   CUSTOM = 'custom',
   OFFLINE = 'offline',
+  PROCESS_STATS = 'process_stats',
 }

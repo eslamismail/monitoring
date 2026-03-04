@@ -7,6 +7,7 @@ import DiskCollector from '#services/collectors/disk_collector'
 import NetworkCollector from '#services/collectors/network_collector'
 import UptimeCollector from '#services/collectors/uptime_collector'
 import CustomCollector from '#services/collectors/custom_collector'
+import ProcessCollector from '#services/collectors/process_collector'
 
 @inject()
 export default class MetricCollectorFactory {
@@ -16,7 +17,8 @@ export default class MetricCollectorFactory {
     private disk: DiskCollector,
     private network: NetworkCollector,
     private uptime: UptimeCollector,
-    private custom: CustomCollector
+    private custom: CustomCollector,
+    private process: ProcessCollector
   ) {}
 
   createForDevice(device: Device): MetricCollector[] {
@@ -27,6 +29,7 @@ export default class MetricCollectorFactory {
       this.network,
       this.uptime,
       this.custom,
+      this.process,
     ]
     return all.filter((c) => c.supports(device))
   }
