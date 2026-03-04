@@ -1,3 +1,5 @@
+import { formatUptime } from "@utils/format";
+
 export function useFormatters() {
   const getOperatorLabel = (operator: string) => {
     const operators: { [key: string]: string } = {
@@ -19,21 +21,12 @@ export function useFormatters() {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
   };
 
-  const formatDuration = (seconds: number) => {
-    if (!seconds) return "0s";
-    const d = Math.floor(seconds / 86400);
-    const h = Math.floor((seconds % 86400) / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = Math.floor(seconds % 60);
+  /**
+   * Re-export from utils/format to avoid duplication.
+   * The standalone `formatDuration` that was here was identical
+   * to `formatUptime` — now we use the single source of truth.
+   */
+  const formatDuration = formatUptime;
 
-    const parts = [];
-    if (d > 0) parts.push(`${d}d`);
-    if (h > 0) parts.push(`${h}h`);
-    if (m > 0) parts.push(`${m}m`);
-    if (s > 0 || parts.length === 0) parts.push(`${s}s`);
-
-    return parts.slice(0, 2).join(" ");
-  };
-
-  return { getOperatorLabel, formatBytes, formatDuration };
+  return { getOperatorLabel, formatBytes, formatDuration, formatUptime };
 }

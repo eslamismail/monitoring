@@ -154,6 +154,7 @@ const tableHeaders = [
         ><StatCard
           :value="stats.open"
           label="Open"
+          icon="mdi-alert-circle-outline"
           color="error"
           clickable
           @click="filterStatus = 'open'"
@@ -162,6 +163,7 @@ const tableHeaders = [
         ><StatCard
           :value="stats.acknowledged"
           label="Acknowledged"
+          icon="mdi-eye-check-outline"
           color="warning"
           clickable
           @click="filterStatus = 'acknowledged'"
@@ -170,6 +172,7 @@ const tableHeaders = [
         ><StatCard
           :value="stats.resolved"
           label="Resolved"
+          icon="mdi-check-circle-outline"
           color="success"
           clickable
           @click="filterStatus = 'resolved'"

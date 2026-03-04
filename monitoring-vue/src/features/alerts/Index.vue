@@ -180,7 +180,7 @@ const deleteAlert = async () => {
                   params: { id: alert.id },
                 })
               "
-              prepend-icon="mdi-pencil"
+              prepend-icon="mdi-pencil-outline"
               >Edit</v-btn
             >
             <v-spacer />
@@ -190,7 +190,7 @@ const deleteAlert = async () => {
               variant="text"
               color="error"
               @click="confirmDeleteAlert(alert)"
-              ><v-icon>mdi-delete</v-icon></v-btn
+              ><v-icon>mdi-delete-outline</v-icon></v-btn
             >
           </v-card-actions>
         </v-card>

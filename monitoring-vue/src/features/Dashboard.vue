@@ -178,348 +178,694 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div
-    v-if="loading"
-    class="d-flex align-center justify-center fill-height"
-    style="min-height: 400px"
-  >
-    <v-progress-circular indeterminate color="primary" size="64" />
-  </div>
+  <div class="dashboard-wrapper">
+    <!-- Animated Ambient Background -->
+    <div class="ambient-background">
+      <div class="ambient-orb ambient-orb--1"></div>
+      <div class="ambient-orb ambient-orb--2"></div>
+      <div class="ambient-orb ambient-orb--3"></div>
+    </div>
 
-  <div v-else class="dashboard-container">
-    <PageHeader
-      title="Dashboard"
-      subtitle="Real-time network summary and incidents"
+    <div
+      v-if="loading"
+      class="d-flex align-center justify-center fill-height relative z-10"
+      style="min-height: 400px"
     >
-      <template #actions>
-        <div class="d-flex align-center" style="gap: 8px">
-          <v-chip
-            :color="isConnected ? 'success' : 'grey'"
-            variant="tonal"
-            size="small"
-            :prepend-icon="isConnected ? 'mdi-broadcast' : 'mdi-broadcast-off'"
-          >
-            {{ isConnected ? "Live" : "Offline" }}
-          </v-chip>
-          <v-chip variant="tonal" size="small" prepend-icon="mdi-clock-outline">
-            {{ moment(lastUpdated).fromNow() }}
-          </v-chip>
-          <v-btn
-            color="primary"
-            prepend-icon="mdi-plus"
-            elevation="0"
-            rounded="lg"
-            @click="router.push({ name: 'devices.create' })"
-          >
-            Add Device
-          </v-btn>
+      <v-progress-circular indeterminate color="primary" size="56" :width="3" />
+    </div>
+
+    <div v-else class="dashboard relative z-10">
+      <!-- Premium Glass Header -->
+      <div class="dashboard-header glass-panel">
+        <div class="header-content">
+          <div>
+            <h1 class="header-title">Dashboard</h1>
+            <p class="header-subtitle">Real-time network intelligence</p>
+          </div>
+          <div class="header-actions">
+            <div
+              class="status-indicator"
+              :class="isConnected ? 'status--live' : 'status--offline'"
+            >
+              <span class="status-dot"></span>
+              <span class="status-text">{{
+                isConnected ? "Live Connection" : "Offline"
+              }}</span>
+            </div>
+            <div class="time-badge">
+              <v-icon size="14" class="mr-1">mdi-clock-outline</v-icon>
+              {{ moment(lastUpdated).fromNow() }}
+            </div>
+            <v-btn
+              color="primary"
+              prepend-icon="mdi-plus"
+              elevation="6"
+              class="add-btn"
+              @click="router.push({ name: 'devices.create' })"
+            >
+              Add Device
+            </v-btn>
+          </div>
         </div>
-      </template>
-    </PageHeader>
-
-    <!-- System Health Section -->
-    <div class="dashboard-section mt-4">
-      <div class="d-flex align-center mb-4">
-        <div class="section-title">System Health</div>
-        <v-divider class="ml-4" />
       </div>
-      <v-row>
-        <v-col cols="12" sm="6" lg="3">
-          <StatCard
-            label="Total Devices"
-            :value="totalDevices"
-            icon="mdi-devices"
-            color="primary"
-          />
-        </v-col>
-        <v-col cols="12" sm="6" lg="3">
-          <StatCard
-            label="Online Devices"
-            :value="onlineDevices"
-            icon="mdi-check-circle"
-            color="success"
-          />
-        </v-col>
-        <v-col cols="12" sm="6" lg="3">
-          <StatCard
-            label="Offline Devices"
-            :value="offlineDevices"
-            icon="mdi-close-circle"
-            color="error"
-          />
-        </v-col>
-        <v-col cols="12" sm="6" lg="3">
-          <StatCard
-            label="Total Uptime"
-            :value="totalUptime"
-            icon="mdi-timer-outline"
-            color="info"
-          />
-        </v-col>
-      </v-row>
-    </div>
 
-    <!-- Performance Section -->
-    <div class="dashboard-section mt-8">
-      <div class="d-flex align-center mb-4">
-        <div class="section-title">Performance Metrics</div>
-        <v-divider class="ml-4" />
+      <!-- ═══════ Core Metrics ═══════ -->
+      <div class="section pt-6">
+        <div class="section__header">
+          <div class="section__title-wrap">
+            <v-icon color="primary" class="mr-3" size="24"
+              >mdi-server-network</v-icon
+            >
+            <h2 class="section__title">Infrastructure Health</h2>
+          </div>
+        </div>
+
+        <v-row class="mt-2">
+          <v-col cols="6" lg="3">
+            <StatCard
+              label="Total Devices"
+              :value="totalDevices"
+              icon="mdi-dns-outline"
+              color="primary"
+            />
+          </v-col>
+          <v-col cols="6" lg="3">
+            <StatCard
+              label="Online"
+              :value="onlineDevices"
+              icon="mdi-check-circle-outline"
+              color="success"
+            />
+          </v-col>
+          <v-col cols="6" lg="3">
+            <StatCard
+              label="Offline"
+              :value="offlineDevices"
+              icon="mdi-close-circle-outline"
+              color="error"
+            />
+          </v-col>
+          <v-col cols="6" lg="3">
+            <StatCard
+              label="Total Uptime"
+              :value="totalUptime"
+              icon="mdi-timer-outline"
+              color="info"
+            />
+          </v-col>
+        </v-row>
       </div>
-      <v-row>
-        <v-col cols="12" sm="6" md="4">
-          <StatCard
-            label="Average CPU"
-            :value="liveStats.avgCpu"
-            suffix="%"
-            icon="mdi-cpu-64-bit"
-            :color="
-              liveStats.avgCpu > 80
-                ? 'error'
-                : liveStats.avgCpu > 50
-                  ? 'warning'
-                  : 'primary'
-            "
-          />
-        </v-col>
-        <v-col cols="12" sm="6" md="4">
-          <StatCard
-            label="Average RAM"
-            :value="liveStats.avgMemory"
-            suffix="%"
-            icon="mdi-memory"
-            :color="
-              liveStats.avgMemory > 85
-                ? 'error'
-                : liveStats.avgMemory > 60
-                  ? 'warning'
-                  : 'secondary'
-            "
-          />
-        </v-col>
-        <v-col cols="12" sm="6" md="4" offset-sm="0">
-          <StatCard
-            label="Average Storage"
-            :value="liveStats.avgDisk"
-            suffix="%"
-            icon="mdi-harddisk"
-            :color="
-              liveStats.avgDisk > 90
-                ? 'error'
-                : liveStats.avgDisk > 70
-                  ? 'warning'
-                  : 'success'
-            "
-          />
-        </v-col>
-      </v-row>
-    </div>
 
-    <!-- Alert Breakdown Section -->
-    <div class="dashboard-section mt-8">
-      <div class="d-flex align-center mb-4">
-        <div class="section-title">Alerts Overview</div>
-        <v-divider class="ml-4" />
+      <!-- ═══════ Observability ═══════ -->
+      <div class="section mt-10">
+        <div class="section__header">
+          <div class="section__title-wrap">
+            <v-icon color="secondary" class="mr-3" size="24"
+              >mdi-chart-donut-variant</v-icon
+            >
+            <h2 class="section__title">Resource Utilization</h2>
+          </div>
+        </div>
+
+        <v-row class="mt-2">
+          <v-col cols="12" md="4">
+            <StatCard
+              label="CPU Usage"
+              :value="liveStats.avgCpu"
+              suffix="%"
+              icon="mdi-cpu-64-bit"
+              color="primary"
+            />
+          </v-col>
+          <v-col cols="12" md="4">
+            <StatCard
+              label="Memory Usage"
+              :value="liveStats.avgMemory"
+              suffix="%"
+              icon="mdi-memory"
+              color="secondary"
+            />
+          </v-col>
+          <v-col cols="12" md="4">
+            <StatCard
+              label="Disk Usage"
+              :value="liveStats.avgDisk"
+              suffix="%"
+              icon="mdi-harddisk"
+              color="warning"
+            />
+          </v-col>
+        </v-row>
       </div>
-      <v-row>
-        <v-col cols="12" sm="4">
-          <StatCard
-            label="Critical Alerts"
-            :value="incidentCounts.critical"
-            icon="mdi-alert-decagram"
-            :color="incidentCounts.critical > 0 ? 'error' : 'grey'"
-            clickable
-            @click="
-              router.push({
-                name: 'incidents.index',
-                query: { severity: 'critical' },
-              })
-            "
-          />
-        </v-col>
-        <v-col cols="12" sm="4">
-          <StatCard
-            label="Warning Alerts"
-            :value="incidentCounts.warning"
-            icon="mdi-alert"
-            :color="incidentCounts.warning > 0 ? 'warning' : 'grey'"
-            clickable
-            @click="
-              router.push({
-                name: 'incidents.index',
-                query: { severity: 'warning' },
-              })
-            "
-          />
-        </v-col>
-        <v-col cols="12" sm="4">
-          <StatCard
-            label="Info Alerts"
-            :value="incidentCounts.info"
-            icon="mdi-information"
-            :color="incidentCounts.info > 0 ? 'info' : 'grey'"
-            clickable
-            @click="
-              router.push({
-                name: 'incidents.index',
-                query: { severity: 'info' },
-              })
-            "
-          />
-        </v-col>
-      </v-row>
-    </div>
 
-    <!-- Active Incidents Section -->
-    <v-row class="mt-12 pb-12">
-      <v-col cols="12">
-        <v-card class="incidents-card" elevation="0">
-          <v-card-title class="d-flex align-center pa-6">
-            <v-avatar color="error" variant="tonal" size="40" class="mr-4">
-              <v-icon size="20">mdi-alert-circle-outline</v-icon>
-            </v-avatar>
-            <div>
-              <div class="text-h6 font-weight-black">Active Incidents</div>
-              <div class="text-caption text-medium-emphasis">
-                Recent events requiring attention
+      <!-- ═══════ Alerts & Incidents ═══════ -->
+      <v-row class="section mt-10 pb-12">
+        <!-- Alerts Column -->
+        <v-col cols="12" lg="4">
+          <div class="section__header mb-4">
+            <div class="section__title-wrap">
+              <v-icon color="warning" class="mr-3" size="24"
+                >mdi-bell-badge-outline</v-icon
+              >
+              <h2 class="section__title">Active Thresholds</h2>
+            </div>
+          </div>
+
+          <div class="d-flex flex-column" style="gap: 16px">
+            <StatCard
+              label="Critical Alerts"
+              :value="incidentCounts.critical"
+              icon="mdi-alert-octagram-outline"
+              :color="incidentCounts.critical > 0 ? 'error' : 'grey'"
+              clickable
+              @click="
+                router.push({
+                  name: 'incidents.index',
+                  query: { severity: 'critical' },
+                })
+              "
+            />
+            <StatCard
+              label="Warning Alerts"
+              :value="incidentCounts.warning"
+              icon="mdi-alert-outline"
+              :color="incidentCounts.warning > 0 ? 'warning' : 'grey'"
+              clickable
+              @click="
+                router.push({
+                  name: 'incidents.index',
+                  query: { severity: 'warning' },
+                })
+              "
+            />
+            <StatCard
+              label="Info Alerts"
+              :value="incidentCounts.info"
+              icon="mdi-information-outline"
+              :color="incidentCounts.info > 0 ? 'info' : 'grey'"
+              clickable
+              @click="
+                router.push({
+                  name: 'incidents.index',
+                  query: { severity: 'info' },
+                })
+              "
+            />
+          </div>
+        </v-col>
+
+        <!-- Active Incidents Column -->
+        <v-col cols="12" lg="8">
+          <div
+            class="section__header mb-4 d-flex justify-space-between align-center"
+          >
+            <div class="section__title-wrap">
+              <v-icon color="error" class="mr-3" size="24"
+                >mdi-shield-alert-outline</v-icon
+              >
+              <h2 class="section__title">Recent Incidents</h2>
+              <div
+                v-if="liveIncidents.length > 0"
+                class="incident-badge pulse-error"
+              >
+                {{ liveIncidents.length }}
               </div>
             </div>
-            <v-chip
-              v-if="liveIncidents.length > 0"
-              color="error"
-              size="x-small"
-              variant="flat"
-              class="ml-4 font-weight-bold"
-            >
-              {{ liveIncidents.length }}
-            </v-chip>
-            <v-spacer />
+
             <v-btn
               variant="tonal"
               color="primary"
               size="small"
-              rounded="lg"
-              class="font-weight-bold"
+              class="glass-btn text-none font-weight-bold"
+              append-icon="mdi-arrow-right"
               @click="router.push({ name: 'incidents.index' })"
             >
               View Full History
             </v-btn>
-          </v-card-title>
+          </div>
 
-          <v-divider class="mx-6 opacity-10" />
-
-          <v-card-text class="pa-0">
-            <v-list v-if="liveIncidents.length > 0" class="pt-0">
-              <v-list-item
-                v-for="incident in liveIncidents.slice(0, 8)"
+          <div class="incidents-panel glass-panel">
+            <div v-if="liveIncidents.length > 0" class="incidents-list">
+              <div
+                v-for="incident in liveIncidents.slice(0, 6)"
                 :key="incident.id"
-                class="px-6 py-4 incident-item"
+                class="premium-incident-row"
               >
-                <template v-slot:prepend>
-                  <v-avatar
-                    :color="getSeverityColor(incident.severity)"
-                    variant="tonal"
-                    size="36"
-                    class="mr-4"
-                  >
-                    <v-icon size="18">
-                      {{
-                        incident.severity === "critical"
-                          ? "mdi-alert-octagon"
-                          : "mdi-alert"
-                      }}
-                    </v-icon>
-                  </v-avatar>
-                </template>
+                <!-- Glowing Severity Line -->
+                <div
+                  class="severity-line"
+                  :class="`severity-line--${incident.severity}`"
+                ></div>
 
-                <v-list-item-title
-                  class="text-subtitle-2 font-weight-bold mb-1"
+                <div
+                  class="incident-icon-box"
+                  :class="`icon-bg--${incident.severity}`"
                 >
-                  {{ incident.device_name }}
-                </v-list-item-title>
-                <v-list-item-subtitle class="text-caption text-medium-emphasis">
-                  {{ incident.message }}
-                </v-list-item-subtitle>
+                  <v-icon size="20" :class="`text-${incident.severity}`">
+                    {{
+                      incident.severity === "critical"
+                        ? "mdi-alert-octagon"
+                        : "mdi-alert"
+                    }}
+                  </v-icon>
+                </div>
 
-                <template v-slot:append>
-                  <div class="text-right">
-                    <div
-                      class="text-caption font-weight-medium text-medium-emphasis mb-1"
-                    >
-                      {{ moment(incident.triggered_at).fromNow() }}
-                    </div>
-                    <v-chip
-                      :color="getSeverityColor(incident.severity)"
-                      size="x-small"
-                      variant="tonal"
-                      class="text-uppercase font-weight-black"
-                    >
-                      {{ incident.severity }}
-                    </v-chip>
-                  </div>
-                </template>
-              </v-list-item>
-            </v-list>
+                <div class="incident-details">
+                  <h3 class="device-name">{{ incident.device_name }}</h3>
+                  <p class="incident-message">{{ incident.message }}</p>
+                </div>
 
-            <div v-else class="pa-16 text-center">
-              <v-icon color="grey-lighten-2" size="80" class="mb-4"
-                >mdi-shield-check-outline</v-icon
-              >
-              <div class="text-h6 text-grey-darken-1 font-weight-black">
-                All systems operational
-              </div>
-              <div class="text-caption text-grey">
-                No active incidents found at the moment
+                <div class="incident-timing">
+                  <v-chip
+                    :color="getSeverityColor(incident.severity)"
+                    size="small"
+                    variant="flat"
+                    class="severity-chip"
+                  >
+                    {{ incident.severity }}
+                  </v-chip>
+                  <span class="time-ago">{{
+                    moment(incident.triggered_at).fromNow()
+                  }}</span>
+                </div>
               </div>
             </div>
-          </v-card-text>
-        </v-card>
-      </v-col>
-    </v-row>
+
+            <!-- Empty State -->
+            <div v-else class="empty-state">
+              <div class="pulsing-shield mb-6">
+                <div class="shield-ring shield-ring-1"></div>
+                <div class="shield-ring shield-ring-2"></div>
+                <v-icon size="64" color="success">mdi-shield-check</v-icon>
+              </div>
+              <h3 class="empty-title text-success">All Systems Operational</h3>
+              <p class="empty-subtitle">
+                No active incidents detected across your infrastructure.
+              </p>
+            </div>
+          </div>
+        </v-col>
+      </v-row>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.dashboard-container {
-  max-width: 1400px;
+.dashboard-wrapper {
+  position: relative;
+  min-height: 100vh;
+  /* Make sure container doesn't overflow horizontally due to ambient orbs */
+  overflow-x: hidden;
+  padding: 0 16px;
+}
+
+.dashboard {
+  max-width: 1440px;
   margin: 0 auto;
 }
 
-.section-title {
-  font-size: 0.875rem;
-  font-weight: 800;
+/* ——— Ambient Animated Background ——— */
+.ambient-background {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: rgb(var(--v-theme-background));
+}
+
+.ambient-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.4;
+  animation: float 20s infinite ease-in-out alternate;
+}
+
+.ambient-orb--1 {
+  top: -10%;
+  left: -10%;
+  width: 50vw;
+  height: 50vw;
+  background: radial-gradient(
+    circle,
+    rgba(var(--v-theme-primary), 0.15),
+    transparent 70%
+  );
+  animation-delay: 0s;
+}
+
+.ambient-orb--2 {
+  bottom: -20%;
+  right: -10%;
+  width: 60vw;
+  height: 60vw;
+  background: radial-gradient(
+    circle,
+    rgba(var(--v-theme-secondary), 0.1),
+    transparent 70%
+  );
+  animation-delay: -5s;
+}
+
+.ambient-orb--3 {
+  top: 40%;
+  left: 60%;
+  width: 40vw;
+  height: 40vw;
+  background: radial-gradient(
+    circle,
+    rgba(var(--v-theme-success), 0.08),
+    transparent 70%
+  );
+  animation-delay: -10s;
+}
+
+@keyframes float {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(5%, 5%) scale(1.05);
+  }
+  100% {
+    transform: translate(-5%, 10%) scale(0.95);
+  }
+}
+
+/* ——— Glass Panel Base ——— */
+.glass-panel {
+  background: rgba(var(--v-theme-surface), 0.55);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  border-radius: 24px;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.05),
+    inset 0 1px 1px rgba(255, 255, 255, 0.1);
+}
+
+/* ——— Premium Dashboard Header ——— */
+.dashboard-header {
+  margin-bottom: 32px;
+  padding: 24px 32px;
+}
+
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.header-title {
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  color: rgba(var(--v-theme-on-surface), 0.95);
+  margin-bottom: 4px;
+  line-height: 1.1;
+}
+
+.header-subtitle {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface), 0.5);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 100px;
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.status--live .status-dot {
+  background: rgb(var(--v-theme-success));
+  box-shadow: 0 0 12px rgba(var(--v-theme-success), 0.8);
+  animation: pulse-dot 2s infinite;
+}
+
+.status--offline .status-dot {
+  background: #9e9e9e;
+}
+
+.status-text {
+  font-size: 0.75rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: rgba(var(--v-theme-on-background), 0.6);
-  white-space: nowrap;
 }
 
-.incidents-card {
-  border: 1px solid rgba(var(--v-border-color), 0.08);
-  border-radius: 24px;
-  background: linear-gradient(
-    135deg,
-    rgba(var(--v-theme-surface), 0.9) 0%,
-    rgba(var(--v-theme-surface), 0.7) 100%
-  );
-  backdrop-filter: blur(12px);
-  box-shadow: 0 8px 32px -12px rgba(0, 0, 0, 0.1) !important;
+.time-badge {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+  padding: 8px 16px;
+  border-radius: 100px;
+  background: rgba(var(--v-theme-on-surface), 0.04);
 }
 
-.incident-item {
-  transition: all 0.2s ease;
-  border-bottom: 1px solid rgba(var(--v-border-color), 0.04);
+.add-btn {
+  border-radius: 100px !important;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  padding: 0 24px !important;
+  height: 40px !important;
 }
 
-.incident-item:hover {
-  background-color: rgba(var(--v-theme-primary), 0.04);
+/* ——— Sections ——— */
+.section__title-wrap {
+  display: flex;
+  align-items: center;
+}
+
+.section__title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: rgba(var(--v-theme-on-background), 0.9);
+}
+
+.incident-badge {
+  margin-left: 12px;
+  background: rgb(var(--v-theme-error));
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: 100px;
+}
+
+/* ——— Incidents Panel ——— */
+.incidents-panel {
+  min-height: 380px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.premium-incident-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+  transition: all 0.3s ease;
+  background: transparent;
+}
+
+.premium-incident-row:hover {
+  background: rgba(var(--v-theme-on-surface), 0.03);
   transform: translateX(4px);
 }
-
-.incident-item:last-child {
+.premium-incident-row:last-child {
   border-bottom: none;
 }
 
-:deep(.v-row) {
-  margin-top: 0;
+.severity-line {
+  position: absolute;
+  left: 0;
+  top: 10%;
+  bottom: 10%;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  opacity: 0.8;
+}
+
+.severity-line--critical {
+  background: rgb(var(--v-theme-error));
+  box-shadow: 2px 0 12px rgba(var(--v-theme-error), 0.4);
+}
+.severity-line--warning {
+  background: rgb(var(--v-theme-warning));
+  box-shadow: 2px 0 12px rgba(var(--v-theme-warning), 0.4);
+}
+.severity-line--info {
+  background: rgb(var(--v-theme-info));
+  box-shadow: 2px 0 12px rgba(var(--v-theme-info), 0.4);
+}
+
+.incident-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.icon-bg--critical {
+  background: rgba(var(--v-theme-error), 0.1);
+}
+.icon-bg--warning {
+  background: rgba(var(--v-theme-warning), 0.1);
+}
+.icon-bg--info {
+  background: rgba(var(--v-theme-info), 0.1);
+}
+
+.incident-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.device-name {
+  font-size: 1rem;
+  font-weight: 800;
+  margin-bottom: 2px;
+  color: rgba(var(--v-theme-on-surface), 0.9);
+}
+
+.incident-message {
+  font-size: 0.85rem;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.incident-timing {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.severity-chip {
+  font-weight: 800;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.time-ago {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+}
+
+/* ——— Empty State (All Systems Operational) ——— */
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 24px;
+}
+
+.pulsing-shield {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.shield-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--v-theme-success), 0.4);
+  animation: pulse-ring 3s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+.shield-ring-2 {
+  animation-delay: 1.5s;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.8);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+
+@keyframes pulse-dot {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.5);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.empty-title {
+  font-size: 1.25rem;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+
+.empty-subtitle {
+  font-size: 0.9rem;
+  color: rgba(var(--v-theme-on-surface), 0.5);
+  font-weight: 500;
+}
+
+/* Utilities */
+.relative {
+  position: relative;
+}
+.z-10 {
+  position: relative;
+  z-index: 10;
 }
 </style>

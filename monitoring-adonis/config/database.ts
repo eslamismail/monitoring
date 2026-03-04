@@ -15,7 +15,7 @@ const dbConfig = defineConfig({
       },
       pool: {
         min: 2,
-        max: 30,
+        max: 100,
       },
       migrations: {
         naturalSort: true,

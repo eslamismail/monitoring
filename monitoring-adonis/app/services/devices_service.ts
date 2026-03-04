@@ -1,18 +1,14 @@
 // HMR Kick
 import { inject } from '@adonisjs/core'
 import Device from '#models/device'
-import SnmpService from '#services/snmp_service'
-import WinrmService from '#services/winrm_service'
-import AgentService from '#services/agent_service'
+import ProtocolResolver from '#services/protocol_resolver'
 import MetricCollectorService from '#services/metric_collector_service'
 import db from '@adonisjs/lucid/services/db'
 
 @inject()
 export default class DevicesService {
   constructor(
-    private snmpService: SnmpService,
-    private winrmService: WinrmService,
-    private agentService: AgentService,
+    private protocol: ProtocolResolver,
     private collectorService: MetricCollectorService
   ) {}
 
@@ -72,9 +68,6 @@ export default class DevicesService {
         }
       }
 
-      // Attach to device extras or a virtual property if desired,
-      // but simpler to just map the JSON output if possible.
-      // For now, let's just append it to the data objects.
       for (const device of result) {
         device.$extras.uptime = uptimeMap[device.id] || null
       }
@@ -200,12 +193,7 @@ export default class DevicesService {
 
     // Attempt initial name sync
     try {
-      const info =
-        device.connectionType === 'winrm'
-          ? await this.winrmService.getSystemInfo(device)
-          : device.connectionType === 'local_agent'
-            ? await this.agentService.getSystemInfo(device)
-            : await this.snmpService.getSystemInfo(device)
+      const info = await this.protocol.resolve(device).getSystemInfo(device)
 
       if (info && (info.sysName || info.sysDescr)) {
         if (info.sysName) {
@@ -236,12 +224,7 @@ export default class DevicesService {
     }
 
     try {
-      const info =
-        device.connectionType === 'winrm'
-          ? await this.winrmService.getSystemInfo(device)
-          : device.connectionType === 'local_agent'
-            ? await this.agentService.getSystemInfo(device)
-            : await this.snmpService.getSystemInfo(device)
+      const info = await this.protocol.resolve(device).getSystemInfo(device)
 
       if (info && (info.sysName || info.sysDescr)) {
         if (info.sysName) {
@@ -296,20 +279,20 @@ export default class DevicesService {
     tempDevice.merge(mapped)
 
     if (tempDevice.connectionType === 'winrm') {
-      return this.winrmService.testConnection(tempDevice)
+      return this.protocol.winrmService.testConnection(tempDevice)
     }
 
     if (tempDevice.connectionType === 'local_agent') {
-      const info = await this.agentService.getSystemInfo(tempDevice)
+      const info = await this.protocol.agentService.getSystemInfo(tempDevice)
       if (info) {
         return { success: true, message: 'Connected to Agent', system_info: info }
       }
       return { success: false, message: 'Failed to connect to Agent' }
     }
 
-    const result = await this.snmpService.testConnection(tempDevice)
+    const result = await this.protocol.snmpService.testConnection(tempDevice)
     if (result.success) {
-      const info = await this.snmpService.getSystemInfo(tempDevice)
+      const info = await this.protocol.snmpService.getSystemInfo(tempDevice)
       return { ...result, system_info: info }
     }
     return result
@@ -358,15 +341,7 @@ export default class DevicesService {
 
   async getProcesses(id: number) {
     const device = await this.findOne(id)
-    if (device.connectionType === 'winrm') {
-      return this.winrmService.getProcesses(device)
-    }
-    if (device.connectionType === 'local_agent') {
-      // For local agent we could fetch via AgentService if implemented
-      // But let's check if AgentService has getProcesses
-      return (this.agentService as any).getProcesses?.(device) || []
-    }
-    return this.snmpService.getProcesses(device)
+    return this.protocol.resolve(device).getProcesses(device)
   }
 
   async getGroups() {

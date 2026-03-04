@@ -1,0 +1,203 @@
+import { ref, reactive, computed, watch } from "vue";
+import { deviceService } from "@api";
+import axios from "@utils/axios";
+
+export interface DeviceFormData {
+  name: string;
+  connection_type: string;
+  hostname: string;
+  ip_address: string;
+  snmp_version: number;
+  snmp_community: string;
+  snmp_username: string;
+  snmp_auth_protocol: string;
+  snmp_auth_password: string;
+  snmp_priv_protocol: string;
+  snmp_priv_password: string;
+  snmp_security_level: string;
+  snmp_port: number;
+  polling_interval: number;
+  winrm_port: number;
+  winrm_use_https: boolean;
+  winrm_username: string;
+  winrm_password: string;
+  winrm_verify_ssl: boolean;
+  agent_port: number;
+  agent_token: string;
+  agent_use_https: boolean;
+  device_group_id: number | null;
+  notes: string;
+  custom_oids: { name: string; oid: string; unit: string }[];
+  [key: string]: any;
+}
+
+export function useDeviceForm() {
+  const step = ref(1);
+  const testing = ref(false);
+  const testResult = ref<any>(null);
+  const groups = ref<any[]>([]);
+  const processing = ref(false);
+  const errors = ref<Record<string, any>>({});
+
+  const form = reactive<DeviceFormData>({
+    name: "",
+    connection_type: "snmp",
+    hostname: "",
+    ip_address: "",
+    snmp_version: 2,
+    snmp_community: "public",
+    snmp_username: "",
+    snmp_auth_protocol: "SHA",
+    snmp_auth_password: "",
+    snmp_priv_protocol: "AES",
+    snmp_priv_password: "",
+    snmp_security_level: "authPriv",
+    snmp_port: 161,
+    polling_interval: 60,
+    winrm_port: 5985,
+    winrm_use_https: false,
+    winrm_username: "",
+    winrm_password: "",
+    winrm_verify_ssl: false,
+    agent_port: 3001,
+    agent_token: "secure-token",
+    agent_use_https: false,
+    device_group_id: null,
+    notes: "",
+    custom_oids: [],
+  });
+
+  watch(
+    () => form.connection_type,
+    (newType) => {
+      if (newType === "snmp") {
+        form.snmp_port = 161;
+      } else if (newType === "winrm") {
+        form.winrm_port = 5985;
+      } else {
+        form.agent_port = 3001;
+      }
+    },
+  );
+
+  const steps = computed(() => {
+    const baseSteps = [{ title: "Basic Info", icon: "mdi-server-outline" }];
+
+    if (form.connection_type === "snmp") {
+      baseSteps.push({ title: "SNMP Config", icon: "mdi-network-outline" });
+    } else if (form.connection_type === "winrm") {
+      baseSteps.push({ title: "WinRM Config", icon: "mdi-windows" });
+    } else {
+      baseSteps.push({ title: "Agent Config", icon: "mdi-robot-outline" });
+    }
+
+    baseSteps.push(
+      { title: "Test", icon: "mdi-connection" },
+      { title: "Finish", icon: "mdi-check-circle-outline" },
+    );
+
+    return baseSteps;
+  });
+
+  const pollingIntervals = [
+    { title: "1 second", value: 1 },
+    { title: "5 seconds", value: 5 },
+    { title: "10 seconds", value: 10 },
+    { title: "30 seconds", value: 30 },
+    { title: "1 minute", value: 60 },
+    { title: "5 minutes", value: 300 },
+  ];
+
+  const currentPort = computed({
+    get: () => {
+      if (form.connection_type === "snmp") return form.snmp_port;
+      if (form.connection_type === "winrm") return form.winrm_port;
+      return form.agent_port;
+    },
+    set: (val: number) => {
+      if (form.connection_type === "snmp") {
+        form.snmp_port = val;
+      } else if (form.connection_type === "winrm") {
+        form.winrm_port = val;
+      } else {
+        form.agent_port = val;
+      }
+    },
+  });
+
+  const fetchGroups = async () => {
+    try {
+      groups.value = await deviceService.getGroups();
+    } catch (err) {
+      console.error("Failed to fetch groups:", err);
+    }
+  };
+
+  const testConnection = async () => {
+    testing.value = true;
+    testResult.value = null;
+    try {
+      const response = await axios.post("/devices/test-connection", form);
+      testResult.value = response.data;
+    } catch (err: any) {
+      testResult.value = {
+        success: false,
+        message: err.response?.data?.message || err.message,
+      };
+    } finally {
+      testing.value = false;
+    }
+  };
+
+  const addCustomMetric = () => {
+    form.custom_oids.push({ name: "", oid: "", unit: "" });
+  };
+
+  const removeCustomMetric = (index: number) => {
+    form.custom_oids.splice(index, 1);
+  };
+
+  /**
+   * Populate form from an existing device (for Edit mode).
+   */
+  const populateFromDevice = (device: any) => {
+    Object.keys(form).forEach((key) => {
+      if (device[key] !== undefined && device[key] !== null) {
+        form[key] = device[key];
+      } else {
+        const camelKey = key.replace(/_([a-z])/g, (g: string) =>
+          g[1].toUpperCase(),
+        );
+        if (device[camelKey] !== undefined && device[camelKey] !== null) {
+          form[key] = device[camelKey];
+        }
+      }
+    });
+
+    if (device.customOids) {
+      form.custom_oids = device.customOids.map((c: any) => ({
+        name: c.name,
+        oid: c.oid,
+        unit: c.unit,
+      }));
+    }
+  };
+
+  return {
+    step,
+    testing,
+    testResult,
+    groups,
+    processing,
+    errors,
+    form,
+    steps,
+    pollingIntervals,
+    currentPort,
+    fetchGroups,
+    testConnection,
+    addCustomMetric,
+    removeCustomMetric,
+    populateFromDevice,
+  };
+}

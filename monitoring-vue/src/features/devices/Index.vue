@@ -225,18 +225,21 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
         <StatCard
           :value="devices?.meta?.total || devices?.total || 0"
           label="Total"
+          icon="mdi-devices"
           color="primary"
       /></v-col>
       <v-col cols="6" sm="3"
         ><StatCard
           :value="devices.data.filter((d) => d.status === 'online').length"
           label="Online"
+          icon="mdi-check-circle-outline"
           color="success"
       /></v-col>
       <v-col cols="6" sm="3"
         ><StatCard
           :value="devices.data.filter((d) => d.status === 'warning').length"
           label="Warning"
+          icon="mdi-alert-outline"
           color="warning"
       /></v-col>
       <v-col cols="6" sm="3"
@@ -247,6 +250,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
             ).length
           "
           label="Issues"
+          icon="mdi-close-circle-outline"
           color="error"
       /></v-col>
     </v-row>
@@ -393,7 +397,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
           <div @click.stop>
             <v-btn
               icon
-              size="x-small"
+              size="small"
               variant="text"
               @click="
                 router.push({
@@ -401,15 +405,15 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
                   params: { id: item.id },
                 })
               "
-              ><v-icon>mdi-eye</v-icon></v-btn
+              ><v-icon>mdi-eye-outline</v-icon></v-btn
             >
             <v-btn
               icon
-              size="x-small"
+              size="small"
               variant="text"
               color="error"
               @click="confirmDeleteDevice(item)"
-              ><v-icon>mdi-delete</v-icon></v-btn
+              ><v-icon>mdi-delete-outline</v-icon></v-btn
             >
           </div>
         </template>
@@ -542,7 +546,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
               variant="tonal"
               color="error"
               size="small"
-              icon="mdi-delete"
+              icon="mdi-delete-outline"
               @click.stop="confirmDeleteDevice(device)"
             >
             </v-btn>

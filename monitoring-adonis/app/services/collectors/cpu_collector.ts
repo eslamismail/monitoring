@@ -1,28 +1,12 @@
 import { inject } from '@adonisjs/core'
-import SnmpService from '#services/snmp_service'
-import WinrmService from '#services/winrm_service'
-import AgentService from '#services/agent_service'
 import Device from '#models/device'
 import { MetricType } from '../../enums/metric_type.js'
-import {
-  CollectorResult,
-  MetricCollector,
-  DeviceProtocolService,
-} from '#services/collectors/collector_interface'
+import { CollectorResult, MetricCollector } from '#services/collectors/collector_interface'
+import ProtocolResolver from '#services/protocol_resolver'
 
 @inject()
 export default class CpuCollector implements MetricCollector {
-  constructor(
-    private snmp: SnmpService,
-    private winrm: WinrmService,
-    private agent: AgentService
-  ) {}
-
-  private getService(device: Device): DeviceProtocolService {
-    if (device.connectionType === 'winrm') return this.winrm
-    if (device.connectionType === 'local_agent') return this.agent
-    return this.snmp
-  }
+  constructor(private protocol: ProtocolResolver) {}
 
   getType(): string {
     return MetricType.CPU
@@ -33,7 +17,7 @@ export default class CpuCollector implements MetricCollector {
   }
 
   async collect(device: Device): Promise<CollectorResult | null> {
-    const load = await this.getService(device).getCpuLoad(device)
+    const load = await this.protocol.resolve(device).getCpuLoad(device)
     return load !== null ? { value: load, unit: '%' } : null
   }
 }

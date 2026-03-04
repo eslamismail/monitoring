@@ -2,13 +2,32 @@ export interface Device {
   id: number;
   name: string;
   ip_address: string;
-  status: "online" | "offline" | "warning" | "critical";
-  community?: string;
-  snmp_version?: string;
+  hostname?: string;
+  status: "online" | "offline" | "warning" | "critical" | "unknown";
+  connection_type?: "snmp" | "winrm" | "local_agent";
+  snmp_version?: number;
+  snmp_community?: string;
   group_id?: number;
+  polling_interval?: number;
+  sys_name?: string;
+  sys_descr?: string;
+  sys_location?: string;
+  sys_contact?: string;
+  last_polled_at?: string;
   created_at?: string;
   updated_at?: string;
+  spec?: DeviceSpec;
   [key: string]: any;
+}
+
+export interface DeviceSpec {
+  id?: number;
+  device_id: number;
+  cpu_cores: number | null;
+  ram_total_gb: number | null;
+  storage_total_gb: number | null;
+  os_name: string | null;
+  os_version: string | null;
 }
 
 export interface DeviceGroup {
@@ -34,6 +53,7 @@ export interface User {
   id: number;
   name: string;
   email: string;
+  role?: string;
 }
 
 export interface AuthResponse {
@@ -41,10 +61,37 @@ export interface AuthResponse {
   token: string;
 }
 
+export interface Alert {
+  id: number;
+  device_id: number;
+  device?: Device;
+  metric_type: string;
+  operator: string;
+  threshold: number;
+  severity: "info" | "warning" | "critical";
+  is_active: boolean;
+  name?: string;
+  cooldown_minutes?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface Metric {
+  id: number;
+  device_id: number;
+  metric_type: string;
+  value: number;
+  unit: string;
+  identifier?: string;
+  metadata?: Record<string, any>;
+  collected_at: string;
+}
+
 export interface Incident {
   id: number;
   device_id?: number;
   device?: Device;
+  alert?: Alert;
   device_name?: string;
   message: string;
   severity: "info" | "warning" | "critical";
@@ -54,4 +101,20 @@ export interface Incident {
   resolved_at?: string;
   resolution?: string;
   triggered_value?: number | string;
+}
+
+export interface DashboardStats {
+  total: number;
+  online: number;
+  offline: number;
+  warning: number;
+  critical: number;
+}
+
+export interface DashboardUpdateEvent {
+  device_id?: number;
+  global_stats?: DashboardStats;
+  devices?: Device[];
+  incidents?: Incident[];
+  updated_at?: string;
 }

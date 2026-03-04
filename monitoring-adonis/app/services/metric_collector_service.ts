@@ -8,9 +8,7 @@ import NetworkCollector from '#services/collectors/network_collector'
 import CustomCollector from '#services/collectors/custom_collector'
 import AlertEngineService from '#services/alert_engine_service'
 import SettingsService from '#services/settings_service'
-import SnmpService from '#services/snmp_service'
-import WinrmService from '#services/winrm_service'
-import AgentService from '#services/agent_service'
+import ProtocolResolver from '#services/protocol_resolver'
 import DashboardService from '#services/dashboard_service'
 import BroadcastService from '#services/broadcast_service'
 import { DeviceStatus } from '../enums/device_status.js'
@@ -30,9 +28,7 @@ export default class MetricCollectorService {
     private settingsService: SettingsService,
     private dashboardService: DashboardService,
     private broadcastService: BroadcastService,
-    private snmpService: SnmpService,
-    private winrmService: WinrmService,
-    private agentService: AgentService
+    private protocol: ProtocolResolver
   ) {}
 
   /**
@@ -267,7 +263,7 @@ export default class MetricCollectorService {
     }
 
     // After successful metrics collection, check if we need to sync system metadata
-    // Periodic sync: every 12 hours or if metadata/specs are missing
+    // Periodic sync: every 1 hour or if metadata/specs are missing
     await device.load('spec')
     const hasMissingSpecs =
       !device.spec ||
@@ -283,12 +279,7 @@ export default class MetricCollectorService {
 
     if (shouldSyncMetadata) {
       try {
-        const protocolService =
-          device.connectionType === 'winrm'
-            ? this.winrmService
-            : device.connectionType === 'local_agent'
-              ? this.agentService
-              : this.snmpService
+        const protocolService = this.protocol.resolve(device)
 
         const info = await protocolService.getSystemInfo(device)
         let metadataChanged = false
@@ -360,6 +351,8 @@ export default class MetricCollectorService {
 
   /**
    * Collect metrics for all devices that are due for polling.
+   * Concurrency raised to 50 to support 100+ device fleets.
+   * Dashboard broadcast happens once at the end, not per-device.
    */
   async collectAll(): Promise<void> {
     // Read global polling interval from settings (fallback for devices without a custom interval)
@@ -382,7 +375,7 @@ export default class MetricCollectorService {
         )
     })
 
-    // Use p-map to limit concurrency (e.g. 10 devices at a time)
+    // Use p-map to limit concurrency (50 devices at a time for 100+ fleets)
     await pMap(
       devices,
       async (device) => {
@@ -392,9 +385,10 @@ export default class MetricCollectorService {
           logger.error(`collectForDevice failed via p-map: ${e.message}`)
         }
       },
-      { concurrency: 30 }
+      { concurrency: 50 }
     )
 
+    // Single dashboard broadcast at the end of the batch — avoids N expensive queries
     if (devices.length > 0) {
       try {
         const stats = await this.dashboardService.getStats()

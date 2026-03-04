@@ -5,6 +5,62 @@ import logger from '@adonisjs/core/services/logger'
 import { DeviceProtocolService, DeviceSpecs } from '#services/collectors/collector_interface'
 
 export default class SnmpService implements DeviceProtocolService {
+  /**
+   * Session pool — reuses SNMP sessions within a 30-second window.
+   * Keyed by device ID. Dramatically reduces UDP churn when polling
+   * 100+ devices concurrently (each device fires ~6 collectors).
+   */
+  private sessionPool = new Map<number, { session: any; lastUsed: number }>()
+  private readonly SESSION_TTL_MS = 30_000 // 30 seconds
+  private _cleanupTimer: ReturnType<typeof setInterval> | null = null
+
+  constructor() {
+    // Periodic sweep: close sessions that haven't been used in > TTL
+    this._cleanupTimer = setInterval(() => this.sweepStaleSessions(), 60_000)
+  }
+
+  /** Close all sessions that have exceeded their TTL. */
+  private sweepStaleSessions(): void {
+    const now = Date.now()
+    for (const [deviceId, entry] of this.sessionPool) {
+      if (now - entry.lastUsed > this.SESSION_TTL_MS) {
+        this.closeSession(entry.session)
+        this.sessionPool.delete(deviceId)
+      }
+    }
+  }
+
+  /**
+   * Get or create a pooled session for the device.
+   * Sessions are reused within the TTL window to avoid
+   * creating 5+ UDP sockets per device per polling cycle.
+   */
+  private getSession(device: Device): any {
+    const cached = this.sessionPool.get(device.id)
+    if (cached && Date.now() - cached.lastUsed < this.SESSION_TTL_MS) {
+      cached.lastUsed = Date.now()
+      return cached.session
+    }
+
+    // Close old session if it exists
+    if (cached) {
+      this.closeSession(cached.session)
+      this.sessionPool.delete(device.id)
+    }
+
+    const session = this.createSession(device)
+    this.sessionPool.set(device.id, { session, lastUsed: Date.now() })
+    return session
+  }
+
+  /** Release a session back to the pool (mark it as recently used). */
+  private releaseSession(device: Device): void {
+    const cached = this.sessionPool.get(device.id)
+    if (cached) {
+      cached.lastUsed = Date.now()
+    }
+  }
+
   /** Build a net-snmp session for the given device */
   private createSession(device: Device): any {
     const options: any = {
@@ -90,13 +146,13 @@ export default class SnmpService implements DeviceProtocolService {
     }
   }
 
-  /** Get a single OID value */
+  /** Get a single OID value — uses pooled session */
   public get(device: Device, oid: string): Promise<any> {
     return new Promise((resolve, reject) => {
-      const session = this.createSession(device)
+      const session = this.getSession(device)
       const cleanOid = oid.startsWith('.') ? oid.slice(1) : oid
       session.get([cleanOid], (error: any, varbinds: any[]) => {
-        this.closeSession(session)
+        this.releaseSession(device)
         if (error) return reject(error)
         if (snmp.isVarbindError(varbinds[0])) {
           return reject(new Error(snmp.varbindError(varbinds[0])))
@@ -106,10 +162,10 @@ export default class SnmpService implements DeviceProtocolService {
     })
   }
 
-  /** Walk an OID subtree, return values array */
+  /** Walk an OID subtree, return values array — uses pooled session */
   public walk(device: Device, oid: string): Promise<any[]> {
     return new Promise((resolve, reject) => {
-      const session = this.createSession(device)
+      const session = this.getSession(device)
       const results: any[] = []
       const cleanOid = oid.startsWith('.') ? oid.slice(1) : oid
 
@@ -124,7 +180,7 @@ export default class SnmpService implements DeviceProtocolService {
           }
         },
         (error: any) => {
-          this.closeSession(session)
+          this.releaseSession(device)
           if (error) return reject(error)
           resolve(results)
         }
@@ -132,10 +188,10 @@ export default class SnmpService implements DeviceProtocolService {
     })
   }
 
-  /** Walk an OID subtree, return { oid: value } map */
+  /** Walk an OID subtree, return { oid: value } map — uses pooled session */
   public realWalk(device: Device, oid: string): Promise<Record<string, string>> {
     return new Promise((resolve, reject) => {
-      const session = this.createSession(device)
+      const session = this.getSession(device)
       const results: Record<string, string> = {}
       const cleanOid = oid.startsWith('.') ? oid.slice(1) : oid
 
@@ -150,7 +206,7 @@ export default class SnmpService implements DeviceProtocolService {
           }
         },
         (error: any) => {
-          this.closeSession(session)
+          this.releaseSession(device)
           if (error) return reject(error)
           resolve(results)
         }
@@ -193,9 +249,9 @@ export default class SnmpService implements DeviceProtocolService {
     const result: Record<string, any> = {}
 
     return new Promise((resolve) => {
-      const session = this.createSession(device)
+      const session = this.getSession(device)
       session.get(oids, (error: any, varbinds: any[]) => {
-        this.closeSession(session)
+        this.releaseSession(device)
 
         if (error) {
           logger.debug(
