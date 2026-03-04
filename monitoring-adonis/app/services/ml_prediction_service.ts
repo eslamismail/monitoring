@@ -202,6 +202,12 @@ export default class MlPredictionService {
       solutions.push('Check cooling systems, fans, and server room ventilation.')
     }
 
+    // Fallback for critical/warning states with no specific metric trigger
+    if (solutions.length === 0 && predictedHours < 72) {
+      solutions.push('Monitor system logs for hidden errors or background background processes.')
+      solutions.push('Consider baseline performance tuning or hardware health check.')
+    }
+
     return {
       predictedHours: Number(predictedHours.toFixed(2)),
       predictedDays: Number((predictedHours / 24).toFixed(2)),
