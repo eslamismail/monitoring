@@ -91,7 +91,7 @@ export default class DashboardService {
 
   async getDevicesWithLatestMetrics() {
     const { default: DeviceModel } = await import('#models/device')
-    const devices = await DeviceModel.query().preload('group')
+    const devices = await DeviceModel.query().preload('group').preload('spec')
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
 
     const { default: MetricModel } = await import('#models/metric')
@@ -185,15 +185,7 @@ export default class DashboardService {
       group_name: d.group?.name ?? null,
       last_polled_at: d.lastPolledAt?.toISO() ?? null,
       uptime: uptimeMap[d.id] || null,
-      spec: d.spec
-        ? {
-            cpuCores: d.spec.cpuCores,
-            ramTotalGb: d.spec.ramTotalGb,
-            storageTotalGb: d.spec.storageTotalGb,
-            osName: d.spec.osName,
-            osVersion: d.spec.osVersion,
-          }
-        : null,
+      spec: d.spec ? d.spec.toJSON() : null,
     }))
 
     // Recent open incidents (top 10)

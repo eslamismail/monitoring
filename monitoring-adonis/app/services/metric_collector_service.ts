@@ -97,6 +97,7 @@ export default class MetricCollectorService {
     device: Device,
     emitDashboard: boolean = true
   ): Promise<{ success: boolean; device_id: number; metrics_count: number }> {
+    await device.load('spec')
     const metricsData: any[] = []
     const now = DateTime.now().toUTC()
     let success = true
@@ -243,31 +244,31 @@ export default class MetricCollectorService {
 
       // Format metrics to match what the frontend expects from getShowData/getLatestMetrics
       const groupedMetrics: Record<string, any[]> = {}
-      const latestMetrics: Record<string, any> = {}
+      const latest_metrics: Record<string, any> = {}
 
       for (const m of metricsData) {
         if (!groupedMetrics[m.metricType]) groupedMetrics[m.metricType] = []
         groupedMetrics[m.metricType].push({
           value: Number(m.value),
-          timestamp: m.collectedAt.toMillis(),
+          collected_at: m.collectedAt.toMillis(),
           identifier: m.identifier,
         })
 
         const data = {
           value: m.value,
           unit: m.unit,
-          timestamp: m.collectedAt.toMillis(),
+          collected_at: m.collectedAt.toMillis(),
           metadata: m.metadata,
         }
 
         if (m.metricType === 'disk' && m.identifier) {
-          if (!latestMetrics.disk) latestMetrics.disk = {}
-          latestMetrics.disk[m.identifier] = data
+          if (!latest_metrics.disk) latest_metrics.disk = {}
+          latest_metrics.disk[m.identifier] = data
         } else if (m.metricType === 'custom' && m.identifier) {
-          if (!latestMetrics.custom) latestMetrics.custom = {}
-          latestMetrics.custom[m.identifier] = data
+          if (!latest_metrics.custom) latest_metrics.custom = {}
+          latest_metrics.custom[m.identifier] = data
         } else {
-          latestMetrics[m.metricType] = data
+          latest_metrics[m.metricType] = data
         }
       }
 
@@ -276,7 +277,7 @@ export default class MetricCollectorService {
         device_id: device.id,
         updated_at: now.toISO(),
         metrics: groupedMetrics,
-        latestMetrics: latestMetrics,
+        latest_metrics: latest_metrics,
         raw_metrics: metricsData, // fallback
         status: device.status,
         device_data: {
@@ -284,7 +285,7 @@ export default class MetricCollectorService {
           sys_location: device.sysLocation,
           sys_descr: device.sysDescr,
           ip_address: device.ipAddress,
-          spec: device.spec,
+          spec: device.spec ? device.spec.toJSON() : null,
         },
       })
     } catch (e: any) {
@@ -329,16 +330,13 @@ export default class MetricCollectorService {
     // Periodic sync: every 1 hour or if metadata/specs are missing
     await device.load('spec')
     const hasMissingSpecs =
-      !device.spec ||
-      device.spec.cpuCores === null ||
-      device.spec.ramTotalGb === null ||
-      device.spec.osName === null
+      !device.spec || !device.spec.cpuCores || !device.spec.ramTotalGb || !device.spec.osName
 
     const isTimeForSync =
       !device.lastSuccessfulPollAt || now.diff(device.lastSuccessfulPollAt, 'hours').hours >= 1
 
     const shouldSyncMetadata =
-      (!device.sysName || !device.sysDescr || hasMissingSpecs || isTimeForSync) && isTimeForSync
+      !device.sysName || !device.sysDescr || hasMissingSpecs || isTimeForSync
 
     if (shouldSyncMetadata) {
       try {

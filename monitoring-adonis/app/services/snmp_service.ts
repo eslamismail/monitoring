@@ -665,8 +665,8 @@ export default class SnmpService implements DeviceProtocolService {
 
     return {
       cpuCores: cpuCores || null,
-      ramTotalGb,
-      storageTotalGb,
+      ramTotalGb: ramTotalGb || null,
+      storageTotalGb: storageTotalGb || null,
       osName: osName || null,
       osVersion: osVersion || null,
     }

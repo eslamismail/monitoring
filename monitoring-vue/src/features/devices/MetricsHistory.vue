@@ -147,7 +147,7 @@ const getProcessedChartData = (type: string) => {
   const grouped = new Map<number, { sum: number; count: number }>();
 
   raw.forEach((m: any) => {
-    const ts = m.timestamp;
+    const ts = m.collected_at;
     const existing = grouped.get(ts) || { sum: 0, count: 0 };
     grouped.set(ts, {
       sum: existing.sum + Number(m.value),

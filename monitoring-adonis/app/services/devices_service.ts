@@ -5,6 +5,7 @@ import ProtocolResolver from '#services/protocol_resolver'
 import MetricCollectorService from '#services/metric_collector_service'
 import MlPredictionService from '#services/ml_prediction_service'
 import db from '@adonisjs/lucid/services/db'
+import { formatPaginatedResponse } from '#helpers/pagination_helper'
 
 @inject()
 export default class DevicesService {
@@ -75,7 +76,7 @@ export default class DevicesService {
       }
     }
 
-    return result
+    return formatPaginatedResponse(result)
   }
 
   async getAllAiPredictions() {
@@ -100,16 +101,16 @@ export default class DevicesService {
       results.push({
         id: device.id,
         name: device.name,
-        ipAddress: device.ipAddress,
+        ip_address: device.ipAddress,
         status: device.status,
-        deviceGroup: device.group?.name || 'Unassigned',
+        device_group: device.group?.name || 'Unassigned',
         spec: device.spec
           ? {
-              osName: device.spec.osName,
-              osVersion: device.spec.osVersion,
-              cpuCores: device.spec.cpuCores,
-              ramTotalGb: device.spec.ramTotalGb,
-              storageTotalGb: device.spec.storageTotalGb,
+              os_name: device.spec.osName,
+              os_version: device.spec.osVersion,
+              cpu_cores: device.spec.cpuCores,
+              ram_total_gb: device.spec.ramTotalGb,
+              storage_total_gb: device.spec.storageTotalGb,
             }
           : null,
         metrics: {
@@ -122,8 +123,8 @@ export default class DevicesService {
 
     // Sort so most critical servers appear at the top
     return results.sort((a, b) => {
-      const aHours = a.prediction?.predictedHours ?? Number.MAX_SAFE_INTEGER
-      const bHours = b.prediction?.predictedHours ?? Number.MAX_SAFE_INTEGER
+      const aHours = a.prediction?.predicted_hours ?? Number.MAX_SAFE_INTEGER
+      const bHours = b.prediction?.predicted_hours ?? Number.MAX_SAFE_INTEGER
       return aHours - bHours
     })
   }
@@ -156,7 +157,7 @@ export default class DevicesService {
       if (!metrics[m.metricType]) metrics[m.metricType] = []
       metrics[m.metricType].push({
         value: Number(m.value),
-        timestamp: m.collectedAt.toMillis(),
+        collected_at: m.collectedAt.toMillis(),
         identifier: m.identifier,
       })
     }
@@ -210,7 +211,7 @@ export default class DevicesService {
       const data = {
         value: m.value,
         unit: m.unit,
-        timestamp: m.collectedAt.toMillis(),
+        collected_at: m.collectedAt.toMillis(),
         metadata: typeof m.metadata === 'string' ? JSON.parse(m.metadata) : m.metadata,
       }
 
@@ -393,7 +394,7 @@ export default class DevicesService {
       if (!metrics[m.metricType]) metrics[m.metricType] = []
       metrics[m.metricType].push({
         value: Number(m.value),
-        timestamp: m.collectedAt.toMillis(),
+        collected_at: m.collectedAt.toMillis(),
         identifier: m.identifier,
       })
     }
@@ -435,6 +436,6 @@ export default class DevicesService {
 
     const result = await qb.orderBy('collected_at', 'desc').paginate(page, limit)
 
-    return result
+    return formatPaginatedResponse(result)
   }
 }

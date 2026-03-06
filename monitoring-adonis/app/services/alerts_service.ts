@@ -17,7 +17,9 @@ export default class AlertsService {
       qb.where('is_active', query.is_active)
     }
 
-    return qb.orderBy('created_at', 'desc').paginate(page, limit)
+    const result = await qb.orderBy('created_at', 'desc').paginate(page, limit)
+    const { formatPaginatedResponse } = await import('#helpers/pagination_helper')
+    return formatPaginatedResponse(result)
   }
 
   async findOne(id: number) {

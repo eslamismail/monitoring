@@ -113,12 +113,12 @@ const fetchData = async () => {
     if (metricsRes.data) {
       history.cpu =
         metricsRes.data.cpu?.map((m) => [
-          moment.utc(m.timestamp).local().valueOf(),
+          moment.utc(m.collected_at).local().valueOf(),
           m.value,
         ]) || [];
       history.memory =
         metricsRes.data.memory?.map((m) => [
-          moment.utc(m.timestamp).local().valueOf(),
+          moment.utc(m.collected_at).local().valueOf(),
           m.value,
         ]) || [];
       // Set latest metrics
@@ -128,9 +128,9 @@ const fetchData = async () => {
         liveLatestMetrics.uptime = metricsRes.data.latest.uptime;
 
         const latestTs =
-          metricsRes.data.latest.cpu?.timestamp ||
-          metricsRes.data.latest.memory?.timestamp ||
-          metricsRes.data.latest.uptime?.timestamp;
+          metricsRes.data.latest.cpu?.collected_at ||
+          metricsRes.data.latest.memory?.collected_at ||
+          metricsRes.data.latest.uptime?.collected_at;
 
         if (latestTs) {
           liveLatestMetrics.lastPolledAt = latestTs;
@@ -795,7 +795,7 @@ const formatDiskSpace = (metadataStr) => {
               <v-divider class="my-2" />
               <v-list-item
                 title="Poll Interval"
-                :subtitle="`${device.poll_interval || 60} seconds`"
+                :subtitle="`${device.polling_interval || 60} seconds`"
               />
             </v-list>
           </v-card>

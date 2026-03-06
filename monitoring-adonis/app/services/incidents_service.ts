@@ -57,7 +57,9 @@ export default class IncidentsService {
     if (query.device_id) qb.where('device_id', query.device_id)
     if (query.severity) qb.where('severity', query.severity)
 
-    return qb.orderBy('triggered_at', 'desc').paginate(page, limit)
+    const result = await qb.orderBy('triggered_at', 'desc').paginate(page, limit)
+    const { formatPaginatedResponse } = await import('#helpers/pagination_helper')
+    return formatPaginatedResponse(result)
   }
 
   /**

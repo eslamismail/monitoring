@@ -416,13 +416,13 @@ export default class MlPredictionService {
     }
 
     return {
-      predictedHours: Number(predictedHours.toFixed(2)),
-      predictedDays: Number((predictedHours / 24).toFixed(2)),
-      predictedDate: predictedDate.toISOString(),
-      predictedUsers: predictedCapacity,
+      predicted_hours: Number(predictedHours.toFixed(2)),
+      predicted_days: Number((predictedHours / 24).toFixed(2)),
+      predicted_date: predictedDate.toISOString(),
+      predicted_users: predictedCapacity,
       status: this.calculateStatus(predictedHours, latestMetrics),
       solutions: solutions.length > 0 ? solutions : undefined,
-      basedOnDataDays: actualDays,
+      based_on_data_days: actualDays,
     }
   }
 

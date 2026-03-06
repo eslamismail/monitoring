@@ -4,29 +4,29 @@ import axios from "@utils/axios";
 import { useSocket } from "@composables/useSocket";
 
 interface Prediction {
-  predictedHours: number;
-  predictedDays: number;
-  predictedDate?: string;
-  predictedUsers: number;
+  predicted_hours: number;
+  predicted_days: number;
+  predicted_date?: string;
+  predicted_users: number;
   status: "critical" | "warning" | "healthy";
   solutions?: string[];
-  basedOnDataDays?: number;
+  based_on_data_days?: number;
 }
 
 interface DeviceSpec {
-  osName: string | null;
-  osVersion: string | null;
-  cpuCores: number | null;
-  ramTotalGb: number | null;
-  storageTotalGb: number | null;
+  os_name: string | null;
+  os_version: string | null;
+  cpu_cores: number | null;
+  ram_total_gb: number | null;
+  storage_total_gb: number | null;
 }
 
 interface ServerPrediction {
   id: number;
   name: string;
-  ipAddress: string;
+  ip_address: string;
   status: string;
-  deviceGroup: string;
+  device_group: string;
   spec: DeviceSpec | null;
   metrics: {
     cpu: string | number;
@@ -150,12 +150,12 @@ const getStatusText = (status: string | undefined) => {
                 <div
                   class="text-caption font-weight-bold text-uppercase text-medium-emphasis mb-1"
                 >
-                  {{ server.deviceGroup }}
-                  <v-icon size="12" class="mx-1" v-if="server.spec?.osName"
+                  {{ server.device_group }}
+                  <v-icon size="12" class="mx-1" v-if="server.spec?.os_name"
                     >mdi-circle-small</v-icon
                   >
-                  <span v-if="server.spec?.osName" class="text-primary">{{
-                    server.spec.osName
+                  <span v-if="server.spec?.os_name" class="text-primary">{{
+                    server.spec.os_name
                   }}</span>
                 </div>
                 <div class="text-h6 font-weight-bold mb-1">
@@ -165,7 +165,7 @@ const getStatusText = (status: string | undefined) => {
                   class="text-body-2 text-medium-emphasis d-flex align-center"
                 >
                   <v-icon size="14" class="mr-1">mdi-ip-network</v-icon>
-                  {{ server.ipAddress }}
+                  {{ server.ip_address }}
                 </div>
               </div>
               <v-chip
@@ -194,7 +194,7 @@ const getStatusText = (status: string | undefined) => {
                   <v-icon size="14" class="mr-1 text-medium-emphasis"
                     >mdi-cpu-64-bit</v-icon
                   >
-                  {{ server.spec.cpuCores || "?" }} Cores
+                  {{ server.spec.cpu_cores || "?" }} Cores
                 </v-col>
                 <v-col
                   cols="4"
@@ -204,8 +204,8 @@ const getStatusText = (status: string | undefined) => {
                     >mdi-memory</v-icon
                   >
                   {{
-                    server.spec.ramTotalGb
-                      ? Number(server.spec.ramTotalGb).toFixed(0)
+                    server.spec.ram_total_gb
+                      ? Number(server.spec.ram_total_gb).toFixed(0)
                       : "?"
                   }}
                   GB RAM
@@ -218,8 +218,8 @@ const getStatusText = (status: string | undefined) => {
                     >mdi-harddisk</v-icon
                   >
                   {{
-                    server.spec.storageTotalGb
-                      ? Number(server.spec.storageTotalGb).toFixed(0)
+                    server.spec.storage_total_gb
+                      ? Number(server.spec.storage_total_gb).toFixed(0)
                       : "?"
                   }}
                   GB DISK
@@ -265,15 +265,15 @@ const getStatusText = (status: string | undefined) => {
                     class="text-h4 font-weight-black tracking-tighter"
                     :class="`text-${getStatusColor(server.prediction.status)}`"
                   >
-                    {{ server.prediction.predictedHours
+                    {{ server.prediction.predicted_hours
                     }}<span class="text-body-1 font-weight-bold">h</span>
                   </div>
                   <div
-                    v-if="server.prediction.predictedDate"
+                    v-if="server.prediction.predicted_date"
                     class="text-caption mt-1 font-weight-medium text-medium-emphasis"
                   >
                     {{
-                      new Date(server.prediction.predictedDate).toLocaleString(
+                      new Date(server.prediction.predicted_date).toLocaleString(
                         undefined,
                         {
                           year: "numeric",
@@ -289,16 +289,16 @@ const getStatusText = (status: string | undefined) => {
 
                 <v-progress-circular
                   :model-value="
-                    (server.prediction.predictedHours / 1000) * 100 > 100
+                    (server.prediction.predicted_hours / 1000) * 100 > 100
                       ? 100
-                      : (server.prediction.predictedHours / 1000) * 100
+                      : (server.prediction.predicted_hours / 1000) * 100
                   "
                   :color="getStatusColor(server.prediction.status)"
                   size="64"
                   width="8"
                 >
                   <span class="text-caption font-weight-bold"
-                    >{{ server.prediction.predictedDays }}d</span
+                    >{{ server.prediction.predicted_days }}d</span
                   >
                 </v-progress-circular>
               </div>
@@ -308,7 +308,7 @@ const getStatusText = (status: string | undefined) => {
                   size="24"
                   class="mr-3"
                   :color="
-                    server.prediction.predictedUsers > 10
+                    server.prediction.predicted_users > 10
                       ? 'success'
                       : 'warning'
                   "
@@ -323,12 +323,12 @@ const getStatusText = (status: string | undefined) => {
                   <div
                     class="text-body-1 font-weight-black tracking-tighter"
                     :class="
-                      server.prediction.predictedUsers > 10
+                      server.prediction.predicted_users > 10
                         ? 'text-success'
                         : 'text-warning'
                     "
                   >
-                    {{ server.prediction.predictedUsers }} Concurrent Users
+                    {{ server.prediction.predicted_users }} Concurrent Users
                   </div>
                 </div>
               </div>
@@ -368,7 +368,7 @@ const getStatusText = (status: string | undefined) => {
                 <v-icon size="12" class="mr-1 mb-1">mdi-history</v-icon>
                 Predictions based on the last
                 <span class="font-weight-bold text-primary">{{
-                  server.prediction.basedOnDataDays || 30
+                  server.prediction.based_on_data_days || 30
                 }}</span>
                 days of data.
               </div>

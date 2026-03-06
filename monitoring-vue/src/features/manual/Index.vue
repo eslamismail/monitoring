@@ -11,8 +11,8 @@ const tabs = [
   },
   {
     value: "use-cases",
-    title: "Use Cases",
-    icon: "mdi-lightbulb-on-outline",
+    title: "Enterprise Use Cases",
+    icon: "mdi-briefcase-check-outline",
   },
   { value: "devices", title: "Managing Devices", icon: "mdi-server-network" },
   {
@@ -140,87 +140,135 @@ const tabs = [
 
             <!-- 2. Use Cases -->
             <v-window-item value="use-cases">
-              <h2 class="text-h5 font-weight-bold mb-4">Use Cases</h2>
-              <p class="text-body-1 mb-6">
-                This platform is tailored to fit several scenarios, meeting the
-                needs of system administrators and enterprises to ensure
-                business continuity.
+              <h2 class="text-h5 font-weight-bold mb-4">
+                Enterprise Use Cases
+              </h2>
+              <p class="text-body-1 mb-8">
+                This platform is engineered to empower system administrators and
+                enterprise IT teams with the data-driven insights necessary for
+                maintaining high-availability environments and optimizing
+                operational costs.
               </p>
 
               <v-row>
                 <v-col cols="12" md="6">
                   <v-card
-                    variant="outlined"
-                    class="h-100 rounded-lg pa-4 border-primary"
+                    variant="flat"
+                    border
+                    class="h-100 rounded-xl pa-6 bg-surface"
                   >
-                    <h3
-                      class="text-h6 font-weight-bold text-primary mb-2 d-flex align-center"
-                    >
-                      <v-icon start>mdi-shield-check</v-icon>
-                      Proactive Monitoring
-                    </h3>
-                    <p class="text-body-2 text-medium-emphasis">
-                      Instead of waiting for user complaints about system
-                      downtime, the platform reads resource metrics (like CPU
-                      and RAM) and sends alerts before the server maxes out
-                      (e.g., alert when memory exceeds 90% for 5 minutes).
+                    <div class="d-flex align-center mb-4">
+                      <v-avatar
+                        color="primary-lighten-5"
+                        rounded="lg"
+                        size="48"
+                      >
+                        <v-icon color="primary" size="28"
+                          >mdi-security-network</v-icon
+                        >
+                      </v-avatar>
+                      <h3 class="text-h6 font-weight-bold ml-4 text-primary">
+                        Full-Spectrum Visibility
+                      </h3>
+                    </div>
+                    <p class="text-body-2 text-medium-emphasis leading-relaxed">
+                      Bridge the gap between heterogeneous systems. By unifying
+                      metrics from <strong>SNMP</strong> (Network),
+                      <strong>WinRM</strong> (Windows), and
+                      <strong>Node Agents</strong> (Custom), you gain a
+                      single-pane-of-glass view across your entire
+                      infrastructure, eliminating blind spots in legacy and
+                      modern environments.
                     </p>
                   </v-card>
                 </v-col>
+
                 <v-col cols="12" md="6">
                   <v-card
-                    variant="outlined"
-                    class="h-100 rounded-lg pa-4 border-info"
+                    variant="flat"
+                    border
+                    class="h-100 rounded-xl pa-6 bg-surface"
                   >
-                    <h3
-                      class="text-h6 font-weight-bold text-info mb-2 d-flex align-center"
-                    >
-                      <v-icon start>mdi-chart-line</v-icon>
-                      Capacity Planning
-                    </h3>
-                    <p class="text-body-2 text-medium-emphasis">
-                      By analyzing AI-backed historical data, the system
-                      predicts when a hard drive will fill up or when RAM needs
-                      an upgrade in the next 24 hours or 7 days, giving you time
-                      to procure and install new hardware.
+                    <div class="d-flex align-center mb-4">
+                      <v-avatar
+                        color="secondary-lighten-5"
+                        rounded="lg"
+                        size="48"
+                      >
+                        <v-icon color="secondary" size="28">mdi-brain</v-icon>
+                      </v-avatar>
+                      <h3 class="text-h6 font-weight-bold ml-4 text-secondary">
+                        AI-Driven Proactivity
+                      </h3>
+                    </div>
+                    <p class="text-body-2 text-medium-emphasis leading-relaxed">
+                      Shift from reactive troubleshooting to predictive
+                      maintenance. Our hybrid <strong>XGBoost</strong> and
+                      <strong>Time Series</strong> models analyze historical
+                      load to forecast resource exhaustion up to 72 hours in
+                      advance, allowing your team to intervene before system
+                      degradation occurs.
                     </p>
                   </v-card>
                 </v-col>
+
                 <v-col cols="12" md="6">
                   <v-card
-                    variant="outlined"
-                    class="h-100 rounded-lg pa-4 border-success"
+                    variant="flat"
+                    border
+                    class="h-100 rounded-xl pa-6 bg-surface"
                   >
-                    <h3
-                      class="text-h6 font-weight-bold text-success mb-2 d-flex align-center"
-                    >
-                      <v-icon start>mdi-file-document-outline</v-icon>
-                      Retrospective Auditing
-                    </h3>
-                    <p class="text-body-2 text-medium-emphasis">
-                      If a failure occurred previously, you can revert to the
-                      "Metrics History" to exactly investigate the resource
-                      state at that specific hour and determine the Root Cause
-                      Analysis (RCA).
+                    <div class="d-flex align-center mb-4">
+                      <v-avatar
+                        color="success-lighten-5"
+                        rounded="lg"
+                        size="48"
+                      >
+                        <v-icon color="success" size="28"
+                          >mdi-file-check-outline</v-icon
+                        >
+                      </v-avatar>
+                      <h3 class="text-h6 font-weight-bold ml-4 text-success">
+                        Compliance & Auditing
+                      </h3>
+                    </div>
+                    <p class="text-body-2 text-medium-emphasis leading-relaxed">
+                      Maintain a rigorous source of truth for internal SLAs and
+                      regulatory compliance. High-resolution historical data
+                      allows for precise
+                      <strong>Root Cause Analysis (RCA)</strong>, providing
+                      stakeholders with detailed reports on incident timelines
+                      and resource state during critical windows.
                     </p>
                   </v-card>
                 </v-col>
+
                 <v-col cols="12" md="6">
                   <v-card
-                    variant="outlined"
-                    class="h-100 rounded-lg pa-4 border-warning"
+                    variant="flat"
+                    border
+                    class="h-100 rounded-xl pa-6 bg-surface"
                   >
-                    <h3
-                      class="text-h6 font-weight-bold text-warning mb-2 d-flex align-center"
-                    >
-                      <v-icon start>mdi-server-network</v-icon>
-                      Unified System Monitoring
-                    </h3>
-                    <p class="text-body-2 text-medium-emphasis">
-                      Whether managing Windows servers via WinRM, network
-                      devices via SNMP, or Linux servers via Node Agent, the
-                      platform aggregates all these diverse devices into a
-                      single, cohesive dashboard.
+                    <div class="d-flex align-center mb-4">
+                      <v-avatar
+                        color="warning-lighten-5"
+                        rounded="lg"
+                        size="48"
+                      >
+                        <v-icon color="warning" size="28"
+                          >mdi-chart-areaspline</v-icon
+                        >
+                      </v-avatar>
+                      <h3 class="text-h6 font-weight-bold ml-4 text-warning">
+                        Capacity Optimization
+                      </h3>
+                    </div>
+                    <p class="text-body-2 text-medium-emphasis leading-relaxed">
+                      Streamline infrastructure spend by identifying
+                      over-provisioned assets. Use longitudinal usage patterns
+                      to inform hardware procurement and license allocations,
+                      ensuring your budget is targeted towards high-impact
+                      scaling needs rather than idle resources.
                     </p>
                   </v-card>
                 </v-col>
@@ -317,9 +365,10 @@ const tabs = [
             <v-window-item value="ai-insights">
               <h2 class="text-h5 font-weight-bold mb-4">AI Insights</h2>
               <p class="text-body-1 mb-4">
-                The platform utilizes Machine Learning Linear Regression
-                algorithms to analyze historical performance logs and predict
-                future consumption trends.
+                The platform utilizes a hybrid Machine Learning approach
+                combining <strong>Double Exponential Smoothing</strong> (Time
+                Series) and <strong>XGBoost</strong> (Gradient Boosting) to
+                predict system health and resource consumption.
               </p>
 
               <v-row class="mb-6">
@@ -351,13 +400,14 @@ const tabs = [
                     <h3
                       class="text-subtitle-1 font-weight-bold text-secondary mb-2"
                     >
-                      Trend Prediction
+                      Time Series Forecasting
                     </h3>
                     <p class="text-body-2">
-                      Models forecast CPU and RAM statuses for the next 24 hours
-                      up to 7 days based on recent device behavior. If it nears
-                      100%, the system gives an estimated alert time before
-                      resource exhaustion.
+                      The AI analyzes the velocity and trend of resource usage
+                      to forecast load <strong>2 hours into the future</strong>.
+                      This proactive data is then processed by XGBoost to
+                      determine the exact time remaining until potential system
+                      instability.
                     </p>
                   </v-card>
                 </v-col>
@@ -369,24 +419,24 @@ const tabs = [
               <v-list density="compact" class="bg-transparent text-body-1">
                 <v-list-item>
                   <v-icon color="success" size="small" class="mr-2"
-                    >mdi-trending-up</v-icon
+                    >mdi-check-circle</v-icon
                   >
-                  <strong>Stable:</strong> The timeline indicator shows the
-                  device will remain in a safe operational zone.
+                  <strong>Stable:</strong> The device is healthily operational
+                  with predicted longevity exceeding 1 week (168h+).
                 </v-list-item>
                 <v-list-item>
                   <v-icon color="warning" size="small" class="mr-2"
-                    >mdi-trending-neutral</v-icon
+                    >mdi-alert-circle-outline</v-icon
                   >
-                  <strong>Growing:</strong> Consumption is steadily rising;
-                  prepare for future upgrades.
+                  <strong>Warning:</strong> Potential maintenance required soon;
+                  predicted failure within the next 3 to 7 days.
                 </v-list-item>
                 <v-list-item>
                   <v-icon color="error" size="small" class="mr-2"
-                    >mdi-trending-down</v-icon
+                    >mdi-fire</v-icon
                   >
-                  <strong>Critical:</strong> Resources are nearing depletion
-                  based on live graphs; immediate intervention is required.
+                  <strong>Critical:</strong> Immediate intervention needed; AI
+                  forecasts imminent failure within 72 hours.
                 </v-list-item>
               </v-list>
             </v-window-item>
@@ -605,15 +655,15 @@ const tabs = [
                       ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
                       ><v-list-item-title
-                        ><strong>CPU:</strong> Dual-Core equivalent
-                        (Recommended)</v-list-item-title
+                        ><strong>CPU:</strong> Quad-Core 2.5GHz+ (Recommended
+                        for AI Load)</v-list-item-title
                       ></v-list-item
                     >
                     <v-list-item
                       ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
                       ><v-list-item-title
-                        ><strong>RAM:</strong> 2 GB minimum (4 GB
+                        ><strong>RAM:</strong> 4 GB minimum (8 GB
                         Recommended)</v-list-item-title
                       ></v-list-item
                     >
@@ -621,8 +671,8 @@ const tabs = [
                       ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
                       ><v-list-item-title
-                        ><strong>Storage:</strong> Faster SSD, minimum 20 GB
-                        capacities</v-list-item-title
+                        ><strong>Storage:</strong> 50 GB SSD minimum (High-speed
+                        I/O recommended)</v-list-item-title
                       ></v-list-item
                     >
                   </v-list>
@@ -652,9 +702,8 @@ const tabs = [
                       ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
                       ><v-list-item-title
-                        ><strong>Database:</strong> Modern MySQL / MariaDB
-                        databases</v-list-item-title
-                      ></v-list-item
+                        ><strong>Database:</strong> MySQL 8.0+ / MariaDB 10.6+
+                      </v-list-item-title></v-list-item
                     >
                     <v-list-item
                       ><template v-slot:prepend
