@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import axios from "@utils/axios";
+import { formatHoursHuman } from "@utils/format";
 import { useSocket } from "@composables/useSocket";
 
 interface Prediction {
@@ -265,8 +266,7 @@ const getStatusText = (status: string | undefined) => {
                     class="text-h4 font-weight-black tracking-tighter"
                     :class="`text-${getStatusColor(server.prediction.status)}`"
                   >
-                    {{ server.prediction.predicted_hours
-                    }}<span class="text-body-1 font-weight-bold"> h</span>
+                    {{ formatHoursHuman(server.prediction.predicted_hours) }}
                   </div>
                   <div
                     v-if="server.prediction.predicted_date"
