@@ -48,29 +48,44 @@ export default class CollectorProvider {
 
       let isAiTraining = false
       // Train AI models every hour (3600000 ms)
-      setInterval(async () => {
-        if (isAiTraining) return
-        isAiTraining = true
-        try {
-          logger.info('[CollectorProvider] Starting hourly AI models re-training...')
-          const { default: DeviceModel } = await import('#models/device')
-          const devices = await DeviceModel.query()
-          for (const device of devices) {
-            try {
-              await mlService.trainForDevice(device.id)
-            } catch (err: any) {
-              logger.error(
-                `[CollectorProvider] Failed to train AI for device ${device.id}: ${err.message}`
-              )
+
+      const minutes = 1
+      setInterval(
+        async () => {
+          if (isAiTraining) return
+          isAiTraining = true
+          try {
+            logger.info('[CollectorProvider] Starting hourly AI models re-training...')
+            const { default: DeviceModel } = await import('#models/device')
+            const devices = await DeviceModel.query()
+            const BroadcastService = await import('#services/broadcast_service').then(
+              (m) => m.default
+            )
+            const broadcast = await this.app.container.make(BroadcastService)
+
+            for (const device of devices) {
+              try {
+                await mlService.trainForDevice(device.id)
+              } catch (err: any) {
+                logger.error(
+                  `[CollectorProvider] Failed to train AI for device ${device.id}: ${err.message}`
+                )
+              }
             }
+            logger.info('[CollectorProvider] Hourly AI models re-training complete.')
+
+            // Emit an update specifically for the AI Insights dashboard after training finishes
+            await broadcast.emit('ai_insights', 'ai_insights.updated', {
+              updated_at: new Date().toISOString(),
+            })
+          } catch (error: any) {
+            logger.error(`[CollectorProvider] Background AI training loop error: ${error.message}`)
+          } finally {
+            isAiTraining = false
           }
-          logger.info('[CollectorProvider] Hourly AI models re-training complete.')
-        } catch (error: any) {
-          logger.error(`[CollectorProvider] Background AI training loop error: ${error.message}`)
-        } finally {
-          isAiTraining = false
-        }
-      }, 3600000)
+        },
+        minutes * 60 * 1000
+      )
     } catch (err: any) {
       console.error('[CollectorProvider] Failed to initialize metric collector loop:', err)
     }

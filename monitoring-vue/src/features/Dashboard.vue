@@ -43,21 +43,23 @@ const incidentCounts = computed(() => {
   return counts;
 });
 
-const totalUptime = computed(() => {
+const avgUptime = computed(() => {
   if (liveDevices.value.length === 0) return "0s";
   const totalSeconds = liveDevices.value.reduce((acc, d) => {
     const uptimeValue = parseFloat(d.uptime?.value as any);
     return acc + (isNaN(uptimeValue) ? 0 : uptimeValue);
   }, 0);
 
-  if (totalSeconds <= 0) return "0s";
-  if (totalSeconds < 60) return `${Math.floor(totalSeconds)}s`;
-  const minutes = Math.floor(totalSeconds / 60);
+  const avgSeconds = totalSeconds / liveDevices.value.length;
+
+  if (avgSeconds <= 0) return "0s";
+  if (avgSeconds < 60) return `${Math.floor(avgSeconds)}s`;
+  const minutes = Math.floor(avgSeconds / 60);
   if (minutes < 60) return `${minutes}m`;
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h ${minutes % 60}m`;
   const days = Math.floor(hours / 24);
-  return `${days}d ${hours % 24}h`;
+  return `${days}d ${hours % 24}h ${minutes % 60}m`;
 });
 
 // ——— Data Fetching ———————————————————————————————————————————————————
@@ -266,8 +268,8 @@ onUnmounted(() => {
           </v-col>
           <v-col cols="6" lg="3">
             <StatCard
-              label="Total Uptime"
-              :value="totalUptime"
+              label="Average Uptime"
+              :value="avgUptime"
               icon="mdi-timer-outline"
               color="info"
             />

@@ -149,6 +149,10 @@ const fetchData = async () => {
       }
     }
   } catch (err) {
+    if (err.response?.status === 404) {
+      router.push({ name: "devices.index" });
+      return;
+    }
     console.error("Failed to fetch device details:", err);
   } finally {
     loading.value = false;
@@ -220,8 +224,6 @@ onMounted(() => {
 
       liveLatestMetrics.lastPolledAt = ts;
 
-      // Create temporary objects to hold new disk/custom/network states
-      // If the incoming poll contains a certain type, we replace the whole set to drop missing (deleted) items
       const hasDisk = metricsArray2.some((m) => m.metricType === "disk");
       const hasCustom = metricsArray2.some((m) => m.metricType === "custom");
       const hasNetwork = metricsArray2.some((m) =>
@@ -236,7 +238,6 @@ onMounted(() => {
       const oneHourAgo = ts - 60 * 60 * 1000;
 
       metricsArray2.forEach((m) => {
-        // Ensure metadata is parsed if it's a string
         if (m.metadata && typeof m.metadata === "string") {
           try {
             m.metadata = JSON.parse(m.metadata);
@@ -270,7 +271,6 @@ onMounted(() => {
         }
       });
 
-      // Reassign to trigger Vue reactivity
       if (hasDisk) liveLatestMetrics.disk = newDiskMetrics;
       else Object.assign(liveLatestMetrics.disk, newDiskMetrics);
 
@@ -278,7 +278,6 @@ onMounted(() => {
       else Object.assign(liveLatestMetrics.custom, newCustomMetrics);
 
       if (networkChanged) {
-        // Clear old interfaces if we have a fresh set
         if (hasNetwork) {
           for (const key in liveNetworkStats) delete liveNetworkStats[key];
         }
@@ -290,17 +289,18 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (timer) clearInterval(timer);
-  const deviceId = device.value.id;
+  if (device.value) {
+    const deviceId = device.value.id;
 
-  socket.off(`device.${deviceId}.updated`);
-  socket.emit("leave", `device.${deviceId}`);
+    socket.off(`device.${deviceId}.updated`);
+    socket.emit("leave", `device.${deviceId}`);
+  }
 });
 
 const pollNow = async () => {
   isPolling.value = true;
   try {
     await axios.post(`/devices/${device.value.id}/poll`);
-    // Results will come via socket
   } catch (err) {
     console.error("Poll failed:", err);
   } finally {
@@ -371,14 +371,12 @@ const formatDiskSpace = (metadataStr) => {
     }
   }
 
-  // Priority 1: Direct KB values (now standardized in backend)
   if (meta.total_kb !== undefined) {
     const usedBytes = (Number(meta.used_kb) || 0) * 1024;
     const totalBytes = (Number(meta.total_kb) || 0) * 1024;
     return `${formatBytes(usedBytes)} / ${formatBytes(totalBytes)}`;
   }
 
-  // Priority 2: SNMP Blocks
   if (meta.total_blocks !== undefined) {
     const blockSize = Number(meta.allocation_units) || 4096;
     const usedBytes = (Number(meta.used_blocks) || 0) * blockSize;
@@ -386,9 +384,7 @@ const formatDiskSpace = (metadataStr) => {
     return `${formatBytes(usedBytes)} / ${formatBytes(totalBytes)}`;
   }
 
-  // Priority 3: Full metrics total/used (from some agents)
   if (meta.total !== undefined && meta.used !== undefined) {
-    // If unit is missing, assume bytes
     const total = Number(meta.total);
     const used = Number(meta.used);
     return `${formatBytes(used)} / ${formatBytes(total)}`;
@@ -799,7 +795,35 @@ const formatDiskSpace = (metadataStr) => {
               <v-divider class="my-2" />
               <v-list-item
                 title="Poll Interval"
-                :subtitle="`${device.polling_interval} seconds`"
+                :subtitle="`${device.poll_interval || 60} seconds`"
+              />
+            </v-list>
+          </v-card>
+
+          <v-card>
+            <v-card-title class="pa-4 text-body-1 font-weight-bold"
+              >Protocol Settings</v-card-title
+            >
+            <v-list density="compact">
+              <v-list-item
+                title="Protocol"
+                :subtitle="
+                  device.connection_type === 'winrm'
+                    ? 'WinRM'
+                    : device.connection_type === 'local_agent'
+                      ? 'Local Agent'
+                      : 'SNMP'
+                "
+              />
+              <v-list-item
+                v-if="device.connection_type === 'snmp'"
+                title="SNMP Version"
+                :subtitle="`v${device.snmp_version}`"
+              />
+              <v-list-item
+                v-if="device.connection_type === 'snmp'"
+                title="Community"
+                subtitle="••••••••"
               />
             </v-list>
           </v-card>
@@ -807,13 +831,19 @@ const formatDiskSpace = (metadataStr) => {
       </v-row>
     </div>
 
-    <ConfirmDialog
-      v-model="deleteDialog"
-      title="Delete Device?"
-      :message="`Are you sure you want to delete ${device?.name}?`"
-      confirm-text="Delete"
-      confirm-color="error"
-      @confirm="deleteDevice"
-    />
+    <v-dialog v-model="deleteDialog" max-width="400">
+      <v-card>
+        <v-card-title class="text-h6">Delete Device?</v-card-title>
+        <v-card-text>
+          Are you sure you want to delete **{{ device?.name }}**? This action
+          cannot be undone and all historical data will be lost.
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="deleteDialog = false">Cancel</v-btn>
+          <v-btn color="error" @click="deleteDevice">Delete</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>

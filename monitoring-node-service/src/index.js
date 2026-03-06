@@ -42,7 +42,7 @@ app.get("/system", async (req, res) => {
     const data = await collector.getSystemInfo();
     res.json(data);
   } catch (error) {
-    console.error("System info error:", error); // FIX 3: Add error logging
+    console.error("System info error:", error);
     res.status(500).json({ error: "Failed to collect system info" });
   }
 });
@@ -104,7 +104,7 @@ app.post("/execute", async (req, res) => {
       return res.status(400).json({ error: "Command is required" });
     }
 
-    // FIX 5: Add security check - don't allow dangerous commands
+    // Security check - don't allow dangerous commands
     const dangerousCommands = [
       "rm",
       "sudo",
@@ -132,7 +132,7 @@ app.post("/execute", async (req, res) => {
 // Aggregate endpoint for full snapshot
 app.get("/all", async (req, res) => {
   try {
-    // FIX 6: Execute sequentially to dramatically reduce peak CPU spikes from concurrent processes
+    // Execute sequentially to dramatically reduce peak CPU spikes from concurrent processes
     const response = {
       timestamp: new Date().toISOString(),
     };
@@ -164,12 +164,12 @@ app.get("/all", async (req, res) => {
   }
 });
 
-// FIX 7: Add 404 handler for undefined routes
+// Add 404 handler for undefined routes
 app.use((req, res) => {
   res.status(404).json({ error: "Endpoint not found" });
 });
 
-// FIX 8: Add error handling middleware
+// Add error handling middleware
 app.use((err, req, res, next) => {
   console.error("Unhandled error:", err);
   res.status(500).json({ error: "Internal server error" });

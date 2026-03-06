@@ -199,7 +199,11 @@ const fetchChartData = async () => {
 
     device.value = devRes.device;
     chartDataResponse.value = chartRes;
-  } catch (err) {
+  } catch (err: any) {
+    if (err.response?.status === 404) {
+      router.push({ name: "devices.index" });
+      return;
+    }
     console.error("Failed to fetch chart data:", err);
   } finally {
     loading.value = false;
@@ -222,7 +226,11 @@ const fetchTableData = async () => {
 
     historyResponse.value = tableRes;
     totalItems.value = tableRes.meta?.total || tableRes.data?.length || 0;
-  } catch (err) {
+  } catch (err: any) {
+    if (err.response?.status === 404) {
+      router.push({ name: "devices.index" });
+      return;
+    }
     console.error("Failed to fetch table data:", err);
   } finally {
     tableLoading.value = false;

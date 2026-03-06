@@ -2,10 +2,29 @@ import { inject } from '@adonisjs/core'
 import app from '@adonisjs/core/services/app'
 import fs from 'node:fs'
 import path from 'node:path'
-import { RandomForestRegression as RandomForestRegressor } from 'ml-random-forest'
 import Device from '#models/device'
 import Metric from '#models/metric'
 import { MetricType } from '../enums/metric_type.js'
+
+/**
+ * Helper to load XGBoost without noisy WASM fetch errors in Node.js.
+ * Forces fallback to ArrayBuffer instantiation.
+ */
+async function getXGBoost() {
+  const G = globalThis as any
+  const oldInstantiate = G.WebAssembly?.instantiateStreaming
+  if (oldInstantiate) {
+    G.WebAssembly.instantiateStreaming = null
+  }
+  try {
+    const { default: initXGBoost } = await import('ml-xgboost')
+    return await initXGBoost
+  } finally {
+    if (oldInstantiate) {
+      G.WebAssembly.instantiateStreaming = oldInstantiate
+    }
+  }
+}
 
 @inject()
 export default class MlPredictionService {
@@ -51,7 +70,6 @@ export default class MlPredictionService {
         cpu?: number
         memory?: number
         disk?: number
-        temp?: number
         processes?: number
         maxCpuProc?: number
         maxMemProc?: number
@@ -85,14 +103,13 @@ export default class MlPredictionService {
       const cpu = g.cpu || 10
       const memory = g.memory || 20
       const disk = g.disk || 50
-      const temp = g.temp || 40
       const procs = g.processes || 50
       const maxCP = g.maxCpuProc || 5
       const maxMP = g.maxMemProc || 100
 
       const baseLife = 10000 * (cpuCores / 4) * (ramTotalGb / 8) // scale lifespan up if server is beefy
       const stressFactor =
-        cpu * 2 + memory * 1.5 + temp * 3 + disk * 0.01 + procs * 0.5 + maxCP * 2 + maxMP * 0.01
+        cpu * 2 + memory * 1.5 + disk * 0.01 + procs * 0.5 + maxCP * 2 + maxMP * 0.01
       let hoursToFailure = baseLife / stressFactor + (Math.random() * 10 - 5)
       hoursToFailure = Math.max(hoursToFailure, 0)
 
@@ -109,18 +126,7 @@ export default class MlPredictionService {
       const maxUsersByRam = freeMemory / ramPerUser
       const capacity = Math.floor(Math.min(maxUsersByCpu, maxUsersByRam))
 
-      inputs.push([
-        cpu,
-        memory,
-        disk,
-        temp,
-        cpuCores,
-        ramTotalGb,
-        storageTotalGb,
-        procs,
-        maxCP,
-        maxMP,
-      ])
+      inputs.push([cpu, memory, disk, cpuCores, ramTotalGb, storageTotalGb, procs, maxCP, maxMP])
       outputs.push(hoursToFailure)
       capacityOutputs.push(Math.max(capacity, 0))
     }
@@ -131,13 +137,12 @@ export default class MlPredictionService {
         const c = 10 + Math.random() * 90
         const m = 20 + Math.random() * 80
         const d = 50 + Math.random() * 40
-        const t = 30 + Math.random() * 65
         const p = 40 + Math.random() * 200
         const mcp = Math.min(Math.random() * c, 95)
         const mmp = Math.random() * 500
 
         const baseLife = 10000 * (cpuCores / 4) * (ramTotalGb / 8)
-        const stress = c * 2 + m * 1.5 + t * 3 + d * 0.01 + p * 0.5 + mcp * 2 + mmp * 0.01
+        const stress = c * 2 + m * 1.5 + d * 0.01 + p * 0.5 + mcp * 2 + mmp * 0.01
         const h = Math.max(baseLife / stress + (Math.random() * 10 - 5), 0)
 
         const freeCpu = Math.max(100 - c, 0)
@@ -147,24 +152,32 @@ export default class MlPredictionService {
 
         const cap = Math.floor(Math.min(freeCpu / cpuPerUser, freeMemory / ramPerUser))
 
-        inputs.push([c, m, d, t, cpuCores, ramTotalGb, storageTotalGb, p, mcp, mmp])
+        inputs.push([c, m, d, cpuCores, ramTotalGb, storageTotalGb, p, mcp, mmp])
         outputs.push(h)
         capacityOutputs.push(Math.max(cap, 0))
       }
     }
 
+    const xgboostLib = await getXGBoost()
+    const XGBoostClass = xgboostLib.XGBoost || xgboostLib.default || xgboostLib
+
     const options = {
-      seed: 42,
-      maxFeatures: 10,
-      replacement: false,
-      nEstimators: 50,
+      booster: 'gbtree',
+      objective: 'reg:linear',
+      max_depth: 5,
+      eta: 0.1,
+      min_child_weight: 1,
+      subsample: 0.5,
+      colsample_bytree: 1,
+      silent: 1,
+      iterations: 50,
     }
 
-    const model = new RandomForestRegressor(options)
+    const model = new XGBoostClass(options)
     model.train(inputs, outputs)
     fs.writeFileSync(this.getModelPath(deviceId), JSON.stringify(model.toJSON()))
 
-    const capModel = new RandomForestRegressor(options)
+    const capModel = new XGBoostClass(options)
     capModel.train(inputs, capacityOutputs)
     fs.writeFileSync(this.getCapacityModelPath(deviceId), JSON.stringify(capModel.toJSON()))
 
@@ -186,10 +199,13 @@ export default class MlPredictionService {
     const modelPath = this.getModelPath(device.id)
     const capModelPath = this.getCapacityModelPath(device.id)
 
+    const xgboostLib = await getXGBoost()
+    const XGBoostClass = xgboostLib.XGBoost || xgboostLib.default || xgboostLib
+
     try {
       if (fs.existsSync(modelPath) && fs.existsSync(capModelPath)) {
-        model = RandomForestRegressor.load(JSON.parse(fs.readFileSync(modelPath, 'utf-8')))
-        capModel = RandomForestRegressor.load(JSON.parse(fs.readFileSync(capModelPath, 'utf-8')))
+        model = XGBoostClass.load(JSON.parse(fs.readFileSync(modelPath, 'utf-8')))
+        capModel = XGBoostClass.load(JSON.parse(fs.readFileSync(capModelPath, 'utf-8')))
       } else {
         const trained = await this.trainForDevice(device.id)
         model = trained.model
@@ -212,8 +228,6 @@ export default class MlPredictionService {
       ) as number
     }
 
-    const temp = latestMetrics.temperature?.value ? Number(latestMetrics.temperature.value) : 40
-
     // Process stats
     const procStats = latestMetrics[MetricType.PROCESS_STATS] || {}
     const procCount = procStats.value ? Number(procStats.value) : 50
@@ -225,18 +239,7 @@ export default class MlPredictionService {
     }
 
     const inputFeatures = [
-      [
-        cpu,
-        memory,
-        disk,
-        temp,
-        cpuCores,
-        ramTotalGb,
-        storageTotalGb,
-        procCount,
-        maxCpuProc,
-        maxMemProc,
-      ],
+      [cpu, memory, disk, cpuCores, ramTotalGb, storageTotalGb, procCount, maxCpuProc, maxMemProc],
     ]
 
     const prediction = model.predict(inputFeatures)
@@ -261,9 +264,6 @@ export default class MlPredictionService {
     if (disk > 90) {
       solutions.push('Clear temporary files, archive old logs, or expand storage.')
     }
-    if (temp > 75) {
-      solutions.push('Check cooling systems, fans, and server room ventilation.')
-    }
     if (procCount > 500) {
       solutions.push('Exhaustive number of processes detected. Check for process fork bombs.')
     }
@@ -274,12 +274,28 @@ export default class MlPredictionService {
       solutions.push('Consider baseline performance tuning or hardware health check.')
     }
 
+    const predictedDate = new Date(Date.now() + predictedHours * 60 * 60 * 1000)
+
+    const earliestMetric = await Metric.query()
+      .where('device_id', device.id)
+      .orderBy('collected_at', 'asc')
+      .first()
+
+    let actualDays = 30
+    if (earliestMetric) {
+      const diffTime = Math.abs(Date.now() - earliestMetric.collectedAt.toMillis())
+      const diffDays = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)))
+      actualDays = diffDays // Removed 30-day cap to show true history range
+    }
+
     return {
       predictedHours: Number(predictedHours.toFixed(2)),
       predictedDays: Number((predictedHours / 24).toFixed(2)),
+      predictedDate: predictedDate.toISOString(),
       predictedUsers: Math.max(predictedUsers, 0),
       status: predictedHours < 24 ? 'critical' : predictedHours < 72 ? 'warning' : 'healthy',
       solutions: solutions.length > 0 ? solutions : undefined,
+      basedOnDataDays: actualDays,
     }
   }
 }

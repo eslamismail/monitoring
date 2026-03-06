@@ -274,6 +274,7 @@ export default class MetricCollectorService {
       // Emit device-specific update
       await this.broadcastService.emit(`device.${device.id}`, `device.${device.id}.updated`, {
         device_id: device.id,
+        updated_at: now.toISO(),
         metrics: groupedMetrics,
         latestMetrics: latestMetrics,
         raw_metrics: metricsData, // fallback

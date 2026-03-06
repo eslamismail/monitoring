@@ -44,6 +44,10 @@ onMounted(async () => {
       populateFromDevice(device);
     }
   } catch (err) {
+    if (err.response?.status === 404) {
+      router.push({ name: "devices.index" });
+      return;
+    }
     console.error("Failed to fetch device data:", err);
   } finally {
     loading.value = false;

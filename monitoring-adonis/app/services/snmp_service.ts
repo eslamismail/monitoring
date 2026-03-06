@@ -12,11 +12,9 @@ export default class SnmpService implements DeviceProtocolService {
    */
   private sessionPool = new Map<number, { session: any; lastUsed: number }>()
   private readonly SESSION_TTL_MS = 30_000 // 30 seconds
-  private _cleanupTimer: ReturnType<typeof setInterval> | null = null
-
   constructor() {
     // Periodic sweep: close sessions that haven't been used in > TTL
-    this._cleanupTimer = setInterval(() => this.sweepStaleSessions(), 60_000)
+    setInterval(() => this.sweepStaleSessions(), 60_000)
   }
 
   /** Close all sessions that have exceeded their TTL. */

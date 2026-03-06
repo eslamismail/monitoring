@@ -116,6 +116,12 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import("@features/logs/LogViewer.vue"),
     meta: { requiresAuth: true },
   },
+  {
+    path: "/:pathMatch(.*)*",
+    name: "not-found",
+    component: () => import("@features/errors/NotFound.vue"),
+    meta: { requiresAuth: false },
+  },
 ];
 
 const router = createRouter({

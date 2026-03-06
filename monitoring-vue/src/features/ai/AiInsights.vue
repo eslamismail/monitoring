@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import axios from "@utils/axios";
+import { useSocket } from "@composables/useSocket";
 
 interface Prediction {
   predictedHours: number;
   predictedDays: number;
+  predictedDate?: string;
   predictedUsers: number;
   status: "critical" | "warning" | "healthy";
   solutions?: string[];
+  basedOnDataDays?: number;
 }
 
 interface DeviceSpec {
@@ -28,16 +31,23 @@ interface ServerPrediction {
   metrics: {
     cpu: string | number;
     memory: string | number;
-    temperature: string | number;
   };
   prediction: Prediction | null;
 }
 
 const loading = ref(true);
+const isRefreshing = ref(false);
 const servers = ref<ServerPrediction[]>([]);
 
-const fetchPredictions = async () => {
-  loading.value = true;
+const { on, join, connect } = useSocket();
+
+const fetchPredictions = async (isBackgroundRefresh = false) => {
+  if (!isBackgroundRefresh) {
+    loading.value = true;
+  } else {
+    isRefreshing.value = true;
+  }
+
   try {
     const { data } = await axios.get("/devices/ai-predictions");
     servers.value = data;
@@ -45,11 +55,18 @@ const fetchPredictions = async () => {
     console.error("Failed to fetch AI predictions:", error);
   } finally {
     loading.value = false;
+    isRefreshing.value = false;
   }
 };
 
 onMounted(() => {
   fetchPredictions();
+  connect();
+  join("ai_insights");
+  on("ai_insights.updated", () => {
+    // Refresh predictions in the background seamlessly when new data arrives
+    fetchPredictions(true);
+  });
 });
 
 const getStatusColor = (status: string | undefined) => {
@@ -213,7 +230,7 @@ const getStatusText = (status: string | undefined) => {
             <v-divider class="my-4" opacity="0.1" v-else></v-divider>
 
             <v-row class="mb-4 text-center">
-              <v-col cols="4">
+              <v-col cols="6">
                 <div class="text-caption text-medium-emphasis mb-1">
                   CPU Load
                 </div>
@@ -221,23 +238,12 @@ const getStatusText = (status: string | undefined) => {
                   {{ server.metrics.cpu }}%
                 </div>
               </v-col>
-              <v-col cols="4" class="border-s border-e">
+              <v-col cols="6" class="border-s">
                 <div class="text-caption text-medium-emphasis mb-1">
                   RAM Load
                 </div>
                 <div class="font-weight-black text-body-1">
                   {{ server.metrics.memory }}%
-                </div>
-              </v-col>
-              <v-col cols="4">
-                <div class="text-caption text-medium-emphasis mb-1">TEMP</div>
-                <div
-                  class="font-weight-black text-body-1"
-                  :class="
-                    Number(server.metrics.temperature) > 75 ? 'text-error' : ''
-                  "
-                >
-                  {{ server.metrics.temperature }}°
                 </div>
               </v-col>
             </v-row>
@@ -253,7 +259,7 @@ const getStatusText = (status: string | undefined) => {
                     <v-icon size="14" class="mr-1" color="primary"
                       >mdi-timer-sand</v-icon
                     >
-                    Lifespan Forecast
+                    Est. Time Online
                   </div>
                   <div
                     class="text-h4 font-weight-black tracking-tighter"
@@ -261,6 +267,23 @@ const getStatusText = (status: string | undefined) => {
                   >
                     {{ server.prediction.predictedHours
                     }}<span class="text-body-1 font-weight-bold">h</span>
+                  </div>
+                  <div
+                    v-if="server.prediction.predictedDate"
+                    class="text-caption mt-1 font-weight-medium text-medium-emphasis"
+                  >
+                    {{
+                      new Date(server.prediction.predictedDate).toLocaleString(
+                        undefined,
+                        {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        },
+                      )
+                    }}
                   </div>
                 </div>
 
@@ -339,6 +362,15 @@ const getStatusText = (status: string | undefined) => {
                   >
                   <span>{{ solution }}</span>
                 </div>
+              </div>
+              <v-divider class="my-4" opacity="0.1"></v-divider>
+              <div class="text-caption text-medium-emphasis text-center">
+                <v-icon size="12" class="mr-1 mb-1">mdi-history</v-icon>
+                Predictions based on the last
+                <span class="font-weight-bold text-primary">{{
+                  server.prediction.basedOnDataDays || 30
+                }}</span>
+                days of data.
               </div>
             </div>
 
