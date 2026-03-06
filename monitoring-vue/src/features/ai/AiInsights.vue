@@ -266,7 +266,7 @@ const getStatusText = (status: string | undefined) => {
                     :class="`text-${getStatusColor(server.prediction.status)}`"
                   >
                     {{ server.prediction.predicted_hours
-                    }}<span class="text-body-1 font-weight-bold">h</span>
+                    }}<span class="text-body-1 font-weight-bold"> h</span>
                   </div>
                   <div
                     v-if="server.prediction.predicted_date"
