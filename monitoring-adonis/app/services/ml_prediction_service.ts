@@ -5,6 +5,7 @@ import path from 'node:path'
 import Device from '#models/device'
 import Metric from '#models/metric'
 import { MetricType } from '../enums/metric_type.js'
+import { SimpleLinearRegression } from 'ml-regression'
 
 /**
  * Helper to load XGBoost without noisy WASM fetch errors in Node.js.
@@ -26,6 +27,39 @@ async function getXGBoost() {
   }
 }
 
+class DoubleExponentialSmoothing {
+  private alpha: number
+  private beta: number
+  private level: number = 0
+  private trend: number = 0
+  private initialized: boolean = false
+
+  // Increased alpha slightly so it reacts faster to sudden, sharp CPU spikes
+  // Increased beta slightly so it learns the 'speed of increase' faster
+  constructor(alpha = 0.4, beta = 0.2) {
+    this.alpha = Math.max(0, Math.min(1, alpha))
+    this.beta = Math.max(0, Math.min(1, beta))
+  }
+
+  fit(data: number[]) {
+    if (data.length === 0) return
+    this.level = data[0]
+    this.trend = data.length > 1 ? data[1] - data[0] : 0
+    this.initialized = true
+
+    for (let i = 1; i < data.length; i++) {
+      const lastLevel = this.level
+      this.level = this.alpha * data[i] + (1 - this.alpha) * (this.level + this.trend)
+      this.trend = this.beta * (this.level - lastLevel) + (1 - this.beta) * this.trend
+    }
+  }
+
+  predict(stepsAhead: number): number {
+    if (!this.initialized) return 0
+    return this.level + stepsAhead * this.trend
+  }
+}
+
 @inject()
 export default class MlPredictionService {
   private getModelPath(deviceId: number) {
@@ -44,16 +78,9 @@ export default class MlPredictionService {
     return path.join(modelsDir, `device_${deviceId}_capacity_model.json`)
   }
 
-  async trainForDevice(deviceId: number) {
-    const device = await Device.query().where('id', deviceId).preload('spec').firstOrFail()
-
-    // Hardware Specs
-    const cpuCores = Number(device.spec?.cpuCores) || 4
-    const ramTotalGb = Number(device.spec?.ramTotalGb) || 8
-    const storageTotalGb = Number(device.spec?.storageTotalGb) || 100
-
+  private async getMetrics(deviceId: number) {
     const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-    const rawMetrics = await Metric.query()
+    return await Metric.query()
       .where('device_id', deviceId)
       .where('collected_at', '>=', thirtyDaysAgo)
       .whereIn('metric_type', [
@@ -63,10 +90,14 @@ export default class MlPredictionService {
         MetricType.PROCESS_STATS,
       ])
       .orderBy('collected_at', 'asc')
+  }
 
+  private processMetrics(rawMetrics: any[], specs: any) {
     const grouped: Record<
       string,
       {
+        timestamp: number
+        hour: number
         cpu?: number
         memory?: number
         disk?: number
@@ -77,9 +108,13 @@ export default class MlPredictionService {
     > = {}
 
     for (const m of rawMetrics) {
-      const timeKey = Math.floor(m.collectedAt.toMillis() / 60000).toString()
+      const millis = m.collectedAt.toMillis()
+      const timeKey = Math.floor(millis / 60000).toString()
       if (!grouped[timeKey]) {
-        grouped[timeKey] = {}
+        grouped[timeKey] = {
+          timestamp: millis,
+          hour: new Date(millis).getHours(),
+        }
       }
 
       const val = Number(m.value)
@@ -94,12 +129,18 @@ export default class MlPredictionService {
       }
     }
 
-    const inputs: number[][] = []
-    const outputs: number[] = []
-    const capacityOutputs: number[] = []
+    const results: any[] = []
+    let cpuBuffer: number[] = []
 
-    for (const key in grouped) {
-      const g = grouped[key]
+    // Time Series Preparation
+    const cpuHistory: number[] = []
+    const memHistory: number[] = []
+
+    // Convert object to array sorted by time
+    const sortedVals = Object.values(grouped).sort((a, b) => a.timestamp - b.timestamp)
+
+    for (let i = 0; i < sortedVals.length; i++) {
+      const g = sortedVals[i]
       const cpu = g.cpu || 10
       const memory = g.memory || 20
       const disk = g.disk || 50
@@ -107,119 +148,204 @@ export default class MlPredictionService {
       const maxCP = g.maxCpuProc || 5
       const maxMP = g.maxMemProc || 100
 
-      const baseLife = 10000 * (cpuCores / 4) * (ramTotalGb / 8) // scale lifespan up if server is beefy
-      const stressFactor =
-        cpu * 2 + memory * 1.5 + disk * 0.01 + procs * 0.5 + maxCP * 2 + maxMP * 0.01
-      let hoursToFailure = baseLife / stressFactor + (Math.random() * 10 - 5)
-      hoursToFailure = Math.max(hoursToFailure, 0)
+      cpuHistory.push(cpu)
+      memHistory.push(memory)
 
-      // Capacity logic - beefier server can handle more users at same CPU usage
+      // Time Series Forecasting Component (Predicting 2 hours ahead based on history up to `i`)
+      let forecastCpu = cpu
+      let forecastMem = memory
+      if (cpuHistory.length >= 5) {
+        const cpuTS = new DoubleExponentialSmoothing()
+        cpuTS.fit(cpuHistory)
+        forecastCpu = Math.max(0, Math.min(100, cpuTS.predict(2))) // Predict +2 hours
+
+        const memTS = new DoubleExponentialSmoothing()
+        memTS.fit(memHistory)
+        forecastMem = Math.max(0, Math.min(100, memTS.predict(2))) // Predict +2 hours
+      }
+
+      // Rolling Average Memory/State
+      cpuBuffer.push(cpu)
+      if (cpuBuffer.length > 5) cpuBuffer.shift()
+      const cpuRollingAvg = cpuBuffer.reduce((a, b) => a + b, 0) / cpuBuffer.length
+
+      // Capacity Logic
       const freeCpu = Math.max(100 - cpu, 0)
-      const freeMemory = Math.max(100 - memory, 0)
+      const cpuPerUser = Math.max(0.5 * (4 / specs.cpuCores), 0.1)
+      const capacity = Math.floor(freeCpu / cpuPerUser)
 
-      // Assume 1 user needs roughly 0.5% of 4 cores, so (0.5 * 4 / cpuCores)
-      const cpuPerUser = Math.max(0.5 * (4 / cpuCores), 0.1)
-      // Assume 1 user needs 0.1GB RAM (which is 100/ramTotalGb % of RAM) -> let's say 1% of 8GB
-      const ramPerUser = Math.max(1.0 * (8 / ramTotalGb), 0.1)
+      // Realistic Target Logic (If forecast says CPU/MEM will crash, hours plummet)
+      const baseDays = 365 * 3 // Healthy server expected life = 3 years
+      const baseHours = baseDays * 24
 
-      const maxUsersByCpu = freeCpu / cpuPerUser
-      const maxUsersByRam = freeMemory / ramPerUser
-      const capacity = Math.floor(Math.min(maxUsersByCpu, maxUsersByRam))
+      // We evaluate stress based on FORECASTED data (Proactive ML)
+      let penaltyMultiplier = 1.0
+      if (forecastCpu > 85 || forecastMem > 85 || disk > 95) {
+        // Critical slope exponential penalty
+        const excessCpu = Math.max(0, forecastCpu - 85)
+        const excessMem = Math.max(0, forecastMem - 85)
+        penaltyMultiplier = Math.pow(1.5, Math.max(excessCpu, excessMem))
+      }
 
-      inputs.push([cpu, memory, disk, cpuCores, ramTotalGb, storageTotalGb, procs, maxCP, maxMP])
-      outputs.push(hoursToFailure)
-      capacityOutputs.push(Math.max(capacity, 0))
+      // Heavy load subtracts life, but normal load leaves thousands of hours
+      const stress = 1 + forecastCpu * 0.05 + forecastMem * 0.05 + procs * 0.005
+      let hoursToFailure = baseHours / stress / penaltyMultiplier
+
+      results.push({
+        ...g,
+        cpu,
+        memory,
+        disk,
+        procs,
+        maxCP,
+        maxMP,
+        cpuRollingAvg,
+        forecastCpu,
+        forecastMem,
+        capacity,
+        hoursToFailure: Math.max(hoursToFailure, 0),
+      })
+    }
+    return results
+  }
+
+  async trainForDevice(deviceId: number) {
+    const device = await Device.query().where('id', deviceId).preload('spec').firstOrFail()
+    const specs = {
+      cpuCores: Number(device.spec?.cpuCores) || 4,
+      ramTotalGb: Number(device.spec?.ramTotalGb) || 8,
+      storageTotalGb: Number(device.spec?.storageTotalGb) || 100,
     }
 
-    // Fill synthetic data if lack of real metrics
-    if (inputs.length < 10) {
+    const rawMetrics = await this.getMetrics(deviceId)
+    const groupedData = this.processMetrics(rawMetrics, specs)
+
+    // Synthetic History Backup - Generates a realistic pattern (Trend)
+    if (groupedData.length < 10) {
+      const now = Date.now()
+
+      // We will create a trend that starts at 10% load and gradually climbs to ~95%
+      // This teaches XGBoost that a *continuous* high trend is failure-inducing
+      let syntheticCpu = 10
+      let syntheticMem = 20
+
       for (let i = 0; i < 50; i++) {
-        const c = 10 + Math.random() * 90
-        const m = 20 + Math.random() * 80
-        const d = 50 + Math.random() * 40
-        const p = 40 + Math.random() * 200
+        const ts = now - (50 - i) * 3600000 // Last 50 hours
+        const hr = new Date(ts).getHours()
+
+        // Add a slight climbing trend with minor random noise
+        syntheticCpu = Math.min(99, syntheticCpu + Math.random() * 3)
+        syntheticMem = Math.min(95, syntheticMem + Math.random() * 2)
+
+        const c = syntheticCpu
+        const m = syntheticMem
+        const d = 50 + Math.random() * 20
+        const p = 40 + c * 2 // Processes increase as CPU increases
         const mcp = Math.min(Math.random() * c, 95)
         const mmp = Math.random() * 500
 
-        const baseLife = 10000 * (cpuCores / 4) * (ramTotalGb / 8)
-        const stress = c * 2 + m * 1.5 + d * 0.01 + p * 0.5 + mcp * 2 + mmp * 0.01
-        const h = Math.max(baseLife / stress + (Math.random() * 10 - 5), 0)
+        const baseLife = 365 * 24 * 3
+        let mult = 1.0
+        if (c > 85) mult = Math.pow(1.5, c - 85)
+        const stress = 1 + c * 0.05
+        const h = Math.max(baseLife / stress / mult, 0)
 
         const freeCpu = Math.max(100 - c, 0)
-        const freeMemory = Math.max(100 - m, 0)
-        const cpuPerUser = Math.max(0.5 * (4 / cpuCores), 0.1)
-        const ramPerUser = Math.max(1.0 * (8 / ramTotalGb), 0.1)
+        const cpuPerUser = Math.max(0.5 * (4 / specs.cpuCores), 0.1)
+        const cap = Math.floor(freeCpu / cpuPerUser)
 
-        const cap = Math.floor(Math.min(freeCpu / cpuPerUser, freeMemory / ramPerUser))
-
-        inputs.push([c, m, d, cpuCores, ramTotalGb, storageTotalGb, p, mcp, mmp])
-        outputs.push(h)
-        capacityOutputs.push(Math.max(cap, 0))
+        groupedData.push({
+          timestamp: ts,
+          hour: hr,
+          cpu: c,
+          memory: m,
+          disk: d,
+          procs: p,
+          maxCP: mcp,
+          maxMP: mmp,
+          cpuRollingAvg: c,
+          forecastCpu: c,
+          forecastMem: m,
+          capacity: Math.max(cap, 0),
+          hoursToFailure: h,
+        })
       }
     }
 
+    // --- 1. Train Capacity Model with True Timestamps ---
+    const xCapacity = groupedData.map((d) => d.timestamp)
+    const yCapacity = groupedData.map((d) => d.capacity)
+    const regression = new SimpleLinearRegression(xCapacity, yCapacity)
+
+    fs.writeFileSync(this.getCapacityModelPath(deviceId), JSON.stringify(regression.toJSON()))
+
+    // --- 2. Train XGBoost Crash Predictor ---
     const xgboostLib = await getXGBoost()
     const XGBoostClass = xgboostLib.XGBoost || xgboostLib.default || xgboostLib
 
-    const options = {
+    // Feature set now uses proactive components like forecastCpu
+    const inputs = groupedData.map((d) => [
+      d.cpu,
+      d.memory,
+      d.disk,
+      d.procs,
+      d.maxCP,
+      d.maxMP,
+      d.forecastCpu, // Replacing cpuRollingAvg with Time Series Forecast
+      d.hour, // Using DB timestamp hour
+    ])
+    const outputs = groupedData.map((d) => d.hoursToFailure)
+
+    const failureModel = new XGBoostClass({
       booster: 'gbtree',
       objective: 'reg:linear',
-      max_depth: 5,
+      max_depth: 6,
       eta: 0.1,
       min_child_weight: 1,
       subsample: 0.5,
       colsample_bytree: 1,
       silent: 1,
-      iterations: 50,
-    }
+      iterations: 100,
+    })
 
-    const model = new XGBoostClass(options)
-    model.train(inputs, outputs)
-    fs.writeFileSync(this.getModelPath(deviceId), JSON.stringify(model.toJSON()))
+    failureModel.train(inputs, outputs)
+    fs.writeFileSync(this.getModelPath(deviceId), JSON.stringify(failureModel.toJSON()))
 
-    const capModel = new XGBoostClass(options)
-    capModel.train(inputs, capacityOutputs)
-    fs.writeFileSync(this.getCapacityModelPath(deviceId), JSON.stringify(capModel.toJSON()))
-
-    return { model, capModel }
+    return { failureModel, regression }
   }
 
   async predictForDevice(device: Device, latestMetrics: Record<string, any>) {
-    // Load spec relationship if not loaded
     if (!device.$preloaded.spec) {
       await device.load('spec')
     }
 
-    const cpuCores = Number(device.spec?.cpuCores) || 4
-    const ramTotalGb = Number(device.spec?.ramTotalGb) || 8
-    const storageTotalGb = Number(device.spec?.storageTotalGb) || 100
-
-    let model: any
-    let capModel: any
-    const modelPath = this.getModelPath(device.id)
-    const capModelPath = this.getCapacityModelPath(device.id)
-
     const xgboostLib = await getXGBoost()
     const XGBoostClass = xgboostLib.XGBoost || xgboostLib.default || xgboostLib
 
+    let failureModel: any
+    let regression: any
+
     try {
+      const modelPath = this.getModelPath(device.id)
+      const capModelPath = this.getCapacityModelPath(device.id)
+
       if (fs.existsSync(modelPath) && fs.existsSync(capModelPath)) {
-        model = XGBoostClass.load(JSON.parse(fs.readFileSync(modelPath, 'utf-8')))
-        capModel = XGBoostClass.load(JSON.parse(fs.readFileSync(capModelPath, 'utf-8')))
+        failureModel = XGBoostClass.load(JSON.parse(fs.readFileSync(modelPath, 'utf-8')))
+        const capModelData = JSON.parse(fs.readFileSync(capModelPath, 'utf-8'))
+        regression = SimpleLinearRegression.load(capModelData)
       } else {
         const trained = await this.trainForDevice(device.id)
-        model = trained.model
-        capModel = trained.capModel
+        failureModel = trained.failureModel
+        regression = trained.regression
       }
     } catch (e) {
       const trained = await this.trainForDevice(device.id)
-      model = trained.model
-      capModel = trained.capModel
+      failureModel = trained.failureModel
+      regression = trained.regression
     }
 
     const cpu = latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value) : 10
     const memory = latestMetrics.memory?.value ? Number(latestMetrics.memory.value) : 20
-
     let disk = 50
     if (latestMetrics.disk) {
       disk = Object.values(latestMetrics.disk).reduce(
@@ -228,7 +354,6 @@ export default class MlPredictionService {
       ) as number
     }
 
-    // Process stats
     const procStats = latestMetrics[MetricType.PROCESS_STATS] || {}
     const procCount = procStats.value ? Number(procStats.value) : 50
     const maxCpuProc = procStats.metadata?.max_cpu || 5
@@ -238,17 +363,89 @@ export default class MlPredictionService {
       return null
     }
 
-    const inputFeatures = [
-      [cpu, memory, disk, cpuCores, ramTotalGb, storageTotalGb, procCount, maxCpuProc, maxMemProc],
+    // Run Time Series on historic db to forecast 2h future for XGBoost input
+    const history = await this.getMetrics(device.id)
+    const cpuHist = history
+      .filter((m) => m.metricType === MetricType.CPU)
+      .map((m) => Number(m.value))
+
+    let forecastCpu = cpu
+    if (cpuHist.length > 5) {
+      const ts = new DoubleExponentialSmoothing()
+      ts.fit(cpuHist)
+      forecastCpu = Math.max(0, Math.min(100, ts.predict(2)))
+    }
+
+    const currentFeatures = [
+      [
+        cpu,
+        memory,
+        disk,
+        procCount,
+        maxCpuProc,
+        maxMemProc,
+        forecastCpu,
+        new Date().getHours(), // For the live prediction, Date.now() is accurate
+      ],
     ]
 
-    const prediction = model.predict(inputFeatures)
-    const predictedHours = prediction[0]
+    const predictedHoursArr = failureModel.predict(currentFeatures)
+    let predictedHours = predictedHoursArr[0]
 
-    const capPrediction = capModel.predict(inputFeatures)
-    const predictedUsers = Math.floor(capPrediction[0])
+    // Bounds checking for reality (3 years max, 1 hour min)
+    predictedHours = Math.max(1, Math.min(predictedHours, 365 * 24 * 3))
 
+    // Predict Capacity 24 hours into the future using Real Timestamp Base
+    const tomorrowMillis = Date.now() + 24 * 3600000
+    let predictedCapacity = Math.floor(regression.predict(tomorrowMillis))
+
+    // Bounds check to ensure Regression doesn't extrapolate infinite users
+    // Maximum roughly 500 users for an average system to ensure safety
+    const absoluteMaxUsers = 500
+    predictedCapacity = Math.min(absoluteMaxUsers, Math.max(predictedCapacity, 0))
+
+    const solutions = this.generateSolutions(latestMetrics, predictedHours, procStats)
+    const predictedDate = new Date(Date.now() + predictedHours * 60 * 60 * 1000)
+
+    const earliestMetric = history[0]
+    let actualDays = 30
+    if (earliestMetric) {
+      const diffTime = Math.abs(Date.now() - earliestMetric.collectedAt.toMillis())
+      const diffDays = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)))
+      actualDays = diffDays
+    }
+
+    return {
+      predictedHours: Number(predictedHours.toFixed(2)),
+      predictedDays: Number((predictedHours / 24).toFixed(2)),
+      predictedDate: predictedDate.toISOString(),
+      predictedUsers: predictedCapacity,
+      status: this.calculateStatus(predictedHours, latestMetrics),
+      solutions: solutions.length > 0 ? solutions : undefined,
+      basedOnDataDays: actualDays,
+    }
+  }
+
+  private calculateStatus(hours: number, metrics: any) {
+    if (hours < 72 || metrics.cpu?.value > 95) return 'critical'
+    if (hours < 168 || metrics.cpu?.value > 85) return 'warning' // 1 week
+    return 'healthy'
+  }
+
+  private generateSolutions(latestMetrics: any, predictedHours: number, procStats: any) {
     const solutions: string[] = []
+    const cpu = latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value) : 10
+    const memory = latestMetrics.memory?.value ? Number(latestMetrics.memory.value) : 20
+    let disk = 50
+    if (latestMetrics.disk) {
+      disk = Object.values(latestMetrics.disk).reduce(
+        (acc: number, curr: any) => acc + Number(curr.value || 0),
+        0
+      ) as number
+    }
+    const procCount = procStats.value ? Number(procStats.value) : 50
+    const maxCpuProc = procStats.metadata?.max_cpu || 5
+
     if (cpu > 80) {
       if (maxCpuProc > 50) {
         solutions.push(
@@ -268,34 +465,10 @@ export default class MlPredictionService {
       solutions.push('Exhaustive number of processes detected. Check for process fork bombs.')
     }
 
-    // Fallback for critical/warning states with no specific metric trigger
-    if (solutions.length === 0 && predictedHours < 72) {
-      solutions.push('Monitor system logs for hidden errors or background background processes.')
+    if (solutions.length === 0 && predictedHours < 168) {
+      solutions.push('AI Forecast detects an upward trend indicating potential hardware failure.')
       solutions.push('Consider baseline performance tuning or hardware health check.')
     }
-
-    const predictedDate = new Date(Date.now() + predictedHours * 60 * 60 * 1000)
-
-    const earliestMetric = await Metric.query()
-      .where('device_id', device.id)
-      .orderBy('collected_at', 'asc')
-      .first()
-
-    let actualDays = 30
-    if (earliestMetric) {
-      const diffTime = Math.abs(Date.now() - earliestMetric.collectedAt.toMillis())
-      const diffDays = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)))
-      actualDays = diffDays // Removed 30-day cap to show true history range
-    }
-
-    return {
-      predictedHours: Number(predictedHours.toFixed(2)),
-      predictedDays: Number((predictedHours / 24).toFixed(2)),
-      predictedDate: predictedDate.toISOString(),
-      predictedUsers: Math.max(predictedUsers, 0),
-      status: predictedHours < 24 ? 'critical' : predictedHours < 72 ? 'warning' : 'healthy',
-      solutions: solutions.length > 0 ? solutions : undefined,
-      basedOnDataDays: actualDays,
-    }
+    return solutions
   }
 }
