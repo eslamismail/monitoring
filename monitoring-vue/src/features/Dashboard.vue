@@ -6,10 +6,8 @@ import { dashboardService } from "@api";
 import moment from "moment";
 import socket from "@utils/socket";
 import type { Device, Incident, PaginatedResponse } from "@types";
-import { useDeviceStatus } from "@composables/useDeviceStatus";
 
 const router = useRouter();
-const { getSeverityColor } = useDeviceStatus();
 
 // ——— State ———————————————————————————————————————————————————————————
 const liveDevices = ref<Device[]>([]);
@@ -24,6 +22,19 @@ const liveStats = ref({
   avgDisk: 0,
 });
 
+const statsHistory = ref({
+  cpu: [] as number[],
+  memory: [] as number[],
+  disk: [] as number[],
+});
+
+const MAX_HISTORY = 20;
+
+const dataRange = ref({
+  start: null as string | null,
+  end: null as string | null,
+});
+
 // ——— Computed Metrics ————————————————————————————————————————————————
 const totalDevices = computed(() => liveDevices.value.length);
 const onlineDevices = computed(
@@ -36,8 +47,8 @@ const offlineDevices = computed(
 const incidentCounts = computed(() => {
   const counts = { info: 0, warning: 0, critical: 0 };
   liveIncidents.value.forEach((inc) => {
-    if (counts[inc.severity] !== undefined) {
-      counts[inc.severity]++;
+    if (counts[inc.severity as keyof typeof counts] !== undefined) {
+      counts[inc.severity as keyof typeof counts]++;
     }
   });
   return counts;
@@ -62,18 +73,51 @@ const avgUptime = computed(() => {
   return `${days}d ${hours % 24}h ${minutes % 60}m`;
 });
 
+const formattedDataRange = computed(() => {
+  if (!dataRange.value.start || !dataRange.value.end) return "No Data";
+  const start = moment(dataRange.value.start).format("MMM DD");
+  const end = moment(dataRange.value.end).format("MMM DD");
+  return `${start} - ${end}`;
+});
+
 // ——— Data Fetching ———————————————————————————————————————————————————
 const fetchData = async () => {
   try {
-    const [statsRes, devicesRes, incidentsRes] = await Promise.all([
+    const [statsRes, devicesRes, incidentsRes, chartRes] = await Promise.all([
       dashboardService.getStats(),
       dashboardService.getDevices(),
       dashboardService.getActiveIncidents(),
+      dashboardService.getChartData(),
     ]);
 
     liveStats.value.avgCpu = Math.round(statsRes.cpu || 0);
     liveStats.value.avgMemory = Math.round(statsRes.memory || 0);
     liveStats.value.avgDisk = Math.round(statsRes.disk || 0);
+
+    if (statsRes.data_range) {
+      dataRange.value = statsRes.data_range;
+    }
+
+    // Process chart data for sparklines
+    const history = {
+      cpu: [] as number[],
+      memory: [] as number[],
+      disk: [] as number[],
+    };
+    chartRes.forEach((row: any) => {
+      if (history[row.metric_type as keyof typeof history]) {
+        history[row.metric_type as keyof typeof history].push(
+          Number(row.avg_value),
+        );
+      }
+    });
+
+    // Set initial history (ensure we have new array references)
+    statsHistory.value = {
+      cpu: history.cpu.slice(-MAX_HISTORY),
+      memory: history.memory.slice(-MAX_HISTORY),
+      disk: history.disk.slice(-MAX_HISTORY),
+    };
 
     liveDevices.value = devicesRes.map((item: any) =>
       item.device
@@ -103,14 +147,33 @@ const onDisconnect = () => (isConnected.value = false);
 const onDashboardUpdated = (event: any) => {
   lastUpdated.value = new Date();
 
-  // Update global stats
+  // Update global stats and history
   if (event.global_stats) {
-    if (event.global_stats.cpu !== undefined)
-      liveStats.value.avgCpu = Math.round(event.global_stats.cpu);
-    if (event.global_stats.memory !== undefined)
-      liveStats.value.avgMemory = Math.round(event.global_stats.memory);
-    if (event.global_stats.disk !== undefined)
-      liveStats.value.avgDisk = Math.round(event.global_stats.disk);
+    const newHistory = { ...statsHistory.value };
+    let changed = false;
+
+    if (event.global_stats.cpu !== undefined) {
+      const val = Math.round(event.global_stats.cpu);
+      liveStats.value.avgCpu = val;
+      newHistory.cpu = [...newHistory.cpu, val].slice(-MAX_HISTORY);
+      changed = true;
+    }
+    if (event.global_stats.memory !== undefined) {
+      const val = Math.round(event.global_stats.memory);
+      liveStats.value.avgMemory = val;
+      newHistory.memory = [...newHistory.memory, val].slice(-MAX_HISTORY);
+      changed = true;
+    }
+    if (event.global_stats.disk !== undefined) {
+      const val = Math.round(event.global_stats.disk);
+      liveStats.value.avgDisk = val;
+      newHistory.disk = [...newHistory.disk, val].slice(-MAX_HISTORY);
+      changed = true;
+    }
+
+    if (changed) {
+      statsHistory.value = newHistory;
+    }
   }
 
   // Update full device list
@@ -179,290 +242,181 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="dashboard-wrapper">
-    <!-- Animated Ambient Background -->
-    <div class="ambient-background">
-      <div class="ambient-orb ambient-orb--1"></div>
-      <div class="ambient-orb ambient-orb--2"></div>
-      <div class="ambient-orb ambient-orb--3"></div>
+  <div class="dashboard-container">
+    <div v-if="loading" class="loader-overlay">
+      <v-progress-circular indeterminate color="primary" size="48" />
+      <span class="ml-4 font-weight-bold">Loading Infrastructure...</span>
     </div>
 
-    <div
-      v-if="loading"
-      class="d-flex align-center justify-center fill-height relative z-10"
-      style="min-height: 400px"
-    >
-      <v-progress-circular indeterminate color="primary" size="56" :width="3" />
-    </div>
-
-    <div v-else class="dashboard relative z-10">
-      <!-- Premium Glass Header -->
-      <div class="dashboard-header glass-panel">
-        <div class="header-content">
-          <div>
-            <h1 class="header-title">Dashboard</h1>
-            <p class="header-subtitle">Real-time network intelligence</p>
-          </div>
-          <div class="header-actions">
-            <div
-              class="status-indicator"
-              :class="isConnected ? 'status--live' : 'status--offline'"
-            >
-              <span class="status-dot"></span>
-              <span class="status-text">{{
-                isConnected ? "Live Connection" : "Offline"
-              }}</span>
-            </div>
-            <div class="time-badge">
-              <v-icon size="14" class="mr-1">mdi-clock-outline</v-icon>
-              {{ moment(lastUpdated).fromNow() }}
-            </div>
-            <v-btn
-              color="primary"
-              prepend-icon="mdi-plus"
-              elevation="6"
-              class="add-btn"
-              @click="router.push({ name: 'devices.create' })"
-            >
-              Add Device
-            </v-btn>
-          </div>
+    <div v-else class="dashboard-content">
+      <!-- ═══════════════ Header ═══════════════ -->
+      <header class="dashboard-header mb-8">
+        <div class="header-left">
+          <h1 class="page-title">Infrastructure Overview</h1>
+          <p class="page-subtitle">Real-time monitoring across your cluster</p>
         </div>
-      </div>
-
-      <!-- ═══════ Core Metrics ═══════ -->
-      <div class="section pt-6">
-        <div class="section__header">
-          <div class="section__title-wrap">
-            <v-icon color="primary" class="mr-3" size="24"
-              >mdi-server-network</v-icon
-            >
-            <h2 class="section__title">Infrastructure Health</h2>
+        <div class="header-right">
+          <div class="status-badge" :class="{ 'is-online': isConnected }">
+            <span class="status-dot"></span>
+            <span class="status-label">{{
+              isConnected ? "Online" : "Reconnecting"
+            }}</span>
           </div>
-        </div>
-
-        <v-row class="mt-2">
-          <v-col cols="6" lg="3">
-            <StatCard
-              label="Total Devices"
-              :value="totalDevices"
-              icon="mdi-dns-outline"
-              color="primary"
-            />
-          </v-col>
-          <v-col cols="6" lg="3">
-            <StatCard
-              label="Online"
-              :value="onlineDevices"
-              icon="mdi-check-circle-outline"
-              color="success"
-            />
-          </v-col>
-          <v-col cols="6" lg="3">
-            <StatCard
-              label="Offline"
-              :value="offlineDevices"
-              icon="mdi-close-circle-outline"
-              color="error"
-            />
-          </v-col>
-          <v-col cols="6" lg="3">
-            <StatCard
-              label="Average Uptime"
-              :value="avgUptime"
-              icon="mdi-timer-outline"
-              color="info"
-            />
-          </v-col>
-        </v-row>
-      </div>
-
-      <!-- ═══════ Observability ═══════ -->
-      <div class="section mt-10">
-        <div class="section__header">
-          <div class="section__title-wrap">
-            <v-icon color="secondary" class="mr-3" size="24"
-              >mdi-chart-donut-variant</v-icon
-            >
-            <h2 class="section__title">Resource Utilization</h2>
+          <div class="v-divider vertical mx-4"></div>
+          <div class="timestamp">
+            <v-icon size="16" class="mr-1">mdi-clock-outline</v-icon>
+            {{ moment(lastUpdated).format("HH:mm:ss") }}
           </div>
+          <v-btn
+            color="primary"
+            variant="flat"
+            prepend-icon="mdi-plus"
+            class="ml-6 action-btn"
+            @click="router.push({ name: 'devices.create' })"
+          >
+            Add Device
+          </v-btn>
         </div>
+      </header>
 
-        <v-row class="mt-2">
-          <v-col cols="12" md="4">
-            <StatCard
-              label="CPU Usage"
-              :value="liveStats.avgCpu"
-              suffix="%"
-              icon="mdi-cpu-64-bit"
-              color="primary"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <StatCard
-              label="Memory Usage"
-              :value="liveStats.avgMemory"
-              suffix="%"
-              icon="mdi-memory"
-              color="secondary"
-            />
-          </v-col>
-          <v-col cols="12" md="4">
-            <StatCard
-              label="Disk Usage"
-              :value="liveStats.avgDisk"
-              suffix="%"
-              icon="mdi-harddisk"
-              color="warning"
-            />
-          </v-col>
-        </v-row>
-      </div>
-
-      <!-- ═══════ Alerts & Incidents ═══════ -->
-      <v-row class="section mt-10 pb-12">
-        <!-- Alerts Column -->
-        <v-col cols="12" lg="4">
-          <div class="section__header mb-4">
-            <div class="section__title-wrap">
-              <v-icon color="warning" class="mr-3" size="24"
-                >mdi-bell-badge-outline</v-icon
-              >
-              <h2 class="section__title">Active Thresholds</h2>
+      <v-row>
+        <!-- ═══════════════ Left Panel: Key Metrics ═══════════════ -->
+        <v-col cols="12" lg="8">
+          <div class="section-block">
+            <div class="section-header">
+              <h2 class="section-title">Core Performance</h2>
+              <div class="data-range-info">{{ formattedDataRange }}</div>
             </div>
+
+            <v-row>
+              <v-col cols="12" md="4">
+                <StatCard
+                  label="Global CPU"
+                  :value="liveStats.avgCpu"
+                  suffix="%"
+                  icon="mdi-cpu-64-bit"
+                  color="primary"
+                  :sparkline-data="statsHistory.cpu"
+                />
+              </v-col>
+              <v-col cols="12" md="4">
+                <StatCard
+                  label="Global RAM"
+                  :value="liveStats.avgMemory"
+                  suffix="%"
+                  icon="mdi-memory"
+                  color="info"
+                  :sparkline-data="statsHistory.memory"
+                />
+              </v-col>
+              <v-col cols="12" md="4">
+                <StatCard
+                  label="Storage"
+                  :value="liveStats.avgDisk"
+                  suffix="%"
+                  icon="mdi-database-outline"
+                  color="warning"
+                  :sparkline-data="statsHistory.disk"
+                />
+              </v-col>
+            </v-row>
           </div>
 
-          <div class="d-flex flex-column" style="gap: 16px">
-            <StatCard
-              label="Critical Alerts"
-              :value="incidentCounts.critical"
-              icon="mdi-alert-octagram-outline"
-              :color="incidentCounts.critical > 0 ? 'error' : 'grey'"
-              clickable
-              @click="
-                router.push({
-                  name: 'incidents.index',
-                  query: { severity: 'critical' },
-                })
-              "
-            />
-            <StatCard
-              label="Warning Alerts"
-              :value="incidentCounts.warning"
-              icon="mdi-alert-outline"
-              :color="incidentCounts.warning > 0 ? 'warning' : 'grey'"
-              clickable
-              @click="
-                router.push({
-                  name: 'incidents.index',
-                  query: { severity: 'warning' },
-                })
-              "
-            />
-            <StatCard
-              label="Info Alerts"
-              :value="incidentCounts.info"
-              icon="mdi-information-outline"
-              :color="incidentCounts.info > 0 ? 'info' : 'grey'"
-              clickable
-              @click="
-                router.push({
-                  name: 'incidents.index',
-                  query: { severity: 'info' },
-                })
-              "
-            />
+          <div class="section-block mt-8">
+            <div class="section-header">
+              <h2 class="section-title">Network Status</h2>
+            </div>
+            <v-row dense>
+              <v-col cols="6" md="3">
+                <StatCard
+                  label="Nodes"
+                  :value="totalDevices"
+                  icon="mdi-server"
+                  color="primary"
+                />
+              </v-col>
+              <v-col cols="6" md="3">
+                <StatCard
+                  label="Online"
+                  :value="onlineDevices"
+                  icon="mdi-check-circle"
+                  color="success"
+                />
+              </v-col>
+              <v-col cols="6" md="3">
+                <StatCard
+                  label="Offline"
+                  :value="offlineDevices"
+                  icon="mdi-power-off"
+                  color="error"
+                />
+              </v-col>
+              <v-col cols="6" md="3">
+                <StatCard
+                  label="Uptime"
+                  :value="avgUptime"
+                  icon="mdi-timer-outline"
+                  color="secondary"
+                />
+              </v-col>
+            </v-row>
           </div>
         </v-col>
 
-        <!-- Active Incidents Column -->
-        <v-col cols="12" lg="8">
-          <div
-            class="section__header mb-4 d-flex justify-space-between align-center"
-          >
-            <div class="section__title-wrap">
-              <v-icon color="error" class="mr-3" size="24"
-                >mdi-shield-alert-outline</v-icon
+        <!-- ═══════════════ Right Panel: Incidents & Alerts ═══════════════ -->
+        <v-col cols="12" lg="4">
+          <div class="section-block h-100">
+            <div class="section-header">
+              <h2 class="section-title">Active Thresholds</h2>
+              <v-btn
+                variant="text"
+                size="small"
+                color="primary"
+                @click="router.push({ name: 'incidents.index' })"
+                >View All</v-btn
               >
-              <h2 class="section__title">Recent Incidents</h2>
-              <div
-                v-if="liveIncidents.length > 0"
-                class="incident-badge pulse-error"
-              >
-                {{ liveIncidents.length }}
-              </div>
             </div>
 
-            <v-btn
-              variant="tonal"
-              color="primary"
-              size="small"
-              class="glass-btn text-none font-weight-bold"
-              append-icon="mdi-arrow-right"
-              @click="router.push({ name: 'incidents.index' })"
-            >
-              View Full History
-            </v-btn>
-          </div>
-
-          <div class="incidents-panel glass-panel">
-            <div v-if="liveIncidents.length > 0" class="incidents-list">
-              <div
-                v-for="incident in liveIncidents.slice(0, 6)"
-                :key="incident.id"
-                class="premium-incident-row"
-              >
-                <!-- Glowing Severity Line -->
+            <div class="incidents-container">
+              <div v-if="liveIncidents.length > 0" class="incident-list">
                 <div
-                  class="severity-line"
-                  :class="`severity-line--${incident.severity}`"
-                ></div>
-
-                <div
-                  class="incident-icon-box"
-                  :class="`icon-bg--${incident.severity}`"
+                  v-for="incident in liveIncidents.slice(0, 5)"
+                  :key="incident.id"
+                  class="incident-item"
+                  :class="`is-${incident.severity}`"
                 >
-                  <v-icon size="20" :class="`text-${incident.severity}`">
-                    {{
-                      incident.severity === "critical"
-                        ? "mdi-alert-octagon"
-                        : "mdi-alert"
-                    }}
-                  </v-icon>
+                  <div class="item-marker"></div>
+                  <div class="item-content">
+                    <div class="item-top">
+                      <span class="item-node">{{ incident.device_name }}</span>
+                      <span class="item-time">{{
+                        moment(incident.triggered_at).fromNow()
+                      }}</span>
+                    </div>
+                    <p class="item-msg">{{ incident.message }}</p>
+                  </div>
                 </div>
+              </div>
 
-                <div class="incident-details">
-                  <h3 class="device-name">{{ incident.device_name }}</h3>
-                  <p class="incident-message">{{ incident.message }}</p>
-                </div>
-
-                <div class="incident-timing">
-                  <v-chip
-                    :color="getSeverityColor(incident.severity)"
-                    size="small"
-                    variant="flat"
-                    class="severity-chip"
-                  >
-                    {{ incident.severity }}
-                  </v-chip>
-                  <span class="time-ago">{{
-                    moment(incident.triggered_at).fromNow()
-                  }}</span>
-                </div>
+              <!-- All Clear State -->
+              <div v-else class="status-clean">
+                <v-icon size="48" color="success" class="mb-4"
+                  >mdi-shield-check-outline</v-icon
+                >
+                <h3 class="status-clean-title">Systems Nominal</h3>
+                <p class="status-clean-text">No active incidents detected.</p>
               </div>
             </div>
 
-            <!-- Empty State -->
-            <div v-else class="empty-state">
-              <div class="pulsing-shield mb-6">
-                <div class="shield-ring shield-ring-1"></div>
-                <div class="shield-ring shield-ring-2"></div>
-                <v-icon size="64" color="success">mdi-shield-check</v-icon>
+            <div class="alert-counters mt-6">
+              <div class="counter-box is-error">
+                <span class="count">{{ incidentCounts.critical }}</span>
+                <span class="label">Critical</span>
               </div>
-              <h3 class="empty-title text-success">All Systems Operational</h3>
-              <p class="empty-subtitle">
-                No active incidents detected across your infrastructure.
-              </p>
+              <div class="counter-box is-warning">
+                <span class="count">{{ incidentCounts.warning }}</span>
+                <span class="label">Warning</span>
+              </div>
             </div>
           </div>
         </v-col>
@@ -472,295 +426,167 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.dashboard-wrapper {
-  position: relative;
+.dashboard-container {
+  padding: 32px;
+  background-color: rgb(var(--v-theme-background));
   min-height: 100vh;
-  /* Make sure container doesn't overflow horizontally due to ambient orbs */
-  overflow-x: hidden;
-  padding: 0 16px;
+  color: rgba(var(--v-theme-on-background), 0.87);
 }
 
-.dashboard {
+.dashboard-content {
   max-width: 1440px;
   margin: 0 auto;
 }
 
-/* ——— Ambient Animated Background ——— */
-.ambient-background {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  background: rgb(var(--v-theme-background));
-}
-
-.ambient-orb {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(80px);
-  opacity: 0.4;
-  animation: float 20s infinite ease-in-out alternate;
-}
-
-.ambient-orb--1 {
-  top: -10%;
-  left: -10%;
-  width: 50vw;
-  height: 50vw;
-  background: radial-gradient(
-    circle,
-    rgba(var(--v-theme-primary), 0.15),
-    transparent 70%
-  );
-  animation-delay: 0s;
-}
-
-.ambient-orb--2 {
-  bottom: -20%;
-  right: -10%;
-  width: 60vw;
-  height: 60vw;
-  background: radial-gradient(
-    circle,
-    rgba(var(--v-theme-secondary), 0.1),
-    transparent 70%
-  );
-  animation-delay: -5s;
-}
-
-.ambient-orb--3 {
-  top: 40%;
-  left: 60%;
-  width: 40vw;
-  height: 40vw;
-  background: radial-gradient(
-    circle,
-    rgba(var(--v-theme-success), 0.08),
-    transparent 70%
-  );
-  animation-delay: -10s;
-}
-
-@keyframes float {
-  0% {
-    transform: translate(0, 0) scale(1);
-  }
-  50% {
-    transform: translate(5%, 5%) scale(1.05);
-  }
-  100% {
-    transform: translate(-5%, 10%) scale(0.95);
-  }
-}
-
-/* ——— Glass Panel Base ——— */
-.glass-panel {
-  background: rgba(var(--v-theme-surface), 0.55);
-  backdrop-filter: blur(30px);
-  -webkit-backdrop-filter: blur(30px);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-  border-radius: 24px;
-  box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.05),
-    inset 0 1px 1px rgba(255, 255, 255, 0.1);
-}
-
-/* ——— Premium Dashboard Header ——— */
+/* ——— Header ——— */
 .dashboard-header {
-  margin-bottom: 32px;
-  padding: 24px 32px;
-}
-
-.header-content {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
+  align-items: flex-start;
 }
 
-.header-title {
-  font-size: 2rem;
-  font-weight: 900;
-  letter-spacing: -0.03em;
-  color: rgba(var(--v-theme-on-surface), 0.95);
+.page-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: rgb(var(--v-theme-on-background));
   margin-bottom: 4px;
-  line-height: 1.1;
 }
 
-.header-subtitle {
+.page-subtitle {
   font-size: 0.9rem;
-  font-weight: 500;
-  color: rgba(var(--v-theme-on-surface), 0.5);
+  color: rgba(var(--v-theme-on-background), 0.5);
 }
 
-.header-actions {
+.header-right {
   display: flex;
   align-items: center;
-  gap: 12px;
 }
 
-.status-indicator {
+.status-badge {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 16px;
+  padding: 6px 14px;
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   border-radius: 100px;
-  background: rgba(var(--v-theme-on-surface), 0.04);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
 }
 
 .status-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  background: rgba(var(--v-theme-on-surface), 0.3);
 }
 
-.status--live .status-dot {
-  background: rgb(var(--v-theme-success));
-  box-shadow: 0 0 12px rgba(var(--v-theme-success), 0.8);
-  animation: pulse-dot 2s infinite;
+.is-online .status-dot {
+  background: #10b981;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.4);
 }
 
-.status--offline .status-dot {
-  background: #9e9e9e;
-}
-
-.status-text {
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.time-badge {
+.status-label {
   font-size: 0.8rem;
-  font-weight: 600;
-  color: rgba(var(--v-theme-on-surface), 0.6);
-  padding: 8px 16px;
-  border-radius: 100px;
-  background: rgba(var(--v-theme-on-surface), 0.04);
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.5);
 }
 
-.add-btn {
-  border-radius: 100px !important;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  padding: 0 24px !important;
-  height: 40px !important;
+.timestamp {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.4);
 }
 
 /* ——— Sections ——— */
-.section__title-wrap {
+.section-block {
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+  border-radius: 16px;
+  padding: 24px;
+}
+
+.section-header {
   display: flex;
+  justify-content: space-between;
   align-items: center;
+  margin-bottom: 20px;
 }
 
-.section__title {
-  font-size: 1.25rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: rgba(var(--v-theme-on-background), 0.9);
+.section-title {
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(var(--v-theme-on-surface), 0.5);
 }
 
-.incident-badge {
-  margin-left: 12px;
-  background: rgb(var(--v-theme-error));
-  color: white;
+.data-range-info {
   font-size: 0.75rem;
-  font-weight: 800;
-  padding: 2px 10px;
-  border-radius: 100px;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  padding: 4px 10px;
+  border-radius: 6px;
 }
 
-/* ——— Incidents Panel ——— */
-.incidents-panel {
-  min-height: 380px;
-  overflow: hidden;
+/* ——— Incident List ——— */
+.incidents-container {
+  min-height: 300px;
   display: flex;
   flex-direction: column;
 }
 
-.premium-incident-row {
-  position: relative;
+.incident-item {
   display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 20px 24px;
-  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.05);
-  transition: all 0.3s ease;
-  background: transparent;
-}
-
-.premium-incident-row:hover {
-  background: rgba(var(--v-theme-on-surface), 0.03);
-  transform: translateX(4px);
-}
-.premium-incident-row:last-child {
-  border-bottom: none;
-}
-
-.severity-line {
-  position: absolute;
-  left: 0;
-  top: 10%;
-  bottom: 10%;
-  width: 4px;
-  border-radius: 0 4px 4px 0;
-  opacity: 0.8;
-}
-
-.severity-line--critical {
-  background: rgb(var(--v-theme-error));
-  box-shadow: 2px 0 12px rgba(var(--v-theme-error), 0.4);
-}
-.severity-line--warning {
-  background: rgb(var(--v-theme-warning));
-  box-shadow: 2px 0 12px rgba(var(--v-theme-warning), 0.4);
-}
-.severity-line--info {
-  background: rgb(var(--v-theme-info));
-  box-shadow: 2px 0 12px rgba(var(--v-theme-info), 0.4);
-}
-
-.incident-icon-box {
-  width: 44px;
-  height: 44px;
+  gap: 16px;
+  padding: 16px;
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  border: 1px solid transparent;
   border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  margin-bottom: 8px;
+  transition: all 0.2s ease;
+}
+
+.incident-item:hover {
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  border-color: rgba(var(--v-theme-on-surface), 0.08);
+}
+
+.item-marker {
+  width: 4px;
+  border-radius: 10px;
   flex-shrink: 0;
 }
 
-.icon-bg--critical {
-  background: rgba(var(--v-theme-error), 0.1);
+.is-critical .item-marker {
+  background: #ef4444;
 }
-.icon-bg--warning {
-  background: rgba(var(--v-theme-warning), 0.1);
+.is-warning .item-marker {
+  background: #f59e0b;
 }
-.icon-bg--info {
-  background: rgba(var(--v-theme-info), 0.1);
+.is-info .item-marker {
+  background: #3b82f6;
 }
 
-.incident-details {
+.item-content {
   flex: 1;
   min-width: 0;
 }
-
-.device-name {
-  font-size: 1rem;
-  font-weight: 800;
-  margin-bottom: 2px;
+.item-top {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.item-node {
+  font-size: 0.9rem;
+  font-weight: 700;
   color: rgba(var(--v-theme-on-surface), 0.9);
 }
-
-.incident-message {
+.item-time {
+  font-size: 0.75rem;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+}
+.item-msg {
   font-size: 0.85rem;
   color: rgba(var(--v-theme-on-surface), 0.6);
   white-space: nowrap;
@@ -768,105 +594,79 @@ onUnmounted(() => {
   text-overflow: ellipsis;
 }
 
-.incident-timing {
-  text-align: right;
+/* ——— Counters ——— */
+.alert-counters {
+  display: flex;
+  gap: 12px;
+}
+
+.counter-box {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
 }
 
-.severity-chip {
+.counter-box .count {
+  font-size: 1.5rem;
   font-weight: 800;
-  font-size: 0.7rem;
-  letter-spacing: 0.05em;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  line-height: 1;
+  margin-bottom: 4px;
 }
-
-.time-ago {
-  font-size: 0.75rem;
-  font-weight: 600;
+.counter-box .label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
   color: rgba(var(--v-theme-on-surface), 0.4);
 }
 
-/* ——— Empty State (All Systems Operational) ——— */
-.empty-state {
+.counter-box.is-error .count {
+  color: #ef4444;
+}
+.counter-box.is-warning .count {
+  color: #f59e0b;
+}
+
+/* ——— Empty State ——— */
+.status-clean {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 64px 24px;
+  padding: 48px 0;
+  text-align: center;
 }
 
-.pulsing-shield {
-  position: relative;
-  width: 100px;
-  height: 100px;
+.status-clean-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #10b981;
+  margin-bottom: 4px;
+}
+.status-clean-text {
+  font-size: 0.85rem;
+  color: rgba(var(--v-theme-on-surface), 0.3);
+}
+
+/* ——— Utils ——— */
+.loader-overlay {
+  position: fixed;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  background: rgb(var(--v-theme-background));
+  z-index: 100;
 }
 
-.shield-ring {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: 50%;
-  border: 2px solid rgba(var(--v-theme-success), 0.4);
-  animation: pulse-ring 3s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
-}
-
-.shield-ring-2 {
-  animation-delay: 1.5s;
-}
-
-@keyframes pulse-ring {
-  0% {
-    transform: scale(0.8);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1.8);
-    opacity: 0;
-  }
-}
-
-@keyframes pulse-dot {
-  0% {
-    transform: scale(1);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(1.5);
-    opacity: 0.5;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-.empty-title {
-  font-size: 1.25rem;
-  font-weight: 900;
-  margin-bottom: 4px;
-}
-
-.empty-subtitle {
-  font-size: 0.9rem;
-  color: rgba(var(--v-theme-on-surface), 0.5);
-  font-weight: 500;
-}
-
-/* Utilities */
-.relative {
-  position: relative;
-}
-.z-10 {
-  position: relative;
-  z-index: 10;
+.v-divider.vertical {
+  height: 24px;
+  width: 1px;
+  background: rgba(var(--v-theme-on-surface), 0.1);
 }
 </style>

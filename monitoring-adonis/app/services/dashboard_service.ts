@@ -59,6 +59,12 @@ export default class DashboardService {
         if (avgRow.metric_type === 'disk') avgDisk = Number(avgRow.avg_value)
       }
 
+      const dataRange = await db
+        .from('metrics')
+        .select(db.raw('MIN(collected_at) as start'))
+        .select(db.raw('MAX(collected_at) as end'))
+        .first()
+
       return {
         devices: {
           total: Number(row.total),
@@ -72,6 +78,10 @@ export default class DashboardService {
         cpu: avgCpu,
         memory: avgMemory,
         disk: avgDisk,
+        data_range: {
+          start: dataRange?.start || null,
+          end: dataRange?.end || null,
+        },
       }
     } catch (e) {
       console.error('DASHBOARD STATS ERROR:', e)
