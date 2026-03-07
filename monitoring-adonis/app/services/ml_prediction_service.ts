@@ -54,6 +54,8 @@ class DoubleExponentialSmoothing {
 
 @inject()
 export default class MlPredictionService {
+  private static anomalySession: ort.InferenceSession | null = null
+
   private async fileExists(path: string) {
     try {
       await access(path)
@@ -126,6 +128,7 @@ export default class MlPredictionService {
   }
 
   private processMetrics(rawMetrics: any[], specs: any) {
+    const rollingWindow = mlConfig.data.rollingAvgWindow
     const grouped: Record<
       string,
       {
@@ -171,9 +174,23 @@ export default class MlPredictionService {
       }
     }
 
-    const results: any[] = []
-    const sortedVals = Object.values(grouped).sort((a, b) => a.timestamp - b.timestamp)
+    let sortedVals = Object.values(grouped).sort((a, b) => a.timestamp - b.timestamp)
 
+    // Apply Rolling Average Smoothing
+    if (sortedVals.length >= rollingWindow) {
+      sortedVals = sortedVals.map((val, i, arr) => {
+        if (i < rollingWindow - 1) return val
+        const window = arr.slice(i - rollingWindow + 1, i + 1)
+        return {
+          ...val,
+          cpu: window.reduce((a, b) => a + (b.cpu || mlConfig.defaults.cpu), 0) / rollingWindow,
+          memory:
+            window.reduce((a, b) => a + (b.memory || mlConfig.defaults.memory), 0) / rollingWindow,
+        }
+      })
+    }
+
+    const results: any[] = []
     const cpuTS = new DoubleExponentialSmoothing()
     const memTS = new DoubleExponentialSmoothing()
     const netInTS = new DoubleExponentialSmoothing()
@@ -189,6 +206,12 @@ export default class MlPredictionService {
       const maxMP = g.maxMemProc || mlConfig.defaults.maxMemProc
       const netIn = g.netIn || mlConfig.defaults.networkIn
       const netOut = g.netOut || mlConfig.defaults.networkOut
+
+      // Lag Features
+      const cpuLag1 = i > 0 ? sortedVals[i - 1].cpu || cpu : cpu
+      const cpuLag2 = i > 1 ? sortedVals[i - 2].cpu || cpuLag1 : cpuLag1
+      const memLag1 = i > 0 ? sortedVals[i - 1].memory || memory : memory
+      const memLag2 = i > 1 ? sortedVals[i - 2].memory || memLag1 : memLag1
 
       cpuTS.update(cpu)
       memTS.update(memory)
@@ -206,6 +229,14 @@ export default class MlPredictionService {
         forecastNetIn = Math.max(0, netInTS.predict(mlConfig.smoothing.forecastSteps))
         forecastNetOut = Math.max(0, netOutTS.predict(mlConfig.smoothing.forecastSteps))
       }
+
+      // Diff Feature
+      const cpuDiff = cpu - forecastCpu
+
+      // Cyclical Time Encoding
+      const hourRad = (2 * Math.PI * g.hour) / 24
+      const hourSin = Math.sin(hourRad)
+      const hourCos = Math.cos(hourRad)
 
       // Capacity Logic: Consider both CPU and RAM
       const freeCpu = Math.max(100 - cpu, 0)
@@ -255,6 +286,13 @@ export default class MlPredictionService {
         forecastMem,
         forecastNetIn,
         forecastNetOut,
+        cpuLag1,
+        cpuLag2,
+        memLag1,
+        memLag2,
+        cpuDiff,
+        hourSin,
+        hourCos,
         capacity,
         hoursToFailure: Math.max(hoursToFailure, 0),
       })
@@ -275,7 +313,7 @@ export default class MlPredictionService {
     if (groupedData.length < 5) return null
 
     // --- 1. Train Crash Predictor (TFJS DNN) ---
-    // Expanded Feature Set: 16 features
+    // Updated Feature Set: 21 features
     const inputs = groupedData.map((d: any) => [
       d.cpu,
       d.memory,
@@ -289,32 +327,49 @@ export default class MlPredictionService {
       d.forecastMem,
       d.forecastNetIn,
       d.forecastNetOut,
-      d.hour,
-      d.dayOfWeek,
+      d.cpuLag1,
+      d.cpuLag2,
+      d.memLag1,
+      d.memLag2,
+      d.cpuDiff,
+      d.hourSin,
+      d.hourCos,
       specs.cpuCores,
       specs.ramTotalGb,
     ])
     const outputs = groupedData.map((d: any) => [d.hoursToFailure])
 
-    const scaler = new DataScaler(16)
+    const scaler = new DataScaler(21)
     scaler.fit(inputs)
     const scaledInputs = scaler.transform(inputs)
 
     const model = tf.sequential()
-    model.add(tf.layers.dense({ units: 64, activation: 'relu', inputShape: [16] }))
+    model.add(tf.layers.dense({ units: 64, activation: 'relu', inputShape: [21] }))
+    model.add(tf.layers.dropout({ rate: 0.2 }))
     model.add(tf.layers.dense({ units: 32, activation: 'relu' }))
+    model.add(tf.layers.dropout({ rate: 0.2 }))
     model.add(tf.layers.dense({ units: 1 }))
 
-    model.compile({ optimizer: 'adam', loss: 'meanSquaredError' })
+    model.compile({
+      optimizer: tf.train.adam(0.001),
+      loss: 'meanSquaredError',
+    })
 
     const xs = tf.tensor2d(scaledInputs)
     const ys = tf.tensor2d(outputs)
 
     try {
       await model.fit(xs, ys, {
-        epochs: 50,
+        epochs: 100,
         verbose: 0,
         validationSplit: 0.1,
+        callbacks: [
+          tf.callbacks.earlyStopping({
+            monitor: 'val_loss',
+            patience: 10,
+          }),
+        ],
+        yieldEvery: 'epoch',
       })
     } finally {
       xs.dispose()
@@ -328,29 +383,74 @@ export default class MlPredictionService {
     // Save scaler too
     await writeFile(`${modelPath}/scaler.json`, JSON.stringify(scaler.toJSON()))
 
-    // --- 2. Capacity Model Placeholder (Mix: Traditional Logic as ONNX is overkill for local linear regression) ---
-    // In a real hybrid scenario, we might use a larger pre-trained ONNX model or export this.
-    // I'll calculate the linear regression coefficients for the capacity trend.
+    // --- 2. Capacity Model (2nd Degree Polynomial) ---
     const capX = groupedData.map((d: any) => d.timestamp - groupedData[0].timestamp)
     const capY = groupedData.map((d: any) => d.capacity)
 
-    // Simple OLS
+    // Polynomial Regression Degree 2: y = a*x^2 + b*x + c
     const n = capX.length
-    const sumX = capX.reduce((a, b) => a + b, 0)
-    const sumY = capY.reduce((a, b) => a + b, 0)
-    const sumXY = capX.reduce((a, b, i) => a + b * capY[i], 0)
-    const sumXX = capX.reduce((a, b) => a + b * b, 0)
+    let sumX = 0,
+      sumX2 = 0,
+      sumX3 = 0,
+      sumX4 = 0,
+      sumY = 0,
+      sumXY = 0,
+      sumX2Y = 0
+    for (let i = 0; i < n; i++) {
+      const x = capX[i]
+      const y = capY[i]
+      const x2 = x * x
+      sumX += x
+      sumX2 += x2
+      sumX3 += x2 * x
+      sumX4 += x2 * x2
+      sumY += y
+      sumXY += x * y
+      sumX2Y += x2 * y
+    }
 
-    const slope = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX)
-    const intercept = (sumY - slope * sumX) / n
+    // Solve the system of linear equations using Cramer's rule or basic elimination
+    // [ sumX4 sumX3 sumX2 ] [ a ]   [ sumX2Y ]
+    // [ sumX3 sumX2 sumX  ] [ b ] = [ sumXY  ]
+    // [ sumX2 sumX  n     ] [ c ]   [ sumY   ]
+
+    const det =
+      sumX4 * (sumX2 * n - sumX * sumX) -
+      sumX3 * (sumX3 * n - sumX * sumX2) +
+      sumX2 * (sumX3 * sumX - sumX2 * sumX2)
+
+    let a = 0,
+      b = 0,
+      c = 0
+
+    if (Math.abs(det) > 1e-12) {
+      a =
+        (sumX2Y * (sumX2 * n - sumX * sumX) -
+          sumXY * (sumX3 * n - sumX * sumX2) +
+          sumY * (sumX3 * sumX - sumX2 * sumX2)) /
+        det
+      b =
+        (sumX4 * (sumXY * n - sumY * sumX) -
+          sumX3 * (sumX2Y * n - sumY * sumX2) +
+          sumX2 * (sumX2Y * sumX - sumXY * sumX2)) /
+        det
+      c =
+        (sumX4 * (sumX2 * sumY - sumX * sumXY) -
+          sumX3 * (sumX3 * sumY - sumX * sumX2Y) +
+          sumX2 * (sumX3 * sumXY - sumX2 * sumX2Y)) /
+        det
+    } else {
+      // Fallback to Linear if poly fails
+      b = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX)
+      c = (sumY - b * sumX) / n
+    }
 
     const capModelPath = await this.getCapacityModelPath(deviceId)
-    await writeFile(
-      capModelPath,
-      JSON.stringify({ slope, intercept, firstTs: groupedData[0].timestamp })
-    )
+    await writeFile(capModelPath, JSON.stringify({ a, b, c, firstTs: groupedData[0].timestamp }))
 
-    return { model, slope, intercept }
+    // Note: We return the model instance; the caller (predictForDevice)
+    // is responsible for disposing it after use.
+    return { model, a, b, c }
   }
 
   async predictForDevice(device: Device, latestMetrics: Record<string, any>) {
@@ -379,9 +479,10 @@ export default class MlPredictionService {
       scaler = DataScaler.fromJSON(
         JSON.parse(await readFile(path.join(modelPath, 'scaler.json'), 'utf-8'))
       )
-      capData = { slope: trained.slope, intercept: trained.intercept, firstTs: Date.now() }
+      capData = { a: trained.a, b: trained.b, c: trained.c, firstTs: Date.now() }
     }
 
+    const now = new Date()
     const cpu = latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value) : mlConfig.defaults.cpu
     const memory = latestMetrics.memory?.value
       ? Number(latestMetrics.memory.value)
@@ -439,7 +540,24 @@ export default class MlPredictionService {
       forecastNetOut = Math.max(0, netOutTS.predict(mlConfig.smoothing.forecastSteps))
     }
 
-    const now = new Date()
+    // Cyclical Time Encoding
+    const hourRad = (2 * Math.PI * now.getHours()) / 24
+    const hourSin = Math.sin(hourRad)
+    const hourCos = Math.cos(hourRad)
+
+    // Lag Features (from current session history)
+    const sortedHist = history.sort((a, b) => a.collectedAt.toMillis() - b.collectedAt.toMillis())
+    const cpuLag1 = sortedHist.length > 0 ? Number(sortedHist[sortedHist.length - 1].value) : cpu
+    const cpuLag2 =
+      sortedHist.length > 1 ? Number(sortedHist[sortedHist.length - 2].value) : cpuLag1
+    const memHistData = sortedHist.filter((m) => m.metricType === MetricType.MEMORY)
+    const memLag1 =
+      memHistData.length > 0 ? Number(memHistData[memHistData.length - 1].value) : memory
+    const memLag2 =
+      memHistData.length > 1 ? Number(memHistData[memHistData.length - 2].value) : memLag1
+
+    const cpuDiff = cpu - forecastCpu
+
     const inputData = [
       [
         cpu,
@@ -454,8 +572,13 @@ export default class MlPredictionService {
         forecastMem,
         forecastNetIn,
         forecastNetOut,
-        now.getHours(),
-        now.getDay(),
+        cpuLag1,
+        cpuLag2,
+        memLag1,
+        memLag2,
+        cpuDiff,
+        hourSin,
+        hourCos,
         Number(device.spec.cpuCores),
         Number(device.spec.ramTotalGb),
       ],
@@ -466,8 +589,6 @@ export default class MlPredictionService {
     tf.tidy(() => {
       const inputTensor = tf.tensor2d(scaledInput)
       const prediction = model.predict(inputTensor) as tf.Tensor
-      // Since data() is async, we can't use tidy easily for the result collection if we want to dispose it immediately,
-      // but we can use dataSync or handle it manually.
       predictedHours = prediction.dataSync()[0]
     })
 
@@ -478,9 +599,12 @@ export default class MlPredictionService {
     try {
       const anomalyModelPath = app.makePath('storage', 'models', 'anomaly_model.onnx')
       if (await this.fileExists(anomalyModelPath)) {
-        const session = await ort.InferenceSession.create(anomalyModelPath)
+        if (!MlPredictionService.anomalySession) {
+          MlPredictionService.anomalySession = await ort.InferenceSession.create(anomalyModelPath)
+        }
+        const session = MlPredictionService.anomalySession
         const feeds: any = {}
-        const inputTensor = new ort.Tensor('float32', new Float32Array(scaledInput[0]), [1, 16])
+        const inputTensor = new ort.Tensor('float32', new Float32Array(scaledInput[0]), [1, 21])
         feeds[session.inputNames[0]] = inputTensor
         const results = await session.run(feeds)
         const output = results[session.outputNames[0]]
@@ -488,13 +612,22 @@ export default class MlPredictionService {
       }
     } catch {
       // Gracefully ignore if ONNX model is missing or fails
+    } finally {
+      // Dispose the TFJS model after prediction to prevent memory leaks
+      if (model) {
+        model.dispose()
+      }
     }
 
-    // Capacity Prediction (Regression)
+    // Capacity Prediction (Polynomial Degree 2)
     const tomorrowMillis = Date.now() + 24 * 3600000
-    let predictedCapacity = Math.floor(
-      capData.slope * (tomorrowMillis - capData.firstTs) + capData.intercept
-    )
+    const x = tomorrowMillis - capData.firstTs
+    let predictedCapacity = 0
+    if (capData.a !== undefined) {
+      predictedCapacity = Math.floor(capData.a * x * x + capData.b * x + capData.c)
+    } else {
+      predictedCapacity = Math.floor(capData.slope * x + capData.intercept)
+    }
     predictedCapacity = Math.min(mlConfig.capacity.absoluteMaxUsers, Math.max(predictedCapacity, 0))
 
     const predictedDate = new Date(Date.now() + predictedHours * 3600000)
