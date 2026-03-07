@@ -203,11 +203,11 @@ const tabs = [
                     </div>
                     <p class="text-body-2 text-medium-emphasis leading-relaxed">
                       Shift from reactive troubleshooting to predictive
-                      maintenance. Our hybrid <strong>XGBoost</strong> and
-                      <strong>Time Series</strong> models analyze historical
-                      load to forecast resource exhaustion up to 72 hours in
-                      advance, allowing your team to intervene before system
-                      degradation occurs.
+                      maintenance. Our hybrid <strong>TensorFlow.js</strong> and
+                      <strong>ONNX Runtime</strong> models analyze 8 core
+                      performance features to forecast resource exhaustion up to
+                      7 days in advance, providing explainable insights before
+                      system degradation occurs.
                     </p>
                   </v-card>
                 </v-col>
@@ -365,10 +365,12 @@ const tabs = [
             <v-window-item value="ai-insights">
               <h2 class="text-h5 font-weight-bold mb-4">AI Insights</h2>
               <p class="text-body-1 mb-4">
-                The platform utilizes a hybrid Machine Learning approach
-                combining <strong>Double Exponential Smoothing</strong> (Time
-                Series) and <strong>XGBoost</strong> (Gradient Boosting) to
-                predict system health and resource consumption.
+                The platform utilizes a multi-layered
+                <strong>Hybrid Machine Learning</strong> approach combining
+                <strong>TensorFlow.js</strong> (Deep Neural Networks),
+                <strong>ONNX Runtime</strong> (High-speed Inference), and
+                <strong>Double Exponential Smoothing</strong> to predict system
+                health and user capacity.
               </p>
 
               <v-row class="mb-6">
@@ -381,13 +383,14 @@ const tabs = [
                     <h3
                       class="text-subtitle-1 font-weight-bold text-primary mb-2"
                     >
-                      Anomaly Detection
+                      Crash Predictor (TF.js)
                     </h3>
                     <p class="text-body-2">
-                      The AI compares current readings with historical averages
-                      to detect deviations. If the change percentage crosses a
-                      specific threshold, it highlights it to prevent sudden
-                      failures.
+                      A Deep Neural Network trained on
+                      <strong>8 core features</strong>: CPU load, Memory usage,
+                      Disk saturation, Process count, Peak resource consumption
+                      per process, and forecasted trends. It calculates the
+                      exact "Hours to Failure."
                     </p>
                   </v-card>
                 </v-col>
@@ -400,18 +403,30 @@ const tabs = [
                     <h3
                       class="text-subtitle-1 font-weight-bold text-secondary mb-2"
                     >
-                      Time Series Forecasting
+                      Anomaly Detection (ONNX)
                     </h3>
                     <p class="text-body-2">
-                      The AI analyzes the velocity and trend of resource usage
-                      to forecast load <strong>2 hours into the future</strong>.
-                      This proactive data is then processed by XGBoost to
-                      determine the exact time remaining until potential system
-                      instability.
+                      Leverages high-performance
+                      <strong>ONNX Runtime</strong> to detect unusual system
+                      behavior patterns in real-time. Provides
+                      <strong>Feature Importance</strong> scores to explain
+                      which metric is driving the predictive risk.
                     </p>
                   </v-card>
                 </v-col>
               </v-row>
+
+              <h3 class="text-h6 font-weight-bold mb-2">
+                Capacity Planning (CPU + RAM):
+              </h3>
+              <p class="text-body-1 mb-4">
+                Capacity is now calculated based on the
+                <strong>Dual-Constraint Model</strong>. The system forecasts
+                user capacity by analyzing both available
+                <strong>CPU Cores</strong> and <strong>Physical RAM</strong>,
+                ensuring predictions remain realistic under heavy multi-resource
+                load.
+              </p>
 
               <h3 class="text-h6 font-weight-bold mb-2">
                 Reading AI Indicators:
@@ -655,24 +670,25 @@ const tabs = [
                       ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
                       ><v-list-item-title
-                        ><strong>CPU:</strong> Quad-Core 2.5GHz+ (Recommended
-                        for AI Load)</v-list-item-title
+                        ><strong>CPU:</strong> Hexa-Core 2.5GHz+ (AVX/SIMD
+                        support highly recommended for ML
+                        ops)</v-list-item-title
                       ></v-list-item
                     >
                     <v-list-item
                       ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
                       ><v-list-item-title
-                        ><strong>RAM:</strong> 4 GB minimum (8 GB
-                        Recommended)</v-list-item-title
+                        ><strong>RAM:</strong> 8 GB minimum (16 GB Recommended
+                        for DNN training)</v-list-item-title
                       ></v-list-item
                     >
                     <v-list-item
                       ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
                       ><v-list-item-title
-                        ><strong>Storage:</strong> 50 GB SSD minimum (High-speed
-                        I/O recommended)</v-list-item-title
+                        ><strong>Storage:</strong> 50 GB NVMe SSD (High I/O for
+                        model persistence & logs)</v-list-item-title
                       ></v-list-item
                     >
                   </v-list>

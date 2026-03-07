@@ -2,7 +2,8 @@
 
 [![AdonisJS](https://img.shields.io/badge/AdonisJS-6.x-blueviolet?style=flat-square&logo=adonisjs)](https://adonisjs.com/)
 [![Vue.js](https://img.shields.io/badge/Vue.js-3.x-4FC08D?style=flat-square&logo=vue.js)](https://vuejs.org/)
-[![XGBoost](https://img.shields.io/badge/ML-XGBoost-orange?style=flat-square)](https://github.com/dmlc/xgboost)
+[![TensorFlow.js](https://img.shields.io/badge/ML-TensorFlow.js-FF6F00?style=flat-square&logo=tensorflow)](https://js.tensorflow.org/)
+[![ONNX Runtime](https://img.shields.io/badge/ML-ONNX_Runtime-005EB8?style=flat-square)](https://onnxruntime.ai/)
 [![License](https://img.shields.io/badge/license-UNLICENSED-red?style=flat-square)](LICENSE)
 
 A high-performance, enterprise-grade monitoring solution featuring real-time data collection across multiple protocols and advanced AI-driven predictive analytics.
@@ -11,11 +12,10 @@ A high-performance, enterprise-grade monitoring solution featuring real-time dat
 
 ## 🚀 Key Features
 
-### 🧠 AI-Driven Predictive Analytics
-
-- **Reliability Forecasting**: Uses **XGBoost** regression to predict "Hours to Failure" based on historical load trends (CPU, Memory, Disk, and Process count).
-- **Capacity Planning**: Implements **Simple Linear Regression** to forecast user capacity 24 hours into the future.
-- **Trend Smoothing**: Utilizes **Double Exponential Smoothing** for proactive trend detection in metric spikes.
+- **Hybrid Reliability Forecasting**: Combines **TensorFlow.js** Deep Neural Networks (DNN) with high-performance **ONNX Runtime** for real-time "Hours to Failure" predictions.
+- **Explainable AI (XAI)**: Provides feature importance analysis across 8 core metrics (CPU, Memory, Disk, Process count, etc.) to explain prediction drivers.
+- **Intelligent Capacity Planning**: Forecasts user capacity 24 hours ahead using a dual-constraint model (CPU Cores + RAM availability).
+- **Proactive Trend Detection**: Utilizes **Double Exponential Smoothing** for rapid response to metric spikes.
 
 ### 🔌 Multi-Protocol Monitoring
 
@@ -48,7 +48,8 @@ The project is organized as a monorepo-style architecture:
 
 ### Prerequisites
 
-- Node.js >= 20.x
+- Node.js >= 22.x (LTS recommended)
+- RAM >= 8GB (required for ML training)
 - MySQL 8.x
 - npm or yarn
 

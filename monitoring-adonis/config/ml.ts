@@ -6,8 +6,8 @@ export const mlConfig = {
    * Double Exponential Smoothing defaults
    */
   smoothing: {
-    alpha: 0.4,
-    beta: 0.2,
+    alpha: 0.6,
+    beta: 0.4,
     forecastSteps: 2, // Steps ahead to predict (e.g., 2 hours if 1-hour intervals)
   },
 
@@ -30,6 +30,8 @@ export const mlConfig = {
     procs: 50,
     maxCpuProc: 5,
     maxMemProc: 100,
+    networkIn: 0,
+    networkOut: 0,
   },
 
   /**
@@ -37,6 +39,7 @@ export const mlConfig = {
    */
   capacity: {
     cpuPerUserMultiplier: 0.5,
+    ramPerUserGb: 0.5, // 512MB per user
     baseCpuCores: 4,
     minCpuPerUser: 0.1,
     absoluteMaxUsers: 500,

@@ -9,9 +9,15 @@ interface Prediction {
   predicted_days: number;
   predicted_date?: string;
   predicted_users: number;
-  status: "critical" | "warning" | "healthy";
+  status: "critical" | "warning" | "healthy" | "insufficient_data";
   solutions?: string[];
   based_on_data_days?: number;
+  total_rows?: number;
+  feature_importance?: {
+    cpu: number;
+    memory: number;
+    disk: number;
+  };
 }
 
 interface DeviceSpec {
@@ -74,6 +80,7 @@ const getStatusColor = (status: string | undefined) => {
   if (status === "critical") return "error";
   if (status === "warning") return "warning";
   if (status === "healthy") return "success";
+  if (status === "insufficient_data") return "blue-grey";
   return "grey";
 };
 
@@ -81,6 +88,7 @@ const getStatusIcon = (status: string | undefined) => {
   if (status === "critical") return "mdi-alert-octagon";
   if (status === "warning") return "mdi-alert";
   if (status === "healthy") return "mdi-check-circle";
+  if (status === "insufficient_data") return "mdi-database-clock";
   return "mdi-help-circle";
 };
 
@@ -88,6 +96,7 @@ const getStatusText = (status: string | undefined) => {
   if (status === "critical") return "Action Required";
   if (status === "warning") return "Monitor Closely";
   if (status === "healthy") return "Stable";
+  if (status === "insufficient_data") return "Gathering Data";
   return "Unknown";
 };
 </script>
@@ -249,7 +258,12 @@ const getStatusText = (status: string | undefined) => {
               </v-col>
             </v-row>
 
-            <div v-if="server.prediction">
+            <div
+              v-if="
+                server.prediction &&
+                server.prediction.status !== 'insufficient_data'
+              "
+            >
               <div
                 class="prediction-box rounded-lg pa-4 mb-3 d-flex align-center justify-space-between"
               >
@@ -363,6 +377,74 @@ const getStatusText = (status: string | undefined) => {
                   <span>{{ solution }}</span>
                 </div>
               </div>
+
+              <!-- Impact Analysis (Feature Importance) -->
+              <div v-if="server.prediction.feature_importance" class="mt-4">
+                <div
+                  class="text-caption font-weight-bold text-uppercase text-medium-emphasis mb-2"
+                >
+                  Impact Analysis
+                </div>
+                <v-row dense>
+                  <v-col cols="4">
+                    <div class="text-center">
+                      <div
+                        class="text-[10px] text-uppercase text-medium-emphasis"
+                      >
+                        CPU
+                      </div>
+                      <v-progress-linear
+                        :model-value="server.prediction.feature_importance.cpu"
+                        color="primary"
+                        height="4"
+                        rounded
+                      ></v-progress-linear>
+                      <div class="text-caption font-weight-bold">
+                        {{ server.prediction.feature_importance.cpu }}%
+                      </div>
+                    </div>
+                  </v-col>
+                  <v-col cols="4">
+                    <div class="text-center">
+                      <div
+                        class="text-[10px] text-uppercase text-medium-emphasis"
+                      >
+                        RAM
+                      </div>
+                      <v-progress-linear
+                        :model-value="
+                          server.prediction.feature_importance.memory
+                        "
+                        color="info"
+                        height="4"
+                        rounded
+                      ></v-progress-linear>
+                      <div class="text-caption font-weight-bold">
+                        {{ server.prediction.feature_importance.memory }}%
+                      </div>
+                    </div>
+                  </v-col>
+                  <v-col cols="4">
+                    <div class="text-center">
+                      <div
+                        class="text-[10px] text-uppercase text-medium-emphasis"
+                      >
+                        Disk
+                      </div>
+                      <v-progress-linear
+                        :model-value="server.prediction.feature_importance.disk"
+                        color="warning"
+                        height="4"
+                        rounded
+                      ></v-progress-linear>
+                      <div class="text-caption font-weight-bold">
+                        {{ server.prediction.feature_importance.disk }}%
+                      </div>
+                    </div>
+                  </v-col>
+                </v-row>
+              </div>
+
               <v-divider class="my-4" opacity="0.1"></v-divider>
               <div class="text-caption text-medium-emphasis text-center">
                 <v-icon size="12" class="mr-1 mb-1">mdi-history</v-icon>
@@ -370,17 +452,22 @@ const getStatusText = (status: string | undefined) => {
                 <span class="font-weight-bold text-primary">{{
                   server.prediction.based_on_data_days || 30
                 }}</span>
-                days of data.
+                days of data and {{ server.prediction.total_rows }} data points.
               </div>
             </div>
 
-            <div
-              v-else
-              class="prediction-box rounded-lg pa-4 text-center text-medium-emphasis"
-            >
-              <v-icon class="mb-2">mdi-database-clock-outline</v-icon>
-              <div class="text-caption d-block">
-                Insufficient data for prediction
+            <div v-else class="prediction-box rounded-lg pa-8 text-center">
+              <v-icon size="40" class="mb-4" color="blue-grey-lighten-3"
+                >mdi-database-clock-outline</v-icon
+              >
+              <div
+                class="text-body-2 font-weight-bold text-medium-emphasis mb-1"
+              >
+                Insufficient Data
+              </div>
+              <div class="text-caption text-medium-emphasis">
+                Needs at least 5 data points to run AI forecast. High-frequency
+                collection is recommended.
               </div>
             </div>
           </v-card-text>
