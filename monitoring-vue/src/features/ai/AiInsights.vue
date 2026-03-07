@@ -473,7 +473,9 @@ const getStatusText = (status: string | undefined) => {
                 <span class="font-weight-bold text-primary">{{
                   server.prediction.based_on_data_days ?? 0
                 }}</span>
-                days of data and {{ server.prediction.total_rows }} data points.
+                days of data and
+                {{ server.prediction.total_rows?.toLocaleString() }} data
+                points.
               </div>
             </div>
 

@@ -1,7 +1,74 @@
 /**
+ * Machine Learning Configuration Interface
+ */
+export interface MlConfig {
+  smoothing: {
+    alpha: number
+    beta: number
+    forecastSteps: number
+  }
+  data: {
+    historyDays: number
+    minHistoryForForecast: number
+    rollingAvgWindow: number
+  }
+  defaults: {
+    cpu: number
+    memory: number
+    disk: number
+    procs: number
+    maxCpuProc: number
+    maxMemProc: number
+    networkIn: number
+    networkOut: number
+    netDivisor: number
+  }
+  capacity: {
+    cpuPerUserMultiplier: number
+    ramPerUserGb: number
+    baseCpuCores: number
+    minCpuPerUser: number
+    absoluteMaxUsers: number
+  }
+  longevity: {
+    baseLifeYears: number
+    baseLifeDays: number
+    criticalCpuThreshold: number
+    criticalMemThreshold: number
+    criticalDiskThreshold: number
+    criticalNetThreshold: number
+    penaltyBase: number
+    stressCpuWeight: number
+    stressMemWeight: number
+    stressProcsWeight: number
+    stressNetWeight: number
+  }
+  xgboost: {
+    objective: string
+    maxDepth: number
+    eta: number
+    subsample: number
+    iterations: number
+  }
+  status: {
+    criticalHours: number
+    warningHours: number
+    criticalCpuValue: number
+    warningCpuValue: number
+  }
+  solutions: {
+    cpuHigh: number
+    memHigh: number
+    diskHigh: number
+    procCountHigh: number
+    maxCpuProcHigh: number
+  }
+}
+
+/**
  * Machine Learning Configuration Constants
  */
-export const mlConfig = {
+export const mlConfig: MlConfig = Object.freeze({
   /**
    * Double Exponential Smoothing defaults
    */
@@ -32,6 +99,7 @@ export const mlConfig = {
     maxMemProc: 100,
     networkIn: 0,
     networkOut: 0,
+    netDivisor: 1024 * 1024, // 1,048,576 (Bytes to MB)
   },
 
   /**
@@ -54,10 +122,12 @@ export const mlConfig = {
     criticalCpuThreshold: 85,
     criticalMemThreshold: 85,
     criticalDiskThreshold: 95,
+    criticalNetThreshold: 100, // MB/s
     penaltyBase: 1.5,
     stressCpuWeight: 0.05,
     stressMemWeight: 0.05,
     stressProcsWeight: 0.005,
+    stressNetWeight: 0.02,
   },
 
   /**
@@ -91,4 +161,4 @@ export const mlConfig = {
     procCountHigh: 500,
     maxCpuProcHigh: 50,
   },
-}
+})

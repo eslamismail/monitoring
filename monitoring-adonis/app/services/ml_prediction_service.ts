@@ -176,6 +176,8 @@ export default class MlPredictionService {
 
     const cpuTS = new DoubleExponentialSmoothing()
     const memTS = new DoubleExponentialSmoothing()
+    const netInTS = new DoubleExponentialSmoothing()
+    const netOutTS = new DoubleExponentialSmoothing()
 
     for (let i = 0; i < sortedVals.length; i++) {
       const g = sortedVals[i]
@@ -190,12 +192,19 @@ export default class MlPredictionService {
 
       cpuTS.update(cpu)
       memTS.update(memory)
+      netInTS.update(netIn)
+      netOutTS.update(netOut)
 
       let forecastCpu = cpu
       let forecastMem = memory
+      let forecastNetIn = netIn
+      let forecastNetOut = netOut
+
       if (i >= mlConfig.data.minHistoryForForecast) {
         forecastCpu = Math.max(0, Math.min(100, cpuTS.predict(mlConfig.smoothing.forecastSteps)))
         forecastMem = Math.max(0, Math.min(100, memTS.predict(mlConfig.smoothing.forecastSteps)))
+        forecastNetIn = Math.max(0, netInTS.predict(mlConfig.smoothing.forecastSteps))
+        forecastNetOut = Math.max(0, netOutTS.predict(mlConfig.smoothing.forecastSteps))
       }
 
       // Capacity Logic: Consider both CPU and RAM
@@ -229,7 +238,7 @@ export default class MlPredictionService {
         forecastCpu * mlConfig.longevity.stressCpuWeight +
         forecastMem * mlConfig.longevity.stressMemWeight +
         procs * mlConfig.longevity.stressProcsWeight +
-        ((netIn + netOut) / 1000000) * 0.01 // Minimal network stress weight
+        ((netIn + netOut) / mlConfig.defaults.netDivisor) * mlConfig.longevity.stressNetWeight
       let hoursToFailure = baseLife / stress / penaltyMultiplier
 
       results.push({
@@ -244,6 +253,8 @@ export default class MlPredictionService {
         netOut,
         forecastCpu,
         forecastMem,
+        forecastNetIn,
+        forecastNetOut,
         capacity,
         hoursToFailure: Math.max(hoursToFailure, 0),
       })
@@ -264,7 +275,7 @@ export default class MlPredictionService {
     if (groupedData.length < 5) return null
 
     // --- 1. Train Crash Predictor (TFJS DNN) ---
-    // Expanded Feature Set: 13 features
+    // Expanded Feature Set: 16 features
     const inputs = groupedData.map((d: any) => [
       d.cpu,
       d.memory,
@@ -275,6 +286,9 @@ export default class MlPredictionService {
       d.netIn,
       d.netOut,
       d.forecastCpu,
+      d.forecastMem,
+      d.forecastNetIn,
+      d.forecastNetOut,
       d.hour,
       d.dayOfWeek,
       specs.cpuCores,
@@ -282,12 +296,12 @@ export default class MlPredictionService {
     ])
     const outputs = groupedData.map((d: any) => [d.hoursToFailure])
 
-    const scaler = new DataScaler(13)
+    const scaler = new DataScaler(16)
     scaler.fit(inputs)
     const scaledInputs = scaler.transform(inputs)
 
     const model = tf.sequential()
-    model.add(tf.layers.dense({ units: 64, activation: 'relu', inputShape: [13] }))
+    model.add(tf.layers.dense({ units: 64, activation: 'relu', inputShape: [16] }))
     model.add(tf.layers.dense({ units: 32, activation: 'relu' }))
     model.add(tf.layers.dense({ units: 1 }))
 
@@ -394,10 +408,35 @@ export default class MlPredictionService {
       .map((m) => Number(m.value))
 
     let forecastCpu = cpu
-    if (cpuHist.length > mlConfig.data.minHistoryForForecast) {
+    let forecastMem = memory
+    let forecastNetIn = netIn
+    let forecastNetOut = netOut
+
+    if (history.length > mlConfig.data.minHistoryForForecast) {
       const cpuTS = new DoubleExponentialSmoothing()
       cpuTS.fit(cpuHist)
       forecastCpu = Math.max(0, Math.min(100, cpuTS.predict(mlConfig.smoothing.forecastSteps)))
+
+      const memHist = history
+        .filter((m) => m.metricType === MetricType.MEMORY)
+        .map((m) => Number(m.value))
+      const memTS = new DoubleExponentialSmoothing()
+      memTS.fit(memHist)
+      forecastMem = Math.max(0, Math.min(100, memTS.predict(mlConfig.smoothing.forecastSteps)))
+
+      const netInHist = history
+        .filter((m) => m.metricType === MetricType.NETWORK_IN)
+        .map((m) => Number(m.value))
+      const netInTS = new DoubleExponentialSmoothing()
+      netInTS.fit(netInHist)
+      forecastNetIn = Math.max(0, netInTS.predict(mlConfig.smoothing.forecastSteps))
+
+      const netOutHist = history
+        .filter((m) => m.metricType === MetricType.NETWORK_OUT)
+        .map((m) => Number(m.value))
+      const netOutTS = new DoubleExponentialSmoothing()
+      netOutTS.fit(netOutHist)
+      forecastNetOut = Math.max(0, netOutTS.predict(mlConfig.smoothing.forecastSteps))
     }
 
     const now = new Date()
@@ -412,6 +451,9 @@ export default class MlPredictionService {
         netIn,
         netOut,
         forecastCpu,
+        forecastMem,
+        forecastNetIn,
+        forecastNetOut,
         now.getHours(),
         now.getDay(),
         Number(device.spec.cpuCores),
@@ -438,7 +480,7 @@ export default class MlPredictionService {
       if (await this.fileExists(anomalyModelPath)) {
         const session = await ort.InferenceSession.create(anomalyModelPath)
         const feeds: any = {}
-        const inputTensor = new ort.Tensor('float32', new Float32Array(scaledInput[0]), [1, 13])
+        const inputTensor = new ort.Tensor('float32', new Float32Array(scaledInput[0]), [1, 16])
         feeds[session.inputNames[0]] = inputTensor
         const results = await session.run(feeds)
         const output = results[session.outputNames[0]]
@@ -457,8 +499,9 @@ export default class MlPredictionService {
 
     const predictedDate = new Date(Date.now() + predictedHours * 3600000)
     const cpuImpact = forecastCpu * mlConfig.longevity.stressCpuWeight
-    const memImpact = memory * mlConfig.longevity.stressMemWeight
-    const netImpact = ((netIn + netOut) / 1000000) * 0.1
+    const memImpact = forecastMem * mlConfig.longevity.stressMemWeight
+    const netImpact =
+      ((netIn + netOut) / mlConfig.defaults.netDivisor) * mlConfig.longevity.stressNetWeight
     // Disk impact normalized to 0-100 scale for importance calculation
     const diskImpact = (disk / 100) * 10
     const totalImpact = cpuImpact + memImpact + diskImpact + netImpact || 1
@@ -541,7 +584,18 @@ export default class MlPredictionService {
       solutions.push('Identify memory leaks or increase physical RAM capacity.')
     }
 
-    // 2. AI Anomaly-based solutions
+    // 2. Network-based solutions
+    const netTraffic =
+      (latestMetrics[MetricType.NETWORK_IN]?.value || 0) +
+      (latestMetrics[MetricType.NETWORK_OUT]?.value || 0)
+    const netTrafficMb = netTraffic / mlConfig.defaults.netDivisor
+    if (netTrafficMb > mlConfig.longevity.criticalNetThreshold) {
+      solutions.push(
+        `High network traffic detected (${netTrafficMb.toFixed(2)} MB/s). Investigate for unauthorized data transfer or optimize network-intensive applications.`
+      )
+    }
+
+    // 3. AI Anomaly-based solutions
     if (anomalyScore > 0.8) {
       // Find the top contributing feature to the risk
       const topFeature = Object.entries(featureImportance).sort((a, b) => b[1] - a[1])[0]
