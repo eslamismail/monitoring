@@ -10,6 +10,7 @@ import * as tf from '@tensorflow/tfjs'
 import * as ort from 'onnxruntime-node'
 import { DataScaler } from './ml/data_scaler.js'
 import { nodeFileSystem } from './ml/node_fs_handler.js'
+import db from '@adonisjs/lucid/services/db'
 
 class DoubleExponentialSmoothing {
   private alpha: number
@@ -476,6 +477,15 @@ export default class MlPredictionService {
       anomalyScore,
       featureImportance
     )
+    const thirtyDaysAgo = new Date(Date.now() - mlConfig.data.historyDays * 24 * 60 * 60 * 1000)
+    const diffResult = await db
+      .from('metrics')
+      .where('device_id', device.id)
+      .where('collected_at', '>=', thirtyDaysAgo)
+      .select(db.raw('DATEDIFF(MAX(collected_at), MIN(collected_at)) + 1 as diff_days'))
+      .first()
+
+    const basedOnDays = diffResult?.diff_days ? Number(diffResult.diff_days) : 0
 
     return {
       predicted_hours: Number(predictedHours.toFixed(2)),
@@ -486,7 +496,7 @@ export default class MlPredictionService {
       anomaly_score: Number(anomalyScore.toFixed(2)),
       feature_importance: featureImportance,
       solutions: solutions.length > 0 ? solutions : undefined,
-      based_on_data_days: mlConfig.data.historyDays,
+      based_on_data_days: basedOnDays,
       total_rows: history.length,
     }
   }

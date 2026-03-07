@@ -17,6 +17,7 @@ interface Prediction {
     cpu: number;
     memory: number;
     disk: number;
+    network: number;
   };
 }
 
@@ -386,7 +387,7 @@ const getStatusText = (status: string | undefined) => {
                   Impact Analysis
                 </div>
                 <v-row dense>
-                  <v-col cols="4">
+                  <v-col cols="3">
                     <div class="text-center">
                       <div
                         class="text-[10px] text-uppercase text-medium-emphasis"
@@ -404,7 +405,7 @@ const getStatusText = (status: string | undefined) => {
                       </div>
                     </div>
                   </v-col>
-                  <v-col cols="4">
+                  <v-col cols="3">
                     <div class="text-center">
                       <div
                         class="text-[10px] text-uppercase text-medium-emphasis"
@@ -424,7 +425,7 @@ const getStatusText = (status: string | undefined) => {
                       </div>
                     </div>
                   </v-col>
-                  <v-col cols="4">
+                  <v-col cols="3">
                     <div class="text-center">
                       <div
                         class="text-[10px] text-uppercase text-medium-emphasis"
@@ -442,6 +443,26 @@ const getStatusText = (status: string | undefined) => {
                       </div>
                     </div>
                   </v-col>
+                  <v-col cols="3">
+                    <div class="text-center">
+                      <div
+                        class="text-[10px] text-uppercase text-medium-emphasis"
+                      >
+                        Network
+                      </div>
+                      <v-progress-linear
+                        :model-value="
+                          server.prediction.feature_importance.network
+                        "
+                        color="secondary"
+                        height="4"
+                        rounded
+                      ></v-progress-linear>
+                      <div class="text-caption font-weight-bold">
+                        {{ server.prediction.feature_importance.network }}%
+                      </div>
+                    </div>
+                  </v-col>
                 </v-row>
               </div>
 
@@ -450,7 +471,7 @@ const getStatusText = (status: string | undefined) => {
                 <v-icon size="12" class="mr-1 mb-1">mdi-history</v-icon>
                 Predictions based on the last
                 <span class="font-weight-bold text-primary">{{
-                  server.prediction.based_on_data_days || 30
+                  server.prediction.based_on_data_days ?? 0
                 }}</span>
                 days of data and {{ server.prediction.total_rows }} data points.
               </div>

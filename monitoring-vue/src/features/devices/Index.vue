@@ -40,6 +40,7 @@ const deleteDialog = ref(false);
 const deviceToDelete = ref<Device | null>(null);
 
 const tableHeaders = [
+  { title: "ID", key: "id", width: "50px", sortable: false },
   { title: "Status", key: "status", width: "50px", sortable: false },
   { title: "Device", key: "name" },
   { title: "CPU", key: "spec.cpu_cores", align: "center" as const },
