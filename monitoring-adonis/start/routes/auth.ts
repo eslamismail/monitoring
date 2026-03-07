@@ -12,4 +12,4 @@ router
     router.put('/auth/profile', [AuthController, 'updateProfile'])
     router.post('/auth/logout', [AuthController, 'logout'])
   })
-  .use(middleware.auth())
+  .use([middleware.auth()])

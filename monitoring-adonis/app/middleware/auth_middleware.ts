@@ -19,7 +19,14 @@ export default class AuthMiddleware {
       guards?: (keyof Authenticators)[]
     } = {}
   ) {
-    await ctx.auth.authenticateUsing(options.guards, { loginRoute: this.redirectTo })
+    try {
+      await ctx.auth.authenticateUsing(options.guards)
+    } catch (error) {
+      if (ctx.request.accepts(['json', 'html']) === 'json') {
+        return ctx.response.unauthorized({ message: 'Unauthorized access' })
+      }
+      return ctx.response.redirect(this.redirectTo)
+    }
     return next()
   }
 }

@@ -8,9 +8,6 @@
 */
 
 import router from '@adonisjs/core/services/router'
-import { middleware } from './kernel.js'
-
-// Import controllers for routes defined directly here
 
 router.get('/', async () => {
   return {
@@ -19,14 +16,6 @@ router.get('/', async () => {
     status: 'online',
   }
 })
-
-router
-  .group(() => {
-    // Logs
-    router.get('/logs', [() => import('#controllers/logs_controller'), 'index'])
-    router.delete('/logs', [() => import('#controllers/logs_controller'), 'destroy'])
-  })
-  .use(middleware.auth())
 
 /**
  * Import modular route files

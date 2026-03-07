@@ -12,6 +12,13 @@ export default class SnmpService implements DeviceProtocolService {
    */
   private sessionPool = new Map<number, { session: any; lastUsed: number }>()
   private readonly SESSION_TTL_MS = 30_000 // 30 seconds
+
+  /**
+   * CPU tracking history to calculate percentage from total CPU time.
+   * Keyed by device ID, then by PID.
+   */
+  private cpuHistory = new Map<number, Map<number, { cpuTime: number; timestamp: number }>>()
+
   constructor() {
     // Periodic sweep: close sessions that haven't been used in > TTL
     setInterval(() => this.sweepStaleSessions(), 60_000)
@@ -298,14 +305,59 @@ export default class SnmpService implements DeviceProtocolService {
         0: 'unknown',
       }
 
-      const processes = pids.map((pid, i) => ({
-        pid: Number(pid),
-        name: names[i] ?? 'Unknown',
-        type: Number(types[i] ?? 1),
-        status: statusMap[Number(statuses[i] ?? 0)] ?? 'unknown',
-        cpu_time: Number(cpus[i] ?? 0),
-        memory: Number(memories[i] ?? 0),
-      }))
+      const now = Date.now()
+      let deviceHistory = this.cpuHistory.get(device.id)
+      if (!deviceHistory) {
+        deviceHistory = new Map()
+        this.cpuHistory.set(device.id, deviceHistory)
+      }
+
+      const processes = pids.map((pid, i) => {
+        const pidNum = Number(pid)
+        const cpuTime = Number(cpus[i] ?? 0)
+
+        let cpuPercent = 0
+        const hist = deviceHistory!.get(pidNum)
+
+        if (hist) {
+          const cpuDelta = cpuTime - hist.cpuTime
+          const uptimeDelta = (now - hist.timestamp) / 10 // centi-seconds
+
+          if (cpuDelta > 0 && uptimeDelta > 0) {
+            cpuPercent = (cpuDelta / uptimeDelta) * 100
+            // Only update history when we actually see a change
+            deviceHistory!.set(pidNum, { cpuTime, timestamp: now })
+          } else if (cpuDelta < 0) {
+            // Process probably restarted
+            deviceHistory!.set(pidNum, { cpuTime, timestamp: now })
+          }
+          // If cpuDelta is 0, we don't update deviceHistory.
+          // This keeps the baseline 'stuck' at the old value/time,
+          // allowing the window to widen until the SNMP agent refreshes its cache.
+        } else {
+          // First time seeing this PID
+          deviceHistory!.set(pidNum, { cpuTime, timestamp: now })
+        }
+
+        return {
+          pid: pidNum,
+          name: names[i] ?? 'Unknown',
+          type: Number(types[i] ?? 1),
+          status: statusMap[Number(statuses[i] ?? 0)] ?? 'unknown',
+          cpu_time: cpuTime,
+          cpu_percent: Math.round(cpuPercent * 100) / 100,
+          memory: Number(memories[i] ?? 0),
+        }
+      })
+
+      // Optional: Cleanup old PIDs from history that are no longer in the current poll
+      // (Simplified: if history gets too large, we could clear it, but for now PIDs are usually recycled)
+      if (deviceHistory.size > 500) {
+        const currentPids = new Set(pids.map(Number))
+        for (const hPid of deviceHistory.keys()) {
+          if (!currentPids.has(hPid)) deviceHistory.delete(hPid)
+        }
+      }
 
       processes.sort((a, b) => b.memory - a.memory)
       return processes.slice(0, 100)

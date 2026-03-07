@@ -10,3 +10,11 @@ router
     router.post('/settings/test-smtp', [SettingsController, 'testSmtp'])
   })
   .use(middleware.auth())
+
+router
+  .group(() => {
+    // Logs
+    router.get('/logs', [() => import('#controllers/logs_controller'), 'index'])
+    router.delete('/logs', [() => import('#controllers/logs_controller'), 'destroy'])
+  })
+  .use(middleware.auth())

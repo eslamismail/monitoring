@@ -12,7 +12,18 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * The method is used for handling errors and returning
    * response to the client
    */
-  async handle(error: unknown, ctx: HttpContext) {
+  async handle(error: any, ctx: HttpContext) {
+    if (app.inProduction) {
+      if (error.status === 422) {
+        return ctx.response.status(error.status).send(error.messages)
+      }
+      if (error.status === 401 || error.status === 403 || error.status === 404) {
+        return super.handle(error, ctx)
+      }
+      return ctx.response.status(error.status || 500).send({
+        message: 'An internal server error occurred. Please try again later.',
+      })
+    }
     return super.handle(error, ctx)
   }
 
