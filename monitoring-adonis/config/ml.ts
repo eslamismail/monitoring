@@ -40,6 +40,7 @@ export interface MlConfig {
     penaltyBase: number
     stressCpuWeight: number
     stressMemWeight: number
+    stressDiskWeight: number
     stressProcsWeight: number
     stressNetWeight: number
   }
@@ -126,6 +127,7 @@ export const mlConfig: MlConfig = Object.freeze({
     penaltyBase: 1.5,
     stressCpuWeight: 0.05,
     stressMemWeight: 0.05,
+    stressDiskWeight: 0.02,
     stressProcsWeight: 0.005,
     stressNetWeight: 0.02,
   },

@@ -1,4 +1,5 @@
 import type { ApplicationService } from '@adonisjs/core/types'
+import { DateTime } from 'luxon'
 
 /**
  * Provider to handle background metric collection.
@@ -13,6 +14,83 @@ export default class CollectorProvider {
     // Only start the loop if we are running the web server process
     if (this.app.getEnvironment() === 'web') {
       this.startCollectionLoop()
+    }
+  }
+
+  private lastSettingsFetch = 0
+  private cachedAiTrainInterval = 60
+  private isAiTraining = false
+
+  private async getAiTrainInterval() {
+    const now = Date.now()
+    // Cache setting for 1 minute
+    if (now - this.lastSettingsFetch < 60 * 1000) {
+      return this.cachedAiTrainInterval
+    }
+
+    try {
+      const { default: SettingModel } = await import('#models/setting')
+      const aiIntervalSetting = await SettingModel.findBy('key', 'ai_train_interval')
+      this.cachedAiTrainInterval = aiIntervalSetting
+        ? Number.parseInt(aiIntervalSetting.value || '60')
+        : 60
+      this.lastSettingsFetch = now
+    } catch (err) {
+      // Keep using cached value on error
+    }
+    return this.cachedAiTrainInterval
+  }
+
+  private async runAiTrainingCheck(mlService: any, logger: any) {
+    if (this.isAiTraining) return
+    this.isAiTraining = true
+
+    try {
+      const aiTrainInterval = await this.getAiTrainInterval()
+      const { default: DeviceModel } = await import('#models/device')
+
+      // Optimized query: Find devices that haven't been trained for X minutes
+      const threshold = DateTime.now().minus({ minutes: aiTrainInterval }).toSQL()
+
+      const devices = await DeviceModel.query()
+        .whereNull('last_trained_at')
+        .orWhere('last_trained_at', '<=', threshold!)
+
+      if (devices.length === 0) return
+
+      const BroadcastService = await import('#services/broadcast_service').then((m) => m.default)
+      const broadcast = await this.app.container.make(BroadcastService)
+
+      let anyDeviceTrained = false
+
+      for (const device of devices) {
+        try {
+          logger.info(
+            `[CollectorProvider] Training AI for device ${device.id} (last trained: ${device.lastTrainedAt || 'never'})`
+          )
+          await mlService.trainForDevice(device.id)
+
+          // Update last trained timestamp
+          device.lastTrainedAt = DateTime.now()
+          await device.save()
+          anyDeviceTrained = true
+        } catch (err: any) {
+          logger.error(
+            `[CollectorProvider] Failed to train AI for device ${device.id}: ${err.message}`
+          )
+        }
+      }
+
+      if (anyDeviceTrained) {
+        logger.info('[CollectorProvider] AI models re-training cycle complete.')
+        await broadcast.emit('ai_insights', 'ai_insights.updated', {
+          updated_at: new Date().toISOString(),
+        })
+      }
+    } catch (error: any) {
+      logger.error(`[CollectorProvider] Background AI training loop error: ${error.message}`)
+    } finally {
+      this.isAiTraining = false
     }
   }
 
@@ -46,46 +124,8 @@ export default class CollectorProvider {
         }
       }, 1000)
 
-      let isAiTraining = false
-      // Train AI models every hour (3600000 ms)
-
-      const minutes = 1
-      setInterval(
-        async () => {
-          if (isAiTraining) return
-          isAiTraining = true
-          try {
-            logger.info('[CollectorProvider] Starting hourly AI models re-training...')
-            const { default: DeviceModel } = await import('#models/device')
-            const devices = await DeviceModel.query()
-            const BroadcastService = await import('#services/broadcast_service').then(
-              (m) => m.default
-            )
-            const broadcast = await this.app.container.make(BroadcastService)
-
-            for (const device of devices) {
-              try {
-                await mlService.trainForDevice(device.id)
-              } catch (err: any) {
-                logger.error(
-                  `[CollectorProvider] Failed to train AI for device ${device.id}: ${err.message}`
-                )
-              }
-            }
-            logger.info('[CollectorProvider] Hourly AI models re-training complete.')
-
-            // Emit an update specifically for the AI Insights dashboard after training finishes
-            await broadcast.emit('ai_insights', 'ai_insights.updated', {
-              updated_at: new Date().toISOString(),
-            })
-          } catch (error: any) {
-            logger.error(`[CollectorProvider] Background AI training loop error: ${error.message}`)
-          } finally {
-            isAiTraining = false
-          }
-        },
-        minutes * 60 * 1000
-      )
+      // AI training loop - check every second for due devices
+      setInterval(() => this.runAiTrainingCheck(mlService, logger), 1000)
     } catch (err: any) {
       console.error('[CollectorProvider] Failed to initialize metric collector loop:', err)
     }

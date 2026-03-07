@@ -84,6 +84,13 @@ export default class DevicesController {
   }
 
   /**
+   * Train/Retrain ML model for a specific device.
+   */
+  async train({ params }: HttpContext) {
+    return this.devicesService.trainModel(params.id)
+  }
+
+  /**
    * Get device metrics history (for charts).
    */
   async metrics({ params, request }: HttpContext) {

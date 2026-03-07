@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
 import Device from '#models/device'
+import IncidentLog from '#models/incident_log'
 import { MetricType } from '../enums/metric_type.js'
 import MetricCollectorFactory from '#services/metric_collector_factory'
 import DiskCollector from '#services/collectors/disk_collector'
@@ -525,9 +526,62 @@ export default class MetricCollectorService {
       const retentionDays = await this.settingsService.get<number>('data_retention_days', 30)
       const cutoff = DateTime.now().minus({ days: retentionDays }).toFormat('yyyy-MM-dd HH:mm:ss')
 
+      // Simple cleanup for now. Recommendation: use node ace downsample:metrics via cron.
       await db.from('metrics').where('collected_at', '<', cutoff).delete()
     } catch (e: any) {
       logger.error(`Data retention cleanup failed: ${e.message}`)
+    }
+  }
+
+  /**
+   * Trigger immediate capture of top processes as "Heavy Logs"
+   */
+  async triggerHeavyLogging(device: Device) {
+    logger.warn(`[HeavyLogging] Triggered for device ${device.id} due to persistent anomalies.`)
+    try {
+      const processes = await this.protocol.resolve(device).getProcesses(device)
+      if (processes && processes.length > 0) {
+        const topProcesses = processes.slice(0, 10).map((p: any) => ({
+          name: p.name,
+          cpu: p.cpu,
+          mem: p.mem,
+        }))
+
+        // Persist as Incident Log
+        await IncidentLog.create({
+          deviceId: device.id,
+          type: 'heavy_log',
+          data: {
+            top_processes: topProcesses,
+            total_processes: processes.length,
+          },
+        })
+
+        // Also save as a metric for historical trending
+        const metricModule = await import('#models/metric')
+        const MetricModel = metricModule.default
+        await MetricModel.create({
+          deviceId: device.id,
+          metricType: MetricType.PROCESS_STATS,
+          value: processes.length,
+          unit: 'count',
+          metadata: {
+            top_processes: topProcesses,
+            is_heavy_log: true,
+            triggered_at: DateTime.now().toISO(),
+          },
+          collectedAt: DateTime.now(),
+        })
+
+        // Broadcast the heavy log event
+        await this.broadcastService.emit('ai_insights', 'ai_insights.heavy_log', {
+          device_id: device.id,
+          device_name: device.name,
+          processes: topProcesses,
+        })
+      }
+    } catch (err: any) {
+      logger.error(`[HeavyLogging] Failed for device ${device.id}: ${err.message}`)
     }
   }
 

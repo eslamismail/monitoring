@@ -1,4 +1,5 @@
 // HMR Kick
+import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
 import Device from '#models/device'
 import ProtocolResolver from '#services/protocol_resolver'
@@ -93,7 +94,17 @@ export default class DevicesService {
 
       let aiPrediction = null
       try {
-        aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
+        const fifteenMinutesAgo = DateTime.now().minus({ minutes: 15 })
+        const isFresh = device.lastPredictedAt && device.lastPredictedAt > fifteenMinutesAgo
+
+        if (isFresh && device.latestPrediction) {
+          aiPrediction = device.latestPrediction
+        } else {
+          aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
+          if (aiPrediction?.trigger_heavy_logging) {
+            this.collectorService.triggerHeavyLogging(device).catch(() => {})
+          }
+        }
       } catch (err) {
         console.error(`Failed to get AI prediction for device ${device.id}`, err)
       }
@@ -176,7 +187,17 @@ export default class DevicesService {
     // Fetch AI Prediction for this device
     let aiPrediction = null
     try {
-      aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
+      const fifteenMinutesAgo = DateTime.now().minus({ minutes: 15 })
+      const isFresh = device.lastPredictedAt && device.lastPredictedAt > fifteenMinutesAgo
+
+      if (isFresh && device.latestPrediction) {
+        aiPrediction = device.latestPrediction
+      } else {
+        aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
+        if (aiPrediction?.trigger_heavy_logging) {
+          this.collectorService.triggerHeavyLogging(device).catch(() => {})
+        }
+      }
     } catch (err) {
       console.error('Failed to get AI prediction:', err)
     }
@@ -364,6 +385,20 @@ export default class DevicesService {
   async poll(id: number) {
     const device = await this.findOne(id)
     await this.collectorService.collectForDevice(device)
+  }
+
+  async trainModel(id: number) {
+    const device = await this.findOne(id)
+    await this.mlPredictionService.trainForDevice(device.id)
+
+    // Return fresh prediction after training
+    const latestMetrics = await this.getLatestMetrics(device)
+    const prediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
+
+    return {
+      success: true,
+      prediction,
+    }
   }
 
   async getMetrics(

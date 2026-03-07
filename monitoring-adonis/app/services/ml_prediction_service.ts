@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
 import app from '@adonisjs/core/services/app'
 import { writeFile, readFile, mkdir, unlink, access, rm } from 'node:fs/promises'
@@ -10,47 +11,8 @@ import * as tf from '@tensorflow/tfjs'
 import * as ort from 'onnxruntime-node'
 import { DataScaler } from './ml/data_scaler.js'
 import { nodeFileSystem } from './ml/node_fs_handler.js'
+import { DoubleExponentialSmoothing } from './ml/double_exponential_smoothing.js'
 import db from '@adonisjs/lucid/services/db'
-
-class DoubleExponentialSmoothing {
-  private alpha: number
-  private beta: number
-  private level: number = 0
-  private trend: number = 0
-  private initialized: boolean = false
-
-  constructor(alpha = mlConfig.smoothing.alpha, beta = mlConfig.smoothing.beta) {
-    this.alpha = Math.max(0, Math.min(1, alpha))
-    this.beta = Math.max(0, Math.min(1, beta))
-  }
-
-  fit(data: number[]) {
-    if (data.length === 0) return
-    this.level = data[0]
-    this.trend = data.length > 1 ? data[1] - data[0] : 0
-    this.initialized = true
-
-    for (let i = 1; i < data.length; i++) {
-      this.update(data[i])
-    }
-  }
-
-  update(value: number) {
-    if (!this.initialized) {
-      this.level = value
-      this.initialized = true
-      return
-    }
-    const lastLevel = this.level
-    this.level = this.alpha * value + (1 - this.alpha) * (this.level + this.trend)
-    this.trend = this.beta * (this.level - lastLevel) + (1 - this.beta) * this.trend
-  }
-
-  predict(stepsAhead: number): number {
-    if (!this.initialized) return 0
-    return this.level + stepsAhead * this.trend
-  }
-}
 
 @inject()
 export default class MlPredictionService {
@@ -268,6 +230,7 @@ export default class MlPredictionService {
         1 +
         forecastCpu * mlConfig.longevity.stressCpuWeight +
         forecastMem * mlConfig.longevity.stressMemWeight +
+        disk * mlConfig.longevity.stressDiskWeight +
         procs * mlConfig.longevity.stressProcsWeight +
         ((netIn + netOut) / mlConfig.defaults.netDivisor) * mlConfig.longevity.stressNetWeight
       let hoursToFailure = baseLife / stress / penaltyMultiplier
@@ -631,19 +594,31 @@ export default class MlPredictionService {
     predictedCapacity = Math.min(mlConfig.capacity.absoluteMaxUsers, Math.max(predictedCapacity, 0))
 
     const predictedDate = new Date(Date.now() + predictedHours * 3600000)
-    const cpuImpact = forecastCpu * mlConfig.longevity.stressCpuWeight
-    const memImpact = forecastMem * mlConfig.longevity.stressMemWeight
-    const netImpact =
-      ((netIn + netOut) / mlConfig.defaults.netDivisor) * mlConfig.longevity.stressNetWeight
-    // Disk impact normalized to 0-100 scale for importance calculation
-    const diskImpact = (disk / 100) * 10
-    const totalImpact = cpuImpact + memImpact + diskImpact + netImpact || 1
 
-    const featureImportance = {
-      cpu: Number(((cpuImpact / totalImpact) * 100).toFixed(1)),
-      memory: Number(((memImpact / totalImpact) * 100).toFixed(1)),
-      disk: Number(((diskImpact / totalImpact) * 100).toFixed(1)),
-      network: Number(((netImpact / totalImpact) * 100).toFixed(1)),
+    // Impact calculation with safety defaults
+    const cpuImpact = (forecastCpu || 0) * (mlConfig.longevity.stressCpuWeight || 0.05)
+    const memImpact = (forecastMem || 0) * (mlConfig.longevity.stressMemWeight || 0.05)
+    const diskImpact = (disk || 0) * (mlConfig.longevity.stressDiskWeight || 0.02)
+    const netImpact =
+      (((netIn || 0) + (netOut || 0)) / (mlConfig.defaults.netDivisor || 1048576)) *
+      (mlConfig.longevity.stressNetWeight || 0.02)
+
+    const totalImpact = cpuImpact + memImpact + diskImpact + netImpact
+
+    let featureImportance = {
+      cpu: 25,
+      memory: 25,
+      disk: 25,
+      network: 25,
+    }
+
+    if (totalImpact > 0) {
+      featureImportance = {
+        cpu: Number(((cpuImpact / totalImpact) * 100).toFixed(1)),
+        memory: Number(((memImpact / totalImpact) * 100).toFixed(1)),
+        disk: Number(((diskImpact / totalImpact) * 100).toFixed(1)),
+        network: Number(((netImpact / totalImpact) * 100).toFixed(1)),
+      }
     }
 
     const solutions = this.generateSolutions(
@@ -663,7 +638,21 @@ export default class MlPredictionService {
 
     const basedOnDays = diffResult?.diff_days ? Number(diffResult.diff_days) : 0
 
-    return {
+    // Confidence Score: 1 day = 20%, 30 days = 95%
+    const confidenceScore = Math.min(
+      95,
+      Math.max(20, 20 + ((basedOnDays - 1) * (95 - 20)) / (30 - 1))
+    )
+
+    // Consecutive Anomaly Logic
+    if (anomalyScore > 0.85) {
+      device.consecutiveAnomalies = (device.consecutiveAnomalies || 0) + 1
+    } else {
+      device.consecutiveAnomalies = 0
+    }
+    await device.save()
+
+    const result = {
       predicted_hours: Number(predictedHours.toFixed(2)),
       predicted_days: Number((predictedHours / 24).toFixed(2)),
       predicted_date: predictedDate.toISOString(),
@@ -673,8 +662,18 @@ export default class MlPredictionService {
       feature_importance: featureImportance,
       solutions: solutions.length > 0 ? solutions : undefined,
       based_on_data_days: basedOnDays,
+      confidence_score: Number(confidenceScore.toFixed(1)),
+      consecutive_anomalies: device.consecutiveAnomalies,
+      trigger_heavy_logging: device.consecutiveAnomalies >= 3,
       total_rows: history.length,
     }
+
+    // Persist to database
+    device.latestPrediction = result
+    device.lastPredictedAt = DateTime.now()
+    await device.save()
+
+    return result
   }
 
   private calculateStatus(hours: number, metrics: any) {
@@ -737,14 +736,16 @@ export default class MlPredictionService {
 
       if (topFeature[1] > 40) {
         if (topFeature[0] === 'cpu') {
-          anomalyNote += ` Primary driver: CPU load irregularities. Check for scheduled heavy jobs.`
+          anomalyNote += ` Primary driver: CPU load irregularities. Check for scheduled heavy jobs or rogue background processes.`
         } else if (topFeature[0] === 'memory') {
-          anomalyNote += ` Primary driver: Memory allocation spikes. Monitor for buffer overflows.`
+          anomalyNote += ` Primary driver: Memory allocation spikes. Monitor for memory leaks or buffer overflows in active apps.`
         } else if (topFeature[0] === 'disk') {
-          anomalyNote += ` Primary driver: Unusual Disk I/O activity. Verify log rotation or database indexing.`
+          anomalyNote += ` Primary driver: High Disk I/O. Recommendation: Check log rotation policy, clear temp files, or verify DB indexing.`
         } else if (topFeature[0] === 'network') {
-          anomalyNote += ` Primary driver: Network traffic spike. Investigate for DDoS, bulk transfers, or backup syncs.`
+          anomalyNote += ` Primary driver: Unusual network spike. Investigate for potential DDoS, bulk data transfers, or backup syncs.`
         }
+      } else {
+        anomalyNote += ` Multiple minor factors are contributing to this instability. Perform a full system check.`
       }
 
       solutions.push(anomalyNote)

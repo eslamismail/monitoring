@@ -9,6 +9,7 @@ import Alert from '#models/alert'
 import Incident from '#models/incident'
 import CustomOid from '#models/custom_oid'
 import DeviceSpec from '#models/device_spec'
+import IncidentLog from '#models/incident_log'
 
 export default class Device extends BaseModel {
   @column({ isPrimary: true })
@@ -124,6 +125,28 @@ export default class Device extends BaseModel {
   @column.dateTime()
   declare lastSuccessfulPollAt: DateTime | null
 
+  @column.dateTime()
+  declare lastTrainedAt: DateTime | null
+
+  @column({
+    prepare: (value: any) => (value ? JSON.stringify(value) : null),
+    consume: (value: any) => {
+      if (!value) return null
+      try {
+        return typeof value === 'string' ? JSON.parse(value) : value
+      } catch {
+        return null
+      }
+    },
+  })
+  declare latestPrediction: any | null
+
+  @column.dateTime()
+  declare lastPredictedAt: DateTime | null
+
+  @column()
+  declare consecutiveAnomalies: number
+
   @column()
   declare userId: number | null
 
@@ -163,4 +186,8 @@ export default class Device extends BaseModel {
   // @ts-ignore
   @hasOne(() => DeviceSpec)
   declare spec: HasOne<typeof DeviceSpec>
+
+  // @ts-ignore
+  @hasMany(() => IncidentLog)
+  declare incidentLogs: HasMany<typeof IncidentLog>
 }

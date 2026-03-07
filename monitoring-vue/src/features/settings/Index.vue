@@ -27,6 +27,7 @@ const form = reactive({
   primary_color: "#2196F3",
   secondary_color: "#424242",
   app_name: "SNMP Monitor",
+  ai_train_interval: 60,
   smtp_host: "",
   smtp_port: 587,
   smtp_username: "",
@@ -229,6 +230,22 @@ const resetDefaults = () => {
                           variant="outlined"
                           density="comfortable"
                           prepend-inner-icon="mdi-database-clock-outline"
+                        />
+                      </v-col>
+
+                      <v-col cols="12" md="6">
+                        <v-text-field
+                          v-model.number="form.ai_train_interval"
+                          label="AI Training Interval"
+                          type="number"
+                          suffix="minutes"
+                          min="5"
+                          max="10080"
+                          hint="How often AI models are retrained (in minutes)"
+                          persistent-hint
+                          variant="outlined"
+                          density="comfortable"
+                          prepend-inner-icon="mdi-brain"
                         />
                       </v-col>
                     </v-row>
