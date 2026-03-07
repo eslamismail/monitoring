@@ -306,6 +306,8 @@ export default class DevicesService {
 
   async remove(id: number) {
     const device = await this.findOne(id)
+    // Delete ML models first
+    await this.mlPredictionService.deleteModels(id)
     await device.delete()
   }
 

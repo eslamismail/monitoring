@@ -367,8 +367,8 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
           <span v-else class="text-medium-emphasis">—</span>
         </template>
         <template v-slot:item.uptime="{ item }">
-          <v-chip size="x-small" label variant="tonal" color="info">
-            {{ formatUptime(getUptimeValue(item) || 0) }}
+          <v-chip size="small" label variant="tonal" color="info">
+            {{ formatUptime(item?.uptime?.value || 0) }}
           </v-chip>
         </template>
         <template v-slot:item.spec.os_name="{ item }">
