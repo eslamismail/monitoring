@@ -418,6 +418,16 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                           ).toLocaleDateString()
                         }}
                       </div>
+
+                      <div class="d-flex align-center mt-3 opacity-60">
+                        <v-icon size="14" class="mr-1"
+                          >mdi-account-group-outline</v-icon
+                        >
+                        <span class="text-[11px] font-mono font-bold">
+                          ~{{ server.prediction.predicted_users }} USERS
+                          IMPACTED
+                        </span>
+                      </div>
                     </div>
 
                     <div class="text-right d-flex flex-column align-end">
