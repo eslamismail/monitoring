@@ -22,12 +22,16 @@ const devices = ref<PaginatedResponse<Device>>({
   data: [],
   meta: {
     total: 0,
-    last_page: 1,
-    current_page: 1,
     per_page: 15,
+    current_page: 1,
+    last_page: 1,
     first_page: 1,
+    first_page_url: "",
+    last_page_url: "",
+    next_page_url: null,
+    previous_page_url: null,
   },
-} as any);
+});
 const groups = ref<DeviceGroup[]>([]);
 const search = ref("");
 const status = ref<string | null>(null);
@@ -224,7 +228,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
     <v-row class="mb-4">
       <v-col cols="6" sm="3">
         <StatCard
-          :value="devices?.meta?.total || devices?.total || 0"
+          :value="devices.meta.total || 0"
           label="Total"
           icon="mdi-devices"
           color="primary"

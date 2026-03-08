@@ -1,4 +1,4 @@
-import { onMounted, onUnmounted } from "vue";
+import { onUnmounted } from "vue";
 import socket from "@utils/socket";
 
 type EventHandler = (...args: any[]) => void;

@@ -21,10 +21,17 @@ const {
 
 const incidents = ref<PaginatedResponse<Incident>>({
   data: [],
-  total: 0,
-  last_page: 1,
-  current_page: 1,
-  meta: { total: 0, last_page: 1, current_page: 1 },
+  meta: {
+    total: 0,
+    per_page: 15,
+    current_page: 1,
+    last_page: 1,
+    first_page: 1,
+    first_page_url: "",
+    last_page_url: "",
+    next_page_url: null,
+    previous_page_url: null,
+  },
 });
 const stats = ref({ open: 0, acknowledged: 0, resolved: 0 });
 const loading = ref(false);

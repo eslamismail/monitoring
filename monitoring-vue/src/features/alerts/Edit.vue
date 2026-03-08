@@ -59,14 +59,14 @@ onMounted(async () => {
 
     devices.value = devicesData.data;
 
-    form.name = alertData.name;
+    form.name = alertData.name ?? "";
     form.device_id = alertData.device_id;
     form.metric_type = alertData.metric_type;
     form.operator = alertData.operator;
     form.threshold = alertData.threshold;
     form.severity = alertData.severity;
     form.is_active = Boolean(alertData.is_active);
-    form.description = alertData.description;
+    form.description = alertData.description ?? "";
   } catch (err: any) {
     console.error("Failed to fetch data:", err);
   } finally {

@@ -34,6 +34,9 @@ export default class AgentService implements DeviceProtocolService {
         timeout: {
           request: 5000,
         },
+        https: {
+          rejectUnauthorized: false,
+        },
       }).json<any>()
 
       return response
@@ -198,6 +201,9 @@ export default class AgentService implements DeviceProtocolService {
           },
           timeout: {
             request: 10000,
+          },
+          https: {
+            rejectUnauthorized: false,
           },
         })
         .json<any>()

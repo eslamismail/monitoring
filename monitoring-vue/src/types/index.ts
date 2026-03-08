@@ -80,6 +80,7 @@ export interface Alert {
   severity: "info" | "warning" | "critical";
   is_active: boolean;
   name?: string;
+  description?: string;
   cooldown_minutes?: number;
   created_at?: string;
   updated_at?: string;
