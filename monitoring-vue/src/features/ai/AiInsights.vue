@@ -139,102 +139,122 @@ const globalStats = computed(() => {
     anomalous: anomalousCount,
   };
 });
+
+const handleMouseMove = (e: MouseEvent, id: number) => {
+  const card = document.getElementById(`card-${id}`);
+  if (!card) return;
+  const rect = card.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  card.style.setProperty("--mouse-x", `${x}px`);
+  card.style.setProperty("--mouse-y", `${y}px`);
+};
 </script>
 
 <template>
   <div class="ai-insights-container">
     <div
-      class="d-flex flex-column flex-sm-row align-start align-sm-center mb-6 gap-4"
+      class="neural-header pa-6 rounded-xl mb-10 d-flex flex-column flex-md-row align-start align-md-center gap-6"
     >
       <div class="d-flex align-center">
-        <v-avatar
-          color="primary"
-          variant="tonal"
-          rounded="lg"
-          size="48"
-          class="mr-4"
-        >
-          <v-icon size="30">mdi-brain</v-icon>
-        </v-avatar>
+        <div class="neural-logo-container mr-6">
+          <v-icon size="42" color="primary" class="neural-icon"
+            >mdi-brain</v-icon
+          >
+          <div class="neural-glow"></div>
+        </div>
         <div>
-          <h1 class="text-h4 font-weight-bold tracking-tight">
-            AI Insights Center
+          <h1
+            class="text-h4 font-weight-black tracking-tighter text-gradient-primary mb-1"
+          >
+            NEURAL INSIGHTS
+            <span class="text-h6 font-weight-light opacity-50 text-white"
+              >v2.0</span
+            >
           </h1>
-          <div class="text-subtitle-1 text-medium-emphasis">
-            Real-time neural monitoring & system longevity forecasts.
+          <div class="d-flex align-center gap-2">
+            <div class="live-pulse"></div>
+            <span
+              class="text-caption font-weight-black opacity-60 tracking-widest text-uppercase text-white"
+              >Systems Integrity Protocol Active</span
+            >
           </div>
         </div>
       </div>
-      <v-spacer class="d-none d-sm-block"></v-spacer>
-      <v-btn
-        color="primary"
-        prepend-icon="mdi-refresh"
-        :loading="loading || isRefreshing"
-        @click="fetchPredictions"
-        variant="flat"
-        class="text-none px-6 w-100 w-sm-auto"
-        rounded="xl"
-      >
-        Refresh Analysis
-      </v-btn>
+      <v-spacer class="d-none d-md-block"></v-spacer>
+      <div class="d-flex align-center gap-3 w-100 w-md-auto">
+        <v-btn
+          @click="fetchPredictions"
+          :loading="loading || isRefreshing"
+          variant="flat"
+          class="neural-btn-primary px-8 text-none"
+          rounded="lg"
+        >
+          <v-icon start class="mr-2">mdi-sync-circle</v-icon>
+          Run Diagnostic
+        </v-btn>
+      </div>
     </div>
 
-    <!-- GLOBAL SUMMARY -->
-    <v-row v-if="globalStats && !loading" class="mb-6">
-      <v-col cols="12" sm="6" md="3">
-        <div class="summary-card pa-4 rounded-xl d-flex align-center">
-          <v-icon color="primary" class="mr-3" size="32">mdi-server</v-icon>
-          <div>
-            <div class="text-caption font-weight-bold grey--text">
-              TOTAL NODES
-            </div>
-            <div class="text-h5 font-weight-black">{{ globalStats.total }}</div>
+    <!-- OPS HUB (GLOBAL SUMMARY) -->
+    <v-row v-if="globalStats && !loading" class="mb-10">
+      <v-col
+        cols="12"
+        sm="6"
+        md="3"
+        v-for="(stat, key) in [
+          {
+            label: 'TOTAL NODES',
+            val: globalStats.total,
+            icon: 'mdi-server-network',
+            color: 'primary',
+          },
+          {
+            label: 'CRITICAL RISKS',
+            val: globalStats.critical,
+            icon: 'mdi-alert-octagon',
+            color: 'error',
+            pulse: globalStats.critical > 0,
+          },
+          {
+            label: 'AVG. CONFIDENCE',
+            val: globalStats.confidence + '%',
+            icon: 'mdi-shield-star',
+            color: 'success',
+          },
+          {
+            label: 'NEURAL DRIFT',
+            val: globalStats.anomalous,
+            icon: 'mdi-leak',
+            color: 'warning',
+          },
+        ]"
+        :key="key"
+      >
+        <div class="ops-card pa-5 rounded-xl border-hover transition-all h-100">
+          <div class="d-flex justify-space-between align-start mb-4">
+            <v-icon :color="stat.color" size="28">{{ stat.icon }}</v-icon>
+            <div
+              v-if="stat.pulse"
+              class="stat-pulse"
+              :class="`bg-${stat.color}`"
+            ></div>
           </div>
-        </div>
-      </v-col>
-      <v-col cols="12" sm="6" md="3">
-        <div
-          class="summary-card pa-4 rounded-xl d-flex align-center border-l-4 border-error"
-        >
-          <v-icon color="error" class="mr-3" size="32"
-            >mdi-alert-decagram</v-icon
+          <div
+            class="text-h4 font-weight-black mb-1 font-mono"
+            :class="`text-${stat.color}`"
           >
-          <div>
-            <div class="text-caption font-weight-bold grey--text">
-              CRITICAL RISKS
-            </div>
-            <div class="text-h5 font-weight-black text-error">
-              {{ globalStats.critical }}
-            </div>
+            {{ stat.val }}
           </div>
-        </div>
-      </v-col>
-      <v-col cols="12" sm="6" md="3">
-        <div class="summary-card pa-4 rounded-xl d-flex align-center">
-          <v-icon color="success" class="mr-3" size="32"
-            >mdi-shield-check</v-icon
+          <div
+            class="text-[10px] font-weight-black opacity-40 tracking-widest text-uppercase"
           >
-          <div>
-            <div class="text-caption font-weight-bold grey--text">
-              AVG. CONFIDENCE
-            </div>
-            <div class="text-h5 font-weight-black text-success">
-              {{ globalStats.confidence }}%
-            </div>
+            {{ stat.label }}
           </div>
-        </div>
-      </v-col>
-      <v-col cols="12" sm="6" md="3">
-        <div class="summary-card pa-4 rounded-xl d-flex align-center">
-          <v-icon color="warning" class="mr-3" size="32">mdi-pulse</v-icon>
-          <div>
-            <div class="text-caption font-weight-bold grey--text">
-              PATTERN SHIFTS
-            </div>
-            <div class="text-h5 font-weight-black text-warning">
-              {{ globalStats.anomalous }}
-            </div>
-          </div>
+          <div
+            class="ops-card-glow"
+            :style="{ backgroundColor: `rgb(var(--v-theme-${stat.color}))` }"
+          ></div>
         </div>
       </v-col>
     </v-row>
@@ -257,54 +277,37 @@ const globalStats = computed(() => {
         lg="4"
         v-for="(server, index) in servers"
         :key="server.id"
-        class="animate-fade-in-up"
-        :style="{ animationDelay: `${index * 100}ms` }"
+        class="neural-card-wrapper"
       >
         <v-card
-          class="premium-card rounded-xl overflow-hidden shadow-elegant"
+          class="neural-card animate-in h-100"
+          :class="[`status-${server.prediction?.status || 'unknown'}`]"
           elevation="0"
+          @mousemove="(e) => handleMouseMove(e, server.id)"
+          :id="`card-${server.id}`"
+          :style="{ animationDelay: `${index * 150}ms` }"
         >
-          <!-- PULSING STATUS INDICATOR -->
-          <div
-            class="neural-pulse-line"
-            :class="`pulse-${getStatusColor(server.prediction?.status)}`"
-            :style="{
-              '--pulse-opacity':
-                (server.prediction?.consecutive_anomalies || 0) > 0
-                  ? '0.8'
-                  : '0.4',
-            }"
-          ></div>
-
           <v-card-text class="pa-0 relative z-1">
-            <!-- HEADER SECTION -->
-            <div class="pa-6 pb-4">
-              <div
-                class="d-flex justify-space-between align-start mb-3"
-                style="min-width: 0"
-              >
-                <div class="flex-grow-1 pr-4">
-                  <div class="d-flex align-center mb-1">
-                    <v-chip
-                      size="x-small"
-                      variant="tonal"
-                      color="primary"
-                      class="text-uppercase font-weight-black mr-2 px-2"
+            <!-- HOLOGRAPHIC HEADER -->
+            <div class="pa-6 pb-4 border-b white-5">
+              <div class="d-flex justify-space-between align-start mb-4">
+                <div class="flex-grow-1 pr-4" style="min-width: 0">
+                  <div class="d-flex align-center mb-2">
+                    <span
+                      class="text-[10px] font-black tracking-widest text-primary text-uppercase mr-3"
+                      >{{ server.device_group }}</span
                     >
-                      {{ server.device_group }}
-                    </v-chip>
                     <v-chip
                       v-if="server.spec?.os_name"
                       size="x-small"
                       variant="flat"
-                      color="primary"
-                      class="text-uppercase font-weight-bold"
+                      class="neural-os-chip px-2"
                     >
                       {{ server.spec.os_name }}
                     </v-chip>
                   </div>
                   <h2
-                    class="text-h6 text-sm-h5 font-weight-black mb-1 letter-spacing-tight text-truncate"
+                    class="text-h5 font-weight-black mb-1 tracking-tight text-white text-truncate"
                     :title="server.name"
                   >
                     {{ server.name }}
@@ -317,88 +320,82 @@ const globalStats = computed(() => {
                     </v-tooltip>
                   </h2>
                   <div
-                    class="text-caption text-medium-emphasis d-flex align-center"
+                    class="text-caption font-mono opacity-40 d-flex align-center mt-1 text-white"
                   >
-                    <v-icon size="14" class="mr-1">mdi-ip-network</v-icon>
-                    <code>{{ server.ip_address }}</code>
+                    <v-icon size="12" class="mr-1">mdi-nas</v-icon>
+                    {{ server.ip_address }}
                   </div>
                 </div>
 
                 <v-btn
-                  variant="tonal"
                   icon
                   size="small"
+                  variant="tonal"
                   color="primary"
                   :loading="trainingStates[server.id]"
                   @click="trainModel(server)"
-                  class="neural-reset-btn flex-shrink-0"
+                  class="neural-reset-btn"
                 >
-                  <v-tooltip activator="parent" location="top"
-                    >Neural Reset (Recalibrate)</v-tooltip
-                  >
-                  <v-icon size="18">mdi-sync</v-icon>
+                  <v-icon size="18">mdi-atom</v-icon>
                 </v-btn>
               </div>
 
-              <!-- SYSTEM BASELINE (HARDWARE) -->
-              <div
-                v-if="server.spec"
-                class="system-baseline d-flex flex-wrap gap-3 justify-center mt-3 py-2 px-4 rounded-xl"
-              >
-                <div class="baseline-item">
-                  <v-icon size="14">mdi-cpu-64-bit</v-icon>
-                  <span>{{ server.spec.cpu_cores || "?" }}</span>
-                </div>
-                <div class="baseline-divider"></div>
-                <div class="baseline-item">
-                  <v-icon size="14">mdi-memory</v-icon>
-                  <span
-                    >{{
-                      server.spec.ram_total_gb
-                        ? Math.round(server.spec.ram_total_gb)
-                        : "?"
-                    }}G</span
-                  >
-                </div>
-                <div class="baseline-divider"></div>
-                <div class="baseline-item">
-                  <v-icon size="14">mdi-harddisk</v-icon>
-                  <span
-                    >{{
-                      server.spec.storage_total_gb
-                        ? Math.round(server.spec.storage_total_gb)
-                        : "?"
-                    }}G</span
-                  >
+              <!-- HARDWARE SPECS (SLEEK) -->
+              <div v-if="server.spec" class="d-flex gap-2 mb-2">
+                <div
+                  v-for="hw in [
+                    {
+                      label: 'CPU',
+                      val: server.spec.cpu_cores,
+                      icon: 'mdi-cpu-64-bit',
+                    },
+                    {
+                      label: 'RAM',
+                      val: Math.round(server.spec.ram_total_gb || 0) + 'G',
+                      icon: 'mdi-memory',
+                    },
+                    {
+                      label: 'DSK',
+                      val: Math.round(server.spec.storage_total_gb || 0) + 'G',
+                      icon: 'mdi-harddisk',
+                    },
+                  ]"
+                  :key="hw.label"
+                  class="hw-badge d-flex align-center px-3 py-1 rounded-lg"
+                >
+                  <v-icon size="12" class="mr-2 opacity-60" color="white">{{
+                    hw.icon
+                  }}</v-icon>
+                  <span class="text-[10px] font-mono font-bold text-white">{{
+                    hw.val
+                  }}</span>
                 </div>
               </div>
             </div>
 
-            <!-- FORECAST & INSIGHTS CONTENT -->
-            <div class="px-6 pb-6">
+            <!-- FORECAST CONTENT -->
+            <div class="pa-6">
               <div
                 v-if="
                   server.prediction &&
                   server.prediction.status !== 'insufficient_data'
                 "
               >
-                <!-- PRIMARY FORECAST HERO -->
+                <!-- LONGEVITY HERO -->
                 <div
-                  class="prediction-hero rounded-xl pa-5 mb-5 position-relative overflow-hidden"
-                  :class="`hero-status-${server.prediction.status}`"
+                  class="hero-stats-panel rounded-xl pa-5 mb-6 position-relative overflow-hidden"
                 >
                   <div
                     class="d-flex align-center justify-space-between position-relative z-1"
                   >
                     <div>
                       <div
-                        class="text-[10px] text-uppercase font-weight-black opacity-60 mb-1 d-flex align-center tracking-widest"
+                        class="text-[9px] font-black opacity-30 tracking-widest text-uppercase mb-2 text-white"
                       >
-                        <v-icon size="12" class="mr-1">mdi-timer-sand</v-icon>
-                        ESTIMATED LONGEVITY
+                        Longevity Forecast
                       </div>
                       <div
-                        class="text-h4 text-sm-h3 font-weight-black letter-spacing-tighter d-flex align-baseline"
+                        class="text-h3 font-weight-black font-mono d-flex align-baseline text-white"
                       >
                         {{
                           formatHoursHuman(
@@ -406,7 +403,7 @@ const globalStats = computed(() => {
                           ).split(" ")[0]
                         }}
                         <span
-                          class="text-h6 font-weight-bold opacity-60 ml-1"
+                          class="text-h6 font-weight-light opacity-40 ml-1"
                           >{{
                             formatHoursHuman(
                               server.prediction.predicted_hours,
@@ -416,268 +413,122 @@ const globalStats = computed(() => {
                       </div>
                       <div
                         v-if="server.prediction.predicted_date"
-                        class="text-[11px] mt-1 font-weight-bold opacity-50 text-uppercase"
+                        class="text-[10px] font-mono opacity-40 mt-1 text-white"
                       >
                         UNTIL
                         {{
                           new Date(
                             server.prediction.predicted_date,
-                          ).toLocaleDateString(undefined, {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                          })
+                          ).toLocaleDateString()
                         }}
                       </div>
                     </div>
 
-                    <div class="text-right d-flex flex-column align-end">
-                      <div class="trust-meter-outer mb-2">
+                    <div class="text-right">
+                      <div class="trust-meter-modern mb-2">
                         <v-progress-circular
-                          :model-value="
-                            server.prediction?.confidence_score || 0
-                          "
+                          :model-value="server.prediction.confidence_score"
                           :color="getStatusColor(server.prediction.status)"
-                          size="64"
-                          width="5"
-                          class="trust-meter"
+                          size="54"
+                          width="4"
                         >
-                          <div class="d-flex flex-column align-center">
-                            <span class="text-[16px] font-weight-black">{{
-                              server.prediction?.confidence_score || 0
-                            }}</span>
-                            <span
-                              class="text-[7px] font-weight-black opacity-60 mt-n1"
-                              >TRUST</span
-                            >
-                          </div>
+                          <span
+                            class="text-[14px] font-black font-mono text-white"
+                            >{{ server.prediction.confidence_score }}</span
+                          >
                         </v-progress-circular>
-                        <div
-                          class="trust-glow"
-                          :class="`glow-${server.prediction.status}`"
-                        ></div>
                       </div>
-                      <v-chip
-                        :color="getStatusColor(server.prediction.status)"
-                        size="x-small"
-                        variant="flat"
-                        class="font-weight-black text-uppercase px-2"
-                        elevation="2"
+                      <span
+                        class="text-[9px] font-black opacity-40 tracking-widest text-white"
+                        >CONFIDENCE</span
                       >
-                        {{ getStatusText(server.prediction.status) }}
-                      </v-chip>
                     </div>
                   </div>
-                  <!-- STRESS GLOW -->
                   <div
-                    class="stress-glow"
-                    :class="{
-                      'stress-active':
-                        (server.prediction.consecutive_anomalies || 0) >= 1,
-                      'stress-critical':
-                        (server.prediction.consecutive_anomalies || 0) >= 2,
-                    }"
+                    class="panel-accent"
+                    :class="`bg-${getStatusColor(server.prediction.status)}`"
                   ></div>
                 </div>
 
-                <!-- BALANCED STAT BLOCKS -->
-                <v-row dense class="mb-5 mx-n1">
-                  <v-col cols="12" sm="6" class="px-1 mb-2 mb-sm-0">
-                    <div
-                      class="stat-block pa-3 rounded-xl border-hover transition-all h-100"
-                    >
-                      <div
-                        class="text-[9px] text-uppercase font-weight-black text-medium-emphasis mb-2 tracking-wider"
-                      >
-                        USER CAPACITY
-                      </div>
-                      <div class="d-flex align-center justify-center">
-                        <v-icon
-                          size="20"
-                          class="mr-2"
-                          :color="
-                            server.prediction.predicted_users > 10
-                              ? 'success'
-                              : 'warning'
-                          "
-                          >mdi-account-group</v-icon
-                        >
-                        <span class="text-h5 font-weight-black">{{
-                          server.prediction.predicted_users
-                        }}</span>
-                      </div>
-                    </div>
-                  </v-col>
-                  <v-col cols="12" sm="6" class="px-1">
-                    <div
-                      class="stat-block pa-3 rounded-xl border-hover transition-all h-100"
-                    >
-                      <div
-                        class="text-[9px] text-uppercase font-weight-black text-medium-emphasis mb-2 tracking-wider"
-                      >
-                        NEURAL TRUST
-                      </div>
-                      <div class="d-flex align-center justify-center">
-                        <v-icon
-                          size="20"
-                          class="mr-2"
-                          :color="getStatusColor(server.prediction.status)"
-                          >mdi-shield-check</v-icon
-                        >
-                        <span class="text-h5 font-weight-black"
-                          >{{ server.prediction.confidence_score || 0 }}%</span
-                        >
-                      </div>
-                    </div>
-                  </v-col>
-                </v-row>
-
-                <!-- IMPACT ANALYSIS -->
-                <div
-                  v-if="server.prediction.feature_importance"
-                  class="mb-6 pa-4 rounded-xl glass-inset"
-                >
-                  <div class="d-flex justify-space-between align-center mb-3">
+                <!-- IMPACT PROFILE (REFINED) -->
+                <div v-if="server.prediction.feature_importance" class="mb-6">
+                  <div class="d-flex justify-space-between align-center mb-4">
                     <span
-                      class="text-[10px] font-weight-black text-uppercase tracking-widest opacity-60"
+                      class="text-[10px] font-black tracking-widest opacity-30 text-uppercase text-white"
+                      >Impact Profile</span
                     >
-                      Predictive Impact Profile
-                    </span>
+                    <v-icon size="14" class="opacity-30" color="white"
+                      >mdi-chart-scatter-plot</v-icon
+                    >
                   </div>
-                  <v-row dense class="mx-n1">
+                  <v-row dense>
                     <v-col
                       v-for="(val, key) in server.prediction.feature_importance"
                       :key="key"
                       cols="3"
-                      class="px-1"
                     >
-                      <div class="stat-bar-container">
+                      <div
+                        class="neural-progress-container h-100 pa-2 rounded-lg text-center"
+                      >
                         <div
-                          class="stat-bar"
-                          :style="{ height: `${Math.max(val, 20)}%` }"
-                          :class="`bar-${key}`"
-                        ></div>
-                        <span class="bar-label">{{
-                          key.slice(0, 3).toUpperCase()
-                        }}</span>
-                        <div class="bar-value">{{ Math.round(val) }}%</div>
+                          class="text-[8px] font-black opacity-40 mb-2 text-white"
+                        >
+                          {{ key.toUpperCase() }}
+                        </div>
+                        <v-progress-linear
+                          :model-value="val"
+                          height="4"
+                          rounded
+                          :color="getStatusColor(server.prediction.status)"
+                          class="mb-2"
+                        ></v-progress-linear>
+                        <div class="text-[10px] font-mono font-bold text-white">
+                          {{ Math.round(val) }}%
+                        </div>
                       </div>
                     </v-col>
                   </v-row>
                 </div>
 
-                <!-- INTELLIGENCE FEED (SOLUTIONS) -->
-                <div v-if="server.prediction.solutions?.length" class="mt-6">
-                  <v-expansion-panels
-                    flat
-                    density="compact"
-                    class="intelligence-panels"
+                <!-- RECOMMENDATIONS CHIP LIST -->
+                <div v-if="server.prediction.solutions?.length">
+                  <div
+                    class="text-[10px] font-black opacity-30 tracking-widest text-uppercase mb-3 text-white"
                   >
-                    <v-expansion-panel class="rounded-xl bg-transparent">
-                      <v-expansion-panel-title class="px-3 py-2 min-height-0">
-                        <template v-slot:default="{ expanded }">
-                          <v-row no-gutters align="center" class="w-100">
-                            <v-col cols="auto" class="mr-3">
-                              <v-icon
-                                :color="
-                                  expanded ? 'primary' : 'medium-emphasis'
-                                "
-                                size="18"
-                              >
-                                {{
-                                  expanded
-                                    ? "mdi-brain-outline"
-                                    : "mdi-lightbulb-outline"
-                                }}
-                              </v-icon>
-                            </v-col>
-                            <v-col>
-                              <span
-                                class="text-[10px] text-sm-[11px] font-weight-black tracking-widest text-uppercase"
-                                :class="
-                                  expanded
-                                    ? 'text-primary'
-                                    : 'text-medium-emphasis'
-                                "
-                              >
-                                Neural Recommendations ({{
-                                  server.prediction.solutions.length
-                                }})
-                              </span>
-                            </v-col>
-                            <v-col cols="auto">
-                              <v-chip
-                                v-if="!expanded"
-                                size="x-small"
-                                variant="tonal"
-                                class="font-weight-black opacity-50"
-                                style="font-size: 8px"
-                                >VIEW FEED</v-chip
-                              >
-                            </v-col>
-                          </v-row>
-                        </template>
-                      </v-expansion-panel-title>
-                      <v-expansion-panel-text>
-                        <div class="intelligence-list-container pa-2">
-                          <ul class="intelligence-list">
-                            <li
-                              v-for="(s, i) in server.prediction.solutions"
-                              :key="i"
-                              class="intelligence-item mb-2"
-                            >
-                              <div class="d-flex align-start">
-                                <v-icon
-                                  size="14"
-                                  color="primary"
-                                  class="mr-2 mt-1"
-                                  >mdi-arrow-right-bold-circle-outline</v-icon
-                                >
-                                <span
-                                  class="text-caption text-medium-emphasis"
-                                  >{{ s }}</span
-                                >
-                              </div>
-                            </li>
-                          </ul>
-                        </div>
-                      </v-expansion-panel-text>
-                    </v-expansion-panel>
-                  </v-expansion-panels>
+                    Neural Guidance
+                  </div>
+                  <div class="d-flex flex-wrap gap-2">
+                    <div
+                      v-for="(s, i) in server.prediction.solutions.slice(0, 3)"
+                      :key="i"
+                      class="solution-tag text-[10px] pa-2 rounded-lg d-flex align-center"
+                    >
+                      <v-icon size="10" class="mr-2" color="primary"
+                        >mdi-circle-medium</v-icon
+                      >
+                      <span class="text-white opacity-80">{{ s }}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
               <!-- INSUFFICIENT DATA -->
-              <div v-else class="pa-8 text-center glass-inset rounded-xl">
-                <v-icon size="48" color="primary" class="mb-4 opacity-50"
-                  >mdi-database-clock-outline</v-icon
-                >
-                <h3 class="text-subtitle-1 font-weight-black mb-1">
-                  Analyzing Patterns
-                </h3>
-                <p class="text-caption text-medium-emphasis mb-0 leading-tight">
-                  High-frequency metric collection active. Requires more history
-                  to generate accuracy.
-                </p>
-              </div>
-
-              <!-- FOOTER INFO -->
               <div
-                class="mt-6 pt-4 border-t border-opacity-10 border-on-surface d-flex align-center justify-space-between"
+                v-else
+                class="pa-10 text-center glass-inset rounded-xl border-dashed"
               >
-                <div
-                  class="text-[10px] text-medium-emphasis d-flex align-center"
+                <v-icon size="40" color="primary" class="mb-4 opacity-20"
+                  >mdi-loading mdi-spin</v-icon
                 >
-                  <v-icon size="12" class="mr-1">mdi-history</v-icon>
-                  Updated {{ server.prediction?.based_on_data_days ?? 0 }}d
-                  trend
-                </div>
-                <div class="text-[10px] text-medium-emphasis">
-                  {{ server.prediction?.total_rows?.toLocaleString() }} points
+                <div
+                  class="text-caption font-black opacity-40 tracking-widest text-white"
+                >
+                  ANALYZING NEURAL PATTERNS
                 </div>
               </div>
             </div>
           </v-card-text>
+          <div class="neural-card-glow"></div>
         </v-card>
       </v-col>
 
@@ -686,7 +537,7 @@ const globalStats = computed(() => {
           icon="mdi-brain-off"
           title="Establishing Neural Link"
           text="Awaiting initial metric pulse from servers to begin AI baseline analysis."
-          class="glass-effect rounded-xl py-12"
+          class="neural-header rounded-xl py-12"
         ></v-empty-state>
       </v-col>
     </v-row>
@@ -694,27 +545,231 @@ const globalStats = computed(() => {
 </template>
 
 <style scoped>
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Outfit:wght@300;400;700;900&display=swap");
+
 .ai-insights-container {
-  max-width: 1400px;
+  max-width: 1600px;
   margin: 0 auto;
+  font-family: "Outfit", sans-serif;
+  color: #fff;
+  padding-bottom: 100px;
 }
 
-.letter-spacing-tight {
-  letter-spacing: -0.5px !important;
-}
-.letter-spacing-tighter {
-  letter-spacing: -1.5px !important;
+/* --- NEURAL FOUNDATION & TOKENS --- */
+.neural-header {
+  background: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
 }
 
-.animate-fade-in-up {
+.text-gradient-primary {
+  background: linear-gradient(135deg, #00f5ff 0%, #a855f7 100%);
+  -webkit-background-clip: text;
+  background-clip: text; /* Added for compatibility */
+  -webkit-text-fill-color: transparent;
+}
+
+.neural-logo-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.neural-glow {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  background: radial-gradient(
+    circle,
+    rgba(var(--v-theme-primary), 0.3) 0%,
+    transparent 70%
+  );
+  filter: blur(10px);
+  animation: logoPulse 4s infinite ease-in-out;
+}
+
+.live-pulse {
+  width: 8px;
+  height: 8px;
+  background: #10b981;
+  border-radius: 50%;
+  box-shadow: 0 0 10px #10b981;
+  animation: pulse 2s infinite;
+}
+
+.neural-btn-primary {
+  background: linear-gradient(
+    135deg,
+    rgb(var(--v-theme-primary)) 0%,
+    #3b82f6 100%
+  ) !important;
+  color: white !important;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.neural-btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 15px 30px -10px rgba(var(--v-theme-primary), 0.5);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* --- OPS HUB --- */
+.ops-card {
+  background: rgba(30, 41, 59, 0.4);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  position: relative;
+  overflow: hidden;
+}
+
+.ops-card-glow {
+  position: absolute;
+  bottom: -40px;
+  right: -40px;
+  width: 100px;
+  height: 100px;
+  filter: blur(40px);
+  opacity: 0.15;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
+
+.ops-card:hover .ops-card-glow {
+  opacity: 0.4;
+}
+
+.font-mono {
+  font-family: "JetBrains Mono", monospace !important;
+}
+
+.stat-pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  animation: pulseRotate 2s infinite;
+}
+
+/* --- NEURAL CARDS --- */
+.neural-card-wrapper {
+  perspective: 1000px;
+}
+
+.neural-card {
+  background: linear-gradient(
+    165deg,
+    rgba(15, 23, 42, 0.9) 0%,
+    rgba(30, 41, 59, 0.7) 100%
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 24px !important;
+  overflow: hidden;
+  position: relative;
+  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.neural-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    800px circle at var(--mouse-x, 0px) var(--mouse-y, 0px),
+    rgba(255, 255, 255, 0.06),
+    transparent 40%
+  );
+  pointer-events: none;
+}
+
+.neural-card.status-critical {
+  border-color: rgba(var(--v-theme-error), 0.4);
+  box-shadow: 0 0 30px -10px rgba(var(--v-theme-error), 0.2);
+}
+.neural-card.status-warning {
+  border-color: rgba(var(--v-theme-warning), 0.4);
+  box-shadow: 0 0 30px -10px rgba(var(--v-theme-warning), 0.2);
+}
+.neural-card.status-healthy {
+  border-color: rgba(var(--v-theme-success), 0.4);
+  box-shadow: 0 0 30px -10px rgba(var(--v-theme-success), 0.2);
+}
+
+.neural-card:hover {
+  transform: translateY(-8px) rotateX(2deg);
+  border-color: rgba(var(--v-theme-primary), 0.5);
+  box-shadow: 0 50px 100px -20px rgba(0, 0, 0, 0.6) !important;
+}
+
+.hero-stats-panel {
+  background: rgba(15, 23, 42, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(10px);
+}
+
+.impact-badge {
+  padding: 4px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-family: "JetBrains Mono", monospace;
+}
+
+/* --- ANIMATIONS --- */
+@keyframes logoPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1.5);
+    opacity: 0.6;
+  }
+}
+
+@keyframes pulseRotate {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.4);
+  }
+  70% {
+    transform: scale(1.2);
+    box-shadow: 0 0 0 10px transparent;
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-in {
   opacity: 0;
-  animation: fadeInUp 0.6s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+  animation: slideUpFade 0.8s cubic-bezier(0.23, 1, 0.32, 1) forwards;
 }
 
-@keyframes fadeInUp {
+@keyframes slideUpFade {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(30px);
   }
   to {
     opacity: 1;
@@ -722,531 +777,94 @@ const globalStats = computed(() => {
   }
 }
 
-.premium-card {
-  background: linear-gradient(
-    165deg,
-    rgba(var(--v-theme-surface), 0.9) 0%,
-    rgba(var(--v-theme-surface), 0.7) 100%
-  ) !important;
-  backdrop-filter: blur(50px) saturate(200%);
-  -webkit-backdrop-filter: blur(50px) saturate(200%);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
-  transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-  position: relative;
-}
-
-.premium-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.05) 0%,
-    transparent 100%
-  );
-  pointer-events: none;
-}
-
-.premium-card:hover {
-  transform: translateY(-12px) scale(1.02);
-  box-shadow: 0 50px 100px -20px rgba(0, 0, 0, 0.5) !important;
-  border-color: rgba(var(--v-theme-primary), 0.4);
-}
-
-.prediction-hero {
-  background: rgba(var(--v-theme-on-surface), 0.02);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
-  box-shadow: inset 0 20px 40px -10px rgba(0, 0, 0, 0.03);
-  transition: all 0.5s ease;
-}
-
-.hero-status-success {
-  background: linear-gradient(
-    135deg,
-    rgba(var(--v-theme-success), 0.08) 0%,
-    transparent 100%
-  );
-  border-color: rgba(var(--v-theme-success), 0.2);
-}
-.hero-status-warning {
-  background: linear-gradient(
-    135deg,
-    rgba(var(--v-theme-warning), 0.08) 0%,
-    transparent 100%
-  );
-  border-color: rgba(var(--v-theme-warning), 0.2);
-}
-.hero-status-critical {
-  background: linear-gradient(
-    135deg,
-    rgba(var(--v-theme-error), 0.08) 0%,
-    transparent 100%
-  );
-  border-color: rgba(var(--v-theme-error), 0.2);
-}
-
-.stat-block {
-  background: rgba(var(--v-theme-on-surface), 0.03);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
-  text-align: center;
+/* Cleanup old styles */
+.ai-insights-container :deep(.v-card) {
   transition: all 0.3s ease;
 }
-
-.stat-block:hover {
-  background: rgba(var(--v-theme-on-surface), 0.05);
-  border-color: rgba(var(--v-theme-primary), 0.2);
-  transform: translateY(-2px);
-}
-
-.stat-bar-container {
-  height: 80px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  background: rgba(var(--v-theme-on-surface), 0.02);
-  border-radius: 12px;
-  padding: 8px 4px;
-  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-  position: relative;
-  border: 1px solid transparent;
-  overflow: hidden; /* Keep this from original */
-}
-
-.stat-bar-container::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    rgba(var(--v-theme-primary), 0.05) 100%
-  );
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.stat-bar-container:hover::after {
-  opacity: 1;
-}
-
-.stat-bar-container:hover {
-  background: rgba(var(--v-theme-on-surface), 0.04);
-  border-color: rgba(var(--v-theme-on-surface), 0.05);
-  transform: scale(1.05);
-}
-
-.neural-reset-btn {
-  border-radius: 50% !important;
-  width: 32px !important;
-  height: 32px !important;
-  min-width: 32px !important;
-  background: rgba(var(--v-theme-primary), 0.1) !important;
-  transition: all 0.3s ease;
-}
-
-.neural-reset-btn:hover {
-  background: rgba(var(--v-theme-primary), 0.2) !important;
-  transform: rotate(30deg);
-}
-
-.stat-bar {
-  width: 100%;
-  border-radius: 4px;
-  max-width: 12px;
-  min-height: 8px; /* Keep this from original */
-  transition: height 1s cubic-bezier(0.16, 1, 0.3, 1);
-  position: relative;
-  z-index: 1;
-  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.2));
-}
-
-.stat-bar-container:hover .stat-bar {
-  filter: brightness(1.2);
-  box-shadow: 0 0 15px currentColor;
-}
-
-.bar-cpu {
-  background: linear-gradient(to top, #6366f1, #a855f7);
-}
-.bar-memory {
-  background: linear-gradient(to top, #ec4899, #f43f5e);
-}
-.bar-disk {
-  background: linear-gradient(to top, #f59e0b, #eab308);
-}
-.bar-network {
-  background: linear-gradient(to top, #10b981, #34d399);
-}
-
-.bar-label {
-  font-size: 8px;
-  font-weight: 900;
-  opacity: 0.5;
-  margin-top: 6px;
-  letter-spacing: 0.5px;
-  position: relative;
+.z-1 {
   z-index: 1;
 }
-
-.bar-value {
-  font-size: 9px;
-  font-weight: 900;
-  font-family: "JetBrains Mono", monospace;
-  color: rgba(var(--v-theme-on-surface), 0.9);
+.gap-6 {
+  gap: 24px;
 }
-
-.neural-pulse-line {
-  height: 3px;
-  width: 100%;
-  position: relative;
-  overflow: hidden;
-  background: rgba(var(--v-theme-on-surface), 0.05);
-}
-
-.neural-pulse-line::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  opacity: var(--pulse-opacity, 0.4);
-  background: currentColor;
-  box-shadow: 0 0 20px currentColor;
-}
-
-.pulse-success {
-  color: rgb(var(--v-theme-success));
-}
-.pulse-warning {
-  color: rgb(var(--v-theme-warning));
-}
-.pulse-error {
-  color: rgb(var(--v-theme-error));
-}
-.pulse-blue-grey {
-  color: rgb(var(--v-theme-blue-grey));
-}
-
-.system-baseline {
-  background: rgba(var(--v-theme-on-surface), 0.03);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-  font-size: 11px;
-  font-weight: 900;
-  color: rgba(var(--v-theme-on-surface), 0.8);
-  backdrop-filter: blur(10px);
-}
-
-.baseline-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.baseline-divider {
-  width: 1px;
-  height: 12px;
-  background: rgba(var(--v-theme-on-surface), 0.15);
-  align-self: center;
-}
-
-.trust-meter-outer {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.trust-glow {
-  position: absolute;
-  inset: -15px;
-  background: radial-gradient(circle, currentColor 0%, transparent 70%);
-  opacity: 0.2;
-  filter: blur(12px);
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-.stress-glow {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 1s ease;
-  background: radial-gradient(
-    circle at 70% 50%,
-    rgba(var(--v-theme-warning), 0.15) 0%,
-    transparent 70%
-  );
-}
-
-.stress-active {
-  opacity: 1;
-  animation: stressPulse 3s infinite ease-in-out;
-}
-
-.stress-critical {
-  background: radial-gradient(
-    circle at 70% 50%,
-    rgba(var(--v-theme-error), 0.3) 0%,
-    transparent 70%
-  );
-  animation: stressPulse 1.5s infinite ease-in-out;
-}
-
-@keyframes stressPulse {
-  0%,
-  100% {
-    opacity: 0.4;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.8;
-    transform: scale(1.05);
-  }
-}
-
-.console-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-.intelligence-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.intelligence-item {
-  position: relative;
-  transition: all 0.2s ease;
-}
-
-.summary-card {
-  background: rgba(var(--v-theme-surface), 0.6);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
-  transition: all 0.3s ease;
-}
-
-.summary-card:hover {
-  background: rgba(var(--v-theme-surface), 0.8);
-  transform: translateY(-2px);
-  border-color: rgba(var(--v-theme-primary), 0.2);
-}
-
-.anomaly-alert {
-  background: rgba(var(--v-theme-warning), 0.08);
-  border: 1px solid rgba(var(--v-theme-warning), 0.2);
-}
-
-.bounce-icon {
-  animation: bounce 2s infinite;
-}
-
-@keyframes bounce {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.8;
-  }
-  50% {
-    transform: scale(1.1);
-    opacity: 1;
-  }
-}
-
-.glass-inset {
-  background: rgba(var(--v-theme-on-surface), 0.03);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.03);
-}
-
-.border-hover:hover {
-  border-color: rgba(var(--v-theme-primary), 0.3);
-  background: rgba(var(--v-theme-primary), 0.02);
-}
-
-.transition-all {
-  transition: all 0.3s ease;
-}
-
-.stat-bar-container {
-  height: 80px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  background: rgba(var(--v-theme-on-surface), 0.05);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
-  border-radius: 12px;
-  padding: 8px 4px;
-  transition: all 0.3s ease;
-  position: relative;
-  overflow: hidden;
-}
-
-.stat-bar-container::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    rgba(var(--v-theme-primary), 0.05) 100%
-  );
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.stat-bar-container:hover::after {
-  opacity: 1;
-}
-
-.stat-bar-container:hover {
-  background: rgba(var(--v-theme-on-surface), 0.06);
-  transform: scale(1.02);
-}
-
-.neural-reset-btn {
-  border-radius: 50% !important;
-  width: 32px !important;
-  height: 32px !important;
-  min-width: 32px !important;
-  background: rgba(var(--v-theme-primary), 0.1) !important;
-  transition: all 0.3s ease;
-}
-
-.neural-reset-btn:hover {
-  background: rgba(var(--v-theme-primary), 0.2) !important;
-  transform: rotate(30deg);
-}
-
-.stat-bar {
-  width: 8px;
-  border-radius: 4px;
-  min-height: 8px;
-  transition: height 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-  position: relative;
-  z-index: 1;
-}
-
-.stat-bar-container:hover .stat-bar {
-  filter: brightness(1.2);
-  box-shadow: 0 0 15px currentColor;
-}
-
-.bar-cpu {
-  background: linear-gradient(
-    180deg,
-    rgb(var(--v-theme-primary)) 0%,
-    rgba(var(--v-theme-primary), 0.6) 100%
-  );
-  box-shadow: 0 4px 10px rgba(var(--v-theme-primary), 0.3);
-}
-.bar-memory {
-  background: linear-gradient(
-    180deg,
-    rgb(var(--v-theme-info)) 0%,
-    rgba(var(--v-theme-info), 0.6) 100%
-  );
-  box-shadow: 0 4px 10px rgba(var(--v-theme-info), 0.3);
-}
-.bar-disk {
-  background: linear-gradient(
-    180deg,
-    rgb(var(--v-theme-warning)) 0%,
-    rgba(var(--v-theme-warning), 0.6) 100%
-  );
-  box-shadow: 0 4px 10px rgba(var(--v-theme-warning), 0.3);
-}
-.bar-network {
-  background: linear-gradient(
-    180deg,
-    rgb(var(--v-theme-secondary)) 0%,
-    rgba(var(--v-theme-secondary), 0.6) 100%
-  );
-  box-shadow: 0 4px 10px rgba(var(--v-theme-secondary), 0.3);
-}
-
-.console-title {
-  font-size: 8px;
-  color: rgba(var(--v-theme-primary), 0.6);
-  letter-spacing: 1.5px;
-  font-family: "JetBrains Mono", monospace;
-  text-shadow: 0 0 5px rgba(var(--v-theme-primary), 0.3);
-}
-
-.live-indicator {
-  font-size: 7px;
-  font-weight: 900;
-  color: rgb(var(--v-theme-success));
-  font-family: "JetBrains Mono", monospace;
-  display: flex;
-  align-items: center;
-  letter-spacing: 0.5px;
-  background: rgba(var(--v-theme-success), 0.1);
-  padding: 1px 4px;
-  border-radius: 4px;
-}
-
-.indicator-dot {
-  width: 4px;
-  height: 4px;
-  background: currentColor;
-  border-radius: 50%;
-  margin-right: 4px;
-  animation: blink 1s infinite;
-}
-
-@keyframes blink {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.3;
-    transform: scale(0.8);
-  }
-}
-
-.console-meta {
-  font-family: "JetBrains Mono", monospace;
-  letter-spacing: 1px;
-}
-
-.bar-label {
-  font-size: 8px;
-  font-weight: 900;
-  opacity: 0.6;
-  letter-spacing: 0.5px;
-  position: relative;
-  z-index: 1;
-}
-
-.gap-4 {
-  gap: 16px;
+.gap-3 {
+  gap: 12px;
 }
 .gap-2 {
   gap: 8px;
 }
-
-.transparent-panels :deep(.v-expansion-panel-text__wrapper) {
-  padding: 0 8px 8px 8px;
+.font-black {
+  font-weight: 900;
+}
+.tracking-tighter {
+  letter-spacing: -2px;
+}
+/* --- ADDITIONAL STYLES --- */
+.neural-os-chip {
+  background: rgba(var(--v-theme-primary), 0.1) !important;
+  color: rgb(var(--v-theme-primary)) !important;
+  font-weight: 800;
+  border: 1px solid rgba(var(--v-theme-primary), 0.2) !important;
 }
 
-.shadow-elegant {
-  box-shadow:
-    0 15px 35px -5px rgba(0, 0, 0, 0.1),
-    0 5px 15px -5px rgba(0, 0, 0, 0.05) !important;
+.white-5 {
+  border-color: rgba(255, 255, 255, 0.05) !important;
 }
 
-.z-1 {
-  z-index: 1;
+.hw-badge {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.neural-progress-container {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.solution-tag {
+  background: rgba(var(--v-theme-primary), 0.05);
+  border: 1px solid rgba(var(--v-theme-primary), 0.1);
+}
+
+.border-dashed {
+  border-style: dashed !important;
+}
+
+.hero-stats-panel {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.panel-accent {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 150px;
+  height: 150px;
+  filter: blur(80px);
+  opacity: 0.1;
+  pointer-events: none;
+}
+
+.neural-card-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    600px circle at var(--mouse-x) var(--mouse-y),
+    rgba(var(--v-theme-primary), 0.08),
+    transparent 40%
+  );
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+.neural-card:hover .neural-card-glow {
+  opacity: 1;
+}
+
+.trust-meter-modern {
+  filter: drop-shadow(0 0 10px rgba(var(--v-theme-primary), 0.3));
 }
 </style>
