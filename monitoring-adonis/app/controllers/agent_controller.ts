@@ -5,7 +5,13 @@ import archiver from 'archiver'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-export default class AgentController {
+import BaseController from '#controllers/base_controller'
+
+export default class AgentController extends BaseController {
+  constructor() {
+    super()
+  }
+
   public async download({ response, logger }: HttpContext) {
     const projectRoot = path.resolve(__dirname, '..', '..')
     const agentDir = path.resolve(projectRoot, '..', 'monitoring-node-service')

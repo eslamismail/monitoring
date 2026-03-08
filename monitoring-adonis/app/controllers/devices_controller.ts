@@ -8,117 +8,131 @@ import {
   testConnectionValidator,
 } from '#validators/device'
 
+import BaseController from '#controllers/base_controller'
+
 @inject()
-export default class DevicesController {
-  constructor(private devicesService: DevicesService) {}
+export default class DevicesController extends BaseController {
+  constructor(private devicesService: DevicesService) {
+    super()
+  }
 
   /**
    * List devices with optional filtering and pagination.
    */
-  async index({ request }: HttpContext) {
-    const query = request.qs()
-    return this.devicesService.findAll(query)
+  async index(ctx: HttpContext) {
+    const query = ctx.request.qs()
+    const data = await this.devicesService.index(query)
+    return this.paginate(ctx, data)
   }
 
   /**
    * Create a new device.
    */
-  async store({ request, auth }: HttpContext) {
-    const data = await request.validateUsing(storeDeviceValidator)
-    const user = auth.getUserOrFail() as unknown as User
-    return this.devicesService.create(data, user.id)
+  async store(ctx: HttpContext) {
+    const data = await ctx.request.validateUsing(storeDeviceValidator)
+    const user = ctx.auth.getUserOrFail() as unknown as User
+    const device = await this.devicesService.create(data, user.id)
+    return this.success(ctx, device, 'Device created successfully', 201)
   }
 
   /**
    * Get device groups.
    */
-  async groups() {
-    return this.devicesService.getGroups()
+  async groups(ctx: HttpContext) {
+    const data = await this.devicesService.getGroups()
+    return this.success(ctx, data)
   }
 
   /**
    * Get batch AI predictions for all active devices.
    */
-  async getAiPredictions() {
-    return this.devicesService.getAllAiPredictions()
+  async getAiPredictions(ctx: HttpContext) {
+    const data = await this.devicesService.getAllAiPredictions()
+    return this.success(ctx, data)
   }
 
   /**
    * Test SNMP connection to a device.
    */
-  async testConnection({ request }: HttpContext) {
-    const data = await request.validateUsing(testConnectionValidator)
-
-    return this.devicesService.testConnection(data)
+  async testConnection(ctx: HttpContext) {
+    const data = await ctx.request.validateUsing(testConnectionValidator)
+    const result = await this.devicesService.testConnection(data)
+    return this.success(ctx, result)
   }
 
   /**
    * Show device details with metrics and incidents.
    */
-  async show({ params }: HttpContext) {
-    return this.devicesService.getShowData(params.id)
+  async show(ctx: HttpContext) {
+    const data = await this.devicesService.getShowData(ctx.params.id)
+    return this.success(ctx, data)
   }
 
   /**
    * Update device details.
    */
-  async update({ params, request }: HttpContext) {
-    const data = await request.validateUsing(updateDeviceValidator)
-    return this.devicesService.update(params.id, data)
+  async update(ctx: HttpContext) {
+    const data = await ctx.request.validateUsing(updateDeviceValidator)
+    const device = await this.devicesService.update(ctx.params.id, data)
+    return this.success(ctx, device, 'Device updated successfully')
   }
 
   /**
    * Delete a device.
    */
-  async destroy({ params }: HttpContext) {
-    await this.devicesService.remove(params.id)
-    return { success: true }
+  async destroy(ctx: HttpContext) {
+    await this.devicesService.destroy(ctx.params.id)
+    return this.success(ctx, null, 'Device deleted successfully')
   }
 
   /**
    * Trigger a manual poll for a device.
    */
-  async poll({ params }: HttpContext) {
-    await this.devicesService.poll(params.id)
-    return { success: true }
+  async poll(ctx: HttpContext) {
+    await this.devicesService.poll(ctx.params.id)
+    return this.success(ctx, null, 'Poll triggered successfully')
   }
 
   /**
    * Train/Retrain ML model for a specific device.
    */
-  async train({ params }: HttpContext) {
-    return this.devicesService.trainModel(params.id)
+  async train(ctx: HttpContext) {
+    const result = await this.devicesService.trainModel(ctx.params.id)
+    return this.success(ctx, result, 'Model training initiated')
   }
 
   /**
    * Get device metrics history (for charts).
    */
-  async metrics({ params, request }: HttpContext) {
+  async metrics(ctx: HttpContext) {
     const query = {
-      hours: request.input('hours') ? Number(request.input('hours')) : undefined,
-      minutes: request.input('minutes') ? Number(request.input('minutes')) : undefined,
-      metric_type: request.input('metric_type') || undefined,
+      hours: ctx.request.input('hours') ? Number(ctx.request.input('hours')) : undefined,
+      minutes: ctx.request.input('minutes') ? Number(ctx.request.input('minutes')) : undefined,
+      metric_type: ctx.request.input('metric_type') || undefined,
     }
-    return this.devicesService.getMetrics(params.id, query)
+    const data = await this.devicesService.getMetrics(ctx.params.id, query)
+    return this.success(ctx, data)
   }
 
   /**
    * Get running processes on a device.
    */
-  async processes({ params }: HttpContext) {
-    return this.devicesService.getProcesses(params.id)
+  async processes(ctx: HttpContext) {
+    const data = await this.devicesService.getProcesses(ctx.params.id)
+    return this.success(ctx, data)
   }
 
   /**
    * Get paginated metrics history for a device (for data table).
    */
-  async metricsHistory({ params, request }: HttpContext) {
+  async metricsHistory(ctx: HttpContext) {
     const query = {
-      page: request.input('page') ? Number(request.input('page')) : undefined,
-      limit: request.input('limit') ? Number(request.input('limit')) : undefined,
-      metric_type: request.input('metric_type') || undefined,
-      hours: request.input('hours') ? Number(request.input('hours')) : undefined,
+      page: ctx.request.input('page') ? Number(ctx.request.input('page')) : undefined,
+      limit: ctx.request.input('limit') ? Number(ctx.request.input('limit')) : undefined,
+      metric_type: ctx.request.input('metric_type') || undefined,
+      hours: ctx.request.input('hours') ? Number(ctx.request.input('hours')) : undefined,
     }
-    return this.devicesService.getMetricsHistory(params.id, query)
+    const data = await this.devicesService.getMetricsHistory(ctx.params.id, query)
+    return this.paginate(ctx, data)
   }
 }

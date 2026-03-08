@@ -1,19 +1,18 @@
 import { inject } from '@adonisjs/core'
+import User from '#models/user'
 
 @inject()
 export default class UsersService {
-  async findAll() {
-    const { default: UserModel } = await import('#models/user')
-    return UserModel.query().orderBy('name', 'asc')
+  async index() {
+    return User.query().orderBy('name', 'asc')
   }
 
-  async findOne(id: number) {
-    const { default: UserModel } = await import('#models/user')
-    return UserModel.findOrFail(id)
+  async show(id: number) {
+    return User.findOrFail(id)
   }
 
-  async remove(id: number) {
-    const user = await this.findOne(id)
+  async destroy(id: number) {
+    const user = await this.show(id)
     await user.delete()
   }
 }

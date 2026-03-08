@@ -4,56 +4,66 @@ import IncidentsService from '#services/incidents_service'
 import User from '#models/user'
 import { updateIncidentStatusValidator } from '#validators/settings'
 
+import BaseController from '#controllers/base_controller'
+
 @inject()
-export default class IncidentsController {
-  constructor(private incidentsService: IncidentsService) {}
+export default class IncidentsController extends BaseController {
+  constructor(private incidentsService: IncidentsService) {
+    super()
+  }
 
   /**
    * List incidents with optional filtering and pagination.
    */
-  async index({ request }: HttpContext) {
-    return this.incidentsService.findAll(request.qs())
+  async index(ctx: HttpContext) {
+    const data = await this.incidentsService.index(ctx.request.qs())
+    return this.paginate(ctx, data)
   }
 
   /**
    * Get incident statistics.
    */
-  async stats() {
-    return this.incidentsService.getStats()
+  async stats(ctx: HttpContext) {
+    const data = await this.incidentsService.getStats()
+    return this.success(ctx, data)
   }
 
   /**
    * Show a single incident.
    */
-  async show({ params }: HttpContext) {
-    return this.incidentsService.findOne(params.id)
+  async show(ctx: HttpContext) {
+    const data = await this.incidentsService.show(ctx.params.id)
+    return this.success(ctx, data)
   }
 
   /**
    * Get incident history for the same device.
    */
-  async history({ params }: HttpContext) {
-    const incident = await this.incidentsService.findOne(params.id)
-    return this.incidentsService.findAll({
+  async history(ctx: HttpContext) {
+    const incident = await this.incidentsService.show(ctx.params.id)
+    const data = await this.incidentsService.index({
       device_id: incident.deviceId,
       limit: 10,
     })
+    return this.paginate(ctx, data)
   }
 
   /**
    * Acknowledge an incident.
    */
-  async acknowledge({ params, auth, request }: HttpContext) {
-    const user = auth.getUserOrFail() as unknown as User
-    const { notes } = await request.validateUsing(updateIncidentStatusValidator)
-    return this.incidentsService.acknowledge(params.id, user.id, notes)
+  async acknowledge(ctx: HttpContext) {
+    const user = ctx.auth.getUserOrFail() as unknown as User
+    const { notes } = await ctx.request.validateUsing(updateIncidentStatusValidator)
+    const result = await this.incidentsService.acknowledge(ctx.params.id, user.id, notes)
+    return this.success(ctx, result, 'Incident acknowledged')
   }
 
   /**
    * Resolve an incident.
    */
-  async resolve({ params, request }: HttpContext) {
-    const { notes } = await request.validateUsing(updateIncidentStatusValidator)
-    return this.incidentsService.resolve(params.id, notes)
+  async resolve(ctx: HttpContext) {
+    const { notes } = await ctx.request.validateUsing(updateIncidentStatusValidator)
+    const result = await this.incidentsService.resolve(ctx.params.id, notes)
+    return this.success(ctx, result, 'Incident resolved')
   }
 }

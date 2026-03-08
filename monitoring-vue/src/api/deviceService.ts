@@ -1,5 +1,5 @@
 import axios from "@utils/axios";
-import type { Device, DeviceGroup, PaginatedResponse } from "@types";
+import type { Device, DeviceGroup, UnifiedResponse } from "@types";
 
 export interface DeviceQueryParams {
   page?: number;
@@ -11,9 +11,8 @@ export interface DeviceQueryParams {
 export const deviceService = {
   async getAll(
     params: DeviceQueryParams = {},
-  ): Promise<PaginatedResponse<Device>> {
-    const { data } = await axios.get("/devices", { params });
-    return data;
+  ): Promise<UnifiedResponse<Device[]>> {
+    return axios.get("/devices", { params });
   },
 
   async getGroups(): Promise<DeviceGroup[]> {
@@ -40,11 +39,13 @@ export const deviceService = {
     await axios.delete(`/devices/${id}`);
   },
 
-  async getMetricsHistory(id: string | number, params?: any): Promise<any> {
-    const { data } = await axios.get(`/devices/${id}/metrics-history`, {
+  async getMetricsHistory(
+    id: string | number,
+    params?: any,
+  ): Promise<UnifiedResponse<any[]>> {
+    return axios.get(`/devices/${id}/metrics-history`, {
       params,
     });
-    return data;
   },
 
   async getMetrics(id: string | number, params?: any): Promise<any> {

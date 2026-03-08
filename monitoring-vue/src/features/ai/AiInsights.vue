@@ -127,7 +127,9 @@ const globalStats = computed(() => {
       0,
     ) / servers.value.length;
   const anomalousCount = servers.value.filter(
-    (s) => (s.prediction?.consecutive_anomalies || 0) >= 1,
+    (s) =>
+      s.prediction?.status === "warning" ||
+      s.prediction?.status === "insufficient_data",
   ).length;
 
   return {

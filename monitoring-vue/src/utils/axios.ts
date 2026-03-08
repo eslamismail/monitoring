@@ -19,17 +19,34 @@ instance.interceptors.request.use(
   (error) => Promise.reject(error),
 );
 
-// Add a response interceptor to handle token expiration
+// Add a response interceptor to handle token expiration and unwrap unified responses
 instance.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    // If the response follows our unified format { status, data, message, meta }
+    if (
+      response.data &&
+      (response.data.status === "success" || response.data.status === "error")
+    ) {
+      return response.data;
+    }
+    return response.data;
+  },
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem("token");
-      // Potential redirect to login if not already there
       if (!window.location.pathname.includes("/login")) {
         window.location.href = "/login";
       }
     }
+
+    // Try to extract a clean error message from our unified error response
+    if (error.response?.data?.message) {
+      error.message = error.response.data.message;
+    } else if (error.response?.data?.errors) {
+      // Handle validation errors if they come as an array
+      error.message = error.response.data.errors[0]?.message || error.message;
+    }
+
     return Promise.reject(error);
   },
 );

@@ -29,7 +29,7 @@ export const updateSettingsValidator = vine.compile(
       smtp_password: vine.string().optional(),
       smtp_from_address: vine.string().optional(),
       smtp_secure: vine.boolean().optional(),
-      ai_train_interval: vine.number().min(5).max(10080).optional(),
+      ai_train_interval: vine.number().min(1).max(10080).optional(),
     }),
   })
 )

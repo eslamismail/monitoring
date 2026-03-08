@@ -1,13 +1,14 @@
 import { inject } from '@adonisjs/core'
+import Alert from '#models/alert'
+import { formatPaginatedResponse } from '#helpers/pagination_helper'
 
 @inject()
 export default class AlertsService {
-  async findAll(query: { device_id?: number; is_active?: boolean; page?: number; limit?: number }) {
+  async index(query: { device_id?: number; is_active?: boolean; page?: number; limit?: number }) {
     const page = query.page || 1
     const limit = query.limit || 15
 
-    const { default: AlertModel } = await import('#models/alert')
-    const qb = AlertModel.query().preload('device')
+    const qb = Alert.query().preload('device')
 
     if (query.device_id) {
       qb.where('device_id', query.device_id)
@@ -18,19 +19,16 @@ export default class AlertsService {
     }
 
     const result = await qb.orderBy('created_at', 'desc').paginate(page, limit)
-    const { formatPaginatedResponse } = await import('#helpers/pagination_helper')
     return formatPaginatedResponse(result)
   }
 
-  async findOne(id: number) {
-    const { default: AlertModel } = await import('#models/alert')
-    return AlertModel.query().where('id', id).preload('device').firstOrFail()
+  async show(id: number) {
+    return Alert.query().where('id', id).preload('device').firstOrFail()
   }
 
   async create(data: any) {
     try {
-      const { default: AlertModel } = await import('#models/alert')
-      return await AlertModel.create({
+      return await Alert.create({
         name: data.name,
         deviceId: data.device_id !== undefined ? data.device_id : data.deviceId,
         metricType: data.metric_type || data.metricType,
@@ -47,7 +45,7 @@ export default class AlertsService {
   }
 
   async update(id: number, data: any) {
-    const alert = await this.findOne(id)
+    const alert = await this.show(id)
     alert.merge({
       name: data.name ?? alert.name,
       deviceId: data.device_id !== undefined ? data.device_id : (data.deviceId ?? alert.deviceId),
@@ -62,13 +60,13 @@ export default class AlertsService {
     return alert
   }
 
-  async remove(id: number) {
-    const alert = await this.findOne(id)
+  async destroy(id: number) {
+    const alert = await this.show(id)
     await alert.delete()
   }
 
   async toggle(id: number) {
-    const alert = await this.findOne(id)
+    const alert = await this.show(id)
     alert.isActive = !alert.isActive
     await alert.save()
     return alert

@@ -3,11 +3,18 @@ import fs from 'node:fs'
 import app from '@adonisjs/core/services/app'
 import readline from 'node:readline'
 
-export default class LogsController {
+import BaseController from '#controllers/base_controller'
+
+export default class LogsController extends BaseController {
+  constructor() {
+    super()
+  }
+
   /**
    * Reads and parses the Pino JSON log file
    */
-  async index({ request, response }: HttpContext) {
+  async index(ctx: HttpContext) {
+    const { request } = ctx
     const page = request.input('page', 1)
     const perPage = request.input('perPage', 50)
     const search = request.input('search', '').toLowerCase()
@@ -17,7 +24,7 @@ export default class LogsController {
 
     // Check if log file exists
     if (!fs.existsSync(logPath)) {
-      return response.ok({
+      return this.paginate(ctx, {
         data: [],
         meta: {
           total: 0,
@@ -101,13 +108,13 @@ export default class LogsController {
     const start = (page - 1) * perPage
     const paginatedLogs = allLogs.slice(start, start + perPage)
 
-    return response.ok({
+    return this.paginate(ctx, {
       data: paginatedLogs,
       meta: {
         total,
-        page,
-        perPage,
-        lastPage,
+        current_page: page,
+        per_page: perPage,
+        last_page: lastPage,
       },
     })
   }
@@ -115,15 +122,15 @@ export default class LogsController {
   /**
    * Deletes the log file
    */
-  async destroy({ response }: HttpContext) {
+  async destroy(ctx: HttpContext) {
     const logPath = app.tmpPath('app.log')
     if (fs.existsSync(logPath)) {
       try {
         fs.unlinkSync(logPath)
       } catch (error) {
-        return response.internalServerError({ message: 'Failed to clear logs' })
+        return this.error(ctx, 'Failed to clear logs', 500)
       }
     }
-    return response.ok({ message: 'Logs cleared successfully' })
+    return this.success(ctx, null, 'Logs cleared successfully')
   }
 }

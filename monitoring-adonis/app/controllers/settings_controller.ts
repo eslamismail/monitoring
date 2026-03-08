@@ -4,39 +4,43 @@ import SettingsService from '#services/settings_service'
 import MailService from '#services/mail_service'
 import { updateSettingsValidator } from '#validators/settings'
 
+import BaseController from '#controllers/base_controller'
+
 @inject()
-export default class SettingsController {
+export default class SettingsController extends BaseController {
   constructor(
     private settingsService: SettingsService,
     private mailService: MailService
-  ) {}
+  ) {
+    super()
+  }
 
   /**
    * Get all settings as a flat key-value map.
    */
-  async index() {
-    return this.settingsService.getAll()
+  async index(ctx: HttpContext) {
+    const data = await this.settingsService.getAll()
+    return this.success(ctx, data)
   }
 
   /**
    * Update multiple settings at once.
    */
-  async update({ request }: HttpContext) {
-    const { settings } = await request.validateUsing(updateSettingsValidator)
-    return this.settingsService.update(settings)
+  async update(ctx: HttpContext) {
+    const { settings } = await ctx.request.validateUsing(updateSettingsValidator)
+    const data = await this.settingsService.update(settings)
+    return this.success(ctx, data, 'Settings updated successfully')
   }
 
   /**
    * Send a test email to verify SMTP configuration.
    */
-  async testSmtp({ response }: HttpContext) {
+  async testSmtp(ctx: HttpContext) {
     try {
       await this.mailService.sendTestEmail()
-      return response.ok({ message: 'Test email sent successfully!' })
+      return this.success(ctx, null, 'Test email sent successfully!')
     } catch (err: any) {
-      return response.internalServerError({
-        message: `Failed to send test email: ${err.message}`,
-      })
+      return this.error(ctx, `Failed to send test email: ${err.message}`, 500)
     }
   }
 }

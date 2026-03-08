@@ -3,45 +3,53 @@ import { inject } from '@adonisjs/core'
 import DeviceGroupsService from '#services/device_groups_service'
 import { storeDeviceGroupValidator, updateDeviceGroupValidator } from '#validators/device_group'
 
+import BaseController from '#controllers/base_controller'
+
 @inject()
-export default class DeviceGroupsController {
-  constructor(private deviceGroupsService: DeviceGroupsService) {}
+export default class DeviceGroupsController extends BaseController {
+  constructor(private deviceGroupsService: DeviceGroupsService) {
+    super()
+  }
 
   /**
    * List all device groups.
    */
-  async index() {
-    return this.deviceGroupsService.findAll()
+  async index(ctx: HttpContext) {
+    const data = await this.deviceGroupsService.index()
+    return this.success(ctx, data)
   }
 
   /**
    * Create a new device group.
    */
-  async store({ request }: HttpContext) {
-    const data = await request.validateUsing(storeDeviceGroupValidator)
-    return this.deviceGroupsService.create(data)
+  async store(ctx: HttpContext) {
+    const data = await ctx.request.validateUsing(storeDeviceGroupValidator)
+    const result = await this.deviceGroupsService.create(data)
+    return this.success(ctx, result, 'Device group created successfully', 201)
   }
 
   /**
    * Show a single device group with its devices.
    */
-  async show({ params }: HttpContext) {
-    return this.deviceGroupsService.findOne(params.id)
+  async show(ctx: HttpContext) {
+    const data = await this.deviceGroupsService.show(ctx.params.id)
+    return this.success(ctx, data)
   }
 
   /**
    * Update a device group.
    */
-  async update({ params, request }: HttpContext) {
-    const data = await request.validateUsing(updateDeviceGroupValidator)
-    return this.deviceGroupsService.update(params.id, data)
+  async update(ctx: HttpContext) {
+    const data = await ctx.request.validateUsing(updateDeviceGroupValidator)
+    const result = await this.deviceGroupsService.update(ctx.params.id, data)
+    return this.success(ctx, result, 'Device group updated successfully')
   }
 
   /**
    * Delete a device group.
    */
-  async destroy({ params }: HttpContext) {
-    await this.deviceGroupsService.remove(params.id)
-    return { success: true }
+  async destroy(ctx: HttpContext) {
+    await this.deviceGroupsService.destroy(ctx.params.id)
+    return this.success(ctx, null, 'Device group deleted successfully')
   }
 }

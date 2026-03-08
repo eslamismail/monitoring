@@ -1,4 +1,5 @@
 import { inject } from '@adonisjs/core'
+import Setting from '#models/setting'
 
 @inject()
 export default class SettingsService {
@@ -7,8 +8,7 @@ export default class SettingsService {
    * Values are JSON-parsed when possible.
    */
   async getAll(): Promise<Record<string, any>> {
-    const { default: SettingModel } = await import('#models/setting')
-    const rows = await SettingModel.all()
+    const rows = await Setting.all()
     const result: Record<string, any> = {}
 
     for (const row of rows) {
@@ -26,8 +26,7 @@ export default class SettingsService {
    * Read a single setting by key, returning defaultValue if not found.
    */
   async get<T>(key: string, defaultValue: T): Promise<T> {
-    const { default: SettingModel } = await import('#models/setting')
-    const row = await SettingModel.findBy('key', key)
+    const row = await Setting.findBy('key', key)
     if (!row || row.value === null) return defaultValue
     try {
       return JSON.parse(row.value) as T
@@ -40,11 +39,10 @@ export default class SettingsService {
    * Upsert multiple key-value settings at once.
    */
   async update(settings: Record<string, any>): Promise<Record<string, any>> {
-    const { default: SettingModel } = await import('#models/setting')
     for (const [key, value] of Object.entries(settings)) {
       const serialized = typeof value === 'string' ? value : JSON.stringify(value)
 
-      await SettingModel.updateOrCreate({ key }, { key, value: serialized })
+      await Setting.updateOrCreate({ key }, { key, value: serialized })
     }
 
     return this.getAll()

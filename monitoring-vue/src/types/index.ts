@@ -36,16 +36,25 @@ export interface DeviceGroup {
   description?: string;
 }
 
+export interface UnifiedResponse<T> {
+  status: "success" | "error";
+  data: T;
+  message: string | null;
+  meta: any;
+}
+
 export interface PaginatedResponse<T> {
   data: T[];
-  total: number;
-  last_page: number;
-  current_page: number;
-  meta?: {
+  meta: {
     total: number;
-    last_page: number;
+    per_page: number;
     current_page: number;
-    [key: string]: any;
+    last_page: number;
+    first_page: number;
+    first_page_url: string;
+    last_page_url: string;
+    next_page_url: string | null;
+    previous_page_url: string | null;
   };
 }
 

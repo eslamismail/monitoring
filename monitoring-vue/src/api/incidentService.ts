@@ -1,9 +1,9 @@
 import axios from "@utils/axios";
+import type { Incident, UnifiedResponse } from "@types";
 
 export const incidentService = {
-  async getAll(params?: any): Promise<any> {
-    const { data } = await axios.get("/incidents", { params });
-    return data;
+  async getAll(params?: any): Promise<UnifiedResponse<Incident[]>> {
+    return axios.get("/incidents", { params });
   },
 
   async getStats(): Promise<any> {
@@ -11,14 +11,13 @@ export const incidentService = {
     return data;
   },
 
-  async getById(id: string | number): Promise<any> {
+  async getById(id: string | number): Promise<Incident> {
     const { data } = await axios.get(`/incidents/${id}`);
     return data;
   },
 
-  async getHistory(id: string | number): Promise<any> {
-    const { data } = await axios.get(`/incidents/${id}/history`);
-    return data;
+  async getHistory(id: string | number): Promise<UnifiedResponse<any[]>> {
+    return axios.get(`/incidents/${id}/history`);
   },
 
   async acknowledge(id: string | number): Promise<any> {

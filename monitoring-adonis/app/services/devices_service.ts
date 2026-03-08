@@ -16,7 +16,7 @@ export default class DevicesService {
     private mlPredictionService: MlPredictionService
   ) {}
 
-  async findAll(query: {
+  async index(query: {
     search?: string
     status?: string
     group?: string
@@ -26,8 +26,7 @@ export default class DevicesService {
     const page = query.page || 1
     const limit = query.limit || 15
 
-    const { default: DeviceModel } = await import('#models/device')
-    const qb = DeviceModel.query()
+    const qb = Device.query()
       .preload('group')
       .preload('spec')
       .withCount('alerts', (q) => q.where('is_active', true).as('active_alerts_count'))
@@ -81,8 +80,7 @@ export default class DevicesService {
   }
 
   async getAllAiPredictions() {
-    const { default: DeviceModel } = await import('#models/device')
-    const devices = await DeviceModel.query().preload('group').preload('spec')
+    const devices = await Device.query().preload('group').preload('spec')
 
     const results = []
 
@@ -140,9 +138,8 @@ export default class DevicesService {
     })
   }
 
-  async findOne(id: number) {
-    const { default: DeviceModel } = await import('#models/device')
-    const device = await DeviceModel.query()
+  async show(id: number) {
+    const device = await Device.query()
       .where('id', id)
       .preload('group')
       .preload('alerts')
@@ -153,7 +150,7 @@ export default class DevicesService {
   }
 
   async getShowData(id: number) {
-    const device = await this.findOne(id)
+    const device = await this.show(id)
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
 
     const { default: MetricModel } = await import('#models/metric')
@@ -262,8 +259,7 @@ export default class DevicesService {
 
   async create(data: any, userId: number) {
     const mappedData = this.mapDataToCamelCase(data)
-    const { default: DeviceModel } = await import('#models/device')
-    const device = await DeviceModel.create({
+    const device = await Device.create({
       ...mappedData,
       userId,
       status: 'unknown' as any,
@@ -291,12 +287,12 @@ export default class DevicesService {
       /* ignore */
     }
 
-    return this.findOne(device.id)
+    return this.show(device.id)
   }
 
   async update(id: number, data: any) {
     const mappedData = this.mapDataToCamelCase(data)
-    const device = await this.findOne(id)
+    const device = await this.show(id)
     device.merge(mappedData)
     await device.save()
 
@@ -322,11 +318,11 @@ export default class DevicesService {
       /* ignore */
     }
 
-    return this.findOne(id)
+    return this.show(id)
   }
 
-  async remove(id: number) {
-    const device = await this.findOne(id)
+  async destroy(id: number) {
+    const device = await this.show(id)
     // Delete ML models first
     await this.mlPredictionService.deleteModels(id)
     await device.delete()
@@ -358,8 +354,7 @@ export default class DevicesService {
       agentUseHttps: Boolean(data.agent_use_https ?? data.agentUseHttps),
     }
 
-    const { default: DeviceModel } = await import('#models/device')
-    const tempDevice = new DeviceModel()
+    const tempDevice = new Device()
     tempDevice.merge(mapped)
 
     if (tempDevice.connectionType === 'winrm') {
@@ -383,12 +378,12 @@ export default class DevicesService {
   }
 
   async poll(id: number) {
-    const device = await this.findOne(id)
+    const device = await this.show(id)
     await this.collectorService.collectForDevice(device)
   }
 
   async trainModel(id: number) {
-    const device = await this.findOne(id)
+    const device = await this.show(id)
     await this.mlPredictionService.trainForDevice(device.id)
 
     // Return fresh prediction after training
@@ -436,14 +431,14 @@ export default class DevicesService {
       })
     }
 
-    const device = await this.findOne(id)
+    const device = await this.show(id)
     const latest = await this.getLatestMetrics(device)
 
     return { ...metrics, latest }
   }
 
   async getProcesses(id: number) {
-    const device = await this.findOne(id)
+    const device = await this.show(id)
     return this.protocol.resolve(device).getProcesses(device)
   }
 

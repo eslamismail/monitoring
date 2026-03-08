@@ -3,52 +3,61 @@ import { inject } from '@adonisjs/core'
 import AlertsService from '#services/alerts_service'
 import { storeAlertValidator, updateAlertValidator } from '#validators/alert'
 
+import BaseController from '#controllers/base_controller'
+
 @inject()
-export default class AlertsController {
-  constructor(private alertsService: AlertsService) {}
+export default class AlertsController extends BaseController {
+  constructor(private alertsService: AlertsService) {
+    super()
+  }
 
   /**
    * List alerts with optional filtering and pagination.
    */
-  async index({ request }: HttpContext) {
-    return this.alertsService.findAll(request.qs())
+  async index(ctx: HttpContext) {
+    const data = await this.alertsService.index(ctx.request.qs())
+    return this.paginate(ctx, data)
   }
 
   /**
    * Create a new alert rule.
    */
-  async store({ request }: HttpContext) {
-    const data = await request.validateUsing(storeAlertValidator)
-    return this.alertsService.create(data)
+  async store(ctx: HttpContext) {
+    const data = await ctx.request.validateUsing(storeAlertValidator)
+    const alert = await this.alertsService.create(data)
+    return this.success(ctx, alert, 'Alert rule created successfully', 201)
   }
 
   /**
    * Show a single alert.
    */
-  async show({ params }: HttpContext) {
-    return this.alertsService.findOne(params.id)
+  async show(ctx: HttpContext) {
+    const alert = await this.alertsService.show(ctx.params.id)
+    return this.success(ctx, alert)
   }
 
   /**
    * Update an alert rule.
    */
-  async update({ params, request }: HttpContext) {
-    const data = await request.validateUsing(updateAlertValidator)
-    return this.alertsService.update(params.id, data)
+  async update(ctx: HttpContext) {
+    const data = await ctx.request.validateUsing(updateAlertValidator)
+    const alert = await this.alertsService.update(ctx.params.id, data)
+    return this.success(ctx, alert, 'Alert rule updated successfully')
   }
 
   /**
    * Delete an alert rule.
    */
-  async destroy({ params }: HttpContext) {
-    await this.alertsService.remove(params.id)
-    return { success: true }
+  async destroy(ctx: HttpContext) {
+    await this.alertsService.destroy(ctx.params.id)
+    return this.success(ctx, null, 'Alert rule deleted successfully')
   }
 
   /**
    * Toggle alert active status.
    */
-  async toggle({ params }: HttpContext) {
-    return this.alertsService.toggle(params.id)
+  async toggle(ctx: HttpContext) {
+    const alert = await this.alertsService.toggle(ctx.params.id)
+    return this.success(ctx, alert, 'Alert status toggled')
   }
 }

@@ -13,17 +13,30 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * response to the client
    */
   async handle(error: any, ctx: HttpContext) {
+    const status = error.status || 500
+    const isValidation = error.status === 422
+
     if (app.inProduction) {
-      if (error.status === 422) {
-        return ctx.response.status(error.status).send(error.messages)
-      }
-      if (error.status === 401 || error.status === 403 || error.status === 404) {
-        return super.handle(error, ctx)
-      }
-      return ctx.response.status(error.status || 500).send({
-        message: 'An internal server error occurred. Please try again later.',
+      return ctx.response.status(status).send({
+        status: 'error',
+        data: isValidation ? error.messages : null,
+        message: isValidation
+          ? 'Validation failed'
+          : error.message || 'An internal server error occurred.',
+        meta: null,
       })
     }
+
+    // In development, handle validation errors specifically but let others fall through to super for debugging
+    if (isValidation) {
+      return ctx.response.status(status).send({
+        status: 'error',
+        data: error.messages,
+        message: 'Validation failed',
+        meta: null,
+      })
+    }
+
     return super.handle(error, ctx)
   }
 
