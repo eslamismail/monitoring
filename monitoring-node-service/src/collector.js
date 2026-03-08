@@ -1,5 +1,9 @@
 import os from "os";
 import si from "systeminformation";
+import { exec } from "child_process";
+import { promisify } from "util";
+
+const execAsync = promisify(exec);
 
 export class SystemCollector {
   constructor() {
@@ -257,6 +261,22 @@ export class SystemCollector {
           .slice(0, 50);
       } catch {
         return [];
+      }
+    });
+  }
+
+  // ---------------- COMMANDS ----------------
+
+  async executeCommand(command) {
+    return this.trace("executeCommand", async () => {
+      try {
+        const { stdout, stderr } = await execAsync(command, { timeout: 10000 });
+        if (stderr && !stdout) {
+          return stderr;
+        }
+        return stdout;
+      } catch (error) {
+        throw new Error(`Execution failed: ${error.message}`);
       }
     });
   }

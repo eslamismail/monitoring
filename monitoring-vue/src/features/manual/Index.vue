@@ -204,10 +204,12 @@ const tabs = [
                     <p class="text-body-2 text-medium-emphasis leading-relaxed">
                       Shift from reactive troubleshooting to predictive
                       maintenance. Our hybrid <strong>TensorFlow.js</strong> and
-                      <strong>ONNX Runtime</strong> models analyze 8 core
-                      performance features to forecast resource exhaustion up to
-                      7 days in advance, providing explainable insights before
-                      system degradation occurs.
+                      <strong>ONNX Runtime</strong> models analyze
+                      <strong>21 core performance features</strong>—including
+                      network I/O, hardware specs, and historical lags—to
+                      forecast resource exhaustion with up to 95% confidence,
+                      providing explainable insights before system degradation
+                      occurs.
                     </p>
                   </v-card>
                 </v-col>
@@ -365,14 +367,12 @@ const tabs = [
             <v-window-item value="ai-insights">
               <h2 class="text-h5 font-weight-bold mb-4">AI Insights</h2>
               <p class="text-body-1 mb-4">
-                The platform utilizes a multi-layered
-                <strong>Hybrid Machine Learning</strong> approach combining
-                <strong>TensorFlow.js</strong> (Deep Neural Networks),
-                <strong>ONNX Runtime</strong> (High-speed Inference), and
-                <strong>Double Exponential Smoothing</strong> to predict system
-                health and user capacity.
+                The platform utilizes a state-of-the-art
+                <strong>Hybrid Machine Learning</strong> approach. Unlike simple
+                thresholds, our models are <strong>Stateful</strong>—predictions
+                are persisted in the database, ensuring stability and providing
+                longitudinal tracking of system health trends.
               </p>
-
               <v-row class="mb-6">
                 <v-col cols="12" md="6">
                   <v-card
@@ -383,14 +383,16 @@ const tabs = [
                     <h3
                       class="text-subtitle-1 font-weight-bold text-primary mb-2"
                     >
-                      Crash Predictor (TF.js)
+                      Neural Crash Predictor (TF.js)
                     </h3>
                     <p class="text-body-2">
                       A Deep Neural Network trained on
-                      <strong>8 core features</strong>: CPU load, Memory usage,
-                      Disk saturation, Process count, Peak resource consumption
-                      per process, and forecasted trends. It calculates the
-                      exact "Hours to Failure."
+                      <strong>21 core features</strong>: CPU/RAM/Disk,
+                      <strong>Network I/O</strong>, Process spikes,
+                      <strong>Lag Features</strong> (historical context), and
+                      <strong>Cyclical Time Encoding</strong>. It determines the
+                      exact "Hours to Failure" by recognizing complex non-linear
+                      patterns.
                     </p>
                   </v-card>
                 </v-col>
@@ -403,55 +405,66 @@ const tabs = [
                     <h3
                       class="text-subtitle-1 font-weight-bold text-secondary mb-2"
                     >
-                      Anomaly Detection (ONNX)
+                      Real-time Anomaly (ONNX)
                     </h3>
                     <p class="text-body-2">
-                      Leverages high-performance
-                      <strong>ONNX Runtime</strong> to detect unusual system
-                      behavior patterns in real-time. Provides
-                      <strong>Feature Importance</strong> scores to explain
-                      which metric is driving the predictive risk.
+                      Leverages the high-performance
+                      <strong>ONNX Runtime</strong> for efficient baseline
+                      monitoring. It flags <strong>Pattern Shifts</strong> and
+                      provides <strong>Network Impact Analysis</strong>,
+                      explaining how traffic spikes or resource leaks are
+                      contributing to your risk profile.
                     </p>
                   </v-card>
                 </v-col>
               </v-row>
-
               <h3 class="text-h6 font-weight-bold mb-2">
-                Capacity Planning (CPU + RAM):
+                Capacity Planning (Quadratic Model):
               </h3>
               <p class="text-body-1 mb-4">
-                Capacity is now calculated based on the
-                <strong>Dual-Constraint Model</strong>. The system forecasts
-                user capacity by analyzing both available
-                <strong>CPU Cores</strong> and <strong>Physical RAM</strong>,
-                ensuring predictions remain realistic under heavy multi-resource
-                load.
+                Our capacity engine uses a
+                <strong>Polynomial Regression</strong>
+                (2nd-degree) to forecast user growth. By analyzing the
+                <strong>Dual-Constraint</strong> of CPU Cores and Physical RAM,
+                it provides a scientifically grounded limit for your scaling
+                needs.
               </p>
-
               <h3 class="text-h6 font-weight-bold mb-2">
-                Reading AI Indicators:
+                Neural Trust & Indicators:
               </h3>
+              <p class="text-body-1 mb-4">
+                Every prediction carries a <strong>Confidence Score</strong>.
+                The system requires at least 5 data points to start and reaches
+                peak accuracy (95%) after 30 days of continuous historical
+                context.
+              </p>
               <v-list density="compact" class="bg-transparent text-body-1">
                 <v-list-item>
                   <v-icon color="success" size="small" class="mr-2"
                     >mdi-check-circle</v-icon
                   >
-                  <strong>Stable:</strong> The device is healthily operational
-                  with predicted longevity exceeding 1 week (168h+).
+                  <strong>Stable:</strong> Healthy operation with predicted
+                  longevity > 1 week (168h+).
                 </v-list-item>
                 <v-list-item>
                   <v-icon color="warning" size="small" class="mr-2"
                     >mdi-alert-circle-outline</v-icon
                   >
-                  <strong>Warning:</strong> Potential maintenance required soon;
-                  predicted failure within the next 3 to 7 days.
+                  <strong>Warning:</strong> Predicted failure within 3-7 days.
                 </v-list-item>
                 <v-list-item>
                   <v-icon color="error" size="small" class="mr-2"
                     >mdi-fire</v-icon
                   >
-                  <strong>Critical:</strong> Immediate intervention needed; AI
-                  forecasts imminent failure within 72 hours.
+                  <strong>Critical:</strong> Imminent failure within 72 hours.
+                </v-list-item>
+                <v-list-item>
+                  <v-icon color="primary" size="small" class="mr-2"
+                    >mdi-sync</v-icon
+                  >
+                  <strong>Neural Reset:</strong> Use this to manually trigger a
+                  complete model re-training when you significantly change
+                  server hardware or workload types.
                 </v-list-item>
               </v-list>
             </v-window-item>
@@ -671,7 +684,7 @@ const tabs = [
                         ><v-icon size="small">mdi-check</v-icon></template
                       ><v-list-item-title
                         ><strong>CPU:</strong> Hexa-Core 2.5GHz+ (AVX/SIMD
-                        support highly recommended for ML
+                        instruction set is required for TensorFlow.js & ONNX
                         ops)</v-list-item-title
                       ></v-list-item
                     >
@@ -680,15 +693,16 @@ const tabs = [
                         ><v-icon size="small">mdi-check</v-icon></template
                       ><v-list-item-title
                         ><strong>RAM:</strong> 8 GB minimum (16 GB Recommended
-                        for DNN training)</v-list-item-title
+                        for concurrent DNN training)</v-list-item-title
                       ></v-list-item
                     >
                     <v-list-item
                       ><template v-slot:prepend
                         ><v-icon size="small">mdi-check</v-icon></template
                       ><v-list-item-title
-                        ><strong>Storage:</strong> 50 GB NVMe SSD (High I/O for
-                        model persistence & logs)</v-list-item-title
+                        ><strong>Storage:</strong> 100 GB NVMe SSD (High I/O for
+                        stateful model persistence & large history
+                        sets)</v-list-item-title
                       ></v-list-item
                     >
                   </v-list>
