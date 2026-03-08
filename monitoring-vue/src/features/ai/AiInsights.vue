@@ -275,7 +275,10 @@ const globalStats = computed(() => {
           <v-card-text class="pa-0 relative z-1">
             <!-- HEADER SECTION -->
             <div class="pa-6 pb-4">
-              <div class="d-flex justify-space-between align-start mb-3">
+              <div
+                class="d-flex justify-space-between align-start mb-3"
+                style="min-width: 0"
+              >
                 <div class="flex-grow-1 pr-4">
                   <div class="d-flex align-center mb-1">
                     <v-chip
@@ -301,6 +304,13 @@ const globalStats = computed(() => {
                     :title="server.name"
                   >
                     {{ server.name }}
+                    <v-tooltip
+                      activator="parent"
+                      location="top"
+                      v-if="server.name.length > 20"
+                    >
+                      {{ server.name }}
+                    </v-tooltip>
                   </h2>
                   <div
                     class="text-caption text-medium-emphasis d-flex align-center"
