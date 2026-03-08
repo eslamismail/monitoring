@@ -106,13 +106,7 @@ const getStatusColor = (status: string | undefined) => {
   return "grey";
 };
 
-const getStatusText = (status: string | undefined) => {
-  if (status === "critical") return "Action Required";
-  if (status === "warning") return "Monitor Closely";
-  if (status === "healthy") return "Stable";
-  if (status === "insufficient_data") return "Gathering Data";
-  return "Unknown";
-};
+// Status helpers removed if unused
 
 // Global Stats
 const globalStats = computed(() => {
@@ -168,14 +162,12 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
             class="text-h4 font-weight-black tracking-tighter text-gradient-primary mb-1"
           >
             NEURAL INSIGHTS
-            <span class="text-h6 font-weight-light opacity-50 text-white"
-              >v2.0</span
-            >
+            <span class="text-h6 font-weight-light opacity-50">v2.0</span>
           </h1>
           <div class="d-flex align-center gap-2">
             <div class="live-pulse"></div>
             <span
-              class="text-caption font-weight-black opacity-60 tracking-widest text-uppercase text-white"
+              class="text-caption font-weight-black opacity-60 tracking-widest text-uppercase"
               >Systems Integrity Protocol Active</span
             >
           </div>
@@ -197,10 +189,9 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
     </div>
 
     <!-- OPS HUB (GLOBAL SUMMARY) -->
-    <v-row v-if="globalStats && !loading" class="mb-10">
+    <v-row v-if="globalStats && !loading" class="mb-10" dense>
       <v-col
-        cols="12"
-        sm="6"
+        cols="6"
         md="3"
         v-for="(stat, key) in [
           {
@@ -230,10 +221,15 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
           },
         ]"
         :key="key"
+        class="pa-2"
       >
-        <div class="ops-card pa-5 rounded-xl border-hover transition-all h-100">
-          <div class="d-flex justify-space-between align-start mb-4">
-            <v-icon :color="stat.color" size="28">{{ stat.icon }}</v-icon>
+        <div
+          class="ops-card pa-4 pa-sm-5 rounded-xl border-hover transition-all h-100"
+        >
+          <div class="d-flex justify-space-between align-start mb-2 mb-sm-4">
+            <v-icon :color="stat.color" size="24" class="size-sm-28">{{
+              stat.icon
+            }}</v-icon>
             <div
               v-if="stat.pulse"
               class="stat-pulse"
@@ -241,13 +237,13 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
             ></div>
           </div>
           <div
-            class="text-h4 font-weight-black mb-1 font-mono"
+            class="text-h5 text-sm-h4 font-weight-black mb-1 font-mono"
             :class="`text-${stat.color}`"
           >
             {{ stat.val }}
           </div>
           <div
-            class="text-[10px] font-weight-black opacity-40 tracking-widest text-uppercase"
+            class="text-[9px] text-sm-[10px] font-weight-black opacity-40 tracking-widest text-uppercase"
           >
             {{ stat.label }}
           </div>
@@ -283,7 +279,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
           class="neural-card animate-in h-100"
           :class="[`status-${server.prediction?.status || 'unknown'}`]"
           elevation="0"
-          @mousemove="(e) => handleMouseMove(e, server.id)"
+          @mousemove="handleMouseMove($event, server.id)"
           :id="`card-${server.id}`"
           :style="{ animationDelay: `${index * 150}ms` }"
         >
@@ -307,7 +303,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     </v-chip>
                   </div>
                   <h2
-                    class="text-h5 font-weight-black mb-1 tracking-tight text-white text-truncate"
+                    class="text-h5 font-weight-black mb-1 tracking-tight text-truncate"
                     :title="server.name"
                   >
                     {{ server.name }}
@@ -320,7 +316,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     </v-tooltip>
                   </h2>
                   <div
-                    class="text-caption font-mono opacity-40 d-flex align-center mt-1 text-white"
+                    class="text-caption font-mono opacity-40 d-flex align-center mt-1"
                   >
                     <v-icon size="12" class="mr-1">mdi-nas</v-icon>
                     {{ server.ip_address }}
@@ -386,16 +382,16 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                   class="hero-stats-panel rounded-xl pa-5 mb-6 position-relative overflow-hidden"
                 >
                   <div
-                    class="d-flex align-center justify-space-between position-relative z-1"
+                    class="d-flex flex-wrap align-center justify-space-between position-relative z-1 gap-4"
                   >
-                    <div>
+                    <div class="flex-grow-1" style="min-width: 140px">
                       <div
-                        class="text-[9px] font-black opacity-30 tracking-widest text-uppercase mb-2 text-white"
+                        class="text-[10px] font-black opacity-30 tracking-widest text-uppercase mb-2"
                       >
                         Longevity Forecast
                       </div>
                       <div
-                        class="text-h3 font-weight-black font-mono d-flex align-baseline text-white"
+                        class="text-h3 text-sm-h2 font-weight-black font-mono d-flex align-baseline leading-none mb-1"
                       >
                         {{
                           formatHoursHuman(
@@ -403,7 +399,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                           ).split(" ")[0]
                         }}
                         <span
-                          class="text-h6 font-weight-light opacity-40 ml-1"
+                          class="text-h5 text-sm-h4 font-weight-light opacity-40 ml-2"
                           >{{
                             formatHoursHuman(
                               server.prediction.predicted_hours,
@@ -413,7 +409,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       </div>
                       <div
                         v-if="server.prediction.predicted_date"
-                        class="text-[10px] font-mono opacity-40 mt-1 text-white"
+                        class="text-[11px] font-mono opacity-40"
                       >
                         UNTIL
                         {{
@@ -424,22 +420,21 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       </div>
                     </div>
 
-                    <div class="text-right">
+                    <div class="text-right d-flex flex-column align-end">
                       <div class="trust-meter-modern mb-2">
                         <v-progress-circular
                           :model-value="server.prediction.confidence_score"
                           :color="getStatusColor(server.prediction.status)"
-                          size="54"
-                          width="4"
+                          size="68"
+                          width="5"
                         >
-                          <span
-                            class="text-[14px] font-black font-mono text-white"
-                            >{{ server.prediction.confidence_score }}</span
-                          >
+                          <span class="text-[18px] font-black font-mono">{{
+                            server.prediction.confidence_score
+                          }}</span>
                         </v-progress-circular>
                       </div>
                       <span
-                        class="text-[9px] font-black opacity-40 tracking-widest text-white"
+                        class="text-[10px] font-black opacity-40 tracking-widest"
                         >CONFIDENCE</span
                       >
                     </div>
@@ -454,10 +449,10 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                 <div v-if="server.prediction.feature_importance" class="mb-6">
                   <div class="d-flex justify-space-between align-center mb-4">
                     <span
-                      class="text-[10px] font-black tracking-widest opacity-30 text-uppercase text-white"
+                      class="text-[10px] font-black tracking-widest opacity-30 text-uppercase"
                       >Impact Profile</span
                     >
-                    <v-icon size="14" class="opacity-30" color="white"
+                    <v-icon size="14" class="opacity-30"
                       >mdi-chart-scatter-plot</v-icon
                     >
                   </div>
@@ -470,9 +465,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       <div
                         class="neural-progress-container h-100 pa-2 rounded-lg text-center"
                       >
-                        <div
-                          class="text-[8px] font-black opacity-40 mb-2 text-white"
-                        >
+                        <div class="text-[8px] font-black opacity-40 mb-2">
                           {{ key.toUpperCase() }}
                         </div>
                         <v-progress-linear
@@ -482,7 +475,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                           :color="getStatusColor(server.prediction.status)"
                           class="mb-2"
                         ></v-progress-linear>
-                        <div class="text-[10px] font-mono font-bold text-white">
+                        <div class="text-[10px] font-mono font-bold">
                           {{ Math.round(val) }}%
                         </div>
                       </div>
@@ -493,7 +486,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                 <!-- RECOMMENDATIONS CHIP LIST -->
                 <div v-if="server.prediction.solutions?.length">
                   <div
-                    class="text-[10px] font-black opacity-30 tracking-widest text-uppercase mb-3 text-white"
+                    class="text-[10px] font-black opacity-30 tracking-widest text-uppercase mb-3"
                   >
                     Neural Guidance
                   </div>
@@ -506,7 +499,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       <v-icon size="10" class="mr-2" color="primary"
                         >mdi-circle-medium</v-icon
                       >
-                      <span class="text-white opacity-80">{{ s }}</span>
+                      <span class="opacity-80">{{ s }}</span>
                     </div>
                   </div>
                 </div>
@@ -520,9 +513,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                 <v-icon size="40" color="primary" class="mb-4 opacity-20"
                   >mdi-loading mdi-spin</v-icon
                 >
-                <div
-                  class="text-caption font-black opacity-40 tracking-widest text-white"
-                >
+                <div class="text-caption font-black opacity-40 tracking-widest">
                   ANALYZING NEURAL PATTERNS
                 </div>
               </div>
@@ -551,17 +542,24 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   max-width: 1600px;
   margin: 0 auto;
   font-family: "Outfit", sans-serif;
-  color: #fff;
+  color: rgb(var(--v-theme-on-surface));
   padding-bottom: 100px;
+  font-size: 18px;
 }
 
 /* --- NEURAL FOUNDATION & TOKENS --- */
 .neural-header {
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(var(--v-theme-surface), 0.6);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(var(--v-border-color), 0.1);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.2);
+}
+
+.v-theme--light .neural-header {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: rgba(0, 0, 0, 0.05);
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.05);
 }
 
 .text-gradient-primary {
@@ -604,7 +602,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   background: linear-gradient(
     135deg,
     rgb(var(--v-theme-primary)) 0%,
-    #3b82f6 100%
+    rgb(var(--v-theme-secondary)) 100%
   ) !important;
   color: white !important;
   font-weight: 800;
@@ -622,11 +620,17 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 
 /* --- OPS HUB --- */
 .ops-card {
-  background: rgba(30, 41, 59, 0.4);
+  background: rgba(var(--v-theme-surface), 0.4);
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(var(--v-border-color), 0.05);
   position: relative;
   overflow: hidden;
+}
+
+.v-theme--light .ops-card {
+  background: rgba(255, 255, 255, 0.9);
+  border-color: rgba(0, 0, 0, 0.05);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
 }
 
 .ops-card-glow {
@@ -664,14 +668,20 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 .neural-card {
   background: linear-gradient(
     165deg,
-    rgba(15, 23, 42, 0.9) 0%,
-    rgba(30, 41, 59, 0.7) 100%
+    rgba(var(--v-theme-surface), 0.9) 0%,
+    rgba(var(--v-theme-surface), 0.7) 100%
   ) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(var(--v-border-color), 0.1);
   border-radius: 24px !important;
   overflow: hidden;
   position: relative;
   transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.v-theme--light .neural-card {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.05);
+  box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.05) !important;
 }
 
 .neural-card::before {
@@ -706,9 +716,14 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 }
 
 .hero-stats-panel {
-  background: rgba(15, 23, 42, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(var(--v-theme-surface), 0.4);
+  border: 1px solid rgba(var(--v-border-color), 0.05);
   backdrop-filter: blur(10px);
+}
+
+.v-theme--light .hero-stats-panel {
+  background: rgba(var(--v-theme-primary), 0.03);
+  border-color: rgba(var(--v-theme-primary), 0.1);
 }
 
 .impact-badge {
@@ -806,19 +821,25 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   font-weight: 800;
   border: 1px solid rgba(var(--v-theme-primary), 0.2) !important;
 }
+.impact-badge {
+  padding: 4px 12px;
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+  font-family: "JetBrains Mono", monospace;
+}
 
 .white-5 {
-  border-color: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(var(--v-theme-on-surface), 0.05) !important;
 }
 
 .hw-badge {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
 }
 
 .neural-progress-container {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
 }
 
 .solution-tag {
@@ -830,11 +851,6 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   border-style: dashed !important;
 }
 
-.hero-stats-panel {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
 .panel-accent {
   position: absolute;
   top: 0;
@@ -842,7 +858,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   width: 150px;
   height: 150px;
   filter: blur(80px);
-  opacity: 0.1;
+  opacity: 0.15;
   pointer-events: none;
 }
 
