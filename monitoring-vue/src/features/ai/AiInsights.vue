@@ -47,6 +47,7 @@ interface ServerPrediction {
   };
   prediction: Prediction | null;
   last_trained_at: string | null;
+  next_train_at: string | null;
 }
 
 const loading = ref(true);
@@ -84,6 +85,7 @@ const trainModel = async (server: ServerPrediction) => {
       if (index !== -1) {
         servers.value[index].prediction = data.prediction;
         servers.value[index].last_trained_at = data.last_trained_at;
+        servers.value[index].next_train_at = data.next_train_at;
       }
     }
   } catch (error) {
@@ -333,6 +335,14 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     <v-icon size="10" class="mr-1">mdi-history</v-icon>
                     LAST TRAINED:
                     {{ moment(server.last_trained_at).format("lll") }}
+                  </div>
+                  <div
+                    v-if="server.next_train_at"
+                    class="text-[9px] font-mono opacity-30 mt-1 d-flex align-center"
+                  >
+                    <v-icon size="10" class="mr-1">mdi-timer-sand</v-icon>
+                    NEXT TRAIN:
+                    {{ moment(server.next_train_at).format("lll") }}
                   </div>
                 </div>
 

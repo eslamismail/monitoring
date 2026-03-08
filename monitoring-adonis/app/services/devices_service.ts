@@ -84,6 +84,13 @@ export default class DevicesService {
 
     const results = []
 
+    // Fetch AI train interval from settings
+    const { default: SettingModel } = await import('#models/setting')
+    const aiIntervalSetting = await SettingModel.findBy('key', 'ai_train_interval')
+    const aiTrainInterval = aiIntervalSetting
+      ? Number.parseInt(aiIntervalSetting.value || '60')
+      : 60
+
     for (const device of devices) {
       const latestMetrics = await this.getLatestMetrics(device)
 
@@ -112,6 +119,11 @@ export default class DevicesService {
         console.error(`Failed to get AI prediction for device ${device.id}`, err)
       }
 
+      // Calculate next training time
+      const nextTrainAt = device.lastTrainedAt
+        ? device.lastTrainedAt.plus({ minutes: aiTrainInterval })
+        : DateTime.now()
+
       results.push({
         id: device.id,
         name: device.name,
@@ -133,6 +145,7 @@ export default class DevicesService {
         },
         prediction: aiPrediction,
         last_trained_at: device.lastTrainedAt,
+        next_train_at: nextTrainAt.toISO(),
       })
     }
 
@@ -401,10 +414,22 @@ export default class DevicesService {
     const latestMetrics = await this.getLatestMetrics(device)
     const prediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
 
+    // Fetch AI train interval from settings
+    const { default: SettingModel } = await import('#models/setting')
+    const aiIntervalSetting = await SettingModel.findBy('key', 'ai_train_interval')
+    const aiTrainInterval = aiIntervalSetting
+      ? Number.parseInt(aiIntervalSetting.value || '60')
+      : 60
+
+    const nextTrainAt = device.lastTrainedAt
+      ? device.lastTrainedAt.plus({ minutes: aiTrainInterval })
+      : DateTime.now()
+
     return {
       success: true,
       prediction,
       last_trained_at: device.lastTrainedAt?.toISO(),
+      next_train_at: nextTrainAt.toISO(),
     }
   }
 
