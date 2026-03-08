@@ -93,7 +93,12 @@ export default class DevicesService {
       let aiPrediction = null
       try {
         const fifteenMinutesAgo = DateTime.now().minus({ minutes: 15 })
-        const isFresh = device.lastPredictedAt && device.lastPredictedAt > fifteenMinutesAgo
+        const hasRequiredFields =
+          device.latestPrediction &&
+          device.latestPrediction.data_start_date &&
+          device.latestPrediction.data_end_date
+        const isFresh =
+          device.lastPredictedAt && device.lastPredictedAt > fifteenMinutesAgo && hasRequiredFields
 
         if (isFresh && device.latestPrediction) {
           aiPrediction = device.latestPrediction
@@ -186,7 +191,12 @@ export default class DevicesService {
     let aiPrediction = null
     try {
       const fifteenMinutesAgo = DateTime.now().minus({ minutes: 15 })
-      const isFresh = device.lastPredictedAt && device.lastPredictedAt > fifteenMinutesAgo
+      const hasRequiredFields =
+        device.latestPrediction &&
+        device.latestPrediction.data_start_date &&
+        device.latestPrediction.data_end_date
+      const isFresh =
+        device.lastPredictedAt && device.lastPredictedAt > fifteenMinutesAgo && hasRequiredFields
 
       if (isFresh && device.latestPrediction) {
         aiPrediction = device.latestPrediction

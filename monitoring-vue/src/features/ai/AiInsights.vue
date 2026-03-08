@@ -22,6 +22,8 @@ interface Prediction {
   };
   confidence_score?: number;
   consecutive_anomalies?: number;
+  data_start_date?: string;
+  data_end_date?: string;
 }
 
 interface DeviceSpec {
@@ -503,7 +505,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                 </div>
 
                 <!-- RECOMMENDATIONS CHIP LIST -->
-                <div v-if="server.prediction.solutions?.length">
+                <div v-if="server.prediction.solutions?.length" class="mb-6">
                   <div
                     class="text-[10px] font-black opacity-30 tracking-widest text-uppercase mb-3"
                   >
@@ -520,6 +522,54 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       >
                       <span class="opacity-80">{{ s }}</span>
                     </div>
+                  </div>
+                </div>
+
+                <!-- TRAINING DATA STATS -->
+                <div class="border-t white-5 pt-4">
+                  <div class="d-flex justify-space-between align-center mb-2">
+                    <div class="d-flex align-center">
+                      <v-icon size="12" class="mr-1 opacity-40"
+                        >mdi-database-eye</v-icon
+                      >
+                      <span
+                        class="text-[9px] font-black opacity-30 tracking-widest text-uppercase"
+                        >Training Volume</span
+                      >
+                    </div>
+                    <span class="text-[11px] font-mono font-bold"
+                      >{{
+                        server.prediction.total_rows?.toLocaleString() || 0
+                      }}
+                      ROWS</span
+                    >
+                  </div>
+
+                  <div
+                    v-if="
+                      server.prediction.data_start_date &&
+                      server.prediction.data_end_date
+                    "
+                    class="d-flex justify-space-between align-center"
+                  >
+                    <div class="d-flex align-center">
+                      <v-icon size="12" class="mr-1 opacity-40"
+                        >mdi-calendar-range</v-icon
+                      >
+                      <span
+                        class="text-[9px] font-black opacity-30 tracking-widest text-uppercase"
+                        >Temporal Scope</span
+                      >
+                    </div>
+                    <span class="text-[10px] font-mono opacity-60">
+                      {{
+                        moment(server.prediction.data_start_date).format("lll")
+                      }}
+                      →
+                      {{
+                        moment(server.prediction.data_end_date).format("lll")
+                      }}
+                    </span>
                   </div>
                 </div>
               </div>

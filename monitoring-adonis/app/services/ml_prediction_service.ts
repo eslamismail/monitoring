@@ -670,6 +670,9 @@ export default class MlPredictionService {
       consecutive_anomalies: device.consecutiveAnomalies,
       trigger_heavy_logging: device.consecutiveAnomalies >= 3,
       total_rows: history.length,
+      data_start_date: history.length > 0 ? history[0].collectedAt || 'missing_start' : null,
+      data_end_date:
+        history.length > 0 ? history[history.length - 1].collectedAt || 'missing_end' : null,
     }
 
     // Persist to database
