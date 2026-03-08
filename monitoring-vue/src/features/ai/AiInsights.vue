@@ -359,10 +359,10 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                   :key="hw.label"
                   class="hw-badge d-flex align-center px-3 py-1 rounded-lg"
                 >
-                  <v-icon size="12" class="mr-2 opacity-60" color="white">{{
+                  <v-icon size="12" class="mr-2 opacity-60">{{
                     hw.icon
                   }}</v-icon>
-                  <span class="text-[10px] font-mono font-bold text-white">{{
+                  <span class="text-[10px] font-mono font-bold">{{
                     hw.val
                   }}</span>
                 </div>
