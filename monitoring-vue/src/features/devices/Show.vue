@@ -340,13 +340,18 @@ const formatValue = (type, value) => {
     const elapsed = Math.floor((currentTime.value - collectedAt) / 1000);
     const currentUptime = Math.max(0, baseValue + elapsed);
 
-    const days = Math.floor(currentUptime / 86400);
+    const months = Math.floor(currentUptime / 2592000); // 30 days
+    const days = Math.floor((currentUptime % 2592000) / 86400);
     const hours = Math.floor((currentUptime % 86400) / 3600);
     const minutes = Math.floor((currentUptime % 3600) / 60);
 
-    return days > 0
-      ? `${days}d ${hours}h ${minutes}m`
-      : `${hours}h ${minutes}m`;
+    const parts = [];
+    if (months > 0) parts.push(`${months}mo`);
+    if (days > 0) parts.push(`${days}d`);
+    if (hours > 0 || parts.length > 0) parts.push(`${hours}h`);
+    parts.push(`${minutes}m`);
+
+    return parts.join(" ");
   }
   if (value === null || value === undefined) return "—";
   return `${parseFloat(value).toFixed(1)}%`;
