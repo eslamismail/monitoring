@@ -1,0 +1,286 @@
+<script setup lang="ts">
+import { ref, onMounted } from "vue";
+import { format } from "date-fns";
+import axios from "@utils/axios";
+import type { UnifiedResponse } from "@types";
+
+interface LogEntry {
+  id: number;
+  time: number;
+  level: string;
+  message: string;
+  context: Record<string, any>;
+}
+
+const loading = ref(false);
+const logs = ref<LogEntry[]>([]);
+const search = ref("");
+const selectedLevel = ref<string | null>(null);
+const clearing = ref(false);
+
+const options = ref({
+  page: 1,
+  itemsPerPage: 15,
+});
+// 
+const totalItems = ref(0);
+
+const headers = [
+  { title: "Time", key: "time", width: "200px", sortable: false },
+  { title: "Level", key: "level", width: "120px", sortable: false },
+  { title: "Message", key: "message", sortable: false },
+  { title: "Context", key: "context", sortable: false, width: "300px" },
+];
+
+const fetchLogs = async () => {
+  try {
+    loading.value = true;
+    const response = (await axios.get("/logs", {
+      params: {
+        page: options.value.page,
+        perPage: options.value.itemsPerPage,
+        search: search.value,
+        level: selectedLevel.value,
+      },
+    })) as UnifiedResponse<LogEntry[]>;
+    logs.value = response.data || [];
+    totalItems.value = response.meta?.total || 0;
+  } catch (err) {
+    console.error("Failed to fetch logs:", err);
+  } finally {
+    loading.value = false;
+  }
+};
+
+const handleFilterChange = () => {
+  options.value.page = 1;
+  fetchLogs();
+};
+
+const clearLogs = async () => {
+  if (!confirm("Are you sure you want to clear all server logs?")) return;
+  try {
+    clearing.value = true;
+    await axios.delete("/logs");
+    logs.value = [];
+    totalItems.value = 0;
+  } catch (err) {
+    console.error("Failed to clear logs:", err);
+  } finally {
+    clearing.value = false;
+  }
+};
+
+const getLevelColor = (level: string) => {
+  switch (level.toLowerCase()) {
+    case "fatal":
+      return "deep-purple";
+    case "error":
+      return "error";
+    case "warning":
+    case "warn":
+      return "warning";
+    case "info":
+      return "info";
+    case "debug":
+      return "secondary";
+    default:
+      return "grey";
+  }
+};
+
+const getLevelIcon = (level: string) => {
+  switch (level.toLowerCase()) {
+    case "fatal":
+      return "mdi-alert-decagram";
+    case "error":
+      return "mdi-alert-circle";
+    case "warning":
+    case "warn":
+      return "mdi-alert";
+    case "info":
+      return "mdi-information";
+    case "debug":
+      return "mdi-bug";
+    default:
+      return "mdi-file-document";
+  }
+};
+
+const levels = [
+  { title: "FATAL", value: "fatal" },
+  { title: "ERROR", value: "error" },
+  { title: "WARNING", value: "warning" },
+  { title: "INFO", value: "info" },
+  { title: "DEBUG", value: "debug" },
+];
+
+onMounted(fetchLogs);
+</script>
+
+<template>
+  <div class="log-viewer">
+    <div class="d-flex justify-space-between align-center mb-6">
+      <div>
+        <h1 class="text-h4 font-weight-bold mb-1">System Logs</h1>
+        <p class="text-body-1 text-medium-emphasis">
+          Real-time view of application execution logs, warnings, and errors.
+        </p>
+      </div>
+      <div>
+        <v-btn
+          color="primary"
+          variant="tonal"
+          prepend-icon="mdi-refresh"
+          @click="fetchLogs"
+          :loading="loading"
+          class="mr-3"
+        >
+          Refresh
+        </v-btn>
+        <v-btn
+          color="error"
+          variant="tonal"
+          prepend-icon="mdi-delete-sweep"
+          @click="clearLogs"
+          :loading="clearing"
+          :disabled="logs.length === 0"
+        >
+          Clear Logs
+        </v-btn>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <v-card class="mb-6 rounded-xl border" elevation="0">
+      <v-card-text class="d-flex flex-wrap gap-4 align-center">
+        <v-text-field
+          v-model="search"
+          append-inner-icon="mdi-magnify"
+          label="Search logs..."
+          variant="outlined"
+          density="compact"
+          hide-details
+          class="flex-grow-1 mr-4"
+          style="max-width: 400px"
+          @update:model-value="handleFilterChange"
+        ></v-text-field>
+
+        <v-select
+          v-model="selectedLevel"
+          :items="levels"
+          label="Filter by Level"
+          variant="outlined"
+          density="compact"
+          hide-details
+          clearable
+          style="max-width: 250px"
+          @update:model-value="handleFilterChange"
+        >
+          <template v-slot:item="{ props, item }">
+            <v-list-item v-bind="props">
+              <template v-slot:prepend>
+                <v-icon :color="getLevelColor(item.value)">
+                  {{ getLevelIcon(item.value) }}
+                </v-icon>
+              </template>
+            </v-list-item>
+          </template>
+        </v-select>
+        
+        <v-spacer></v-spacer>
+        
+        <div class="text-caption text-medium-emphasis">
+          Total {{ totalItems }} entrie(s)
+        </div>
+      </v-card-text>
+    </v-card>
+
+    <!-- Log Table -->
+    <v-card class="rounded-xl border overflow-hidden" elevation="0">
+      <v-data-table-server
+        :headers="headers"
+        :items="logs"
+        :items-length="totalItems"
+        v-model:page="options.page"
+        v-model:items-per-page="options.itemsPerPage"
+        :loading="loading"
+        @update:options="fetchLogs"
+        hover
+        density="comfortable"
+      >
+        <template v-slot:loading>
+          <v-skeleton-loader type="table-row@10"></v-skeleton-loader>
+        </template>
+
+        <!-- Time Column -->
+        <template v-slot:item.time="{ item }">
+          <div class="text-body-2 text-medium-emphasis text-no-wrap">
+            {{ format(new Date(item.time), "yyyy-MM-dd HH:mm:ss.SSS") }}
+          </div>
+        </template>
+
+        <!-- Level Column -->
+        <template v-slot:item.level="{ item }">
+          <v-chip
+            :color="getLevelColor(item.level)"
+            size="small"
+            class="text-uppercase font-weight-bold"
+            variant="flat"
+          >
+            <v-icon start size="small">{{ getLevelIcon(item.level) }}</v-icon>
+            {{ item.level }}
+          </v-chip>
+        </template>
+
+        <!-- Message Column -->
+        <template v-slot:item.message="{ item }">
+          <div class="font-monospace text-body-2" style="word-break: break-all;">
+            {{ item.message || '<No Message>' }}
+          </div>
+        </template>
+
+        <!-- Context Column -->
+        <template v-slot:item.context="{ item }">
+          <v-menu
+            v-if="Object.keys(item.context).length > 3"
+            :close-on-content-click="false"
+            location="start"
+          >
+            <template v-slot:activator="{ props }">
+              <v-btn
+                v-bind="props"
+                size="small"
+                variant="outlined"
+                color="primary"
+                class="text-none"
+              >
+                View Details ({{ Object.keys(item.context).length - 3 }})
+              </v-btn>
+            </template>
+            <v-card min-width="400" max-width="600" class="pa-0 border">
+              <v-toolbar color="surface-variant" density="compact">
+                <v-toolbar-title class="text-subtitle-2 font-monospace">Log Context</v-toolbar-title>
+              </v-toolbar>
+              <v-card-text class="pa-0">
+                <pre class="bg-grey-darken-4 text-green-lighten-2 pa-3 text-caption overflow-auto" style="max-height: 400px; margin: 0;">{{ JSON.stringify(item.context, null, 2) }}</pre>
+              </v-card-text>
+            </v-card>
+          </v-menu>
+          <div v-else class="text-caption text-medium-emphasis">
+            -
+          </div>
+        </template>
+      </v-data-table-server>
+    </v-card>
+  </div>
+</template>
+
+<style scoped>
+.font-monospace {
+  font-family: "JetBrains Mono", "Fira Code", monospace;
+}
+.gap-4 {
+  gap: 16px;
+}
+</style>
