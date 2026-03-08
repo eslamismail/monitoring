@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from "vue";
 import axios from "@utils/axios";
 import { formatHoursHuman } from "@utils/format";
 import { useSocket } from "@composables/useSocket";
+import moment from "moment";
 
 interface Prediction {
   predicted_hours: number;
@@ -413,9 +414,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       >
                         UNTIL
                         {{
-                          new Date(
-                            server.prediction.predicted_date,
-                          ).toLocaleDateString()
+                          moment(server.prediction.predicted_date).format("lll")
                         }}
                       </div>
 
