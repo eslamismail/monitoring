@@ -44,6 +44,7 @@ interface ServerPrediction {
     memory: string | number;
   };
   prediction: Prediction | null;
+  last_trained_at: string | null;
 }
 
 const loading = ref(true);
@@ -80,6 +81,7 @@ const trainModel = async (server: ServerPrediction) => {
       const index = servers.value.findIndex((s) => s.id === server.id);
       if (index !== -1) {
         servers.value[index].prediction = data.prediction;
+        servers.value[index].last_trained_at = data.last_trained_at;
       }
     }
   } catch (error) {
@@ -321,6 +323,14 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                   >
                     <v-icon size="12" class="mr-1">mdi-nas</v-icon>
                     {{ server.ip_address }}
+                  </div>
+                  <div
+                    v-if="server.last_trained_at"
+                    class="text-[9px] font-mono opacity-30 mt-1 d-flex align-center"
+                  >
+                    <v-icon size="10" class="mr-1">mdi-history</v-icon>
+                    LAST TRAINED:
+                    {{ moment(server.last_trained_at).format("lll") }}
                   </div>
                 </div>
 

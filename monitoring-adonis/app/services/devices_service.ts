@@ -127,6 +127,7 @@ export default class DevicesService {
           memory: latestMetrics.memory?.value ? Number(latestMetrics.memory.value).toFixed(2) : 0,
         },
         prediction: aiPrediction,
+        last_trained_at: device.lastTrainedAt,
       })
     }
 
@@ -393,6 +394,7 @@ export default class DevicesService {
     return {
       success: true,
       prediction,
+      last_trained_at: device.lastTrainedAt?.toISO(),
     }
   }
 

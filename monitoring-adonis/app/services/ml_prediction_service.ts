@@ -411,6 +411,10 @@ export default class MlPredictionService {
     const capModelPath = await this.getCapacityModelPath(deviceId)
     await writeFile(capModelPath, JSON.stringify({ a, b, c, firstTs: groupedData[0].timestamp }))
 
+    // Update last trained timestamp
+    device.lastTrainedAt = DateTime.now()
+    await device.save()
+
     // Note: We return the model instance; the caller (predictForDevice)
     // is responsible for disposing it after use.
     return { model, a, b, c }
