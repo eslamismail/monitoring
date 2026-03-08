@@ -143,32 +143,36 @@ const globalStats = computed(() => {
 
 <template>
   <div class="ai-insights-container">
-    <div class="d-flex align-center mb-6">
-      <v-avatar
-        color="primary"
-        variant="tonal"
-        rounded="lg"
-        size="48"
-        class="mr-4"
-      >
-        <v-icon size="30">mdi-brain</v-icon>
-      </v-avatar>
-      <div>
-        <h1 class="text-h4 font-weight-bold tracking-tight">
-          AI Insights Center
-        </h1>
-        <div class="text-subtitle-1 text-medium-emphasis">
-          Real-time neural monitoring & system longevity forecasts.
+    <div
+      class="d-flex flex-column flex-sm-row align-start align-sm-center mb-6 gap-4"
+    >
+      <div class="d-flex align-center">
+        <v-avatar
+          color="primary"
+          variant="tonal"
+          rounded="lg"
+          size="48"
+          class="mr-4"
+        >
+          <v-icon size="30">mdi-brain</v-icon>
+        </v-avatar>
+        <div>
+          <h1 class="text-h4 font-weight-bold tracking-tight">
+            AI Insights Center
+          </h1>
+          <div class="text-subtitle-1 text-medium-emphasis">
+            Real-time neural monitoring & system longevity forecasts.
+          </div>
         </div>
       </div>
-      <v-spacer></v-spacer>
+      <v-spacer class="d-none d-sm-block"></v-spacer>
       <v-btn
         color="primary"
         prepend-icon="mdi-refresh"
         :loading="loading || isRefreshing"
         @click="fetchPredictions"
         variant="flat"
-        class="text-none px-6"
+        class="text-none px-6 w-100 w-sm-auto"
         rounded="xl"
       >
         Refresh Analysis
@@ -300,7 +304,7 @@ const globalStats = computed(() => {
                     </v-chip>
                   </div>
                   <h2
-                    class="text-h5 font-weight-black mb-1 letter-spacing-tight text-truncate"
+                    class="text-h6 text-sm-h5 font-weight-black mb-1 letter-spacing-tight text-truncate"
                     :title="server.name"
                   >
                     {{ server.name }}
@@ -339,7 +343,7 @@ const globalStats = computed(() => {
               <!-- SYSTEM BASELINE (HARDWARE) -->
               <div
                 v-if="server.spec"
-                class="system-baseline d-flex gap-3 justify-center mt-3 py-2 px-4 rounded-pill"
+                class="system-baseline d-flex flex-wrap gap-3 justify-center mt-3 py-2 px-4 rounded-xl"
               >
                 <div class="baseline-item">
                   <v-icon size="14">mdi-cpu-64-bit</v-icon>
@@ -394,7 +398,7 @@ const globalStats = computed(() => {
                         ESTIMATED LONGEVITY
                       </div>
                       <div
-                        class="text-h3 font-weight-black letter-spacing-tighter d-flex align-baseline"
+                        class="text-h4 text-sm-h3 font-weight-black letter-spacing-tighter d-flex align-baseline"
                       >
                         {{
                           formatHoursHuman(
@@ -478,7 +482,7 @@ const globalStats = computed(() => {
 
                 <!-- BALANCED STAT BLOCKS -->
                 <v-row dense class="mb-5 mx-n1">
-                  <v-col cols="6" class="px-1">
+                  <v-col cols="12" sm="6" class="px-1 mb-2 mb-sm-0">
                     <div
                       class="stat-block pa-3 rounded-xl border-hover transition-all h-100"
                     >
@@ -504,7 +508,7 @@ const globalStats = computed(() => {
                       </div>
                     </div>
                   </v-col>
-                  <v-col cols="6" class="px-1">
+                  <v-col cols="12" sm="6" class="px-1">
                     <div
                       class="stat-block pa-3 rounded-xl border-hover transition-all h-100"
                     >
@@ -589,7 +593,7 @@ const globalStats = computed(() => {
                             </v-col>
                             <v-col>
                               <span
-                                class="text-[11px] font-weight-black tracking-widest text-uppercase"
+                                class="text-[10px] text-sm-[11px] font-weight-black tracking-widest text-uppercase"
                                 :class="
                                   expanded
                                     ? 'text-primary'
