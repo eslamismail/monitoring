@@ -2,10 +2,12 @@ import router from '@adonisjs/core/services/router'
 import { middleware } from '#start/kernel'
 
 const DevicesController = () => import('#controllers/devices_controller')
+const AgentController = () => import('#controllers/agent_controller')
 
 router
   .group(() => {
     router.get('/devices', [DevicesController, 'index'])
+    router.get('/agent-download', [AgentController, 'download'])
     router.post('/devices', [DevicesController, 'store'])
     router.get('/devices/groups', [DevicesController, 'groups'])
     router.get('/devices/ai-predictions', [DevicesController, 'getAiPredictions'])

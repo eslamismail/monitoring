@@ -1,11 +1,31 @@
 <script setup lang="ts">
-const downloadAgent = () => {
-  const link = document.createElement("a");
-  link.href = "/agent-service.zip";
-  link.download = "agent-service.zip";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+import { ref } from "vue";
+import axios from "@utils/axios";
+
+const isDownloading = ref(false);
+
+const downloadAgent = async () => {
+  if (isDownloading.value) return;
+
+  try {
+    isDownloading.value = true;
+    const response = await axios.get("/agent-download", {
+      responseType: "blob",
+    });
+
+    const url = window.URL.createObjectURL(new Blob([response.data]));
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", "monitoring-node-agent.zip");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  } catch (error) {
+    console.error("Failed to download agent:", error);
+  } finally {
+    isDownloading.value = false;
+  }
 };
 
 const copyCommand = (command: string) => {
@@ -42,6 +62,8 @@ const copyCommand = (command: string) => {
         size="large"
         rounded="xl"
         @click="downloadAgent"
+        :loading="isDownloading"
+        :disabled="isDownloading"
         elevation="8"
         class="text-none px-8"
       >
