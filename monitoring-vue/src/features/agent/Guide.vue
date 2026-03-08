@@ -9,11 +9,13 @@ const downloadAgent = async () => {
 
   try {
     isDownloading.value = true;
-    const response = await axios.get("/agent-download", {
+    const response = (await axios.get("/agent-download", {
       responseType: "blob",
-    });
+    })) as unknown as Blob;
 
-    const url = window.URL.createObjectURL(new Blob([response.data]));
+    // Since the axios interceptor returns response.data, and responseType is blob,
+    // response here IS the blob.
+    const url = window.URL.createObjectURL(new Blob([response]));
     const link = document.createElement("a");
     link.href = url;
     link.setAttribute("download", "monitoring-node-agent.zip");

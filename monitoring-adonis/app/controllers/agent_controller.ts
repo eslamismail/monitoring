@@ -38,13 +38,7 @@ export default class AgentController extends BaseController {
     })
 
     // Stream directly to response
-    const stream = response.stream(archive, (error: any) => {
-      if (error) {
-        logger.error(`[AgentController] Streaming error: ${error.message}`)
-        return [error.message, error.status || 500]
-      }
-      return ['', 200]
-    })
+    const stream = response.stream(archive)
 
     // Add files
     archive.directory(path.join(agentDir, 'src/'), 'src')
