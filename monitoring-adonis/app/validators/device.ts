@@ -10,10 +10,7 @@ export const storeDeviceValidator = vine.compile(
     hostname: vine.string().trim().optional(),
     ip_address: vine
       .string()
-      .trim()
-      .regex(
-        /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$|^(?:[A-F0-9]{1,4}:){7}[A-F0-9]{1,4}$/i
-      ),
+      .trim(),
     snmp_version: vine.number().range([1, 3]).optional(),
     snmp_community: vine.string().trim().optional(),
     snmp_port: vine.number().range([1, 65535]).optional(),
@@ -49,9 +46,6 @@ export const updateDeviceValidator = vine.compile(
     ip_address: vine
       .string()
       .trim()
-      .regex(
-        /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$|^(?:[A-F0-9]{1,4}:){7}[A-F0-9]{1,4}$/i
-      )
       .optional(),
     snmp_version: vine.number().range([1, 3]).optional(),
     snmp_community: vine.string().trim().optional(),
@@ -86,10 +80,7 @@ export const testConnectionValidator = vine.compile(
   vine.object({
     ip_address: vine
       .string()
-      .trim()
-      .regex(
-        /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$|^(?:[A-F0-9]{1,4}:){7}[A-F0-9]{1,4}$/i
-      ),
+      .trim(),
     snmp_version: vine.number().range([1, 3]).optional(),
     snmp_community: vine.string().trim().optional(),
     snmp_port: vine.number().range([1, 65535]).optional(),
