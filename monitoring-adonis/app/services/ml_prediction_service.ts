@@ -38,6 +38,7 @@ export default class MlPredictionService {
   private static anomalySession: ort.InferenceSession | null = null
   private static modelCache: Map<string, tf.LayersModel> = new Map()
   private static scalerCache: Map<string, DataScaler> = new Map()
+  private static readonly MAX_CACHED_DEVICES = 20
 
   constructor(private heavyLogging: HeavyLoggingService) {}
 
@@ -649,6 +650,12 @@ export default class MlPredictionService {
       aeModel = MlPredictionService.modelCache.get(aeCacheKey) || null
       scaler = MlPredictionService.scalerCache.get(scalerCacheKey) || null
 
+      if (model && aeModel) {
+        // Cache Hit: Update order (Mark as most recently used)
+        this.updateCacheOrder(crashCacheKey, model)
+        this.updateCacheOrder(aeCacheKey, aeModel)
+      }
+
       if (!model || !aeModel || !scaler) {
         try {
           if (!(await this.fileExists(path.join(modelPath, 'model.json')))) {
@@ -656,6 +663,10 @@ export default class MlPredictionService {
             if (trained) {
               model = trained.model
               aeModel = trained.aeModel
+              // Update Cache
+              MlPredictionService.modelCache.set(crashCacheKey, model)
+              MlPredictionService.modelCache.set(aeCacheKey, aeModel)
+              this.manageCacheLimit()
               // Scaler should be in cache now after training
               scaler = MlPredictionService.scalerCache.get(scalerCacheKey) || null
             }
@@ -668,6 +679,7 @@ export default class MlPredictionService {
             // Update cache
             MlPredictionService.modelCache.set(crashCacheKey, model)
             MlPredictionService.modelCache.set(aeCacheKey, aeModel)
+            this.manageCacheLimit()
             MlPredictionService.scalerCache.set(scalerCacheKey, scaler)
           }
 
@@ -680,6 +692,10 @@ export default class MlPredictionService {
           if (!trained) return null
           model = trained.model
           aeModel = trained.aeModel
+          // Update Cache
+          MlPredictionService.modelCache.set(crashCacheKey, model)
+          MlPredictionService.modelCache.set(aeCacheKey, aeModel)
+          this.manageCacheLimit()
           scaler = MlPredictionService.scalerCache.get(scalerCacheKey) || null
           capData = { a: trained.a, b: trained.b, c: trained.c, firstTs: Date.now() }
         }
@@ -1073,8 +1089,41 @@ export default class MlPredictionService {
       return result
     } finally {
       // Master Disposal: Ensure RAM is freed regardless of success or failure
-      if (model) (model as any).dispose()
-      if (aeModel) (aeModel as any).dispose()
+      // We no longer dispose here as models are managed by the static cache.
+      // Tensors are handled via tf.tidy() within the logic.
+    }
+  }
+
+  private updateCacheOrder(key: string, model: tf.LayersModel) {
+    MlPredictionService.modelCache.delete(key)
+    MlPredictionService.modelCache.set(key, model)
+  }
+
+  private manageCacheLimit() {
+    // Each device has 2 models (crash, ae).
+    const limit = MlPredictionService.MAX_CACHED_DEVICES * 2
+    if (MlPredictionService.modelCache.size <= limit) return
+
+    // Evict oldest (Map maintains insertion order)
+    const keys = Array.from(MlPredictionService.modelCache.keys())
+    const oldestKey = keys[0]
+
+    if (oldestKey) {
+      // Extract device ID from key (e.g., "4_crash" -> "4")
+      const deviceIdPrefix = oldestKey.split('_')[0]
+      const relatedKeys = [`${deviceIdPrefix}_crash`, `${deviceIdPrefix}_ae`]
+
+      for (const k of relatedKeys) {
+        const model = MlPredictionService.modelCache.get(k)
+        if (model) {
+          try {
+            model.dispose()
+          } catch (e) {
+            logger.error(`Error disposing model ${k}: ${e.message}`)
+          }
+          MlPredictionService.modelCache.delete(k)
+        }
+      }
     }
   }
 
