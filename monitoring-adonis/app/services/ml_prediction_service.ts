@@ -5,7 +5,6 @@ import { writeFile, readFile, mkdir, unlink, access, rm } from 'node:fs/promises
 import logger from '@adonisjs/core/services/logger'
 import path from 'node:path'
 import Device from '#models/device'
-import Metric from '#models/metric'
 import { MetricType } from '../enums/metric_type.js'
 import { mlConfig } from '../../config/ml.js'
 import * as tf from '@tensorflow/tfjs'
@@ -16,12 +15,29 @@ import { DoubleExponentialSmoothing } from './ml/double_exponential_smoothing.js
 import db from '@adonisjs/lucid/services/db'
 import HeavyLoggingService from '#services/heavy_logging_service'
 
+interface MlSpecs {
+  cpuCores: number
+  ramTotalGb: number
+}
+
 const WINDOW_SIZE = 10
 const FEATURE_COUNT = 23
+
+interface MetricHistory {
+  collectedAt: DateTime
+  metricType: MetricType
+  value: number
+  metadata: {
+    max_cpu?: number
+    max_mem?: number
+  }
+}
 
 @inject()
 export default class MlPredictionService {
   private static anomalySession: ort.InferenceSession | null = null
+  private static modelCache: Map<string, tf.LayersModel> = new Map()
+  private static scalerCache: Map<string, DataScaler> = new Map()
 
   constructor(private heavyLogging: HeavyLoggingService) {}
 
@@ -87,6 +103,12 @@ export default class MlPredictionService {
     const modelPath = await this.getModelPath(deviceId)
     const capModelPath = await this.getCapacityModelPath(deviceId)
     const aeModelPath = await this.getAutoencoderPath(deviceId)
+
+    // Clear in-memory cache
+    MlPredictionService.modelCache.delete(`${deviceId}_crash`)
+    MlPredictionService.modelCache.delete(`${deviceId}_ae`)
+    MlPredictionService.scalerCache.delete(deviceId.toString())
+
     const legacyCapModelPath = path.join(
       await this.ensureModelsDir(),
       `device_${deviceId}_capacity_model.json`
@@ -119,24 +141,51 @@ export default class MlPredictionService {
     }
   }
 
-  private async getMetrics(deviceId: number) {
+  private async getMetrics(deviceId: number): Promise<MetricHistory[]> {
     const historyDays = mlConfig.data.historyDays
-    const thirtyDaysAgo = new Date(Date.now() - historyDays * 24 * 60 * 60 * 1000)
-    return await Metric.query()
-      .where('device_id', deviceId)
-      .where('collected_at', '>=', thirtyDaysAgo)
-      .whereIn('metric_type', [
+    const thirtyDaysAgo = DateTime.now().minus({ days: historyDays }).toSQL()
+
+    // Using raw SQL for Aggregated Buckets (Downsampling in DB)
+    // This is significantly faster for large datasets as it reduces the rows sent to Node.js
+    const result = await db.rawQuery(
+      `
+      SELECT 
+        FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(collected_at) / 300) * 300) AS bucket_ts,
+        metric_type as metricType,
+        AVG(CAST(value AS DECIMAL(10,2))) as value,
+        JSON_OBJECT(
+          'max_cpu', MAX(CAST(JSON_EXTRACT(metadata, '$.max_cpu') AS DECIMAL(10,2))),
+          'max_mem', MAX(CAST(JSON_EXTRACT(metadata, '$.max_mem') AS DECIMAL(10,2)))
+        ) as metadata
+      FROM metrics
+      WHERE device_id = ? 
+        AND collected_at >= ?
+        AND metric_type IN (?, ?, ?, ?, ?, ?)
+      GROUP BY bucket_ts, metricType
+      ORDER BY bucket_ts ASC
+    `,
+      [
+        deviceId,
+        thirtyDaysAgo,
         MetricType.CPU,
         MetricType.MEMORY,
         MetricType.DISK,
         MetricType.PROCESS_STATS,
         MetricType.NETWORK_IN,
         MetricType.NETWORK_OUT,
-      ])
-      .orderBy('collected_at', 'asc')
+      ]
+    )
+
+    // Convert back to format expected by processMetrics
+    return result[0].map((row: any) => ({
+      collectedAt: DateTime.fromJSDate(new Date(row.bucket_ts)),
+      metricType: row.metricType,
+      value: row.value,
+      metadata: typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata,
+    }))
   }
 
-  private createSequences(data: any[], windowSize: number, specs: any) {
+  private createSequences(data: any[], windowSize: number, specs: MlSpecs) {
     const sequences = []
     const targets = []
     for (let i = 0; i <= data.length - windowSize; i++) {
@@ -183,7 +232,7 @@ export default class MlPredictionService {
     return hoursSinceLastTrain >= 12
   }
 
-  private processMetrics(rawMetrics: any[], specs: any) {
+  private processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const rollingWindow = mlConfig.data.rollingAvgWindow
     const grouped: Record<
       string,
@@ -372,13 +421,24 @@ export default class MlPredictionService {
 
     if (groupedData.length < WINDOW_SIZE + 5) return null
 
-    // --- 1. Train LSTM Crash Predictor ---
+    // 1. Train LSTM Crash Predictor ---
     const { sequences, targets } = this.createSequences(groupedData, WINDOW_SIZE, specs)
 
-    // Flatten sequences for scaling then reshape back
-    const flattenedSequences = sequences.reduce((acc, val) => acc.concat(val), [])
+    // Faster Flattening using Float32Array (Reduces GC pressure)
+    const flattenedSequences = new Float32Array(sequences.length * WINDOW_SIZE * FEATURE_COUNT)
+    let offset = 0
+    for (const seq of sequences) {
+      for (const row of seq) {
+        flattenedSequences.set(row, offset)
+        offset += FEATURE_COUNT
+      }
+    }
+
     const scaler = new DataScaler(FEATURE_COUNT)
     scaler.fit(flattenedSequences)
+
+    // Update Cache
+    MlPredictionService.scalerCache.set(deviceId.toString(), scaler)
 
     const scaledSequences = sequences.map((seq) => scaler.transform(seq))
 
@@ -560,47 +620,76 @@ export default class MlPredictionService {
 
     const modelPath = await this.getModelPath(device.id)
     const capModelPath = await this.getCapacityModelPath(device.id)
-
     const aeModelPath = await this.getAutoencoderPath(device.id)
 
     let model: tf.LayersModel | null = null
     let aeModel: tf.LayersModel | null = null
-    let scaler: DataScaler
+    let scaler: DataScaler | null = null
     let capData: any
+    let profileData: Record<number, number> = {}
 
     try {
-      try {
-        if (!(await this.fileExists(path.join(modelPath, 'model.json')))) {
-          await this.trainForDevice(device.id)
+      // 1. Parallel Fetching (Async Parallel)
+      const [history, capFileContent, fetchedProfile] = await Promise.all([
+        this.getMetrics(device.id),
+        this.fileExists(capModelPath).then((exists) =>
+          exists ? readFile(capModelPath, 'utf-8') : null
+        ),
+        this.getProfile(device.id),
+      ])
+
+      profileData = fetchedProfile
+
+      // 2. In-Memory Caching logic
+      const crashCacheKey = `${device.id}_crash`
+      const aeCacheKey = `${device.id}_ae`
+      const scalerCacheKey = device.id.toString()
+
+      model = MlPredictionService.modelCache.get(crashCacheKey) || null
+      aeModel = MlPredictionService.modelCache.get(aeCacheKey) || null
+      scaler = MlPredictionService.scalerCache.get(scalerCacheKey) || null
+
+      if (!model || !aeModel || !scaler) {
+        try {
+          if (!(await this.fileExists(path.join(modelPath, 'model.json')))) {
+            const trained = await this.trainForDevice(device.id)
+            if (trained) {
+              model = trained.model
+              aeModel = trained.aeModel
+              // Scaler should be in cache now after training
+              scaler = MlPredictionService.scalerCache.get(scalerCacheKey) || null
+            }
+          } else {
+            model = await tf.loadLayersModel(nodeFileSystem(modelPath))
+            aeModel = await tf.loadLayersModel(nodeFileSystem(aeModelPath))
+            scaler = DataScaler.fromJSON(
+              JSON.parse(await readFile(path.join(modelPath, 'scaler.json'), 'utf-8'))
+            )
+            // Update cache
+            MlPredictionService.modelCache.set(crashCacheKey, model)
+            MlPredictionService.modelCache.set(aeCacheKey, aeModel)
+            MlPredictionService.scalerCache.set(scalerCacheKey, scaler)
+          }
+
+          if (capFileContent) {
+            capData = JSON.parse(capFileContent)
+          }
+        } catch (e) {
+          logger.error(`Failed to load models for device ${device.id}: ${e.message}`)
+          const trained = await this.trainForDevice(device.id)
+          if (!trained) return null
+          model = trained.model
+          aeModel = trained.aeModel
+          scaler = MlPredictionService.scalerCache.get(scalerCacheKey) || null
+          capData = { a: trained.a, b: trained.b, c: trained.c, firstTs: Date.now() }
         }
-        model = await tf.loadLayersModel(nodeFileSystem(modelPath))
-        aeModel = await tf.loadLayersModel(nodeFileSystem(aeModelPath))
-        scaler = DataScaler.fromJSON(
-          JSON.parse(await readFile(path.join(modelPath, 'scaler.json'), 'utf-8'))
-        )
-        capData = JSON.parse(await readFile(capModelPath, 'utf-8'))
-      } catch {
-        const trained = await this.trainForDevice(device.id)
-        if (!trained) return null
-        model = trained.model
-        aeModel = trained.aeModel
-        scaler = DataScaler.fromJSON(
-          JSON.parse(await readFile(path.join(modelPath, 'scaler.json'), 'utf-8'))
-        )
-        capData = { a: trained.a, b: trained.b, c: trained.c, firstTs: Date.now() }
+      } else {
+        if (capFileContent) {
+          capData = JSON.parse(capFileContent)
+        }
       }
 
-      // Pre-check if model exists, but we might retrain later based on score
-      if (!model || !aeModel) {
-        const trained = await this.trainForDevice(device.id)
-        if (!trained) return null
-        model = trained.model
-        aeModel = trained.aeModel
-        scaler = DataScaler.fromJSON(
-          JSON.parse(await readFile(path.join(modelPath, 'scaler.json'), 'utf-8'))
-        )
-        capData = { a: trained.a, b: trained.b, c: trained.c, firstTs: Date.now() }
-      }
+      if (!model || !aeModel || !scaler || !capData) return null
 
       const now = new Date()
       const cpu = latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value) : mlConfig.defaults.cpu
@@ -609,11 +698,13 @@ export default class MlPredictionService {
         : mlConfig.defaults.memory
       let disk = mlConfig.defaults.disk
       if (latestMetrics.disk) {
-        disk = Object.values(latestMetrics.disk).reduce(
+        const diskVal = Object.values(latestMetrics.disk).reduce(
           (acc: number, curr: any) => acc + Number(curr.value || 0),
           0
         ) as number
+        disk = diskVal
       }
+
       const procStats = latestMetrics[MetricType.PROCESS_STATS] || {}
       const procCount = procStats.value ? Number(procStats.value) : mlConfig.defaults.procs
       const maxCpuProc = procStats.metadata?.max_cpu || mlConfig.defaults.maxCpuProc
@@ -623,10 +714,10 @@ export default class MlPredictionService {
       const netOut = latestMetrics[MetricType.NETWORK_OUT]?.value || mlConfig.defaults.networkOut
 
       // Forecast for input
-      const history = await this.getMetrics(device.id)
+      // We already have 'history' from the parallel Promise.all above
       const cpuHist = history
-        .filter((m) => m.metricType === MetricType.CPU)
-        .map((m) => Number(m.value))
+        .filter((m: any) => m.metricType === MetricType.CPU)
+        .map((m: any) => Number(m.value))
 
       let forecastCpu = cpu
       let forecastMem = memory
@@ -639,22 +730,22 @@ export default class MlPredictionService {
         forecastCpu = Math.max(0, Math.min(100, cpuTS.predict(mlConfig.smoothing.forecastSteps)))
 
         const memHist = history
-          .filter((m) => m.metricType === MetricType.MEMORY)
-          .map((m) => Number(m.value))
+          .filter((m: any) => m.metricType === MetricType.MEMORY)
+          .map((m: any) => Number(m.value))
         const memTS = new DoubleExponentialSmoothing()
         memTS.fit(memHist)
         forecastMem = Math.max(0, Math.min(100, memTS.predict(mlConfig.smoothing.forecastSteps)))
 
         const netInHist = history
-          .filter((m) => m.metricType === MetricType.NETWORK_IN)
-          .map((m) => Number(m.value))
+          .filter((m: any) => m.metricType === MetricType.NETWORK_IN)
+          .map((m: any) => Number(m.value))
         const netInTS = new DoubleExponentialSmoothing()
         netInTS.fit(netInHist)
         forecastNetIn = Math.max(0, netInTS.predict(mlConfig.smoothing.forecastSteps))
 
         const netOutHist = history
-          .filter((m) => m.metricType === MetricType.NETWORK_OUT)
-          .map((m) => Number(m.value))
+          .filter((m: any) => m.metricType === MetricType.NETWORK_OUT)
+          .map((m: any) => Number(m.value))
         const netOutTS = new DoubleExponentialSmoothing()
         netOutTS.fit(netOutHist)
         forecastNetOut = Math.max(0, netOutTS.predict(mlConfig.smoothing.forecastSteps))
@@ -668,7 +759,9 @@ export default class MlPredictionService {
       const dayOfWeekCos = Math.cos(dayRad)
 
       // Lag Features (from current session history)
-      const sortedHist = history.sort((a, b) => a.collectedAt.toMillis() - b.collectedAt.toMillis())
+      const sortedHist = history.sort(
+        (a: MetricHistory, b: MetricHistory) => a.collectedAt.toMillis() - b.collectedAt.toMillis()
+      )
       const cpuLag1 = sortedHist.length > 0 ? Number(sortedHist[sortedHist.length - 1].value) : cpu
       const cpuLag2 =
         sortedHist.length > 1 ? Number(sortedHist[sortedHist.length - 2].value) : cpuLag1
@@ -682,9 +775,7 @@ export default class MlPredictionService {
 
       // --- SEQUENCE PREPARATION FOR LSTM ---
       // We need last WINDOW_SIZE processed data points
-      const specsLocal = specs // Ensure access to specs
-      const historyMetrics = await this.getMetrics(device.id)
-      const processedHistory = this.processMetrics(historyMetrics, specsLocal)
+      const processedHistory = this.processMetrics(history, specs)
 
       if (processedHistory.length < WINDOW_SIZE) {
         // Fallback to repeating current state if history is too short (rare)
@@ -710,8 +801,8 @@ export default class MlPredictionService {
           hourCos,
           dayOfWeekSin,
           dayOfWeekCos,
-          cpuCores: specsLocal.cpuCores,
-          ramTotalGb: specsLocal.ramTotalGb,
+          cpuCores: specs.cpuCores,
+          ramTotalGb: specs.ramTotalGb,
         }
         while (processedHistory.length < WINDOW_SIZE) processedHistory.unshift(currentData)
       }
@@ -740,8 +831,8 @@ export default class MlPredictionService {
           d.hourCos,
           d.dayOfWeekSin || 0,
           d.dayOfWeekCos || 0,
-          specsLocal.cpuCores,
-          specsLocal.ramTotalGb,
+          specs.cpuCores,
+          specs.ramTotalGb,
         ])
 
       const scaledSequence = scaler.transform(recentSequence)
@@ -773,8 +864,7 @@ export default class MlPredictionService {
       })
 
       // --- 3. DYNAMIC BASELINE ANOMALY DETECTION ---
-      const profile = await this.getProfile(device.id)
-      const expectedError = profile[now.getHours()] ?? (mlConfig.validation?.threshold || 0.1)
+      const expectedError = profileData[now.getHours()] ?? (mlConfig.validation?.threshold || 0.1)
 
       // Anomaly is flagged if current error deviates meaningfully from its own hourly baseline
       // OR exceeds the absolute global threshold.

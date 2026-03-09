@@ -14,10 +14,11 @@ export class DataScaler {
   /**
    * Fit the scaler to the provided data.
    */
-  fit(data: number[][]) {
-    if (data.length === 0) return
+  fit(data: number[][] | Float32Array) {
+    const isTypedArray = data instanceof Float32Array
+    const rows = isTypedArray ? data.length / this.featureCount : data.length
+    if (rows === 0) return
 
-    const rows = data.length
     const cols = this.featureCount
 
     this.means = new Array(cols).fill(0)
@@ -27,7 +28,7 @@ export class DataScaler {
     for (let j = 0; j < cols; j++) {
       let sum = 0
       for (let i = 0; i < rows; i++) {
-        sum += data[i][j]
+        sum += isTypedArray ? (data as Float32Array)[i * cols + j] : (data as number[][])[i][j]
       }
       this.means[j] = sum / rows
     }
@@ -36,7 +37,8 @@ export class DataScaler {
     for (let j = 0; j < cols; j++) {
       let sumSqDiff = 0
       for (let i = 0; i < rows; i++) {
-        sumSqDiff += Math.pow(data[i][j] - this.means[j], 2)
+        const val = isTypedArray ? (data as Float32Array)[i * cols + j] : (data as number[][])[i][j]
+        sumSqDiff += Math.pow(val - this.means[j], 2)
       }
       // Add a small epsilon to avoid division by zero
       this.stds[j] = Math.sqrt(sumSqDiff / rows) + 1e-8
