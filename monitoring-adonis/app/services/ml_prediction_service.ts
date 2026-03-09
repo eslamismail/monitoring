@@ -147,11 +147,12 @@ export default class MlPredictionService {
     const historyDays = mlConfig.data.historyDays
     const thirtyDaysAgo = DateTime.now().minus({ days: historyDays }).toSQL()
 
-    // Using Lucid query for Aggregated Buckets (Downsampling in DB)
+    // Using Lucid query for Full History (Raw Data)
     const metrics = await Metric.query()
-      .select(db.raw('FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(collected_at) / 300) * 300) AS bucket_ts'))
-      .select('metric_type as metricType')
-      .select(db.raw('AVG(CAST(value AS DECIMAL(10,2))) as value'))
+      .select('collected_at')
+      .select('metric_type')
+      .select('value')
+      .select('metadata')
       .where('device_id', deviceId)
       .andWhere('collected_at', '>=', thirtyDaysAgo)
       .whereIn('metric_type', [
@@ -162,18 +163,14 @@ export default class MlPredictionService {
         MetricType.NETWORK_IN,
         MetricType.NETWORK_OUT,
       ])
-      .groupBy('bucket_ts', 'metricType')
-      .orderBy('bucket_ts', 'asc')
+      .orderBy('collected_at', 'asc')
 
     // Convert back to format expected by processMetrics
-    return metrics.map((row: any) => ({
-      collectedAt: DateTime.fromJSDate(new Date(row.$extras.bucket_ts)),
-      metricType: row.$extras.metricType,
-      value: row.$extras.value,
-      metadata:
-        typeof row.$extras.metadata === 'string'
-          ? JSON.parse(row.$extras.metadata)
-          : row.$extras.metadata,
+    return metrics.map((row) => ({
+      collectedAt: row.collectedAt,
+      metricType: row.metricType,
+      value: row.value,
+      metadata: row.metadata || {},
     }))
   }
 
