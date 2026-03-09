@@ -1,0 +1,286 @@
+import { DateTime } from 'luxon'
+import { DoubleExponentialSmoothing } from './double_exponential_smoothing.js'
+
+export const WINDOW_SIZE = 10
+export const FEATURE_COUNT = 23
+
+export interface MlSpecs {
+  cpuCores: number
+  ramTotalGb: number
+}
+
+export interface MetricHistory {
+  collectedAt: any // Normalized to millis or ISO for worker safety
+  metricType: string
+  value: number
+  metadata: any
+}
+
+export const mlConfig = {
+  smoothing: {
+    alpha: 0.6,
+    beta: 0.4,
+    forecastSteps: 2,
+  },
+  data: {
+    historyDays: 30,
+    minHistoryForForecast: 5,
+    rollingAvgWindow: 5,
+  },
+  defaults: {
+    cpu: 10,
+    memory: 20,
+    disk: 50,
+    procs: 50,
+    maxCpuProc: 5,
+    maxMemProc: 100,
+    networkIn: 0,
+    networkOut: 0,
+    netDivisor: 1024 * 1024,
+  },
+  capacity: {
+    cpuPerUserMultiplier: 0.5,
+    ramPerUserGb: 0.5,
+    baseCpuCores: 4,
+    minCpuPerUser: 0.1,
+    absoluteMaxUsers: 500,
+  },
+  longevity: {
+    baseLifeYears: 3,
+    baseLifeDays: 365 * 3,
+    criticalCpuThreshold: 85,
+    criticalMemThreshold: 85,
+    criticalDiskThreshold: 95,
+    criticalNetThreshold: 100,
+    penaltyBase: 1.5,
+    stressCpuWeight: 0.05,
+    stressMemWeight: 0.05,
+    stressDiskWeight: 0.02,
+    stressProcsWeight: 0.005,
+    stressNetWeight: 0.02,
+  },
+  xgboost: {
+    objective: 'reg:linear',
+    maxDepth: 6,
+    eta: 0.1,
+    subsample: 0.5,
+    iterations: 100,
+  },
+  status: {
+    criticalHours: 72,
+    warningHours: 168,
+    criticalCpuValue: 95,
+    warningCpuValue: 85,
+  },
+  solutions: {
+    cpuHigh: 80,
+    memHigh: 80,
+    diskHigh: 90,
+    procCountHigh: 500,
+    maxCpuProcHigh: 50,
+  },
+  validation: {
+    threshold: 0.15,
+  },
+}
+
+export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
+  const rollingWindow = mlConfig.data.rollingAvgWindow
+  const grouped: Record<string, any> = {}
+
+  for (const m of rawMetrics) {
+    const millis =
+      typeof m.collectedAt === 'number' ? m.collectedAt : DateTime.fromISO(m.collectedAt).toMillis()
+    const d = new Date(millis)
+    const timeKey = Math.floor(millis / 300000).toString() // 5m intervals
+    if (!grouped[timeKey]) {
+      grouped[timeKey] = {
+        timestamp: millis,
+        hour: d.getHours(),
+        dayOfWeek: d.getDay(),
+      }
+    }
+
+    const val = Number(m.value)
+    // Match MetricType.CPU etc. which are numbers 1, 2, 3... or strings 'cpu', 'memory'...
+    // Looking at the previous code, it used MetricType.CPU which is an enum.
+    // In rawMetrics serialization I should check what m.metricType is.
+
+    const type = m.metricType
+    if (type === 'cpu') grouped[timeKey].cpu = val
+    else if (type === 'memory') grouped[timeKey].memory = val
+    else if (type === 'disk') {
+      grouped[timeKey].disk = (grouped[timeKey].disk || 0) + val
+    } else if (type === 'process_stats') {
+      grouped[timeKey].processes = val
+      grouped[timeKey].maxCpuProc = m.metadata?.max_cpu || 0
+      grouped[timeKey].maxMemProc = m.metadata?.max_mem || 0
+    } else if (type === 'network_in') {
+      grouped[timeKey].netIn = (grouped[timeKey].netIn || 0) + val
+    } else if (type === 'network_out') {
+      grouped[timeKey].netOut = (grouped[timeKey].netOut || 0) + val
+    }
+  }
+
+  let sortedVals = Object.values(grouped).sort((a, b) => a.timestamp - b.timestamp)
+
+  // Apply Rolling Average Smoothing
+  if (sortedVals.length >= rollingWindow) {
+    sortedVals = sortedVals.map((val, i, arr) => {
+      if (i < rollingWindow - 1) return val
+      const window = arr.slice(i - rollingWindow + 1, i + 1)
+      return {
+        ...val,
+        cpu: window.reduce((a, b: any) => a + (b.cpu || mlConfig.defaults.cpu), 0) / rollingWindow,
+        memory:
+          window.reduce((a, b: any) => a + (b.memory || mlConfig.defaults.memory), 0) /
+          rollingWindow,
+      }
+    })
+  }
+
+  const results: any[] = []
+  const cpuTS = new DoubleExponentialSmoothing()
+  const memTS = new DoubleExponentialSmoothing()
+  const netInTS = new DoubleExponentialSmoothing()
+  const netOutTS = new DoubleExponentialSmoothing()
+
+  for (let i = 0; i < sortedVals.length; i++) {
+    const g = sortedVals[i]
+    const cpu = g.cpu || mlConfig.defaults.cpu
+    const memory = g.memory || mlConfig.defaults.memory
+    const disk = g.disk || mlConfig.defaults.disk
+    const procs = g.processes || mlConfig.defaults.procs
+    const maxCP = g.maxCpuProc || mlConfig.defaults.maxCpuProc
+    const maxMP = g.maxMemProc || mlConfig.defaults.maxMemProc
+    const netIn = g.netIn || mlConfig.defaults.networkIn
+    const netOut = g.netOut || mlConfig.defaults.networkOut
+
+    const cpuLag1 = i > 0 ? sortedVals[i - 1].cpu || cpu : cpu
+    const cpuLag2 = i > 1 ? sortedVals[i - 2].cpu || cpuLag1 : cpuLag1
+    const memLag1 = i > 0 ? sortedVals[i - 1].memory || memory : memory
+    const memLag2 = i > 1 ? sortedVals[i - 2].memory || memLag1 : memLag1
+
+    cpuTS.update(cpu)
+    memTS.update(memory)
+    netInTS.update(netIn)
+    netOutTS.update(netOut)
+
+    let forecastCpu = cpu
+    let forecastMem = memory
+    let forecastNetIn = netIn
+    let forecastNetOut = netOut
+
+    if (i >= mlConfig.data.minHistoryForForecast) {
+      forecastCpu = Math.max(0, Math.min(100, cpuTS.predict(mlConfig.smoothing.forecastSteps)))
+      forecastMem = Math.max(0, Math.min(100, memTS.predict(mlConfig.smoothing.forecastSteps)))
+      forecastNetIn = Math.max(0, netInTS.predict(mlConfig.smoothing.forecastSteps))
+      forecastNetOut = Math.max(0, netOutTS.predict(mlConfig.smoothing.forecastSteps))
+    }
+
+    const cpuDiff = cpu - forecastCpu
+    const hourRad = (2 * Math.PI * g.hour) / 24
+    const dayRad = (2 * Math.PI * g.dayOfWeek) / 7
+    const hourSin = Math.sin(hourRad)
+    const hourCos = Math.cos(hourRad)
+
+    const freeCpu = Math.max(100 - cpu, 0)
+    const cpuPerUser = Math.max(
+      mlConfig.capacity.cpuPerUserMultiplier * (mlConfig.capacity.baseCpuCores / specs.cpuCores),
+      mlConfig.capacity.minCpuPerUser
+    )
+
+    const freeRamGb = Math.max(specs.ramTotalGb * (1 - memory / 100), 0)
+    const ramPerUserGb = mlConfig.capacity.ramPerUserGb
+
+    const capacityFromCpu = Math.floor(freeCpu / cpuPerUser)
+    const capacityFromRam = Math.floor(freeRamGb / ramPerUserGb)
+    const capacity = Math.min(capacityFromCpu, capacityFromRam)
+
+    const baseLife = mlConfig.longevity.baseLifeDays * 24
+    let penaltyMultiplier = 1.0
+    if (
+      forecastCpu > mlConfig.longevity.criticalCpuThreshold ||
+      forecastMem > mlConfig.longevity.criticalMemThreshold ||
+      disk > mlConfig.longevity.criticalDiskThreshold
+    ) {
+      const excessCpu = Math.max(0, forecastCpu - mlConfig.longevity.criticalCpuThreshold)
+      const excessMem = Math.max(0, forecastMem - mlConfig.longevity.criticalMemThreshold)
+      penaltyMultiplier = Math.pow(mlConfig.longevity.penaltyBase, Math.max(excessCpu, excessMem))
+    }
+
+    const stress =
+      1 +
+      forecastCpu * mlConfig.longevity.stressCpuWeight +
+      forecastMem * mlConfig.longevity.stressMemWeight +
+      disk * mlConfig.longevity.stressDiskWeight +
+      procs * mlConfig.longevity.stressProcsWeight +
+      ((netIn + netOut) / mlConfig.defaults.netDivisor) * mlConfig.longevity.stressNetWeight
+    let hoursToFailure = baseLife / stress / penaltyMultiplier
+
+    results.push({
+      ...g,
+      cpu,
+      memory,
+      disk,
+      procs,
+      maxCP,
+      maxMP,
+      netIn,
+      netOut,
+      forecastCpu,
+      forecastMem,
+      forecastNetIn,
+      forecastNetOut,
+      cpuLag1,
+      cpuLag2,
+      memLag1,
+      memLag2,
+      cpuDiff,
+      hourSin,
+      hourCos,
+      capacity,
+      dayOfWeekSin: Math.sin(dayRad),
+      dayOfWeekCos: Math.cos(dayRad),
+      hoursToFailure: Math.max(hoursToFailure, 0),
+    })
+  }
+  return results
+}
+
+export function createSequences(data: any[], windowSize: number, specs: MlSpecs) {
+  const sequences = []
+  const targets = []
+  for (let i = 0; i <= data.length - windowSize; i++) {
+    const window = data.slice(i, i + windowSize)
+    sequences.push(
+      window.map((d: any) => [
+        d.cpu,
+        d.memory,
+        d.disk,
+        d.procs,
+        d.maxCP,
+        d.maxMP,
+        d.netIn,
+        d.netOut,
+        d.forecastCpu,
+        d.forecastMem,
+        d.forecastNetIn,
+        d.forecastNetOut,
+        d.cpuLag1,
+        d.cpuLag2,
+        d.memLag1,
+        d.memLag2,
+        d.cpuDiff,
+        d.hourSin,
+        d.hourCos,
+        d.dayOfWeekSin || 0,
+        d.dayOfWeekCos || 0,
+        specs.cpuCores || 4,
+        specs.ramTotalGb || 8,
+      ])
+    )
+    targets.push([data[i + windowSize - 1].hoursToFailure])
+  }
+  return { sequences, targets }
+}
