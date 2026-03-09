@@ -16,6 +16,9 @@ import { DoubleExponentialSmoothing } from './ml/double_exponential_smoothing.js
 import db from '@adonisjs/lucid/services/db'
 import HeavyLoggingService from '#services/heavy_logging_service'
 
+const WINDOW_SIZE = 10
+const FEATURE_COUNT = 23
+
 @inject()
 export default class MlPredictionService {
   private static anomalySession: ort.InferenceSession | null = null
@@ -54,6 +57,29 @@ export default class MlPredictionService {
     return path.join(modelsDir, `device_${deviceId}_autoencoder`)
   }
 
+  private async getProfilePath(deviceId: number) {
+    const modelsDir = await this.ensureModelsDir()
+    return path.join(modelsDir, `device_${deviceId}_profile.json`)
+  }
+
+  private async getProfile(deviceId: number): Promise<Record<number, number>> {
+    const profilePath = await this.getProfilePath(deviceId)
+    if (!(await this.fileExists(profilePath))) return {}
+    try {
+      return JSON.parse(await readFile(profilePath, 'utf-8'))
+    } catch {
+      return {}
+    }
+  }
+
+  private async updateProfile(deviceId: number, hour: number, error: number) {
+    const profile = await this.getProfile(deviceId)
+    const currentAvg = profile[hour] ?? error
+    // Slow EMA update for the baseline profile
+    profile[hour] = currentAvg * 0.99 + error * 0.01
+    await writeFile(await this.getProfilePath(deviceId), JSON.stringify(profile))
+  }
+
   /**
    * Delete models and their associated config files.
    */
@@ -85,6 +111,12 @@ export default class MlPredictionService {
     if (await this.fileExists(legacyCapModelPath)) {
       await unlink(legacyCapModelPath)
     }
+
+    // Profile file
+    const profilePath = await this.getProfilePath(deviceId)
+    if (await this.fileExists(profilePath)) {
+      await unlink(profilePath)
+    }
   }
 
   private async getMetrics(deviceId: number) {
@@ -102,6 +134,53 @@ export default class MlPredictionService {
         MetricType.NETWORK_OUT,
       ])
       .orderBy('collected_at', 'asc')
+  }
+
+  private createSequences(data: any[], windowSize: number, specs: any) {
+    const sequences = []
+    const targets = []
+    for (let i = 0; i <= data.length - windowSize; i++) {
+      const window = data.slice(i, i + windowSize)
+      sequences.push(
+        window.map((d: any) => [
+          d.cpu,
+          d.memory,
+          d.disk,
+          d.procs,
+          d.maxCP,
+          d.maxMP,
+          d.netIn,
+          d.netOut,
+          d.forecastCpu,
+          d.forecastMem,
+          d.forecastNetIn,
+          d.forecastNetOut,
+          d.cpuLag1,
+          d.cpuLag2,
+          d.memLag1,
+          d.memLag2,
+          d.cpuDiff,
+          d.hourSin,
+          d.hourCos,
+          d.dayOfWeekSin || 0,
+          d.dayOfWeekCos || 0,
+          specs.cpuCores || 4,
+          specs.ramTotalGb || 8,
+        ])
+      )
+      targets.push([data[i + windowSize - 1].hoursToFailure])
+    }
+    return { sequences, targets }
+  }
+
+  private shouldRetrain(device: Device, anomalyScore: number): boolean {
+    if (!device.lastTrainedAt) return true
+
+    const hoursSinceLastTrain = DateTime.now().diff(device.lastTrainedAt, 'hours').hours
+
+    if (anomalyScore > 0.7) return hoursSinceLastTrain >= 1
+    if (anomalyScore > 0.4) return hoursSinceLastTrain >= 4
+    return hoursSinceLastTrain >= 12
   }
 
   private processMetrics(rawMetrics: any[], specs: any) {
@@ -212,6 +291,7 @@ export default class MlPredictionService {
 
       // Cyclical Time Encoding
       const hourRad = (2 * Math.PI * g.hour) / 24
+      const dayRad = (2 * Math.PI * g.dayOfWeek) / 7
       const hourSin = Math.sin(hourRad)
       const hourCos = Math.cos(hourRad)
 
@@ -272,6 +352,8 @@ export default class MlPredictionService {
         hourSin,
         hourCos,
         capacity,
+        dayOfWeekSin: Math.sin(dayRad),
+        dayOfWeekCos: Math.cos(dayRad),
         hoursToFailure: Math.max(hoursToFailure, 0),
       })
     }
@@ -288,44 +370,36 @@ export default class MlPredictionService {
     const rawMetrics = await this.getMetrics(deviceId)
     const groupedData = this.processMetrics(rawMetrics, specs)
 
-    if (groupedData.length < 5) return null
+    if (groupedData.length < WINDOW_SIZE + 5) return null
 
-    // --- 1. Train Crash Predictor (TFJS DNN) ---
-    // Updated Feature Set: 21 features
-    const inputs = groupedData.map((d: any) => [
-      d.cpu,
-      d.memory,
-      d.disk,
-      d.procs,
-      d.maxCP,
-      d.maxMP,
-      d.netIn,
-      d.netOut,
-      d.forecastCpu,
-      d.forecastMem,
-      d.forecastNetIn,
-      d.forecastNetOut,
-      d.cpuLag1,
-      d.cpuLag2,
-      d.memLag1,
-      d.memLag2,
-      d.cpuDiff,
-      d.hourSin,
-      d.hourCos,
-      specs.cpuCores,
-      specs.ramTotalGb,
-    ])
-    const outputs = groupedData.map((d: any) => [d.hoursToFailure])
+    // --- 1. Train LSTM Crash Predictor ---
+    const { sequences, targets } = this.createSequences(groupedData, WINDOW_SIZE, specs)
 
-    const scaler = new DataScaler(21)
-    scaler.fit(inputs)
-    const scaledInputs = scaler.transform(inputs)
+    // Flatten sequences for scaling then reshape back
+    const flattenedSequences = sequences.reduce((acc, val) => acc.concat(val), [])
+    const scaler = new DataScaler(FEATURE_COUNT)
+    scaler.fit(flattenedSequences)
+
+    const scaledSequences = sequences.map((seq) => scaler.transform(seq))
 
     const model = tf.sequential()
-    model.add(tf.layers.dense({ units: 64, activation: 'relu', inputShape: [21] }))
-    model.add(tf.layers.dropout({ rate: 0.2 }))
-    model.add(tf.layers.dense({ units: 32, activation: 'relu' }))
-    model.add(tf.layers.dropout({ rate: 0.2 }))
+    // Stacked LSTM Architecture for deeper temporal hierarchical learning
+    model.add(
+      tf.layers.lstm({
+        units: 32,
+        inputShape: [WINDOW_SIZE, FEATURE_COUNT],
+        returnSequences: true,
+      })
+    )
+    model.add(tf.layers.dropout({ rate: 0.1 }))
+    model.add(
+      tf.layers.lstm({
+        units: 16,
+        returnSequences: false,
+      })
+    )
+    model.add(tf.layers.dropout({ rate: 0.1 }))
+    model.add(tf.layers.dense({ units: 8, activation: 'relu' }))
     model.add(tf.layers.dense({ units: 1 }))
 
     model.compile({
@@ -333,8 +407,8 @@ export default class MlPredictionService {
       loss: 'meanSquaredError',
     })
 
-    const xs = tf.tensor2d(scaledInputs)
-    const ys = tf.tensor2d(outputs)
+    const xs = tf.tensor3d(scaledSequences)
+    const ys = tf.tensor2d(targets)
 
     try {
       await model.fit(xs, ys, {
@@ -430,21 +504,27 @@ export default class MlPredictionService {
     device.lastTrainedAt = DateTime.now()
     await device.save()
 
-    // --- 3. Train Autoencoder (The Critic) ---
+    // --- 3. Train LSTM Autoencoder (The Critic) ---
     const aeModel = tf.sequential()
-    // Encoder
-    aeModel.add(tf.layers.dense({ units: 21, activation: 'relu', inputShape: [21] }))
-    aeModel.add(tf.layers.dense({ units: 10, activation: 'relu' }))
-    // Decoder
-    aeModel.add(tf.layers.dense({ units: 14, activation: 'relu' }))
-    aeModel.add(tf.layers.dense({ units: 21, activation: 'linear' }))
+    // Encoder: Compress temporal patterns
+    aeModel.add(
+      tf.layers.lstm({
+        units: 32,
+        inputShape: [WINDOW_SIZE, FEATURE_COUNT],
+        returnSequences: false,
+      })
+    )
+    aeModel.add(tf.layers.repeatVector({ n: WINDOW_SIZE }))
+    // Decoder: Reconstruct sequence
+    aeModel.add(tf.layers.lstm({ units: 32, returnSequences: true }))
+    aeModel.add(tf.layers.timeDistributed({ layer: tf.layers.dense({ units: FEATURE_COUNT }) }))
 
     aeModel.compile({
       optimizer: tf.train.adam(0.001),
       loss: 'meanSquaredError',
     })
 
-    const aeXs = tf.tensor2d(scaledInputs)
+    const aeXs = tf.tensor3d(scaledSequences)
     try {
       await aeModel.fit(aeXs, aeXs, {
         epochs: 50,
@@ -468,6 +548,10 @@ export default class MlPredictionService {
 
   async predictForDevice(device: Device, latestMetrics: Record<string, any>) {
     if (!device.$preloaded.spec) await device.load('spec')
+    const specs = {
+      cpuCores: Number(device.spec?.cpuCores) || 4,
+      ramTotalGb: Number(device.spec?.ramTotalGb) || 8,
+    }
 
     const modelPath = await this.getModelPath(device.id)
     const capModelPath = await this.getCapacityModelPath(device.id)
@@ -491,6 +575,18 @@ export default class MlPredictionService {
         )
         capData = JSON.parse(await readFile(capModelPath, 'utf-8'))
       } catch {
+        const trained = await this.trainForDevice(device.id)
+        if (!trained) return null
+        model = trained.model
+        aeModel = trained.aeModel
+        scaler = DataScaler.fromJSON(
+          JSON.parse(await readFile(path.join(modelPath, 'scaler.json'), 'utf-8'))
+        )
+        capData = { a: trained.a, b: trained.b, c: trained.c, firstTs: Date.now() }
+      }
+
+      // Pre-check if model exists, but we might retrain later based on score
+      if (!model || !aeModel) {
         const trained = await this.trainForDevice(device.id)
         if (!trained) return null
         model = trained.model
@@ -559,10 +655,12 @@ export default class MlPredictionService {
         forecastNetOut = Math.max(0, netOutTS.predict(mlConfig.smoothing.forecastSteps))
       }
 
-      // Cyclical Time Encoding
       const hourRad = (2 * Math.PI * now.getHours()) / 24
+      const dayRad = (2 * Math.PI * now.getDay()) / 7
       const hourSin = Math.sin(hourRad)
       const hourCos = Math.cos(hourRad)
+      const dayOfWeekSin = Math.sin(dayRad)
+      const dayOfWeekCos = Math.cos(dayRad)
 
       // Lag Features (from current session history)
       const sortedHist = history.sort((a, b) => a.collectedAt.toMillis() - b.collectedAt.toMillis())
@@ -577,14 +675,21 @@ export default class MlPredictionService {
 
       const cpuDiff = cpu - forecastCpu
 
-      const inputData = [
-        [
+      // --- SEQUENCE PREPARATION FOR LSTM ---
+      // We need last WINDOW_SIZE processed data points
+      const specsLocal = specs // Ensure access to specs
+      const historyMetrics = await this.getMetrics(device.id)
+      const processedHistory = this.processMetrics(historyMetrics, specsLocal)
+
+      if (processedHistory.length < WINDOW_SIZE) {
+        // Fallback to repeating current state if history is too short (rare)
+        const currentData = {
           cpu,
           memory,
           disk,
-          procCount,
-          maxCpuProc,
-          maxMemProc,
+          procs: procCount,
+          maxCP: maxCpuProc,
+          maxMP: maxMemProc,
           netIn,
           netOut,
           forecastCpu,
@@ -598,11 +703,43 @@ export default class MlPredictionService {
           cpuDiff,
           hourSin,
           hourCos,
-          Number(device.spec.cpuCores),
-          Number(device.spec.ramTotalGb),
-        ],
-      ]
-      const scaledInput = scaler.transform(inputData)
+          dayOfWeekSin,
+          dayOfWeekCos,
+          cpuCores: specsLocal.cpuCores,
+          ramTotalGb: specsLocal.ramTotalGb,
+        }
+        while (processedHistory.length < WINDOW_SIZE) processedHistory.unshift(currentData)
+      }
+
+      const recentSequence = processedHistory
+        .slice(-WINDOW_SIZE)
+        .map((d: any) => [
+          d.cpu,
+          d.memory,
+          d.disk,
+          d.procs,
+          d.maxCP,
+          d.maxMP,
+          d.netIn,
+          d.netOut,
+          d.forecastCpu,
+          d.forecastMem,
+          d.forecastNetIn,
+          d.forecastNetOut,
+          d.cpuLag1,
+          d.cpuLag2,
+          d.memLag1,
+          d.memLag2,
+          d.cpuDiff,
+          d.hourSin,
+          d.hourCos,
+          d.dayOfWeekSin || 0,
+          d.dayOfWeekCos || 0,
+          specsLocal.cpuCores,
+          specsLocal.ramTotalGb,
+        ])
+
+      const scaledSequence = scaler.transform(recentSequence)
 
       let predictedHours = 0
       let reconstructionError = 0
@@ -611,7 +748,7 @@ export default class MlPredictionService {
       if (!model || !aeModel) return null
 
       tf.tidy(() => {
-        const inputTensor = tf.tensor2d(scaledInput)
+        const inputTensor = tf.tensor3d([scaledSequence])
 
         // 1. Prediction
         const prediction = (model as tf.LayersModel).predict(inputTensor) as tf.Tensor
@@ -628,11 +765,25 @@ export default class MlPredictionService {
           sumSqDiff += Math.pow(originalArr[i] - decodedArr[i], 2)
         }
         reconstructionError = sumSqDiff / originalArr.length
-        // Threshold: normalized MSE from config
-        if (reconstructionError > (mlConfig.validation?.threshold || 0.15)) {
-          isValidated = false
-        }
       })
+
+      // --- 3. DYNAMIC BASELINE ANOMALY DETECTION ---
+      const profile = await this.getProfile(device.id)
+      const expectedError = profile[now.getHours()] ?? (mlConfig.validation?.threshold || 0.1)
+
+      // Anomaly is flagged if current error deviates meaningfully from its own hourly baseline
+      // OR exceeds the absolute global threshold.
+      const isBaslineAnomaly = reconstructionError > expectedError * 2.5
+      const isGlobalAnomaly = reconstructionError > (mlConfig.validation?.threshold || 0.15)
+
+      if (isBaslineAnomaly || isGlobalAnomaly) {
+        isValidated = false
+      }
+
+      // Update baseline profile (Self-Learning)
+      if (isValidated) {
+        this.updateProfile(device.id, now.getHours(), reconstructionError).catch(() => {})
+      }
 
       predictedHours = Math.max(1, Math.min(predictedHours, mlConfig.longevity.baseLifeDays * 24))
 
@@ -659,12 +810,12 @@ export default class MlPredictionService {
 
       const safeBaseLife = (mlConfig.longevity.baseLifeDays || 365 * 3) * 24
       const sanityPredictedHours = safeBaseLife / Math.max(0.1, stress) / (penaltyMultiplier || 1)
-      // If the model prediction is wildly different (>50% deviation) from manual stress calculation,
-      // mark validation as failed.
-      const deviation = Math.abs(predictedHours - sanityPredictedHours) / sanityPredictedHours
-      if (deviation > 0.5) {
-        isValidated = false
-      }
+
+      // --- 4. ENSEMBLE PREDICTION LOGIC ---
+      // finalPrediction = 0.7 * neural + 0.3 * statistical
+      const neuralPrediction = predictedHours
+      const statisticalPrediction = sanityPredictedHours
+      predictedHours = 0.7 * neuralPrediction + 0.3 * statisticalPrediction
 
       // --- ONNX Layer: Anomaly Detection (High-Performance Baseline) ---
       let anomalyScore = 0
@@ -676,7 +827,10 @@ export default class MlPredictionService {
           }
           const session = MlPredictionService.anomalySession
           const feeds: any = {}
-          const inputTensor = new ort.Tensor('float32', new Float32Array(scaledInput[0]), [1, 21])
+          // Use current features (last point of the sequence) for single-point ONNX model
+          const currentFeatures = recentSequence[recentSequence.length - 1]
+          const scaledFeatures = scaler.transform([currentFeatures])[0]
+          const inputTensor = new ort.Tensor('float32', new Float32Array(scaledFeatures), [1, 21])
           feeds[session.inputNames[0]] = inputTensor
           const results = await session.run(feeds)
           const output = results[session.outputNames[0]]
@@ -812,6 +966,14 @@ export default class MlPredictionService {
       device.latestPrediction = result
       device.lastPredictedAt = DateTime.now()
       await device.save()
+
+      // Adaptive Retraining Schedule
+      if (this.shouldRetrain(device, anomalyScore)) {
+        // Run in background to not block current request
+        this.trainForDevice(device.id).catch((err) =>
+          logger.error(`Adaptive retraining failed for device ${device.id}: ${err.message}`)
+        )
+      }
 
       return result
     } finally {
