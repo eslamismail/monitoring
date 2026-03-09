@@ -171,6 +171,6 @@ export const mlConfig: MlConfig = Object.freeze({
    * Autoencoder Validation Layer
    */
   validation: {
-    threshold: 0.15, // Reconstruction error (MSE) threshold
+    threshold: 0.15, // Reconstruction error (MSE) threshold or 0.30 if it still give error more than one week from today
   },
 })
