@@ -616,7 +616,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       >AI vs Manual Stress</span
                     >
                   </div>
-                  <div class="bg-black pa-3 rounded-lg border border-white-5">
+                  <div class="sanity-comparison-box pa-3 rounded-lg">
                     <!-- AI Forecast Bar -->
                     <div class="mb-3">
                       <div
@@ -869,17 +869,11 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 
 /* --- NEURAL FOUNDATION & TOKENS --- */
 .neural-header {
-  background: rgba(var(--v-theme-surface), 0.6);
+  background: rgba(var(--v-theme-surface), 0.8);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid rgba(var(--v-border-color), 0.1);
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.2);
-}
-
-.v-theme--light .neural-header {
-  background: rgba(255, 255, 255, 0.8);
-  border-color: rgba(0, 0, 0, 0.05);
-  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.05);
 }
 
 .text-gradient-primary {
@@ -940,17 +934,12 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 
 /* --- OPS HUB --- */
 .ops-card {
-  background: rgba(var(--v-theme-surface), 0.4);
+  background: rgba(var(--v-theme-surface), 0.6);
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(var(--v-border-color), 0.05);
+  border: 1px solid rgba(var(--v-border-color), 0.1);
   position: relative;
   overflow: hidden;
-}
-
-.v-theme--light .ops-card {
-  background: rgba(255, 255, 255, 0.9);
-  border-color: rgba(0, 0, 0, 0.05);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
 }
 
 .ops-card-glow {
@@ -986,22 +975,13 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 }
 
 .neural-card {
-  background: linear-gradient(
-    165deg,
-    rgba(var(--v-theme-surface), 0.9) 0%,
-    rgba(var(--v-theme-surface), 0.7) 100%
-  ) !important;
+  background: rgba(var(--v-theme-surface), 0.9) !important;
   border: 1px solid rgba(var(--v-border-color), 0.1);
   border-radius: 24px !important;
   overflow: hidden;
   position: relative;
   transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.v-theme--light .neural-card {
-  background: #ffffff !important;
-  border-color: rgba(0, 0, 0, 0.05);
-  box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.05) !important;
+  box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.1) !important;
 }
 
 .neural-card::before {
@@ -1010,7 +990,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   inset: 0;
   background: radial-gradient(
     800px circle at var(--mouse-x, 0px) var(--mouse-y, 0px),
-    rgba(255, 255, 255, 0.06),
+    rgba(var(--v-theme-on-surface), 0.04),
     transparent 40%
   );
   pointer-events: none;
@@ -1036,14 +1016,9 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 }
 
 .hero-stats-panel {
-  background: rgba(var(--v-theme-surface), 0.4);
-  border: 1px solid rgba(var(--v-border-color), 0.05);
+  background: rgba(var(--v-theme-primary), 0.05);
+  border: 1px solid rgba(var(--v-theme-primary), 0.1);
   backdrop-filter: blur(10px);
-}
-
-.v-theme--light .hero-stats-panel {
-  background: rgba(var(--v-theme-primary), 0.03);
-  border-color: rgba(var(--v-theme-primary), 0.1);
 }
 
 .impact-badge {
@@ -1069,7 +1044,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 @keyframes pulseRotate {
   0% {
     transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.4);
+    box-shadow: 0 0 0 0 rgba(var(--v-theme-on-surface), 0.2);
   }
   70% {
     transform: scale(1.2);
@@ -1187,8 +1162,8 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   inset: 0;
   background: radial-gradient(
     600px circle at var(--mouse-x) var(--mouse-y),
-    rgba(var(--v-theme-primary), 0.08),
-    transparent 40%
+    rgba(var(--v-theme-primary), 0.1),
+    transparent 50%
   );
   z-index: 0;
   pointer-events: none;
@@ -1224,7 +1199,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 }
 
 .validation-badge.unvalidated {
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
   animation: badgeAlert 2s infinite;
 }
 
@@ -1279,7 +1254,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 
 .sanity-bar-container {
   height: 6px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--v-theme-on-surface), 0.05);
   border-radius: 3px;
   overflow: hidden;
   position: relative;
@@ -1303,5 +1278,10 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   background: rgba(var(--v-theme-surface), 0.5);
   border-radius: 4px;
   border-left: 2px solid rgba(var(--v-theme-primary), 0.3);
+}
+
+.sanity-comparison-box {
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 </style>

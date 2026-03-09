@@ -31,11 +31,15 @@ export const formatHoursHuman = (hours: number | null | undefined): string => {
 
   const totalMinutes = Math.round(hours * 60);
 
+  const minutesInYear = 365 * 24 * 60;
   const minutesInMonth = 30 * 24 * 60;
   const minutesInDay = 24 * 60;
 
-  const months = Math.floor(totalMinutes / minutesInMonth);
-  const remainingAfterMonths = totalMinutes % minutesInMonth;
+  const years = Math.floor(totalMinutes / minutesInYear);
+  const remainingAfterYears = totalMinutes % minutesInYear;
+
+  const months = Math.floor(remainingAfterYears / minutesInMonth);
+  const remainingAfterMonths = remainingAfterYears % minutesInMonth;
 
   const days = Math.floor(remainingAfterMonths / minutesInDay);
   const remainingAfterDays = remainingAfterMonths % minutesInDay;
@@ -45,12 +49,13 @@ export const formatHoursHuman = (hours: number | null | undefined): string => {
 
   const parts: string[] = [];
 
+  if (years > 0) parts.push(`${years}yr`);
   if (months > 0) parts.push(`${months}mo`);
   if (days > 0) parts.push(`${days}d`);
   if (hrs > 0) parts.push(`${hrs}h`);
 
   // show minutes only for shorter durations
-  if (mins > 0 && months === 0 && days === 0) {
+  if (mins > 0 && years === 0 && months === 0 && days === 0) {
     parts.push(`${mins}m`);
   }
 

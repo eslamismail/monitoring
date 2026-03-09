@@ -651,13 +651,15 @@ export default class MlPredictionService {
 
       const stress =
         1 +
-        forecastCpu * mlConfig.longevity.stressCpuWeight +
-        forecastMem * mlConfig.longevity.stressMemWeight +
-        disk * mlConfig.longevity.stressDiskWeight +
-        procCount * mlConfig.longevity.stressProcsWeight +
-        ((netIn + netOut) / mlConfig.defaults.netDivisor) * mlConfig.longevity.stressNetWeight
+        (forecastCpu || 0) * (mlConfig.longevity.stressCpuWeight || 0.05) +
+        (forecastMem || 0) * (mlConfig.longevity.stressMemWeight || 0.05) +
+        (disk || 0) * (mlConfig.longevity.stressDiskWeight || 0.02) +
+        (procCount || 0) * (mlConfig.longevity.stressProcsWeight || 0.005) +
+        ((Number(netIn || 0) + Number(netOut || 0)) / (mlConfig.defaults.netDivisor || 1048576)) *
+          (mlConfig.longevity.stressNetWeight || 0.02)
 
-      const sanityPredictedHours = baseLife / stress / penaltyMultiplier
+      const safeBaseLife = (mlConfig.longevity.baseLifeDays || 365 * 3) * 24
+      const sanityPredictedHours = safeBaseLife / Math.max(0.1, stress) / (penaltyMultiplier || 1)
       // If the model prediction is wildly different (>50% deviation) from manual stress calculation,
       // mark validation as failed.
       const deviation = Math.abs(predictedHours - sanityPredictedHours) / sanityPredictedHours
