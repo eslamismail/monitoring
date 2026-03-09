@@ -637,7 +637,6 @@ export default class MlPredictionService {
       predictedHours = Math.max(1, Math.min(predictedHours, mlConfig.longevity.baseLifeDays * 24))
 
       // 3. Manual Stress Validation (Output Validation)
-      const baseLife = mlConfig.longevity.baseLifeDays * 24
       let penaltyMultiplier = 1.0
       if (
         forecastCpu > mlConfig.longevity.criticalCpuThreshold ||
