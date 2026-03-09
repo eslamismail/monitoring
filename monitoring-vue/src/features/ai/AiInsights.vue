@@ -24,6 +24,8 @@ interface Prediction {
   consecutive_anomalies?: number;
   data_start_date?: string;
   data_end_date?: string;
+  is_validated?: boolean;
+  reconstruction_error?: number;
 }
 
 interface DeviceSpec {
@@ -111,6 +113,12 @@ const getStatusColor = (status: string | undefined) => {
   if (status === "healthy") return "success";
   if (status === "insufficient_data") return "blue-grey";
   return "grey";
+};
+
+const getDataQuality = (error: number) => {
+  if (error < 0.1) return { label: "EXCELLENT", color: "success" };
+  if (error < 0.4) return { label: "DEVIATED", color: "warning" };
+  return { label: "POOR", color: "error" };
 };
 
 // Status helpers removed if unused
@@ -344,6 +352,44 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     NEXT TRAIN:
                     {{ moment(server.next_train_at).format("lll") }}
                   </div>
+
+                  <!-- Validation Indicator (Header) -->
+                  <div v-if="server.prediction" class="mt-2">
+                    <v-chip
+                      v-if="server.prediction.is_validated !== undefined"
+                      size="x-small"
+                      :color="
+                        getDataQuality(
+                          server.prediction.reconstruction_error || 0,
+                        ).color
+                      "
+                      variant="flat"
+                      class="text-[9px] font-black px-2"
+                    >
+                      <v-icon start size="10">{{
+                        server.prediction.is_validated
+                          ? "mdi-check-decagram"
+                          : "mdi-alert-decagram"
+                      }}</v-icon>
+                      QUALITY:
+                      {{
+                        getDataQuality(
+                          server.prediction.reconstruction_error || 0,
+                        ).label
+                      }}
+                    </v-chip>
+                    <v-chip
+                      v-else
+                      size="x-small"
+                      variant="tonal"
+                      class="text-[9px] font-black px-2 opacity-50"
+                    >
+                      NON-VALIDATED DATA
+                      <v-tooltip activator="parent" location="top"
+                        >Run Diagnostic to enable validation layer</v-tooltip
+                      >
+                    </v-chip>
+                  </div>
                 </div>
 
                 <v-btn
@@ -452,7 +498,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     </div>
 
                     <div class="text-right d-flex flex-column align-end">
-                      <div class="trust-meter-modern mb-2">
+                      <div class="trust-meter-modern mb-2 position-relative">
                         <v-progress-circular
                           :model-value="server.prediction.confidence_score"
                           :color="getStatusColor(server.prediction.status)"
@@ -961,5 +1007,41 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 
 .trust-meter-modern {
   filter: drop-shadow(0 0 10px rgba(var(--v-theme-primary), 0.3));
+}
+
+.validation-badge {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgb(var(--v-theme-surface));
+  z-index: 2;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+.validation-badge.validated {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.validation-badge.unvalidated {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  animation: badgeAlert 2s infinite;
+}
+
+@keyframes badgeAlert {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
+  }
+  50% {
+    transform: scale(1.1);
+    box-shadow: 0 0 15px 5px rgba(239, 68, 68, 0.2);
+  }
 }
 </style>

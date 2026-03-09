@@ -45,12 +45,18 @@ export default class MlPredictionService {
     return path.join(modelsDir, `device_${deviceId}_capacity.onnx`)
   }
 
+  private async getAutoencoderPath(deviceId: number) {
+    const modelsDir = await this.ensureModelsDir()
+    return path.join(modelsDir, `device_${deviceId}_autoencoder`)
+  }
+
   /**
    * Delete models and their associated config files.
    */
   async deleteModels(deviceId: number) {
     const modelPath = await this.getModelPath(deviceId)
     const capModelPath = await this.getCapacityModelPath(deviceId)
+    const aeModelPath = await this.getAutoencoderPath(deviceId)
     const legacyCapModelPath = path.join(
       await this.ensureModelsDir(),
       `device_${deviceId}_capacity_model.json`
@@ -59,6 +65,11 @@ export default class MlPredictionService {
     // TFJS model directory (contains model.json, weights.bin, scaler.json)
     if (await this.fileExists(modelPath)) {
       await rm(modelPath, { recursive: true, force: true })
+    }
+
+    // Autoencoder directory
+    if (await this.fileExists(aeModelPath)) {
+      await rm(aeModelPath, { recursive: true, force: true })
     }
 
     // Capacity model files (new .onnx/json hybrid)
@@ -415,9 +426,40 @@ export default class MlPredictionService {
     device.lastTrainedAt = DateTime.now()
     await device.save()
 
+    // --- 3. Train Autoencoder (The Critic) ---
+    const aeModel = tf.sequential()
+    // Encoder
+    aeModel.add(tf.layers.dense({ units: 21, activation: 'relu', inputShape: [21] }))
+    aeModel.add(tf.layers.dense({ units: 10, activation: 'relu' }))
+    // Decoder
+    aeModel.add(tf.layers.dense({ units: 14, activation: 'relu' }))
+    aeModel.add(tf.layers.dense({ units: 21, activation: 'linear' }))
+
+    aeModel.compile({
+      optimizer: tf.train.adam(0.001),
+      loss: 'meanSquaredError',
+    })
+
+    const aeXs = tf.tensor2d(scaledInputs)
+    try {
+      await aeModel.fit(aeXs, aeXs, {
+        epochs: 50,
+        verbose: 0,
+        validationSplit: 0.1,
+        yieldEvery: 'epoch',
+      })
+    } finally {
+      aeXs.dispose()
+    }
+
+    const aePath = await this.getAutoencoderPath(deviceId)
+    await aeModel.save(nodeFileSystem(aePath))
+    // Save the same scaler used for both models (they share the same 21 features)
+    await writeFile(`${aePath}/scaler.json`, JSON.stringify(scaler.toJSON()))
+
     // Note: We return the model instance; the caller (predictForDevice)
     // is responsible for disposing it after use.
-    return { model, a, b, c }
+    return { model, a, b, c, aeModel }
   }
 
   async predictForDevice(device: Device, latestMetrics: Record<string, any>) {
@@ -426,7 +468,10 @@ export default class MlPredictionService {
     const modelPath = await this.getModelPath(device.id)
     const capModelPath = await this.getCapacityModelPath(device.id)
 
+    const aeModelPath = await this.getAutoencoderPath(device.id)
+
     let model: tf.LayersModel
+    let aeModel: tf.LayersModel
     let scaler: DataScaler
     let capData: any
 
@@ -435,6 +480,7 @@ export default class MlPredictionService {
         await this.trainForDevice(device.id)
       }
       model = await tf.loadLayersModel(nodeFileSystem(modelPath))
+      aeModel = await tf.loadLayersModel(nodeFileSystem(aeModelPath))
       scaler = DataScaler.fromJSON(
         JSON.parse(await readFile(path.join(modelPath, 'scaler.json'), 'utf-8'))
       )
@@ -443,6 +489,7 @@ export default class MlPredictionService {
       const trained = await this.trainForDevice(device.id)
       if (!trained) return null
       model = trained.model
+      aeModel = trained.aeModel
       scaler = DataScaler.fromJSON(
         JSON.parse(await readFile(path.join(modelPath, 'scaler.json'), 'utf-8'))
       )
@@ -553,13 +600,63 @@ export default class MlPredictionService {
     const scaledInput = scaler.transform(inputData)
 
     let predictedHours = 0
+    let reconstructionError = 0
+    let isValidated = true
+
     tf.tidy(() => {
       const inputTensor = tf.tensor2d(scaledInput)
+
+      // 1. Prediction
       const prediction = model.predict(inputTensor) as tf.Tensor
       predictedHours = prediction.dataSync()[0]
+
+      // 2. Autoencoder Validation (Input Validation)
+      const decoded = aeModel.predict(inputTensor) as tf.Tensor
+      const originalArr = inputTensor.dataSync()
+      const decodedArr = decoded.dataSync()
+
+      // Calculate MSE (Reconstruction Error)
+      let sumSqDiff = 0
+      for (let i = 0; i < originalArr.length; i++) {
+        sumSqDiff += Math.pow(originalArr[i] - decodedArr[i], 2)
+      }
+      reconstructionError = sumSqDiff / originalArr.length
+      // Threshold: normalized MSE from config
+      if (reconstructionError > (mlConfig.validation?.threshold || 0.15)) {
+        isValidated = false
+      }
     })
 
     predictedHours = Math.max(1, Math.min(predictedHours, mlConfig.longevity.baseLifeDays * 24))
+
+    // 3. Manual Stress Validation (Output Validation)
+    const baseLife = mlConfig.longevity.baseLifeDays * 24
+    let penaltyMultiplier = 1.0
+    if (
+      forecastCpu > mlConfig.longevity.criticalCpuThreshold ||
+      forecastMem > mlConfig.longevity.criticalMemThreshold ||
+      disk > mlConfig.longevity.criticalDiskThreshold
+    ) {
+      const excessCpu = Math.max(0, forecastCpu - mlConfig.longevity.criticalCpuThreshold)
+      const excessMem = Math.max(0, forecastMem - mlConfig.longevity.criticalMemThreshold)
+      penaltyMultiplier = Math.pow(mlConfig.longevity.penaltyBase, Math.max(excessCpu, excessMem))
+    }
+
+    const stress =
+      1 +
+      forecastCpu * mlConfig.longevity.stressCpuWeight +
+      forecastMem * mlConfig.longevity.stressMemWeight +
+      disk * mlConfig.longevity.stressDiskWeight +
+      procCount * mlConfig.longevity.stressProcsWeight +
+      ((netIn + netOut) / mlConfig.defaults.netDivisor) * mlConfig.longevity.stressNetWeight
+
+    const sanityPredictedHours = baseLife / stress / penaltyMultiplier
+    // If the model prediction is wildly different (>50% deviation) from manual stress calculation,
+    // mark validation as failed.
+    const deviation = Math.abs(predictedHours - sanityPredictedHours) / sanityPredictedHours
+    if (deviation > 0.5) {
+      isValidated = false
+    }
 
     // --- ONNX Layer: Anomaly Detection (High-Performance Baseline) ---
     let anomalyScore = 0
@@ -580,10 +677,9 @@ export default class MlPredictionService {
     } catch {
       // Gracefully ignore if ONNX model is missing or fails
     } finally {
-      // Dispose the TFJS model after prediction to prevent memory leaks
-      if (model) {
-        model.dispose()
-      }
+      // Dispose TFJS models after prediction to prevent memory leaks
+      if (model) model.dispose()
+      if (aeModel) aeModel.dispose()
     }
 
     // Capacity Prediction (Polynomial Degree 2)
@@ -642,11 +738,18 @@ export default class MlPredictionService {
 
     const basedOnDays = diffResult?.diff_days ? Number(diffResult.diff_days) : 0
 
-    // Confidence Score: 1 day = 20%, 30 days = 95%
-    const confidenceScore = Math.min(
+    // Confidence Score Calculation
+    let confidenceScore = Math.min(
       95,
       Math.max(20, 20 + ((basedOnDays - 1) * (95 - 20)) / (30 - 1))
     )
+
+    // Apply Validation Penalties
+    if (!isValidated) {
+      // Reduce confidence by 15% to 40% based on reconstruction error severity
+      const penalty = Math.min(40, 15 + reconstructionError * 100)
+      confidenceScore = Math.max(5, confidenceScore - penalty)
+    }
 
     // Consecutive Anomaly Logic
     if (anomalyScore > 0.85) {
@@ -670,6 +773,8 @@ export default class MlPredictionService {
       consecutive_anomalies: device.consecutiveAnomalies,
       trigger_heavy_logging: device.consecutiveAnomalies >= 3,
       total_rows: history.length,
+      is_validated: isValidated,
+      reconstruction_error: Number(reconstructionError.toFixed(4)),
       data_start_date: history.length > 0 ? history[0].collectedAt || 'missing_start' : null,
       data_end_date:
         history.length > 0 ? history[history.length - 1].collectedAt || 'missing_end' : null,

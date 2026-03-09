@@ -64,6 +64,9 @@ export interface MlConfig {
     procCountHigh: number
     maxCpuProcHigh: number
   }
+  validation: {
+    threshold: number
+  }
 }
 
 /**
@@ -162,5 +165,12 @@ export const mlConfig: MlConfig = Object.freeze({
     diskHigh: 90,
     procCountHigh: 500,
     maxCpuProcHigh: 50,
+  },
+
+  /**
+   * Autoencoder Validation Layer
+   */
+  validation: {
+    threshold: 0.15, // Reconstruction error (MSE) threshold
   },
 })
