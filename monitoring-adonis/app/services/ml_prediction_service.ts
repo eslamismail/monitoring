@@ -14,6 +14,7 @@ import { nodeFileSystem } from './ml/node_fs_handler.js'
 import { DoubleExponentialSmoothing } from './ml/double_exponential_smoothing.js'
 import db from '@adonisjs/lucid/services/db'
 import HeavyLoggingService from '#services/heavy_logging_service'
+import Metric from '#models/metric'
 
 interface MlSpecs {
   cpuCores: number
@@ -146,43 +147,33 @@ export default class MlPredictionService {
     const historyDays = mlConfig.data.historyDays
     const thirtyDaysAgo = DateTime.now().minus({ days: historyDays }).toSQL()
 
-    // Using raw SQL for Aggregated Buckets (Downsampling in DB)
-    // This is significantly faster for large datasets as it reduces the rows sent to Node.js
-    const result = await db.rawQuery(
-      `
-      SELECT 
-        FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(collected_at) / 300) * 300) AS bucket_ts,
-        metric_type as metricType,
-        AVG(CAST(value AS DECIMAL(10,2))) as value,
-        JSON_OBJECT(
-          'max_cpu', MAX(CAST(JSON_EXTRACT(metadata, '$.max_cpu') AS DECIMAL(10,2))),
-          'max_mem', MAX(CAST(JSON_EXTRACT(metadata, '$.max_mem') AS DECIMAL(10,2)))
-        ) as metadata
-      FROM metrics
-      WHERE device_id = ? 
-        AND collected_at >= ?
-        AND metric_type IN (?, ?, ?, ?, ?, ?)
-      GROUP BY bucket_ts, metricType
-      ORDER BY bucket_ts ASC
-    `,
-      [
-        deviceId,
-        thirtyDaysAgo,
+    // Using Lucid query for Aggregated Buckets (Downsampling in DB)
+    const metrics = await Metric.query()
+      .select(db.raw('FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(collected_at) / 300) * 300) AS bucket_ts'))
+      .select('metric_type as metricType')
+      .select(db.raw('AVG(CAST(value AS DECIMAL(10,2))) as value'))
+      .where('device_id', deviceId)
+      .andWhere('collected_at', '>=', thirtyDaysAgo)
+      .whereIn('metric_type', [
         MetricType.CPU,
         MetricType.MEMORY,
         MetricType.DISK,
         MetricType.PROCESS_STATS,
         MetricType.NETWORK_IN,
         MetricType.NETWORK_OUT,
-      ]
-    )
+      ])
+      .groupBy('bucket_ts', 'metricType')
+      .orderBy('bucket_ts', 'asc')
 
     // Convert back to format expected by processMetrics
-    return result[0].map((row: any) => ({
-      collectedAt: DateTime.fromJSDate(new Date(row.bucket_ts)),
-      metricType: row.metricType,
-      value: row.value,
-      metadata: typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata,
+    return metrics.map((row: any) => ({
+      collectedAt: DateTime.fromJSDate(new Date(row.$extras.bucket_ts)),
+      metricType: row.$extras.metricType,
+      value: row.$extras.value,
+      metadata:
+        typeof row.$extras.metadata === 'string'
+          ? JSON.parse(row.$extras.metadata)
+          : row.$extras.metadata,
     }))
   }
 

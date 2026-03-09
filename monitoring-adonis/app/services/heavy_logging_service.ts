@@ -77,7 +77,10 @@ export default class HeavyLoggingService {
       })
 
       // Update last log timestamp surgically to avoid lock contention with main process
-      await db.from('devices').where('id', device.id).update({ last_heavy_log_at: now.toSQL() })
+      await db
+        .from('devices')
+        .where('id', device.id)
+        .update({ last_heavy_log_at: now.toFormat('yyyy-MM-dd HH:mm:ss') })
       device.lastHeavyLogAt = now // Update in-memory for consistency
 
       logger.info(`✅ [HeavyLogging] Forensic data saved for Device ${device.id}`)

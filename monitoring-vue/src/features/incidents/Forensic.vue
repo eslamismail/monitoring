@@ -520,6 +520,203 @@ const groupedDiscoveredData = computed(() => {
           </v-col>
         </v-row>
 
+        <!-- EXPLAIER ENGINE / HUMAN ANALYSIS -->
+        <v-row class="mt-6" v-if="rawData.treatment">
+          <v-col cols="12">
+            <v-card class="cyber-card analysis-card">
+              <div class="card-glow" style="background: #4fd1c5"></div>
+              <v-card-title class="d-flex align-center py-4 px-6 border-b">
+                <v-icon color="primary" class="mr-3">mdi-creation</v-icon>
+                <span
+                  class="text-subtitle-1 font-weight-black tracking-widest uppercase"
+                  >THE_EXPLAINER_ENGINE_v2.0</span
+                >
+                <v-spacer></v-spacer>
+                <v-chip
+                  size="x-small"
+                  color="primary"
+                  variant="outlined"
+                  class="font-mono"
+                  >INTELLIGENCE_LAYER_ACTIVE</v-chip
+                >
+              </v-card-title>
+
+              <v-card-text class="pa-6">
+                <!-- Critical Alerts Banner -->
+                <div
+                  v-if="rawData.treatment.Critical_Alerts?.length"
+                  class="mb-6"
+                >
+                  <div
+                    v-for="(alert, idx) in rawData.treatment.Critical_Alerts"
+                    :key="idx"
+                    class="critical-alert-banner pa-3 mb-2 rounded d-flex align-center"
+                  >
+                    <v-icon color="error" class="mr-3"
+                      >mdi-alert-decagram</v-icon
+                    >
+                    <span class="font-weight-bold text-error">{{ alert }}</span>
+                  </div>
+                </div>
+
+                <v-row>
+                  <!-- Left Column: Core Analysis & Recommendations -->
+                  <v-col cols="12" md="7">
+                    <div class="analysis-section-title mb-4">
+                      <v-icon size="small" class="mr-2">mdi-text-search</v-icon>
+                      ROOT_CAUSE_ANALYSIS
+                    </div>
+                    <div
+                      class="analysis-text-box pa-4 rounded mb-6 font-mono text-body-2"
+                    >
+                      {{ rawData.treatment.Root_Cause_Analysis }}
+                    </div>
+
+                    <div class="analysis-section-title mb-4">
+                      <v-icon size="small" class="mr-2"
+                        >mdi-playlist-check</v-icon
+                      >
+                      FINAL_RECOMMENDATIONS
+                    </div>
+                    <div class="recommendations-box pa-4 rounded">
+                      <div
+                        v-for="(
+                          rec, idx
+                        ) in rawData.treatment.Final_Recommendation?.split(
+                          '\n',
+                        )"
+                        :key="idx"
+                        class="d-flex mb-2"
+                      >
+                        <v-icon size="16" color="primary" class="mr-2 mt-1"
+                          >mdi-arrow-right-circle</v-icon
+                        >
+                        <div class="text-body-2 font-mono">{{ rec }}</div>
+                      </div>
+                    </div>
+                  </v-col>
+
+                  <!-- Right Column: Resource Summary & Validity -->
+                  <v-col cols="12" md="5">
+                    <div class="analysis-section-title mb-4">
+                      <v-icon size="small" class="mr-2">mdi-chart-donut</v-icon>
+                      RESOURCE_INTELLIGENCE
+                    </div>
+                    <v-list class="bg-transparent pa-0">
+                      <v-list-item class="px-0 py-1">
+                        <template v-slot:prepend>
+                          <v-icon size="small" color="disabled" class="mr-3"
+                            >mdi-memory</v-icon
+                          >
+                        </template>
+                        <div class="d-flex flex-column">
+                          <span class="text-caption text-disabled font-mono"
+                            >Total Measured RAM</span
+                          >
+                          <span class="text-body-2 font-weight-bold"
+                            >{{
+                              rawData.treatment.Resource_Summary
+                                .Total_RAM_Usage_MB
+                            }}
+                            MB</span
+                          >
+                        </div>
+                      </v-list-item>
+
+                      <v-list-item class="px-0 py-1">
+                        <template v-slot:prepend>
+                          <v-icon size="small" color="disabled" class="mr-3"
+                            >mdi-compress</v-icon
+                          >
+                        </template>
+                        <div class="d-flex flex-column">
+                          <span class="text-caption text-disabled font-mono"
+                            >Memory Compression</span
+                          >
+                          <span
+                            class="text-body-2 font-weight-bold"
+                            :class="
+                              rawData.treatment.Resource_Summary
+                                .Memory_Compression_MB > 1024
+                                ? 'text-error'
+                                : ''
+                            "
+                          >
+                            {{
+                              rawData.treatment.Resource_Summary
+                                .Memory_Compression_MB
+                            }}
+                            MB
+                          </span>
+                        </div>
+                      </v-list-item>
+
+                      <v-list-item class="px-0 py-1">
+                        <template v-slot:prepend>
+                          <v-icon size="small" color="disabled" class="mr-3"
+                            >mdi-application-browser</v-icon
+                          >
+                        </template>
+                        <div class="d-flex flex-column">
+                          <span class="text-caption text-disabled font-mono"
+                            >Browsers Load (Chrome/Edge)</span
+                          >
+                          <span class="text-body-2 font-weight-bold">
+                            {{
+                              rawData.treatment.Resource_Summary
+                                .Browser_Usage_MB
+                            }}
+                            MB ({{
+                              rawData.treatment.Resource_Summary
+                                .Browser_Percentage
+                            }})
+                          </span>
+                        </div>
+                      </v-list-item>
+                    </v-list>
+
+                    <v-divider class="my-4" style="opacity: 0.1"></v-divider>
+
+                    <div class="analysis-section-title mb-4">
+                      <v-icon size="small" class="mr-2">mdi-brain-sync</v-icon>
+                      AI_VALIDITY_ASSESSMENT
+                    </div>
+                    <div
+                      class="validity-box pa-3 rounded mb-2 border border-opacity-10"
+                    >
+                      <div class="text-caption text-disabled font-mono mb-1">
+                        RECONSTRUCTION_LINKAGE
+                      </div>
+                      <div
+                        class="text-body-2 font-mono"
+                        style="font-size: 11px"
+                      >
+                        {{ rawData.treatment.AI_Validity.Analysis_Linkage }}
+                      </div>
+                    </div>
+
+                    <v-chip
+                      size="small"
+                      :color="
+                        rawData.treatment.AI_Validity.Retrain_Recommendation.startsWith(
+                          'Yes',
+                        )
+                          ? 'amber'
+                          : 'success'
+                      "
+                      variant="tonal"
+                      class="w-100 mt-2 font-mono"
+                    >
+                      RETRAIN_REQUIRED:
+                      {{ rawData.treatment.AI_Validity.Retrain_Recommendation }}
+                    </v-chip>
+                  </v-col>
+                </v-row>
+              </v-card-text>
+            </v-card>
+          </v-col>
+        </v-row>
+
         <!-- Dynamic Diagnostics Layer -->
         <v-row class="mt-4">
           <v-col cols="12" lg="7">
@@ -1098,5 +1295,44 @@ const groupedDiscoveredData = computed(() => {
 }
 .text-main {
   color: var(--text-main) !important;
+}
+
+/* EXPLAIER ENGINE NEW STYLES */
+.analysis-card {
+  border-left: 4px solid #4fd1c5 !important;
+  box-shadow: 0 0 30px rgba(79, 209, 197, 0.1) !important;
+}
+
+.critical-alert-banner {
+  background: rgba(248, 113, 113, 0.1);
+  border-left: 4px solid #f87171;
+  color: #f87171;
+}
+
+.analysis-section-title {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #64748b;
+  font-weight: 800;
+  font-family: "JetBrains Mono", monospace;
+  text-transform: uppercase;
+}
+
+.analysis-text-box {
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow: visible;
+}
+
+.recommendations-box {
+  background: rgba(79, 209, 197, 0.05);
+  border: 1px dashed rgba(79, 209, 197, 0.2);
+}
+
+.validity-box {
+  background: rgba(0, 0, 0, 0.1);
 }
 </style>

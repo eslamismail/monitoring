@@ -7,10 +7,14 @@ import { formatPaginatedResponse } from '#helpers/pagination_helper'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import app from '@adonisjs/core/services/app'
+import IncidentAnalyzerService from '#services/incident_analyzer_service'
 
 @inject()
 export default class IncidentsService {
-  constructor(private broadcastService: BroadcastService) {}
+  constructor(
+    private broadcastService: BroadcastService,
+    private analyzer: IncidentAnalyzerService
+  ) {}
 
   /**
    * Get incident statistics: open, acknowledged, resolved in last 24h.
@@ -159,7 +163,15 @@ export default class IncidentsService {
       // We want the one closest in time, but ideally after or slightly before
       const bestMatch = deviceFiles[0]
       const content = await fs.readFile(path.join(dir, bestMatch.filename), 'utf-8')
-      return JSON.parse(content)
+      const rawData = JSON.parse(content)
+
+      // Add human-readable analysis
+      const treatment = this.analyzer.analyzeSystemIncident(rawData)
+
+      return {
+        ...rawData,
+        treatment,
+      }
     } catch (error) {
       return null
     }
