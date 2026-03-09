@@ -9,9 +9,14 @@ import { AlertOperator } from '../enums/alert_enums.js'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
 
+import AgentService from '#services/agent_service'
+
 @inject()
 export default class HeavyLoggingService {
-  constructor(private winrm: WinrmService) {}
+  constructor(
+    private winrm: WinrmService,
+    private agent: AgentService
+  ) {}
 
   /**
    * Triggers a heavy logging session for a device in crisis.
@@ -42,8 +47,11 @@ export default class HeavyLoggingService {
       }
 
       if (device.connectionType === 'winrm') {
-        forensicData.system_diagnostics = await this.captureWindowsForensics(device)
-      } else if (device.connectionType === 'local_agent' || device.connectionType === 'snmp') {
+        forensicData.system_diagnostics = await this.winrm.getForensicDiagnostics(device)
+      } else if (device.connectionType === 'local_agent') {
+        forensicData.system_diagnostics = await this.captureAgentForensics(device)
+      } else if (device.connectionType === 'snmp') {
+        // Fallback for SNMP or others
         forensicData.system_diagnostics = await this.captureLocalForensics()
       }
 
@@ -92,44 +100,32 @@ export default class HeavyLoggingService {
   }
 
   /**
-   * Captures deep Windows forensics via WinRM/PowerShell
+   * Captures forensics via the Remote Agent.
    */
-  private async captureWindowsForensics(device: Device) {
-    const commands = {
-      processes: `
-        Get-CimInstance Win32_Process | Sort-Object -Descending @{Expression={$_.WorkingSetSize + $_.KernelModeTime + $_.UserModeTime}} | 
-        Select-Object -First 10 ProcessId, Name, @{N='CommandLine';E={$_.CommandLine}}, @{N='MemoryMB';E={[Math]::Round($_.WorkingSetSize / 1MB, 2)}} | 
-        ConvertTo-Json
-      `,
-      logs: `
-        Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -MaxEvents 100 | 
-        Select-Object TimeCreated, Id, LevelDisplayName, Message | 
-        ConvertTo-Json
-      `,
-      network: `
-        Get-NetTCPConnection -State Established | 
-        Select-Object LocalAddress, LocalPort, RemoteAddress, RemotePort, State | 
-        Select-Object -First 50 | 
-        ConvertTo-Json
-      `,
-    }
+  private async captureAgentForensics(device: Device) {
+    logger.info(`🌐 [HeavyLogging] Fetching remote diagnostics for Device ${device.id}`)
+    const data = await this.agent.getProcesses(device)
 
-    const [processes, logs, network] = await Promise.all([
-      this.winrm.executeForensicQuery(device as any, commands.processes).catch(() => []),
-      this.winrm.executeForensicQuery(device as any, commands.logs).catch(() => []),
-      this.winrm.executeForensicQuery(device as any, commands.network).catch(() => []),
-    ])
+    // Normalize agent data to match the standard forensic structure
+    // AgentService.getProcesses already returns an array of {pid, name, cpu_percent, memory, status, user}
+    const normalizedProcesses = data.map((p: any) => ({
+      ProcessId: p.pid,
+      Name: p.name,
+      MemoryMB: p.memory?.rss ? Math.round(p.memory.rss / 1024 / 1024) : 0,
+      CommandLine: p.user || 'N/A',
+      Status: p.status,
+    }))
 
     return {
-      source: 'Windows_WinRM',
-      processes: this.safeParse(processes),
-      system_logs: this.safeParse(logs),
-      active_connections: this.safeParse(network),
+      source: 'Remote_Agent',
+      processes: normalizedProcesses,
+      system_info: await this.agent.getSystemInfo(device),
+      network: await this.agent.getNetworkInterfaces(device),
     }
   }
 
   /**
-   * Captures local forensics (for the monitoring server itself)
+   * Captures local forensics (Fallback for local server)
    */
   private async captureLocalForensics() {
     const { exec } = await import('node:child_process')
@@ -167,16 +163,5 @@ export default class HeavyLoggingService {
     const filePath = path.join(dir, filename)
 
     await fs.writeFile(filePath, JSON.stringify(data, null, 2))
-  }
-
-  private safeParse(data: any) {
-    if (typeof data === 'string') {
-      try {
-        return JSON.parse(data)
-      } catch {
-        return data
-      }
-    }
-    return data
   }
 }

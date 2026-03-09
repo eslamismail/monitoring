@@ -417,6 +417,49 @@ export default class WinrmService implements DeviceProtocolService {
     }
   }
 
+  /**
+   * Captures deep Windows forensics via WinRM/PowerShell (Optimized Single Rountrip)
+   */
+  public async getForensicDiagnostics(device: Device) {
+    const cmd = `
+      $ErrorActionPreference = 'SilentlyContinue';
+      $processes = Get-CimInstance Win32_Process | Sort-Object -Descending @{Expression={$_.WorkingSetSize + $_.KernelModeTime + $_.UserModeTime}} | 
+                   Select-Object -First 10 ProcessId, Name, @{N='CommandLine';E={$_.CommandLine}}, @{N='MemoryMB';E={[Math]::Round($_.WorkingSetSize / 1MB, 2)}};
+      $logs = Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -MaxEvents 100 | 
+              Select-Object TimeCreated, Id, LevelDisplayName, Message;
+      $network = Get-NetTCPConnection -State Established | 
+                 Select-Object LocalAddress, LocalPort, RemoteAddress, RemotePort, State | 
+                 Select-Object -First 50;
+
+      @{
+        processes = $processes;
+        logs = $logs;
+        network = $network;
+      } | ConvertTo-Json -Depth 3
+    `.trim()
+
+    try {
+      const result = await this.executePs(device, cmd)
+      const data = this.ensureObject(result) || {}
+
+      return {
+        source: 'Windows_WinRM',
+        processes: data.processes || [],
+        system_logs: data.logs || [],
+        active_connections: data.network || [],
+      }
+    } catch (err) {
+      logger.error(`Forensic capture failed for device ${device.id}: ${err.message}`)
+      return {
+        source: 'Windows_WinRM_Error',
+        processes: [],
+        system_logs: [],
+        active_connections: [],
+        error: err.message,
+      }
+    }
+  }
+
   public async getDeviceSpecs(device: Device) {
     const cmd = `
       $ErrorActionPreference = 'SilentlyContinue';
