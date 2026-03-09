@@ -1029,7 +1029,6 @@ export default class MlPredictionService {
       } else {
         device.consecutiveAnomalies = 0
       }
-      await device.save()
 
       const result = {
         predicted_hours: Number(predictedHours.toFixed(2)),

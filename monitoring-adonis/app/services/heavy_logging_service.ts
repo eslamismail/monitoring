@@ -7,6 +7,7 @@ import { inject } from '@adonisjs/core'
 import WinrmService from '#services/winrm_service'
 import { AlertOperator } from '../enums/alert_enums.js'
 import app from '@adonisjs/core/services/app'
+import db from '@adonisjs/lucid/services/db'
 
 @inject()
 export default class HeavyLoggingService {
@@ -75,9 +76,9 @@ export default class HeavyLoggingService {
         triggeredAt: now,
       })
 
-      // Update last log timestamp
-      device.lastHeavyLogAt = now
-      await device.save()
+      // Update last log timestamp surgically to avoid lock contention with main process
+      await db.from('devices').where('id', device.id).update({ last_heavy_log_at: now.toSQL() })
+      device.lastHeavyLogAt = now // Update in-memory for consistency
 
       logger.info(`✅ [HeavyLogging] Forensic data saved for Device ${device.id}`)
     } catch (error) {
