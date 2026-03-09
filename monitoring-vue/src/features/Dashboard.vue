@@ -372,7 +372,7 @@ onUnmounted(() => {
                 variant="text"
                 size="small"
                 color="primary"
-                @click="router.push({ name: 'incidents.index' })"
+                @click="router.push({ name: 'incidents_system.index' })"
                 >View All</v-btn
               >
             </div>

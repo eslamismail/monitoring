@@ -19,6 +19,9 @@ const incidentId = computed(() => {
 const loading = ref(false);
 const error = ref<string | null>(null);
 const rawData = ref<any>(null);
+const searchQuery = ref("");
+const showDeepDiscovery = ref(false);
+const activePanels = ref<number[]>([0, 1, 2]);
 
 const fetchData = async () => {
   if (!incidentId.value) return;
@@ -174,6 +177,126 @@ const getLogColor = (level: string) => {
   if (l?.includes("warning")) return "#fbbf24";
   return "#4fd1c5";
 };
+
+const copyToClipboard = () => {
+  if (!rawData.value) return;
+  navigator.clipboard.writeText(JSON.stringify(rawData.value, null, 2));
+  // In a real app we'd show a snackbar here
+};
+
+const flattenObject = (obj: any, prefix = ""): any[] => {
+  let results: any[] = [];
+  for (const key in obj) {
+    const value = obj[key];
+    const newPrefix = prefix ? `${prefix}.${key}` : key;
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      results = results.concat(flattenObject(value, newPrefix));
+    } else {
+      results.push({ key: newPrefix, value });
+    }
+  }
+  return results;
+};
+
+const discoveredData = computed(() => {
+  if (!rawData.value) return [];
+  const flattened = flattenObject(rawData.value);
+  if (!searchQuery.value) return flattened;
+
+  const q = searchQuery.value.toLowerCase();
+  return flattened.filter(
+    (item) =>
+      item.key.toLowerCase().includes(q) ||
+      String(item.value).toLowerCase().includes(q),
+  );
+});
+
+const isStandardKey = (key: string) => {
+  const standardPrefixes = [
+    "system_diagnostics",
+    "ai_context",
+    "device_name",
+    "timestamp",
+    "incident_id",
+  ];
+  return standardPrefixes.some((p) => key.startsWith(p));
+};
+
+const formatValue = (val: any) => {
+  if (val === null) return "NULL";
+  if (typeof val === "boolean") return val ? "TRUE" : "FALSE";
+  if (typeof val === "number") {
+    if (val > 1000000000) return (val / 1073741824).toFixed(2) + " GB";
+    if (val > 1000000) return (val / 1048576).toFixed(2) + " MB";
+    if (val > 1000) return val.toLocaleString();
+    return val;
+  }
+  if (typeof val === "string") {
+    if (val.length > 200) return val.substring(0, 200) + "...";
+    return val;
+  }
+  return val;
+};
+
+const getFriendlyLabel = (key: string) => {
+  const lastPart = key.split(".").pop() || key;
+  return lastPart
+    .replace(/_/g, " ")
+    .replace(/([A-Z])/g, " $1")
+    .trim()
+    .replace(/^\w/, (c) => c.toUpperCase());
+};
+
+const getIconForKey = (key: string) => {
+  const k = key.toLowerCase();
+  if (k.includes("cpu")) return "mdi-cpu-64-bit";
+  if (k.includes("mem") || k.includes("ram")) return "mdi-memory";
+  if (k.includes("disk") || k.includes("drive") || k.includes("storage"))
+    return "mdi-harddisk";
+  if (k.includes("net") || k.includes("ip") || k.includes("addr"))
+    return "mdi-lan";
+  if (k.includes("proc") || k.includes("task")) return "mdi-application-cog";
+  if (k.includes("time") || k.includes("date") || k.includes("at"))
+    return "mdi-clock-outline";
+  if (k.includes("err") || k.includes("fail") || k.includes("warn"))
+    return "mdi-alert-circle-outline";
+  if (k.includes("ai") || k.includes("anomaly") || k.includes("neural"))
+    return "mdi-brain";
+  return "mdi-record-circle-outline";
+};
+
+const getValueColor = (val: any) => {
+  if (val === null) return "text-disabled";
+  if (typeof val === "boolean") return val ? "text-success" : "text-error";
+  if (typeof val === "number") return "text-primary";
+  if (typeof val === "string") {
+    if (val.startsWith("http")) return "text-info";
+    return "text-main";
+  }
+  return "text-main";
+};
+
+const groupedDiscoveredData = computed(() => {
+  const data = discoveredData.value;
+  const groups: Record<string, any[]> = {};
+
+  data.forEach((item) => {
+    const parts = item.key.split(".");
+    const groupName = parts.length > 1 ? parts[0] : "general_context";
+    const friendlyGroup = groupName
+      .replace(/_/g, " ")
+      .replace(/^\w/, (c: string) => c.toUpperCase());
+
+    if (!groups[friendlyGroup]) groups[friendlyGroup] = [];
+    groups[friendlyGroup].push(item);
+  });
+
+  return Object.entries(groups).map(([name, items]) => ({
+    name,
+    items,
+    isStandard: items.every((i) => isStandardKey(i.key)),
+  }));
+});
 </script>
 
 <template>
@@ -231,6 +354,12 @@ const getLogColor = (level: string) => {
           variant="text"
         >
           <v-icon>mdi-sync</v-icon>
+        </v-btn>
+        <v-btn icon @click="copyToClipboard" color="primary" variant="text">
+          <v-icon>mdi-content-copy</v-icon>
+          <v-tooltip activator="parent" location="bottom"
+            >Copy Raw JSON</v-tooltip
+          >
         </v-btn>
       </div>
     </v-app-bar>
@@ -511,6 +640,152 @@ const getLogColor = (level: string) => {
             </v-card>
           </v-col>
         </v-row>
+
+        <!-- Discovery & Deep Dive Layer -->
+        <v-row class="mt-8">
+          <v-col cols="12">
+            <v-card class="cyber-card discovery-explorer">
+              <v-card-title class="d-flex align-center py-4 px-6 border-b">
+                <v-icon color="cyan" start>mdi-magnify-expand</v-icon>
+                <span
+                  class="text-subtitle-1 font-weight-black tracking-widest uppercase"
+                >
+                  DEEP_DISCOVERY_ENGINE
+                </span>
+                <v-spacer></v-spacer>
+                <v-text-field
+                  v-model="searchQuery"
+                  prepend-inner-icon="mdi-magnify"
+                  label="Search Matrix..."
+                  variant="outlined"
+                  density="compact"
+                  hide-details
+                  class="search-input mr-4"
+                  style="max-width: 300px"
+                ></v-text-field>
+                <v-btn
+                  variant="tonal"
+                  color="cyan"
+                  @click="showDeepDiscovery = !showDeepDiscovery"
+                >
+                  {{ showDeepDiscovery ? "Collapse" : "Expand All" }}
+                </v-btn>
+              </v-card-title>
+
+              <v-card-text class="pa-0">
+                <v-expansion-panels
+                  v-model="activePanels"
+                  multiple
+                  variant="accordion"
+                  class="cyber-panels"
+                >
+                  <v-expansion-panel
+                    v-for="group in groupedDiscoveredData"
+                    :key="group.name"
+                    class="group-panel"
+                    v-show="showDeepDiscovery || !group.isStandard"
+                  >
+                    <v-expansion-panel-title class="py-4 px-6">
+                      <v-icon
+                        :color="group.isStandard ? 'disabled' : 'cyan'"
+                        class="mr-3"
+                      >
+                        {{ group.isStandard ? "mdi-database" : "mdi-brain" }}
+                      </v-icon>
+                      <span class="font-mono text-uppercase tracking-widest">{{
+                        group.name
+                      }}</span>
+                      <v-spacer></v-spacer>
+                      <v-chip
+                        size="x-small"
+                        variant="outlined"
+                        class="font-mono opacity-50"
+                      >
+                        {{ group.items.length }} ENTRIES
+                      </v-chip>
+                    </v-expansion-panel-title>
+
+                    <v-expansion-panel-text class="pa-0">
+                      <v-table
+                        density="compact"
+                        class="cyber-table explorer-table"
+                      >
+                        <thead>
+                          <tr>
+                            <th class="font-mono" style="width: 35%">
+                              PROPERTY
+                            </th>
+                            <th class="font-mono">INTELLIGENCE_VALUE</th>
+                            <th class="font-mono text-right">METRICS</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr
+                            v-for="item in group.items"
+                            :key="item.key"
+                            class="explorer-row"
+                          >
+                            <td class="font-mono path-cell pt-4">
+                              <div class="d-flex align-center">
+                                <v-icon size="14" class="mr-2 opacity-30">{{
+                                  getIconForKey(item.key)
+                                }}</v-icon>
+                                {{ getFriendlyLabel(item.key) }}
+                              </div>
+                              <div class="text-tiny opacity-20 font-mono mt-1">
+                                {{ item.key }}
+                              </div>
+                            </td>
+                            <td class="value-cell font-mono">
+                              <span
+                                :class="getValueColor(item.value)"
+                                class="font-weight-bold"
+                              >
+                                {{ formatValue(item.value) }}
+                              </span>
+                            </td>
+                            <td class="text-right">
+                              <div class="d-flex justify-end gap-1">
+                                <v-chip
+                                  v-if="!isStandardKey(item.key)"
+                                  size="x-small"
+                                  color="cyan"
+                                  variant="tonal"
+                                  class="font-mono"
+                                >
+                                  DISCOVERY
+                                </v-chip>
+                                <v-chip
+                                  v-if="
+                                    typeof item.value === 'number' &&
+                                    item.value > 1000
+                                  "
+                                  size="x-small"
+                                  color="amber"
+                                  variant="outlined"
+                                  class="font-mono"
+                                >
+                                  STRESS
+                                </v-chip>
+                              </div>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </v-table>
+                    </v-expansion-panel-text>
+                  </v-expansion-panel>
+                </v-expansion-panels>
+
+                <div
+                  v-if="groupedDiscoveredData.length === 0"
+                  class="pa-10 text-center text-disabled font-mono"
+                >
+                  NO_DATA_MATCHES_QUERY
+                </div>
+              </v-card-text>
+            </v-card>
+          </v-col>
+        </v-row>
       </v-container>
     </div>
   </div>
@@ -747,5 +1022,81 @@ const getLogColor = (level: string) => {
   50% {
     opacity: 0.5;
   }
+}
+
+.discovery-explorer {
+  border-top: 2px solid #4fd1c5 !important;
+}
+
+.explorer-table :deep(td) {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03) !important;
+  vertical-align: top;
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+}
+
+.path-cell {
+  word-break: break-all;
+  font-size: 11px;
+}
+
+.value-cell {
+  color: #f1f5f9;
+  font-size: 12px;
+}
+
+.search-input :deep(.v-field__outline) {
+  --v-field-border-opacity: 0.1;
+}
+
+.explorer-row:hover {
+  background: rgba(79, 209, 197, 0.05) !important;
+}
+
+.animate-pulse {
+  animation: pulse-key 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.cyber-panels {
+  background: transparent !important;
+}
+
+.group-panel {
+  background: rgba(0, 0, 0, 0.1) !important;
+  border-bottom: 1px solid var(--border-color) !important;
+}
+
+.theme--light .group-panel {
+  background: rgba(0, 0, 0, 0.02) !important;
+}
+
+.text-tiny {
+  font-size: 9px;
+}
+
+.opacity-20 {
+  opacity: 0.2;
+}
+.opacity-30 {
+  opacity: 0.3;
+}
+.opacity-50 {
+  opacity: 0.5;
+}
+
+.text-success {
+  color: #4ade80 !important;
+}
+.text-error {
+  color: #f87171 !important;
+}
+.text-info {
+  color: #60a5fa !important;
+}
+.text-primary {
+  color: #4fd1c5 !important;
+}
+.text-main {
+  color: var(--text-main) !important;
 }
 </style>

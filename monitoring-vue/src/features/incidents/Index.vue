@@ -52,6 +52,7 @@ const fetchData = async (page = 1) => {
       severity: filterSeverity.value || undefined,
       device_id: filterDevice.value || undefined,
       metric_type: filterMetricType.value || undefined,
+      exclude_metric_type: "ai_anomaly",
     };
     const [incRes, statsRes, devicesRes] = await Promise.all([
       incidentService.getAll(params),
@@ -81,6 +82,8 @@ const fetchData = async (page = 1) => {
 // Duplicate import removed
 
 const onAlertTriggered = (event: any) => {
+  if (event.metric_type === "ai_anomaly") return;
+
   // Only add to the list if we are viewing page 1 and (looking at open incidents or all incidents)
   const isViewingOpen = filterStatus.value === "open" || !filterStatus.value;
   const isFirstPage = incidents.value.meta?.current_page === 1;
@@ -180,7 +183,10 @@ const tableHeaders = [
 
 <template>
   <div>
-    <PageHeader title="Incidents" subtitle="Manage monitoring alerts" />
+    <PageHeader
+      title="System Incidents"
+      subtitle="Manage resource monitoring alerts"
+    />
 
     <v-row class="mb-4">
       <v-col cols="4"
@@ -252,7 +258,6 @@ const tableHeaders = [
             { title: 'Disk', value: 'disk' },
             { title: 'Uptime', value: 'uptime' },
             { title: 'Offline', value: 'offline' },
-            { title: 'AI Anomaly', value: 'ai_anomaly' },
           ]"
           item-title="title"
           item-value="value"
