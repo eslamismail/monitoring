@@ -389,6 +389,7 @@ export default class MlPredictionService {
         units: 32,
         inputShape: [WINDOW_SIZE, FEATURE_COUNT],
         returnSequences: true,
+        recurrentInitializer: 'glorotUniform',
       })
     )
     model.add(tf.layers.dropout({ rate: 0.1 }))
@@ -396,6 +397,7 @@ export default class MlPredictionService {
       tf.layers.lstm({
         units: 16,
         returnSequences: false,
+        recurrentInitializer: 'glorotUniform',
       })
     )
     model.add(tf.layers.dropout({ rate: 0.1 }))
@@ -512,11 +514,14 @@ export default class MlPredictionService {
         units: 32,
         inputShape: [WINDOW_SIZE, FEATURE_COUNT],
         returnSequences: false,
+        recurrentInitializer: 'glorotUniform',
       })
     )
     aeModel.add(tf.layers.repeatVector({ n: WINDOW_SIZE }))
     // Decoder: Reconstruct sequence
-    aeModel.add(tf.layers.lstm({ units: 32, returnSequences: true }))
+    aeModel.add(
+      tf.layers.lstm({ units: 32, returnSequences: true, recurrentInitializer: 'glorotUniform' })
+    )
     aeModel.add(tf.layers.timeDistributed({ layer: tf.layers.dense({ units: FEATURE_COUNT }) }))
 
     aeModel.compile({
