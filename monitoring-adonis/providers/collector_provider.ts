@@ -60,7 +60,7 @@ export default class CollectorProvider {
      * JOB 2: AI Training Check
      * Frequency: Every 5 seconds
      */
-    cron.schedule('*/5 * * * * *', async () => {
+    cron.schedule('*/10 * * * * *', async () => {
       logger.info('[CollectorProvider] Starting AI Training check...')
       await this.runAiTrainingCycle(mlService, broadcast, logger)
     })
