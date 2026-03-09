@@ -778,7 +778,8 @@ export default class MlPredictionService {
         based_on_data_days: basedOnDays,
         confidence_score: Number(confidenceScore.toFixed(1)),
         consecutive_anomalies: device.consecutiveAnomalies,
-        trigger_heavy_logging: device.consecutiveAnomalies >= 3,
+        trigger_heavy_logging:
+          device.consecutiveAnomalies >= 3 || (!isValidated && reconstructionError > 0.5),
         total_rows: history.length,
         is_validated: isValidated,
         reconstruction_error: Number(reconstructionError.toFixed(4)),
