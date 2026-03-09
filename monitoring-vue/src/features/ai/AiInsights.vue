@@ -56,6 +56,7 @@ const loading = ref(true);
 const isRefreshing = ref(false);
 const servers = ref<ServerPrediction[]>([]);
 const trainingStates = ref<Record<number, boolean>>({});
+const now = ref(moment());
 
 const { on, join, connect } = useSocket();
 
@@ -105,6 +106,11 @@ onMounted(() => {
     // Refresh predictions in the background seamlessly when new data arrives
     fetchPredictions(true);
   });
+
+  // Update clock every second for countdowns
+  setInterval(() => {
+    now.value = moment();
+  }, 1000);
 });
 
 const getStatusColor = (status: string | undefined) => {
@@ -119,6 +125,23 @@ const getDataQuality = (error: number) => {
   if (error < 0.1) return { label: "EXCELLENT", color: "success" };
   if (error < 0.4) return { label: "DEVIATED", color: "warning" };
   return { label: "POOR", color: "error" };
+};
+
+const formatCountdown = (targetDate: string | null) => {
+  if (!targetDate) return "N/A";
+  const target = moment(targetDate);
+  const diff = target.diff(now.value);
+
+  if (diff <= 0) return "TRAINING SOON...";
+
+  const duration = moment.duration(diff);
+  const hours = Math.floor(duration.asHours());
+  const minutes = duration.minutes();
+  const seconds = duration.seconds();
+
+  if (hours > 0) return `${hours}h ${minutes}m ${seconds}s`;
+  if (minutes > 0) return `${minutes}m ${seconds}s`;
+  return `${seconds}s`;
 };
 
 // Status helpers removed if unused
@@ -346,11 +369,18 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                   </div>
                   <div
                     v-if="server.next_train_at"
-                    class="text-[9px] font-mono opacity-30 mt-1 d-flex align-center"
+                    class="text-[9px] font-mono mt-1 d-flex align-center"
+                    :class="
+                      moment(server.next_train_at).diff(now) < 300000
+                        ? 'text-warning font-black pulse-opacity'
+                        : 'opacity-30'
+                    "
                   >
                     <v-icon size="10" class="mr-1">mdi-timer-sand</v-icon>
-                    NEXT TRAIN:
-                    {{ moment(server.next_train_at).format("lll") }}
+                    NEXT TRAIN IN:
+                    <span class="ml-1">{{
+                      formatCountdown(server.next_train_at)
+                    }}</span>
                   </div>
 
                   <!-- Validation Indicator (Header) -->
@@ -1042,6 +1072,21 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   50% {
     transform: scale(1.1);
     box-shadow: 0 0 15px 5px rgba(239, 68, 68, 0.2);
+  }
+}
+.pulse-opacity {
+  animation: pulse-opacity 2s infinite ease-in-out;
+}
+
+@keyframes pulse-opacity {
+  0% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.3;
   }
 }
 </style>
