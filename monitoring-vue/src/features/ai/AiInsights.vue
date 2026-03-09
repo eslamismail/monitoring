@@ -58,7 +58,14 @@ const loading = ref(true);
 const isRefreshing = ref(false);
 const servers = ref<ServerPrediction[]>([]);
 const trainingStates = ref<Record<number, boolean>>({});
+const highlightedServers = ref<Record<number, boolean>>({});
 const now = ref(moment());
+
+const notification = ref({
+  show: false,
+  message: "",
+  color: "success",
+});
 
 const { on, join, connect } = useSocket();
 
@@ -104,8 +111,35 @@ onMounted(() => {
   fetchPredictions();
   connect();
   join("ai_insights");
-  on("ai_insights.updated", () => {
-    // Refresh predictions in the background seamlessly when new data arrives
+  on("ai_insights.updated", (event: any) => {
+    // If we have rich data, update in-place for a "WoW" effect
+    if (event.prediction && event.deviceId) {
+      const index = servers.value.findIndex((s) => s.id === event.deviceId);
+      if (index !== -1) {
+        // Update data
+        servers.value[index].prediction = event.prediction;
+        servers.value[index].last_trained_at = event.last_trained_at;
+        servers.value[index].next_train_at = event.next_train_at;
+
+        // Trigger highlight animation
+        highlightedServers.value[event.deviceId] = true;
+        setTimeout(() => {
+          highlightedServers.value[event.deviceId] = false;
+        }, 5000);
+
+        // Show toast for background updates
+        if (!trainingStates.value[event.deviceId]) {
+          notification.value = {
+            show: true,
+            message: `AI Model for ${event.deviceName || "Device"} freshly calibrated`,
+            color: "primary",
+          };
+        }
+        return;
+      }
+    }
+
+    // Fallback: Refresh predictions in the background seamlessly when new data arrives
     fetchPredictions(true);
   });
 
@@ -320,7 +354,10 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
       >
         <v-card
           class="neural-card animate-in h-100"
-          :class="[`status-${server.prediction?.status || 'unknown'}`]"
+          :class="[
+            `status-${server.prediction?.status || 'unknown'}`,
+            { 'update-glow': highlightedServers[server.id] },
+          ]"
           elevation="0"
           @mousemove="handleMouseMove($event, server.id)"
           :id="`card-${server.id}`"
@@ -852,6 +889,26 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
         ></v-empty-state>
       </v-col>
     </v-row>
+    <v-snackbar
+      v-model="notification.show"
+      :color="notification.color"
+      timeout="4000"
+      location="bottom right"
+      variant="flat"
+      class="neural-snackbar"
+    >
+      <div class="d-flex align-center">
+        <v-icon start class="mr-2">mdi-brain-check</v-icon>
+        <span class="font-weight-bold">{{ notification.message }}</span>
+      </div>
+      <template v-slot:actions>
+        <v-btn
+          variant="text"
+          icon="mdi-close"
+          @click="notification.show = false"
+        ></v-btn>
+      </template>
+    </v-snackbar>
   </div>
 </template>
 
@@ -1206,13 +1263,34 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 @keyframes badgeAlert {
   0%,
   100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 82, 82, 0);
+  }
+}
+
+.update-glow {
+  animation: update-flash 5s ease-out;
+}
+
+@keyframes update-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(var(--v-theme-primary), 0.7);
+    border-color: rgb(var(--v-theme-primary));
+    transform: scale(1.02);
+  }
+  10% {
+    box-shadow: 0 0 30px 10px rgba(var(--v-theme-primary), 0.4);
+    transform: scale(1.02);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(var(--v-theme-primary), 0);
     transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
   }
-  50% {
-    transform: scale(1.1);
-    box-shadow: 0 0 15px 5px rgba(239, 68, 68, 0.2);
-  }
+}
+
+.neural-snackbar {
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(var(--v-theme-primary), 0.2);
 }
 .pulse-opacity {
   animation: pulse-opacity 2s infinite ease-in-out;

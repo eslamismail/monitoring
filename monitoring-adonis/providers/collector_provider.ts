@@ -8,6 +8,7 @@ import Device from '#models/device'
 import MetricCollectorService from '#services/metric_collector_service'
 import MlPredictionService from '#services/ml_prediction_service'
 import BroadcastService from '#services/broadcast_service'
+import DevicesService from '#services/devices_service'
 
 /**
  * Provider to handle background tasks using node-cron.
@@ -34,6 +35,7 @@ export default class CollectorProvider {
     const collector = await this.app.container.make(MetricCollectorService)
     const mlService = await this.app.container.make(MlPredictionService)
     const broadcast = await this.app.container.make(BroadcastService)
+    const devicesService = await this.app.container.make(DevicesService)
 
     logger.info('[CollectorProvider] Initializing Professional Task Scheduler (node-cron)...')
 
@@ -60,9 +62,10 @@ export default class CollectorProvider {
      * JOB 2: AI Training Check
      * Frequency: Every 5 seconds
      */
-    cron.schedule('*/10 * * * * *', async () => {
-      logger.info('[CollectorProvider] Starting AI Training check...')
-      await this.runAiTrainingCycle(mlService, broadcast, logger)
+    cron.schedule('*/5 * * * * *', async () => {
+      if (this.isAiTraining) return
+      this.isAiTraining = true
+      await this.runAiTrainingCycle(logger, mlService, broadcast, devicesService)
     })
 
     logger.info('[CollectorProvider] Scheduler active: Metrics (10s), AI Training (5s).')
@@ -87,17 +90,11 @@ export default class CollectorProvider {
   }
 
   private async runAiTrainingCycle(
+    logger: any,
     mlService: MlPredictionService,
     broadcast: BroadcastService,
-    logger: any
+    devicesService: DevicesService
   ) {
-    if (this.isAiTraining) {
-      logger.warn('[CollectorProvider] AI Training already in progress, skipping cycle.')
-      return
-    }
-
-    this.isAiTraining = true
-
     try {
       const aiTrainInterval = await this.getAiTrainInterval()
       const threshold = DateTime.now().minus({ minutes: aiTrainInterval }).toSQL()
@@ -120,9 +117,23 @@ export default class CollectorProvider {
           )
           await mlService.trainForDevice(device.id)
 
-          device.lastTrainedAt = DateTime.now()
-          await device.save()
           anyDeviceTrained = true
+
+          // Emit per device so UI can update in-place
+          const latestMetrics = await devicesService.getLatestMetrics(device)
+          const prediction = await mlService.predictForDevice(device, latestMetrics)
+
+          const nextTrainAt = device.lastTrainedAt
+            ? device.lastTrainedAt.plus({ minutes: aiTrainInterval })
+            : DateTime.now()
+
+          await broadcast.emit('ai_insights', 'ai_insights.updated', {
+            deviceId: device.id,
+            deviceName: device.name,
+            prediction: prediction,
+            last_trained_at: device.lastTrainedAt?.toISO(),
+            next_train_at: nextTrainAt.toISO(),
+          })
         } catch (err: any) {
           logger.error(
             `[CollectorProvider] Training failed for device ${device.id}: ${err.message}`
@@ -131,9 +142,6 @@ export default class CollectorProvider {
       }
 
       if (anyDeviceTrained) {
-        await broadcast.emit('ai_insights', 'ai_insights.updated', {
-          updated_at: new Date().toISOString(),
-        })
         logger.info('[CollectorProvider] AI training cycle completed and clients notified.')
       }
     } catch (error: any) {

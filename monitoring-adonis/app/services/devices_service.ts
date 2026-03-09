@@ -5,6 +5,7 @@ import Device from '#models/device'
 import ProtocolResolver from '#services/protocol_resolver'
 import MetricCollectorService from '#services/metric_collector_service'
 import MlPredictionService from '#services/ml_prediction_service'
+import BroadcastService from '#services/broadcast_service'
 import db from '@adonisjs/lucid/services/db'
 import { formatPaginatedResponse } from '#helpers/pagination_helper'
 
@@ -13,7 +14,8 @@ export default class DevicesService {
   constructor(
     private protocol: ProtocolResolver,
     private collectorService: MetricCollectorService,
-    private mlPredictionService: MlPredictionService
+    private mlPredictionService: MlPredictionService,
+    private broadcast: BroadcastService
   ) {}
 
   async index(query: {
@@ -456,6 +458,15 @@ export default class DevicesService {
     const nextTrainAt = device.lastTrainedAt
       ? device.lastTrainedAt.plus({ minutes: aiTrainInterval })
       : DateTime.now()
+
+    // Emit broadcast event
+    await this.broadcast.emit('ai_insights', 'ai_insights.updated', {
+      deviceId: device.id,
+      deviceName: device.name,
+      prediction: prediction,
+      last_trained_at: device.lastTrainedAt?.toISO(),
+      next_train_at: nextTrainAt.toISO(),
+    })
 
     return {
       success: true,
