@@ -66,4 +66,15 @@ export default class IncidentsController extends BaseController {
     const result = await this.incidentsService.resolve(ctx.params.id, notes)
     return this.success(ctx, result, 'Incident resolved')
   }
+
+  /**
+   * Get forensic report for an incident.
+   */
+  async forensic(ctx: HttpContext) {
+    const data = await this.incidentsService.getForensicReport(ctx.params.id)
+    if (!data) {
+      return this.error(ctx, 'Forensic data not found for this incident', 404)
+    }
+    return this.success(ctx, data)
+  }
 }

@@ -6,10 +6,11 @@ import StatCard from "@common/StatCard.vue";
 import EmptyState from "@base/EmptyState.vue";
 import FilterBar from "@common/FilterBar.vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
-import { incidentService } from "@api";
+import { incidentService, deviceService } from "@api";
 import socket from "@utils/socket";
 import moment from "moment";
 import type { Incident, PaginatedResponse } from "@types";
+// IncidentAnalysisModal import removed
 
 const router = useRouter();
 const {
@@ -34,9 +35,13 @@ const incidents = ref<PaginatedResponse<Incident>>({
   },
 });
 const stats = ref({ open: 0, acknowledged: 0, resolved: 0 });
+const devices = ref<any[]>([]);
 const loading = ref(false);
+
 const filterStatus = ref<string>("");
 const filterSeverity = ref<string | null>(null);
+const filterDevice = ref<number | null>(null);
+const filterMetricType = ref<string | null>(null);
 
 const fetchData = async (page = 1) => {
   loading.value = true;
@@ -45,17 +50,27 @@ const fetchData = async (page = 1) => {
       page,
       status: filterStatus.value || undefined,
       severity: filterSeverity.value || undefined,
+      device_id: filterDevice.value || undefined,
+      metric_type: filterMetricType.value || undefined,
     };
-    const [incRes, statsRes] = await Promise.all([
+    const [incRes, statsRes, devicesRes] = await Promise.all([
       incidentService.getAll(params),
       incidentService.getStats(),
+      devices.value.length === 0
+        ? deviceService.getAll()
+        : Promise.resolve(null),
     ]);
+
     incidents.value = incRes;
     stats.value = {
       open: statsRes.open,
       acknowledged: statsRes.acknowledged,
       resolved: statsRes.resolved_24h,
     };
+
+    if (devicesRes) {
+      devices.value = devicesRes.data || devicesRes;
+    }
   } catch (err) {
     console.error("Failed to fetch incidents:", err);
   } finally {
@@ -122,7 +137,9 @@ onUnmounted(() => {
   socket.off("incident.updated", onIncidentUpdated);
 });
 
-watch([filterStatus, filterSeverity], () => fetchData(1));
+watch([filterStatus, filterSeverity, filterDevice, filterMetricType], () =>
+  fetchData(1),
+);
 
 const acknowledgeIncident = async (id: number | string) => {
   try {
@@ -141,6 +158,15 @@ const resolveIncident = async (id: number | string) => {
 };
 
 const onPageChange = (page: number) => fetchData(page);
+
+const isForensicAvailable = (item: Incident) => {
+  const msg = item.message?.toLowerCase() || "";
+  return msg.includes("validation failed") || msg.includes("anomaly detected");
+};
+
+const openAnalysis = (id: number) => {
+  router.push({ name: "incidents.forensic", params: { id } });
+};
 
 const tableHeaders = [
   { title: "Severity", key: "severity", sortable: false },
@@ -187,7 +213,7 @@ const tableHeaders = [
     </v-row>
 
     <FilterBar>
-      <v-col cols="6">
+      <v-col cols="12" sm="3">
         <v-select
           v-model="filterStatus"
           label="Status"
@@ -196,11 +222,40 @@ const tableHeaders = [
           hide-details
         />
       </v-col>
-      <v-col cols="6">
+      <v-col cols="12" sm="3">
         <v-select
           v-model="filterSeverity"
           label="Severity"
           :items="['critical', 'warning', 'info']"
+          clearable
+          hide-details
+        />
+      </v-col>
+      <v-col cols="12" sm="3">
+        <v-select
+          v-model="filterDevice"
+          label="Device"
+          :items="devices"
+          item-title="name"
+          item-value="id"
+          clearable
+          hide-details
+        />
+      </v-col>
+      <v-col cols="12" sm="3">
+        <v-select
+          v-model="filterMetricType"
+          label="Metric Type"
+          :items="[
+            { title: 'CPU', value: 'cpu' },
+            { title: 'Memory', value: 'memory' },
+            { title: 'Disk', value: 'disk' },
+            { title: 'Uptime', value: 'uptime' },
+            { title: 'Offline', value: 'offline' },
+            { title: 'AI Anomaly', value: 'ai_anomaly' },
+          ]"
+          item-title="title"
+          item-value="value"
           clearable
           hide-details
         />
@@ -264,7 +319,18 @@ const tableHeaders = [
         </template>
 
         <template v-slot:item.actions="{ item }">
-          <div class="d-flex justify-end" @click.stop>
+          <div class="d-flex justify-end align-center" @click.stop>
+            <v-btn
+              v-if="isForensicAvailable(item)"
+              color="error"
+              variant="flat"
+              size="small"
+              class="pulse-button mr-2"
+              @click="openAnalysis(item.id)"
+            >
+              <v-icon start>mdi-magnify-scan</v-icon>
+              View Incident Report
+            </v-btn>
             <v-btn
               v-if="item.status === 'open'"
               icon
@@ -301,5 +367,29 @@ const tableHeaders = [
         />
       </div>
     </v-card>
+
+    <!-- IncidentAnalysisModal removed -->
   </div>
 </template>
+
+<style scoped>
+.pulse-button {
+  animation: pulse-red 2s infinite;
+  font-weight: bold;
+}
+
+@keyframes pulse-red {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 82, 82, 0.7);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 10px rgba(255, 82, 82, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 82, 82, 0);
+  }
+}
+</style>

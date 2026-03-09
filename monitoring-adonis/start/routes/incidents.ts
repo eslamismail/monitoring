@@ -9,6 +9,7 @@ router
     router.get('/incidents/stats', [IncidentsController, 'stats'])
     router.get('/incidents/:id', [IncidentsController, 'show'])
     router.get('/incidents/:id/history', [IncidentsController, 'history'])
+    router.get('/incidents/:id/forensic', [IncidentsController, 'forensic'])
     router.post('/incidents/:id/acknowledge', [IncidentsController, 'acknowledge'])
     router.post('/incidents/:id/resolve', [IncidentsController, 'resolve'])
   })

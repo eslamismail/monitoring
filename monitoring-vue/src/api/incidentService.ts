@@ -2,7 +2,7 @@ import axios from "@utils/axios";
 import type { Incident, UnifiedResponse } from "@types";
 
 export const incidentService = {
-  async getAll(params?: any): Promise<UnifiedResponse<Incident[]>> {
+  async getAll(params?: any): Promise<any> {
     return axios.get("/incidents", { params });
   },
 
@@ -25,10 +25,14 @@ export const incidentService = {
     return data;
   },
 
-  async resolve(id: string | number, resolution?: string): Promise<any> {
+  async resolve(id: string | number, notes?: string): Promise<any> {
     const { data } = await axios.post(`/incidents/${id}/resolve`, {
-      resolution,
+      notes,
     });
+    return data;
+  },
+  async getForensic(id: string | number): Promise<any> {
+    const { data } = await axios.get(`/incidents/${id}/forensic`);
     return data;
   },
 };

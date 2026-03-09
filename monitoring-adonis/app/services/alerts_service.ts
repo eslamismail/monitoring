@@ -4,7 +4,14 @@ import { formatPaginatedResponse } from '#helpers/pagination_helper'
 
 @inject()
 export default class AlertsService {
-  async index(query: { device_id?: number; is_active?: boolean; page?: number; limit?: number }) {
+  async index(query: {
+    device_id?: number
+    severity?: string
+    metric_type?: string
+    is_active?: boolean
+    page?: number
+    limit?: number
+  }) {
     const page = query.page || 1
     const limit = query.limit || 15
 
@@ -12,6 +19,14 @@ export default class AlertsService {
 
     if (query.device_id) {
       qb.where('device_id', query.device_id)
+    }
+
+    if (query.severity) {
+      qb.where('severity', query.severity)
+    }
+
+    if (query.metric_type) {
+      qb.where('metric_type', query.metric_type)
     }
 
     if (query.is_active !== undefined) {

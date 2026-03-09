@@ -5,6 +5,7 @@ import Device from '#models/device'
 import logger from '@adonisjs/core/services/logger'
 import { inject } from '@adonisjs/core'
 import WinrmService from '#services/winrm_service'
+import { AlertOperator } from '../enums/alert_enums.js'
 import app from '@adonisjs/core/services/app'
 
 @inject()
@@ -46,6 +47,33 @@ export default class HeavyLoggingService {
       }
 
       await this.saveIncidentLog(device, forensicData)
+
+      // ALSO: Create a formal Incident so it appears in the "Heavy Logs" list
+      const { default: Alert } = await import('#models/alert')
+      const { default: Incident } = await import('#models/incident')
+      const { IncidentStatus } = await import('../enums/incident_status.js')
+
+      const aiAlert = await Alert.firstOrCreate(
+        { name: 'AI Anomaly Detection' },
+        {
+          name: 'AI Anomaly Detection',
+          metricType: 'ai_anomaly',
+          operator: AlertOperator.GT,
+          threshold: 0.85,
+          severity: 'critical' as any,
+          isActive: true,
+        }
+      )
+
+      await Incident.create({
+        alertId: aiAlert.id,
+        deviceId: device.id,
+        status: IncidentStatus.OPEN,
+        severity: 'critical',
+        message: `AI Anomaly Detected: Forensic data captured (Score: ${context.anomaly_score})`,
+        triggeredValue: context.anomaly_score,
+        triggeredAt: now,
+      })
 
       // Update last log timestamp
       device.lastHeavyLogAt = now

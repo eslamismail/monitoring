@@ -16,6 +16,8 @@ export interface Device {
   last_polled_at?: string;
   created_at?: string;
   updated_at?: string;
+  latest_forensic_id?: number | null;
+  latestForensicId?: number | null;
   spec?: DeviceSpec;
   [key: string]: any;
 }

@@ -60,6 +60,7 @@ const liveLatestMetrics = reactive({
   uptime: null,
   lastPolledAt: null,
 });
+const latestForensicId = ref(null);
 const liveIncidents = ref([]);
 const liveNetworkStats = reactive({});
 const history = reactive({ cpu: [], memory: [], disk: {} });
@@ -148,6 +149,7 @@ const fetchData = async () => {
         }
       }
     }
+    latestForensicId.value = devRes.latestForensicId;
   } catch (err) {
     if (err.response?.status === 404) {
       router.push({ name: "devices.index" });
@@ -456,6 +458,21 @@ const formatDiskSpace = (metadataStr) => {
           </div>
         </div>
         <div class="d-flex gap-2">
+          <v-btn
+            v-if="latestForensicId"
+            variant="flat"
+            color="error"
+            class="pulse-button"
+            @click="
+              router.push({
+                name: 'incidents.forensic',
+                params: { id: latestForensicId },
+              })
+            "
+          >
+            <v-icon start>mdi-magnify-scan</v-icon>
+            Incident Report
+          </v-btn>
           <v-btn
             variant="tonal"
             @click="
@@ -852,3 +869,24 @@ const formatDiskSpace = (metadataStr) => {
     </v-dialog>
   </div>
 </template>
+
+<style scoped>
+.pulse-button {
+  animation: pulse-red 2s infinite;
+}
+
+@keyframes pulse-red {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 82, 82, 0.7);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 10px rgba(255, 82, 82, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 82, 82, 0);
+  }
+}
+</style>

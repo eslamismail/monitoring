@@ -75,6 +75,12 @@ const routes: Array<RouteRecordRaw> = [
     meta: { requiresAuth: true },
   },
   {
+    path: "/incidents/:id/forensic",
+    name: "incidents.forensic",
+    component: () => import("@features/incidents/Forensic.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
     path: "/agent-guide",
     name: "agent.guide",
     component: () => import("@features/agent/Guide.vue"),

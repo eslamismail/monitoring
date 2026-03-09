@@ -4,6 +4,9 @@ import { DateTime } from 'luxon'
 import BroadcastService from '#services/broadcast_service'
 import Incident from '#models/incident'
 import { formatPaginatedResponse } from '#helpers/pagination_helper'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import app from '@adonisjs/core/services/app'
 
 @inject()
 export default class IncidentsService {
@@ -43,6 +46,8 @@ export default class IncidentsService {
     status?: string
     device_id?: number
     severity?: string
+    metric_type?: string
+    exclude_metric_type?: string
     page?: number
     limit?: number
   }) {
@@ -54,6 +59,16 @@ export default class IncidentsService {
     if (query.status) qb.where('status', query.status)
     if (query.device_id) qb.where('device_id', query.device_id)
     if (query.severity) qb.where('severity', query.severity)
+    if (query.metric_type) {
+      qb.whereIn('alert_id', (sub) => {
+        sub.from('alerts').select('id').where('metric_type', query.metric_type!)
+      })
+    }
+    if (query.exclude_metric_type) {
+      qb.whereNotIn('alert_id', (sub) => {
+        sub.from('alerts').select('id').where('metric_type', query.exclude_metric_type!)
+      })
+    }
 
     const result = await qb.orderBy('triggered_at', 'desc').paginate(page, limit)
     return formatPaginatedResponse(result)
@@ -112,5 +127,41 @@ export default class IncidentsService {
     })
 
     return inc
+  }
+
+  /**
+   * Get forensic report for an incident.
+   */
+  async getForensicReport(id: number) {
+    const incident = await this.show(id)
+    const deviceId = incident.deviceId
+    const triggeredAt = incident.triggeredAt.toMillis()
+
+    const dir = app.makePath('storage/logs/incidents')
+    try {
+      const files = await fs.readdir(dir)
+      const deviceFiles = files
+        .filter((f) => f.startsWith(`device_${deviceId}_`))
+        .map((f) => {
+          const parts = f.split('_')
+          // filename: device_{id}_{timestamp}.json
+          const timestampStr = parts[2].replace('.json', '')
+          const timestamp = parseInt(timestampStr)
+          return { filename: f, timestamp }
+        })
+        .filter((f) => !isNaN(f.timestamp))
+        .sort((a, b) => Math.abs(a.timestamp - triggeredAt) - Math.abs(b.timestamp - triggeredAt))
+
+      if (deviceFiles.length === 0) {
+        return null
+      }
+
+      // We want the one closest in time, but ideally after or slightly before
+      const bestMatch = deviceFiles[0]
+      const content = await fs.readFile(path.join(dir, bestMatch.filename), 'utf-8')
+      return JSON.parse(content)
+    } catch (error) {
+      return null
+    }
   }
 }

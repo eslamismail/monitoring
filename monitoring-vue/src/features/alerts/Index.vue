@@ -19,6 +19,7 @@ const devices = ref<Device[]>([]);
 const loading = ref(false);
 const filterDevice = ref(null);
 const filterSeverity = ref(null);
+const filterMetricType = ref(null);
 
 const deleteDialog = ref(false);
 const alertToDelete = ref<any>(null);
@@ -30,6 +31,7 @@ const fetchData = async () => {
       alertService.getAll({
         device: filterDevice.value,
         severity: filterSeverity.value,
+        metric_type: filterMetricType.value,
       }),
       deviceService.getAll(),
     ]);
@@ -47,7 +49,7 @@ const fetchData = async () => {
 };
 
 onMounted(() => fetchData());
-watch([filterDevice, filterSeverity], () => fetchData());
+watch([filterDevice, filterSeverity, filterMetricType], () => fetchData());
 
 const toggleAlert = async (alert: any) => {
   try {
@@ -92,7 +94,7 @@ const deleteAlert = async () => {
     </PageHeader>
 
     <FilterBar>
-      <v-col cols="6"
+      <v-col cols="12" sm="4"
         ><v-select
           v-model="filterDevice"
           label="Device"
@@ -102,11 +104,28 @@ const deleteAlert = async () => {
           clearable
           hide-details
       /></v-col>
-      <v-col cols="6"
+      <v-col cols="12" sm="4"
         ><v-select
           v-model="filterSeverity"
           label="Severity"
           :items="['critical', 'warning', 'info']"
+          clearable
+          hide-details
+      /></v-col>
+      <v-col cols="12" sm="4"
+        ><v-select
+          v-model="filterMetricType"
+          label="Metric Type"
+          :items="[
+            { title: 'CPU', value: 'cpu' },
+            { title: 'Memory', value: 'memory' },
+            { title: 'Disk', value: 'disk' },
+            { title: 'Uptime', value: 'uptime' },
+            { title: 'Offline', value: 'offline' },
+            { title: 'AI Anomaly', value: 'ai_anomaly' },
+          ]"
+          item-title="title"
+          item-value="value"
           clearable
           hide-details
       /></v-col>

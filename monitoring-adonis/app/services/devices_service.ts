@@ -27,6 +27,23 @@ export default class DevicesService {
     const limit = query.limit || 15
 
     const qb = Device.query()
+      .select('*')
+      .select(
+        db
+          .from('incidents')
+          .select('id')
+          .whereRaw('device_id = devices.id')
+          .andWhere((q) => {
+            q.where('message', 'like', '%validation failed%').orWhere(
+              'message',
+              'like',
+              '%anomaly detected%'
+            )
+          })
+          .orderBy('triggered_at', 'desc')
+          .limit(1)
+          .as('latest_forensic_id')
+      )
       .preload('group')
       .preload('spec')
       .withCount('alerts', (q) => q.where('is_active', true).as('active_alerts_count'))
@@ -223,7 +240,22 @@ export default class DevicesService {
       console.error('Failed to get AI prediction:', err)
     }
 
-    return { device, metrics, latestMetrics, incidents, aiPrediction }
+    // Fetch latest forensic incident ID
+    const forensicIncident = await IncidentModel.query()
+      .where('device_id', id)
+      .andWhere((q) => {
+        q.where('message', 'like', '%validation failed%').orWhere(
+          'message',
+          'like',
+          '%anomaly detected%'
+        )
+      })
+      .orderBy('triggered_at', 'desc')
+      .first()
+
+    const latestForensicId = forensicIncident ? forensicIncident.id : null
+
+    return { device, metrics, latestMetrics, incidents, aiPrediction, latestForensicId }
   }
 
   async getLatestMetrics(device: Device): Promise<Record<string, any>> {

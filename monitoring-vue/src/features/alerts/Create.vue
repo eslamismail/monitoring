@@ -40,6 +40,7 @@ const metricTypes = [
   { title: "Disk Usage", value: "disk", icon: "mdi-harddisk" },
   { title: "Uptime", value: "uptime", icon: "mdi-clock-check" },
   { title: "Offline Status", value: "offline", icon: "mdi-lan-disconnect" },
+  { title: "AI Anomaly", value: "ai_anomaly", icon: "mdi-robot-vacuum" },
 ];
 
 const operators = [

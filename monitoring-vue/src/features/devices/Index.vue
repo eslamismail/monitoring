@@ -401,6 +401,29 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
         <template v-slot:item.actions="{ item }">
           <div @click.stop>
             <v-btn
+              v-if="item.latest_forensic_id || item.$extras?.latest_forensic_id"
+              icon
+              size="small"
+              variant="flat"
+              color="error"
+              class="pulse-button mr-1"
+              @click="
+                router.push({
+                  name: 'incidents.forensic',
+                  params: {
+                    id:
+                      item.latest_forensic_id ||
+                      item.$extras?.latest_forensic_id,
+                  },
+                })
+              "
+            >
+              <v-icon size="16">mdi-magnify-scan</v-icon>
+              <v-tooltip activator="parent" location="top"
+                >View Incident Report</v-tooltip
+              >
+            </v-btn>
+            <v-btn
               icon
               size="small"
               variant="text"
@@ -536,6 +559,28 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
           <v-card-actions class="px-4 py-3 bg-surface-light">
             <v-spacer></v-spacer>
             <v-btn
+              v-if="
+                device.latest_forensic_id || device.$extras?.latest_forensic_id
+              "
+              variant="flat"
+              color="error"
+              size="small"
+              class="pulse-button mr-2"
+              @click.stop="
+                router.push({
+                  name: 'incidents.forensic',
+                  params: {
+                    id:
+                      device.latest_forensic_id ||
+                      device.$extras?.latest_forensic_id,
+                  },
+                })
+              "
+            >
+              <v-icon start>mdi-magnify-scan</v-icon>
+              Report
+            </v-btn>
+            <v-btn
               variant="tonal"
               size="small"
               @click.stop="
@@ -597,5 +642,23 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
 }
 .critical {
   background-color: #f44336;
+}
+.pulse-button {
+  animation: pulse-red 2s infinite;
+}
+
+@keyframes pulse-red {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 82, 82, 0.7);
+  }
+  70% {
+    transform: scale(1);
+    box-shadow: 0 0 0 10px rgba(255, 82, 82, 0);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 82, 82, 0);
+  }
 }
 </style>
