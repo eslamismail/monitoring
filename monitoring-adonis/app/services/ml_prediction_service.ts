@@ -2,6 +2,7 @@ import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
 import app from '@adonisjs/core/services/app'
 import { writeFile, readFile, mkdir, unlink, access, rm } from 'node:fs/promises'
+import logger from '@adonisjs/core/services/logger'
 import path from 'node:path'
 import Device from '#models/device'
 import Metric from '#models/metric'
@@ -13,10 +14,13 @@ import { DataScaler } from './ml/data_scaler.js'
 import { nodeFileSystem } from './ml/node_fs_handler.js'
 import { DoubleExponentialSmoothing } from './ml/double_exponential_smoothing.js'
 import db from '@adonisjs/lucid/services/db'
+import HeavyLoggingService from '#services/heavy_logging_service'
 
 @inject()
 export default class MlPredictionService {
   private static anomalySession: ort.InferenceSession | null = null
+
+  constructor(private heavyLogging: HeavyLoggingService) {}
 
   private async fileExists(path: string) {
     try {
@@ -777,6 +781,7 @@ export default class MlPredictionService {
         total_rows: history.length,
         is_validated: isValidated,
         reconstruction_error: Number(reconstructionError.toFixed(4)),
+        sanity_predicted_hours: Number(sanityPredictedHours.toFixed(2)),
         data_start_date:
           history.length > 0
             ? (history[0].collectedAt as any).toISO
@@ -789,6 +794,16 @@ export default class MlPredictionService {
               ? (history[history.length - 1].collectedAt as any).toISO()
               : history[history.length - 1].collectedAt
             : null,
+      }
+
+      // Trigger Heavy Logging if needed (One-shot per incident)
+      if (result.trigger_heavy_logging) {
+        this.heavyLogging
+          .trigger(device, {
+            reconstruction_error: reconstructionError,
+            anomaly_score: anomalyScore,
+          })
+          .catch((err) => logger.error(`HeavyLogging trigger background error: ${err.message}`))
       }
 
       // Persist to database

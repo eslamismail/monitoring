@@ -26,6 +26,8 @@ interface Prediction {
   data_end_date?: string;
   is_validated?: boolean;
   reconstruction_error?: number;
+  sanity_predicted_hours?: number;
+  trigger_heavy_logging?: boolean;
 }
 
 interface DeviceSpec {
@@ -144,7 +146,10 @@ const formatCountdown = (targetDate: string | null) => {
   return `${seconds}s`;
 };
 
-// Status helpers removed if unused
+const formatNumber = (val: number | undefined) => {
+  if (val === undefined) return "0";
+  return new Intl.NumberFormat().format(val);
+};
 
 // Global Stats
 const globalStats = computed(() => {
@@ -383,41 +388,73 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     }}</span>
                   </div>
 
-                  <!-- Validation Indicator (Header) -->
-                  <div v-if="server.prediction" class="mt-2">
+                  <!-- Validation Indicator (Header) - NEURAL SHIELD UPGRADE -->
+                  <div
+                    v-if="server.prediction"
+                    class="mt-2 d-flex align-center"
+                  >
+                    <div
+                      class="neural-shield d-flex align-center bg-surface-variant px-3 py-1 rounded-pill"
+                      :class="{
+                        'neural-shield-glow': server.prediction.is_validated,
+                      }"
+                      :style="{
+                        color:
+                          getDataQuality(
+                            server.prediction.reconstruction_error || 0,
+                          ).color === 'success'
+                            ? '#10b981'
+                            : '#ef4444',
+                      }"
+                    >
+                      <v-icon
+                        :icon="
+                          server.prediction.is_validated
+                            ? 'mdi-shield-check'
+                            : 'mdi-shield-alert'
+                        "
+                        size="16"
+                        class="mr-2"
+                      />
+                      <span class="text-[10px] font-black tracking-widest">
+                        {{
+                          server.prediction.is_validated
+                            ? "DATA SHIELD ACTIVE"
+                            : "VALIDATION FAILED"
+                        }}
+                      </span>
+                      <v-tooltip activator="parent" location="top">
+                        <div class="text-[10px] font-mono">
+                          QUALITY:
+                          {{
+                            getDataQuality(
+                              server.prediction.reconstruction_error || 0,
+                            ).label
+                          }}<br />
+                          TRACE: {{ server.prediction.reconstruction_error
+                          }}<br />
+                          <span
+                            v-if="!server.prediction.is_validated"
+                            class="text-error"
+                            >ANOMALY DETECTED IN FEED</span
+                          >
+                        </div>
+                      </v-tooltip>
+                    </div>
+
+                    <!-- Smart Alert: Instability -->
                     <v-chip
-                      v-if="server.prediction.is_validated !== undefined"
+                      v-if="server.prediction.trigger_heavy_logging"
                       size="x-small"
-                      :color="
-                        getDataQuality(
-                          server.prediction.reconstruction_error || 0,
-                        ).color
-                      "
+                      color="error"
                       variant="flat"
-                      class="text-[9px] font-black px-2"
+                      class="ml-2 pulse-opacity text-[9px] font-black"
                     >
-                      <v-icon start size="10">{{
-                        server.prediction.is_validated
-                          ? "mdi-check-decagram"
-                          : "mdi-alert-decagram"
-                      }}</v-icon>
-                      QUALITY:
-                      {{
-                        getDataQuality(
-                          server.prediction.reconstruction_error || 0,
-                        ).label
-                      }}
-                    </v-chip>
-                    <v-chip
-                      v-else
-                      size="x-small"
-                      variant="tonal"
-                      class="text-[9px] font-black px-2 opacity-50"
-                    >
-                      NON-VALIDATED DATA
-                      <v-tooltip activator="parent" location="top"
-                        >Run Diagnostic to enable validation layer</v-tooltip
-                      >
+                      INSTABILITY DETECTED
+                      <v-tooltip activator="parent" location="top">
+                        System instability detected. Activating deep log
+                        analysis.
+                      </v-tooltip>
                     </v-chip>
                   </div>
                 </div>
@@ -528,28 +565,156 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     </div>
 
                     <div class="text-right d-flex flex-column align-end">
-                      <div class="trust-meter-modern mb-2 position-relative">
+                      <div
+                        class="trust-meter-modern mb-2 position-relative neural-trust-gauge rounded-circle pa-1"
+                      >
                         <v-progress-circular
                           :model-value="server.prediction.confidence_score"
                           :color="getStatusColor(server.prediction.status)"
-                          size="68"
-                          width="5"
+                          size="72"
+                          width="6"
                         >
-                          <span class="text-[18px] font-black font-mono">{{
-                            server.prediction.confidence_score
-                          }}</span>
+                          <div class="text-center">
+                            <span
+                              class="text-[18px] font-black font-mono leading-none"
+                              >{{
+                                Math.round(
+                                  server.prediction.confidence_score || 0,
+                                )
+                              }}%</span
+                            >
+                          </div>
                         </v-progress-circular>
                       </div>
                       <span
-                        class="text-[10px] font-black opacity-40 tracking-widest"
-                        >CONFIDENCE</span
+                        class="text-[9px] font-black opacity-40 tracking-widest uppercase"
+                        >Neural Trust</span
                       >
                     </div>
+                  </div>
+                  <div
+                    class="mt-2 text-[10px] opacity-40 font-italic text-right"
+                  >
+                    Trust calibrated on
+                    <b>{{ server.prediction.based_on_data_days }} days</b> of
+                    operational history
                   </div>
                   <div
                     class="panel-accent"
                     :class="`bg-${getStatusColor(server.prediction.status)}`"
                   ></div>
+                </div>
+
+                <!-- THE SANITY CHART (AI vs Manual) -->
+                <div class="mt-6 mb-4">
+                  <div class="d-flex justify-space-between align-end mb-2">
+                    <span
+                      class="text-[10px] font-black opacity-40 uppercase tracking-widest text-uppercase"
+                      >Sanity Comparison</span
+                    >
+                    <span class="text-[9px] font-mono opacity-30 italic"
+                      >AI vs Manual Stress</span
+                    >
+                  </div>
+                  <div class="bg-black pa-3 rounded-lg border border-white-5">
+                    <!-- AI Forecast Bar -->
+                    <div class="mb-3">
+                      <div
+                        class="d-flex justify-space-between text-[10px] mb-1"
+                      >
+                        <span class="opacity-60 d-flex align-center">
+                          <v-icon size="10" color="primary" class="mr-1"
+                            >mdi-brain</v-icon
+                          >
+                          NEURAL FORECAST
+                        </span>
+                        <span class="font-black text-primary">{{
+                          formatHoursHuman(server.prediction.predicted_hours)
+                        }}</span>
+                      </div>
+                      <div class="sanity-bar-container">
+                        <div
+                          class="sanity-bar bg-primary"
+                          :style="{
+                            width:
+                              Math.min(
+                                100,
+                                (server.prediction.predicted_hours /
+                                  (server.prediction.sanity_predicted_hours ||
+                                    server.prediction.predicted_hours ||
+                                    1)) *
+                                  50,
+                              ) + '%',
+                          }"
+                        ></div>
+                      </div>
+                    </div>
+
+                    <!-- Manual/Sanity Bar -->
+                    <div>
+                      <div
+                        class="d-flex justify-space-between text-[10px] mb-1"
+                      >
+                        <span class="opacity-60 d-flex align-center">
+                          <v-icon size="10" color="secondary" class="mr-1"
+                            >mdi-calculator</v-icon
+                          >
+                          STRESS SANITY
+                        </span>
+                        <span class="font-black text-secondary">{{
+                          formatHoursHuman(
+                            server.prediction.sanity_predicted_hours || 0,
+                          )
+                        }}</span>
+                      </div>
+                      <div class="sanity-bar-container">
+                        <div
+                          class="sanity-bar bg-secondary"
+                          :style="{
+                            width:
+                              Math.min(
+                                100,
+                                ((server.prediction.sanity_predicted_hours ||
+                                  0) /
+                                  (server.prediction.predicted_hours || 1)) *
+                                  50,
+                              ) + '%',
+                          }"
+                        ></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Training Intelligence Metrics -->
+                <div
+                  class="mt-4 pa-3 volume-metric d-flex justify-space-between align-center mb-6"
+                >
+                  <div>
+                    <div
+                      class="text-[9px] opacity-40 font-black tracking-tighter"
+                    >
+                      TRAINING VOLUME
+                    </div>
+                    <div class="text-caption font-mono font-weight-black">
+                      {{ formatNumber(server.prediction.total_rows) }}
+                      <span
+                        class="text-[9px] opacity-30 font-weight-regular ml-1"
+                        >datapoints</span
+                      >
+                    </div>
+                  </div>
+                  <v-divider vertical class="mx-3 opacity-10" />
+                  <div class="text-right">
+                    <div
+                      class="text-[9px] opacity-40 font-black tracking-tighter uppercase"
+                    >
+                      Intelligence Horizon
+                    </div>
+                    <div class="text-[10px] font-mono opacity-60">
+                      {{ server.prediction.based_on_data_days }} Days History
+                    </div>
+                  </div>
                 </div>
 
                 <!-- IMPACT PROFILE (REFINED) -->
@@ -1088,5 +1253,55 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   100% {
     opacity: 0.3;
   }
+}
+
+/* NEURAL SHIELD UPGRADE */
+.neural-shield {
+  position: relative;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.neural-shield-glow {
+  animation: shield-glow 3s infinite ease-in-out;
+}
+
+@keyframes shield-glow {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 2px currentColor);
+    opacity: 0.9;
+  }
+  50% {
+    filter: drop-shadow(0 0 10px currentColor);
+    opacity: 1;
+  }
+}
+
+.sanity-bar-container {
+  height: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+
+.sanity-bar {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 1.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.neural-trust-gauge {
+  background: radial-gradient(
+    circle at center,
+    rgba(var(--v-theme-primary), 0.1) 0%,
+    transparent 70%
+  );
+}
+
+.volume-metric {
+  background: rgba(var(--v-theme-surface), 0.5);
+  border-radius: 4px;
+  border-left: 2px solid rgba(var(--v-theme-primary), 0.3);
 }
 </style>

@@ -144,6 +144,9 @@ export default class Device extends BaseModel {
   @column.dateTime()
   declare lastPredictedAt: DateTime | null
 
+  @column.dateTime()
+  declare lastHeavyLogAt: DateTime | null
+
   @column()
   declare consecutiveAnomalies: number
 

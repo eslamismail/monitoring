@@ -399,10 +399,19 @@ export default class WinrmService implements DeviceProtocolService {
     }
   }
 
-  /** Custom query */
+  /** Custom query - usually for numeric values */
   public async executeCustomQuery(device: Device, query: string): Promise<number | null> {
     try {
       return this.toSafeNumber(await this.executePs(device, query))
+    } catch {
+      return null
+    }
+  }
+
+  /** Forensic query - returns raw parsed object or string */
+  public async executeForensicQuery(device: Device, query: string): Promise<any> {
+    try {
+      return await this.executePs(device, query)
     } catch {
       return null
     }
