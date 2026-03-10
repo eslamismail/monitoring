@@ -92,37 +92,37 @@ const trainModel = async (server: ServerPrediction) => {
   trainingStates.value[server.id] = true;
   try {
     const { data } = await axios.post(`/devices/${server.id}/train`);
-      if (data.success) {
-        // Update the prediction in the list
-        const index = servers.value.findIndex((s) => s.id === server.id);
-        if (index !== -1) {
-          if (data.prediction !== undefined)
-            servers.value[index].prediction = data.prediction;
-          if (data.last_trained_at !== undefined)
-            servers.value[index].last_trained_at = data.last_trained_at;
-          if (data.next_train_at !== undefined)
-            servers.value[index].next_train_at = data.next_train_at;
+    if (data.success) {
+      // Update the prediction in the list
+      const index = servers.value.findIndex((s) => s.id === server.id);
+      if (index !== -1) {
+        if (data.prediction !== undefined)
+          servers.value[index].prediction = data.prediction;
+        if (data.last_trained_at !== undefined)
+          servers.value[index].last_trained_at = data.last_trained_at;
+        if (data.next_train_at !== undefined)
+          servers.value[index].next_train_at = data.next_train_at;
 
-          // Sync other fields if returned
-          if (data.deviceName !== undefined)
-            servers.value[index].name = data.deviceName;
-          if (data.status !== undefined)
-            servers.value[index].status = data.status;
-          if (data.ip_address !== undefined)
-            servers.value[index].ip_address = data.ip_address;
-          if (data.device_group !== undefined)
-            servers.value[index].device_group = data.device_group;
-          if (data.spec !== undefined) servers.value[index].spec = data.spec;
-          if (data.metrics !== undefined)
-            servers.value[index].metrics = data.metrics;
+        // Sync other fields if returned
+        if (data.deviceName !== undefined)
+          servers.value[index].name = data.deviceName;
+        if (data.status !== undefined)
+          servers.value[index].status = data.status;
+        if (data.ip_address !== undefined)
+          servers.value[index].ip_address = data.ip_address;
+        if (data.device_group !== undefined)
+          servers.value[index].device_group = data.device_group;
+        if (data.spec !== undefined) servers.value[index].spec = data.spec;
+        if (data.metrics !== undefined)
+          servers.value[index].metrics = data.metrics;
 
-          // Trigger highlight animation
-          highlightedServers.value[server.id] = true;
-          setTimeout(() => {
-            highlightedServers.value[server.id] = false;
-          }, 5000);
-        }
+        // Trigger highlight animation
+        highlightedServers.value[server.id] = true;
+        setTimeout(() => {
+          highlightedServers.value[server.id] = false;
+        }, 5000);
       }
+    }
   } catch (error) {
     console.error(`Failed to train model for ${server.name}:`, error);
   } finally {
@@ -134,47 +134,51 @@ onMounted(() => {
   fetchPredictions();
   connect();
   join("ai_insights");
-    on("ai_insights.updated", (event: any) => {
-      // If we have rich data, update in-place for a "WoW" effect
-      if (event.deviceId) {
-        const index = servers.value.findIndex((s) => s.id === event.deviceId);
-        if (index !== -1) {
-          // Update prediction data
-          if (event.prediction !== undefined) servers.value[index].prediction = event.prediction;
-          if (event.last_trained_at !== undefined)
-            servers.value[index].last_trained_at = event.last_trained_at;
-          if (event.next_train_at !== undefined)
-            servers.value[index].next_train_at = event.next_train_at;
+  on("ai_insights.updated", (event: any) => {
+    // If we have rich data, update in-place for a "WoW" effect
+    if (event.deviceId) {
+      const index = servers.value.findIndex((s) => s.id === event.deviceId);
+      if (index !== -1) {
+        // Update prediction data
+        if (event.prediction !== undefined)
+          servers.value[index].prediction = event.prediction;
+        if (event.last_trained_at !== undefined)
+          servers.value[index].last_trained_at = event.last_trained_at;
+        if (event.next_train_at !== undefined)
+          servers.value[index].next_train_at = event.next_train_at;
 
-          // Update other server fields if provided
-          if (event.deviceName !== undefined) servers.value[index].name = event.deviceName;
-          if (event.status !== undefined) servers.value[index].status = event.status;
-          if (event.ip_address !== undefined)
-            servers.value[index].ip_address = event.ip_address;
-          if (event.device_group !== undefined)
-            servers.value[index].device_group = event.device_group;
-          if (event.spec !== undefined) servers.value[index].spec = event.spec;
-          if (event.metrics !== undefined) servers.value[index].metrics = event.metrics;
+        // Update other server fields if provided
+        if (event.deviceName !== undefined)
+          servers.value[index].name = event.deviceName;
+        if (event.status !== undefined)
+          servers.value[index].status = event.status;
+        if (event.ip_address !== undefined)
+          servers.value[index].ip_address = event.ip_address;
+        if (event.device_group !== undefined)
+          servers.value[index].device_group = event.device_group;
+        if (event.spec !== undefined) servers.value[index].spec = event.spec;
+        if (event.metrics !== undefined)
+          servers.value[index].metrics = event.metrics;
 
-          // Trigger highlight animation
-          highlightedServers.value[event.deviceId] = true;
-          setTimeout(() => {
-            highlightedServers.value[event.deviceId] = false;
-          }, 5000);
+        // Trigger highlight animation
+        highlightedServers.value[event.deviceId] = true;
+        setTimeout(() => {
+          highlightedServers.value[event.deviceId] = false;
+        }, 5000);
 
-          // Show toast for background updates
-          if (!trainingStates.value[event.deviceId]) {
-            notification.value = {
-              show: true,
-              message: `AI Model for ${
-                event.deviceName || servers.value[index].name || "Device"
-              } freshly calibrated`,
-              color: "primary",
-            };
-          }
-          return;
+        // Show toast for background updates
+        if (!trainingStates.value[event.deviceId]) {
+          notification.value = {
+            show: true,
+            message: `AI Model for ${
+              event.deviceName || servers.value[index].name || "Device"
+            } freshly calibrated`,
+            color: "primary",
+          };
         }
+        return;
       }
+    }
 
     // Fallback: Refresh predictions in the background seamlessly when new data arrives
     fetchPredictions(true);
@@ -402,7 +406,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
         >
           <v-card-text class="pa-0 relative z-1">
             <!-- HOLOGRAPHIC HEADER -->
-            <div class="pa-6 pb-4 border-b white-5">
+            <div class="pa-4 pa-sm-6 pb-4 pb-sm-4 border-b white-5">
               <div class="d-flex justify-space-between align-start mb-4">
                 <div class="flex-grow-1 pr-4" style="min-width: 0">
                   <div class="d-flex align-center mb-2">
@@ -462,74 +466,85 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     }}</span>
                   </div>
 
-                  <!-- Validation Indicator (Header) - NEURAL SHIELD UPGRADE -->
+                  <!-- NEURAL DIAGNOSTICS HUD -->
                   <div
                     v-if="server.prediction"
-                    class="mt-2 d-flex align-center"
+                    class="mt-3 d-flex flex-wrap align-center gap-2"
                   >
+                    <!-- Unified Metrics Pill -->
                     <div
-                      class="neural-shield d-flex align-center bg-surface-variant px-3 py-1 rounded-pill"
-                      :class="{
-                        'neural-shield-glow': server.prediction.is_validated,
-                      }"
+                      class="diagnostics-hud d-flex align-center rounded-pill py-1 px-2 border"
                       :style="{
-                        color:
-                          getDataQuality(
-                            server.prediction.reconstruction_error || 0,
-                          ).color === 'success'
-                            ? '#10b981'
-                            : '#ef4444',
+                        borderColor: server.prediction.is_validated ? 'rgba(var(--v-theme-primary), 0.2)' : 'rgba(var(--v-theme-error), 0.4)',
+                        backgroundColor: server.prediction.is_validated ? 'rgba(var(--v-theme-surface-variant), 0.8)' : 'rgba(var(--v-theme-error), 0.1)'
                       }"
                     >
-                      <v-icon
-                        :icon="
-                          server.prediction.is_validated
-                            ? 'mdi-shield-check'
-                            : 'mdi-shield-alert'
-                        "
-                        size="16"
-                        class="mr-2"
-                      />
-                      <span class="text-[10px] font-black tracking-widest">
-                        {{
-                          server.prediction.is_validated
-                            ? "DATA SHIELD ACTIVE"
-                            : "VALIDATION FAILED"
-                        }}
-                      </span>
-                      <v-tooltip activator="parent" location="top">
-                        <div class="text-[10px] font-mono">
-                          QUALITY:
+                      <div class="d-flex align-center pe-2">
+                        <div
+                          class="status-indicator"
+                          :style="{
+                            backgroundColor: server.prediction.is_validated ? 'rgb(var(--v-theme-success))' : 'rgb(var(--v-theme-error))',
+                            boxShadow: `0 0 8px rgb(var(--v-theme-${server.prediction.is_validated ? 'success' : 'error'}))`
+                          }"
+                          :class="{ 'pulse-opacity': !server.prediction.is_validated }"
+                        ></div>
+                      </div>
+
+                      <v-divider vertical length="12" class="opacity-20 mx-1" />
+
+                      <div class="d-flex align-center gap-2 px-2">
+                        <span class="text-[8px] font-black opacity-50 uppercase tracking-widest">QUAL</span>
+                        <span
+                          class="text-[10px] font-mono font-bold"
+                          :class="`text-${getDataQuality(server.prediction.reconstruction_error || 0).color}`"
+                        >
                           {{
                             getDataQuality(
                               server.prediction.reconstruction_error || 0,
                             ).label
-                          }}<br />
-                          TRACE: {{ server.prediction.reconstruction_error
-                          }}<br />
-                          <span
-                            v-if="!server.prediction.is_validated"
-                            class="text-error"
-                            >ANOMALY DETECTED IN FEED</span
-                          >
-                        </div>
-                      </v-tooltip>
+                          }}
+                        </span>
+                      </div>
+
+                      <v-divider vertical length="12" class="opacity-20 mx-1" />
+
+                      <div class="d-flex align-center gap-2 pl-2 pr-1">
+                        <span class="text-[8px] font-black opacity-50 uppercase tracking-widest">TRC</span>
+                        <span class="text-[10px] font-mono font-bold opacity-80">
+                          {{
+                            server.prediction.reconstruction_error?.toFixed(4) || "0.0000"
+                          }}
+                        </span>
+                      </div>
                     </div>
 
-                    <!-- Smart Alert: Instability -->
-                    <v-chip
-                      v-if="server.prediction.trigger_heavy_logging"
-                      size="x-small"
-                      color="error"
-                      variant="flat"
-                      class="ml-2 pulse-opacity text-[9px] font-black"
-                    >
-                      INSTABILITY DETECTED
-                      <v-tooltip activator="parent" location="top">
-                        System instability detected. Activating deep log
-                        analysis.
-                      </v-tooltip>
-                    </v-chip>
+                    <!-- Alerts (Compact) -->
+                    <div class="d-flex gap-2">
+                      <v-chip
+                        v-if="!server.prediction.is_validated"
+                        size="small"
+                        color="error"
+                        variant="tonal"
+                        class="text-[9px] font-black tracking-widest pulse-opacity"
+                        style="height: 26px; border: 1px solid rgba(var(--v-theme-error), 0.4);"
+                      >
+                        <v-icon start size="12" class="mr-1">mdi-alert-outline</v-icon>
+                        ANOMALY
+                      </v-chip>
+
+                      <v-chip
+                        v-if="server.prediction.trigger_heavy_logging"
+                        size="small"
+                        color="error"
+                        variant="flat"
+                        class="text-[9px] font-black tracking-widest pulse-opacity"
+                        style="height: 26px;"
+                      >
+                        <v-icon start size="12" class="mr-1">mdi-radar</v-icon>
+                        INSTAB
+                        <v-tooltip activator="parent" location="top">Instability detected: Deep log active</v-tooltip>
+                      </v-chip>
+                    </div>
                   </div>
                 </div>
 
@@ -547,7 +562,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
               </div>
 
               <!-- HARDWARE SPECS (SLEEK) -->
-              <div v-if="server.spec" class="d-flex gap-2 mb-2">
+              <div v-if="server.spec" class="d-flex flex-wrap gap-2 mb-2">
                 <div
                   v-for="hw in [
                     {
@@ -580,7 +595,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
             </div>
 
             <!-- FORECAST CONTENT -->
-            <div class="pa-6">
+            <div class="pa-4 pa-sm-6">
               <div
                 v-if="
                   server.prediction &&
@@ -762,9 +777,9 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 
                 <!-- Training Intelligence Metrics -->
                 <div
-                  class="mt-4 pa-3 volume-metric d-flex justify-space-between align-center mb-6"
+                  class="mt-4 pa-3 volume-metric d-flex flex-wrap justify-space-between align-center gap-3 mb-6"
                 >
-                  <div>
+                  <div class="flex-grow-1">
                     <div
                       class="text-[9px] opacity-40 font-black tracking-tighter"
                     >
@@ -778,8 +793,11 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       >
                     </div>
                   </div>
-                  <v-divider vertical class="mx-3 opacity-10" />
-                  <div class="text-right">
+                  <v-divider
+                    vertical
+                    class="d-none d-sm-block mx-3 opacity-10"
+                  />
+                  <div class="text-left text-sm-right flex-grow-1">
                     <div
                       class="text-[9px] opacity-40 font-black tracking-tighter uppercase"
                     >
@@ -806,7 +824,8 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     <v-col
                       v-for="(val, key) in server.prediction.feature_importance"
                       :key="key"
-                      cols="3"
+                      cols="6"
+                      sm="3"
                     >
                       <div
                         class="neural-progress-container h-100 pa-2 rounded-lg text-center"
@@ -1345,26 +1364,16 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   }
 }
 
-/* NEURAL SHIELD UPGRADE */
-.neural-shield {
-  position: relative;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+/* DIAGNOSTICS HUD */
+.diagnostics-hud {
+  backdrop-filter: blur(4px);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.neural-shield-glow {
-  animation: shield-glow 3s infinite ease-in-out;
-}
-
-@keyframes shield-glow {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 2px currentColor);
-    opacity: 0.9;
-  }
-  50% {
-    filter: drop-shadow(0 0 10px currentColor);
-    opacity: 1;
-  }
+.status-indicator {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
 }
 
 .sanity-bar-container {
