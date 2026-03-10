@@ -22,6 +22,9 @@ export default class CollectorProvider {
   private isCollecting = false
   private cachedAiTrainInterval = 60
   private lastSettingsFetch = 0
+  private sleep(ms: number) {
+    return new Promise((resolve) => setTimeout(resolve, ms))
+  }
 
   async ready() {
     // Only schedule tasks if we are running the web server process
@@ -152,6 +155,16 @@ export default class CollectorProvider {
             last_trained_at: device.lastTrainedAt?.toISO(),
             next_train_at: nextTrainAt.toISO(),
           })
+
+          // Add a random offset (1-5 minutes) between devices to protect CPU (4-core server)
+          // except after the last device in the list
+          if (devices.indexOf(device) < devices.length - 1) {
+            const offsetMinutes = Math.floor(Math.random() * 5) + 1
+            logger.info(
+              `[CollectorProvider] Staggering next training by ${offsetMinutes} minutes to protect CPU...`
+            )
+            await this.sleep(offsetMinutes * 60 * 1000)
+          }
         } catch (err: any) {
           logger.error(
             `[CollectorProvider] Training failed for device ${device.id}: ${err.message}`
