@@ -13,18 +13,22 @@ import {
 } from './ml_helpers.js'
 
 async function runTraining() {
-  const { deviceId, specs, rawMetrics, modelPath, capacityModelPath } = workerData as {
+  const { deviceId, specs, rawMetrics, modelPath, capacityModelPath, aeModelPath } = workerData as {
     deviceId: number
     specs: MlSpecs
     rawMetrics: MetricHistory[]
     modelPath: string
     capacityModelPath: string
+    aeModelPath: string
   }
 
   // Use deviceId to avoid lint error and provide context
   console.log(`[Worker] Starting training for device ${deviceId}`)
 
   try {
+    // 1. Force CPU Backend for stability in worker threads (AdonisJS 4-core environment)
+    await tf.setBackend('cpu')
+
     const groupedData = processMetrics(rawMetrics, specs)
 
     if (groupedData.length < WINDOW_SIZE + 5) {
@@ -32,7 +36,7 @@ async function runTraining() {
       return
     }
 
-    // 1. Train LSTM Crash Predictor ---
+    // 2. Prepare Data and Scaler ---
     const { sequences, targets } = createSequences(groupedData, WINDOW_SIZE, specs)
 
     const flattenedSequences = new Float32Array(sequences.length * WINDOW_SIZE * FEATURE_COUNT)
@@ -47,8 +51,11 @@ async function runTraining() {
     const scaler = new DataScaler(FEATURE_COUNT)
     scaler.fit(flattenedSequences)
 
+    // MEMORY OPTIMIZATION: Reuse this scaled array for all models
     const scaledSequences = sequences.map((seq) => scaler.transform(seq))
+    const xs = tf.tensor3d(scaledSequences)
 
+    // 3. Train LSTM Crash Predictor ---
     const model = tf.sequential()
     model.add(
       tf.layers.lstm({
@@ -75,7 +82,6 @@ async function runTraining() {
       loss: 'meanSquaredError',
     })
 
-    const xs = tf.tensor3d(scaledSequences)
     const ys = tf.tensor2d(targets)
 
     try {
@@ -92,7 +98,7 @@ async function runTraining() {
         yieldEvery: 'epoch',
       })
     } finally {
-      xs.dispose()
+      // Keep xs for later use if needed, but ys is done
       ys.dispose()
     }
 
@@ -102,7 +108,7 @@ async function runTraining() {
     // Save scaler too
     await writeFile(`${modelPath}/scaler.json`, JSON.stringify(scaler.toJSON()))
 
-    // --- 2. Capacity Model (2nd Degree Polynomial) ---
+    // --- 4. Capacity Model (2nd Degree Polynomial) ---
     const capX = groupedData.map((d: any) => d.timestamp - groupedData[0].timestamp)
     const capY = groupedData.map((d: any) => d.capacity)
 
@@ -162,7 +168,7 @@ async function runTraining() {
       JSON.stringify({ a, b, c, firstTs: groupedData[0].timestamp })
     )
 
-    // --- 3. Train LSTM Autoencoder (The Critic) ---
+    // --- 5. Train LSTM Autoencoder (The Critic) ---
     const aeModel = tf.sequential()
     aeModel.add(
       tf.layers.lstm({
@@ -187,20 +193,19 @@ async function runTraining() {
       loss: 'meanSquaredError',
     })
 
-    const allDataSequences = sequences.map((seq) => scaler.transform(seq))
-    const aeXs = tf.tensor3d(allDataSequences)
-
+    // MEMORY OPTIMIZATION: Use the same xs tensor as for the crash model
     try {
-      await aeModel.fit(aeXs, aeXs, {
+      await aeModel.fit(xs, xs, {
         epochs: 50,
         verbose: 0,
         yieldEvery: 'epoch',
       })
     } finally {
-      aeXs.dispose()
+      xs.dispose()
     }
 
-    await aeModel.save(nodeFileSystem(`${modelPath}/autoencoder`))
+    // Path alignment: Use aeModelPath from main thread
+    await aeModel.save(nodeFileSystem(aeModelPath))
 
     parentPort?.postMessage({ success: true, scaler: scaler.toJSON() })
   } catch (err: any) {

@@ -74,9 +74,10 @@ export class DataScaler {
    * Load parameters into the scaler.
    */
   static fromJSON(json: any): DataScaler {
-    const scaler = new DataScaler(json.featureCount)
-    scaler.means = json.means
-    scaler.stds = json.stds
+    const data = typeof json === 'string' ? JSON.parse(json) : json
+    const scaler = new DataScaler(data.featureCount || 0)
+    scaler.means = data.means || []
+    scaler.stds = data.stds || []
     return scaler
   }
 }

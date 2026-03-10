@@ -184,6 +184,7 @@ export default class MlPredictionService {
 
     const modelPath = await this.getModelPath(deviceId)
     const capacityModelPath = await this.getCapacityModelPath(deviceId)
+    const aeModelPath = await this.getAutoencoderPath(deviceId)
 
     logger.info(
       `[MlPredictionService] Offloading training for device ${deviceId} to Worker Thread...`
@@ -197,6 +198,7 @@ export default class MlPredictionService {
           rawMetrics: serializableMetrics,
           modelPath,
           capacityModelPath,
+          aeModelPath,
         },
       })
 
