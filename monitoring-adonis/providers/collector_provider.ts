@@ -97,7 +97,7 @@ export default class CollectorProvider {
   ) {
     try {
       const aiTrainInterval = await this.getAiTrainInterval()
-      const threshold = DateTime.now().minus({ minutes: aiTrainInterval }).toSQL()
+      const threshold = DateTime.now().minus({ hours: aiTrainInterval }).toSQL()
 
       const devices = await Device.query()
         .whereNull('last_trained_at')
@@ -124,7 +124,7 @@ export default class CollectorProvider {
           const prediction = await mlService.predictForDevice(device, latestMetrics)
 
           const nextTrainAt = device.lastTrainedAt
-            ? device.lastTrainedAt.plus({ minutes: aiTrainInterval })
+            ? device.lastTrainedAt.plus({ hours: aiTrainInterval })
             : DateTime.now()
 
           await broadcast.emit('ai_insights', 'ai_insights.updated', {

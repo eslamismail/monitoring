@@ -107,8 +107,8 @@ export default class DevicesService {
     const { default: SettingModel } = await import('#models/setting')
     const aiIntervalSetting = await SettingModel.findBy('key', 'ai_train_interval')
     const aiTrainInterval = aiIntervalSetting
-      ? Number.parseInt(aiIntervalSetting.value || '60')
-      : 60
+      ? Number.parseInt(aiIntervalSetting.value || '24')
+      : 24
 
     for (const device of devices) {
       const latestMetrics = await this.getLatestMetrics(device)
@@ -140,7 +140,7 @@ export default class DevicesService {
 
       // Calculate next training time
       const nextTrainAt = device.lastTrainedAt
-        ? device.lastTrainedAt.plus({ minutes: aiTrainInterval })
+        ? device.lastTrainedAt.plus({ hours: aiTrainInterval })
         : DateTime.now()
 
       results.push({
@@ -452,11 +452,11 @@ export default class DevicesService {
     const { default: SettingModel } = await import('#models/setting')
     const aiIntervalSetting = await SettingModel.findBy('key', 'ai_train_interval')
     const aiTrainInterval = aiIntervalSetting
-      ? Number.parseInt(aiIntervalSetting.value || '60')
-      : 60
+      ? Number.parseInt(aiIntervalSetting.value || '24')
+      : 24
 
     const nextTrainAt = device.lastTrainedAt
-      ? device.lastTrainedAt.plus({ minutes: aiTrainInterval })
+      ? device.lastTrainedAt.plus({ hours: aiTrainInterval })
       : DateTime.now()
 
     // Emit broadcast event
