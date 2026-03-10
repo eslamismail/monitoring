@@ -210,11 +210,6 @@ export default class MlPredictionService {
     let existingScaler = null
 
     if (await this.fileExists(scalerPath)) {
-      const stats = await db.raw(
-        `SELECT collected_at FROM metrics WHERE device_id = ? ORDER BY id DESC LIMIT 1`,
-        [deviceId]
-      )
-      // Check file age (mtime might not be reliable, but let's use file stats for now)
       const { stat } = await import('node:fs/promises')
       const fileInfo = await stat(scalerPath)
       const diffDays = DateTime.now().diff(DateTime.fromJSDate(fileInfo.mtime), 'days').days
