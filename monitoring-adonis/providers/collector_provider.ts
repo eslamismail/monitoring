@@ -119,6 +119,7 @@ export default class CollectorProvider {
             `[CollectorProvider] Training AI for device ${device.id} (Name: ${device.name})`
           )
           await mlService.trainForDevice(device.id)
+          await device.refresh()
 
           anyDeviceTrained = true
 

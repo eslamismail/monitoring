@@ -443,6 +443,7 @@ export default class DevicesService {
   async trainModel(id: number) {
     const device = await this.show(id)
     await this.mlPredictionService.trainForDevice(device.id)
+    await device.refresh()
 
     // Return fresh prediction after training
     const latestMetrics = await this.getLatestMetrics(device)
