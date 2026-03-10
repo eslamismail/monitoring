@@ -25,6 +25,7 @@ export const mlConfig = {
   data: {
     historyDays: 30,
     minHistoryForForecast: 5,
+    minHistoryForTraining: 500, // Minimum aggregated points for training
     rollingAvgWindow: 5,
   },
   defaults: {
@@ -82,6 +83,33 @@ export const mlConfig = {
   validation: {
     threshold: 0.15,
   },
+}
+
+/**
+ * Filters out obvious outliers and garbage data that can ruin model training.
+ */
+export function sanitizeMetric(m: MetricHistory): boolean {
+  const val = Number(m.value)
+
+  // 1. Basic range checks for percentage-based metrics
+  if (['cpu', 'memory', 'disk'].includes(m.metricType)) {
+    if (val < 0 || val > 100) return false
+  }
+
+  // 2. Impossible spikes (e.g. status code metrics or counter wraps)
+  if (m.metricType === 'cpu' && val > 120) return false // Allow slight burst but not garbage
+
+  // 3. Process count should be positive and reasonable
+  if (m.metricType === 'process_stats') {
+    if (val < 0 || val > 10000) return false
+  }
+
+  // 4. Network values must be non-negative
+  if (['network_in', 'network_out'].includes(m.metricType)) {
+    if (val < 0) return false
+  }
+
+  return true
 }
 
 export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {

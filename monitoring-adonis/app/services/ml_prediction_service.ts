@@ -12,7 +12,14 @@ import { Worker } from 'node:worker_threads'
 import { DataScaler } from './ml/data_scaler.js'
 import { nodeFileSystem } from './ml/node_fs_handler.js'
 import { DoubleExponentialSmoothing } from './ml/double_exponential_smoothing.js'
-import { WINDOW_SIZE, mlConfig, processMetrics, MlSpecs, MetricHistory } from './ml/ml_helpers.js'
+import {
+  WINDOW_SIZE,
+  mlConfig,
+  processMetrics,
+  MlSpecs,
+  MetricHistory,
+  sanitizeMetric,
+} from './ml/ml_helpers.js'
 
 import db from '@adonisjs/lucid/services/db'
 import HeavyLoggingService from '#services/heavy_logging_service'
@@ -176,13 +183,58 @@ export default class MlPredictionService {
     }
 
     const rawMetricsAtMain = await this.getMetrics(deviceId)
+    // 1. Sanitize Data (Outlier Removal)
+    const sanitizedMetrics = rawMetricsAtMain.filter(sanitizeMetric)
+
+    // Log the drop rate
+    if (sanitizedMetrics.length < rawMetricsAtMain.length) {
+      logger.info(
+        `[MlPredictionService] Filtered out ${
+          rawMetricsAtMain.length - sanitizedMetrics.length
+        } outliers for device ${deviceId}`
+      )
+    }
+
+    // 2. Minimum Volume Check (Aggregated points)
+    const groupedDataCount = Math.floor(sanitizedMetrics.length / 5) // Rough estimate of 5m buckets
+    if (groupedDataCount < mlConfig.data.minHistoryForTraining) {
+      logger.warn(
+        `[MlPredictionService] Insufficient data for device ${deviceId}: ${groupedDataCount} < ${mlConfig.data.minHistoryForTraining} samples`
+      )
+      return { success: false, error: 'Insufficient data for robust training' }
+    }
+
+    // 3. Scaler Persistence Check (Reuse for 1 week)
+    const modelPath = await this.getModelPath(deviceId)
+    const scalerPath = path.join(modelPath, 'scaler.json')
+    let existingScaler = null
+
+    if (await this.fileExists(scalerPath)) {
+      const stats = await db.raw(
+        `SELECT collected_at FROM metrics WHERE device_id = ? ORDER BY id DESC LIMIT 1`,
+        [deviceId]
+      )
+      // Check file age (mtime might not be reliable, but let's use file stats for now)
+      const { stat } = await import('node:fs/promises')
+      const fileInfo = await stat(scalerPath)
+      const diffDays = DateTime.now().diff(DateTime.fromJSDate(fileInfo.mtime), 'days').days
+
+      if (diffDays < 7) {
+        try {
+          existingScaler = JSON.parse(await readFile(scalerPath, 'utf-8'))
+          logger.info(`[MlPredictionService] Reusing existing scaler for device ${deviceId}`)
+        } catch {
+          // Ignore parse errors, will fit new one
+        }
+      }
+    }
+
     // Serialize Luxon DateTime to ISO string for worker safety
-    const serializableMetrics = rawMetricsAtMain.map((m) => ({
+    const serializableMetrics = sanitizedMetrics.map((m: any) => ({
       ...m,
       collectedAt: m.collectedAt.toISO(),
     }))
 
-    const modelPath = await this.getModelPath(deviceId)
     const capacityModelPath = await this.getCapacityModelPath(deviceId)
     const aeModelPath = await this.getAutoencoderPath(deviceId)
 
@@ -199,6 +251,7 @@ export default class MlPredictionService {
           modelPath,
           capacityModelPath,
           aeModelPath,
+          existingScaler, // Pass existing scaler data
         },
       })
 
