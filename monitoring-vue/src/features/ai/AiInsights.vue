@@ -111,33 +111,47 @@ onMounted(() => {
   fetchPredictions();
   connect();
   join("ai_insights");
-  on("ai_insights.updated", (event: any) => {
-    // If we have rich data, update in-place for a "WoW" effect
-    if (event.prediction && event.deviceId) {
-      const index = servers.value.findIndex((s) => s.id === event.deviceId);
-      if (index !== -1) {
-        // Update data
-        servers.value[index].prediction = event.prediction;
-        servers.value[index].last_trained_at = event.last_trained_at;
-        servers.value[index].next_train_at = event.next_train_at;
+    on("ai_insights.updated", (event: any) => {
+      // If we have rich data, update in-place for a "WoW" effect
+      if (event.deviceId) {
+        const index = servers.value.findIndex((s) => s.id === event.deviceId);
+        if (index !== -1) {
+          // Update prediction data
+          if (event.prediction) servers.value[index].prediction = event.prediction;
+          if (event.last_trained_at)
+            servers.value[index].last_trained_at = event.last_trained_at;
+          if (event.next_train_at)
+            servers.value[index].next_train_at = event.next_train_at;
 
-        // Trigger highlight animation
-        highlightedServers.value[event.deviceId] = true;
-        setTimeout(() => {
-          highlightedServers.value[event.deviceId] = false;
-        }, 5000);
+          // Update other server fields if provided
+          if (event.deviceName) servers.value[index].name = event.deviceName;
+          if (event.status) servers.value[index].status = event.status;
+          if (event.ip_address)
+            servers.value[index].ip_address = event.ip_address;
+          if (event.device_group)
+            servers.value[index].device_group = event.device_group;
+          if (event.spec) servers.value[index].spec = event.spec;
+          if (event.metrics) servers.value[index].metrics = event.metrics;
 
-        // Show toast for background updates
-        if (!trainingStates.value[event.deviceId]) {
-          notification.value = {
-            show: true,
-            message: `AI Model for ${event.deviceName || "Device"} freshly calibrated`,
-            color: "primary",
-          };
+          // Trigger highlight animation
+          highlightedServers.value[event.deviceId] = true;
+          setTimeout(() => {
+            highlightedServers.value[event.deviceId] = false;
+          }, 5000);
+
+          // Show toast for background updates
+          if (!trainingStates.value[event.deviceId]) {
+            notification.value = {
+              show: true,
+              message: `AI Model for ${
+                event.deviceName || servers.value[index].name || "Device"
+              } freshly calibrated`,
+              color: "primary",
+            };
+          }
+          return;
         }
-        return;
       }
-    }
 
     // Fallback: Refresh predictions in the background seamlessly when new data arrives
     fetchPredictions(true);

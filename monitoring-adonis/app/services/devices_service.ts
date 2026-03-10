@@ -463,6 +463,22 @@ export default class DevicesService {
     await this.broadcast.emit('ai_insights', 'ai_insights.updated', {
       deviceId: device.id,
       deviceName: device.name,
+      status: device.status,
+      ip_address: device.ipAddress,
+      device_group: device.group?.name || 'Unassigned',
+      spec: device.spec
+        ? {
+            os_name: device.spec.osName,
+            os_version: device.spec.osVersion,
+            cpu_cores: device.spec.cpuCores,
+            ram_total_gb: device.spec.ramTotalGb,
+            storage_total_gb: device.spec.storageTotalGb,
+          }
+        : null,
+      metrics: {
+        cpu: latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value).toFixed(2) : 0,
+        memory: latestMetrics.memory?.value ? Number(latestMetrics.memory.value).toFixed(2) : 0,
+      },
       prediction: prediction,
       last_trained_at: device.lastTrainedAt?.toISO(),
       next_train_at: nextTrainAt.toISO(),
