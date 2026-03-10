@@ -146,10 +146,12 @@ export default class CollectorProvider {
                 }
               : null,
             metrics: {
-              cpu: latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value).toFixed(2) : 0,
+              cpu: latestMetrics.cpu?.value
+                ? Number(latestMetrics.cpu.value).toFixed(2)
+                : (0).toFixed(2),
               memory: latestMetrics.memory?.value
                 ? Number(latestMetrics.memory.value).toFixed(2)
-                : 0,
+                : (0).toFixed(2),
             },
             prediction: prediction,
             last_trained_at: device.lastTrainedAt?.toISO(),
