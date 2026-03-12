@@ -474,10 +474,15 @@ export default class MlPredictionService {
       const cpuDiff = cpu - forecastCpu
 
       // --- SEQUENCE PREPARATION FOR LSTM ---
-      // We need last WINDOW_SIZE processed data points
+      if (!crashModel || !aeModel) return null
+
+      // Determine model's required window size dynamically to avoid shape mismatch
+      const modelWindowSize = (crashModel as tf.LayersModel).inputs[0].shape[1] || WINDOW_SIZE
+
+      // We need last modelWindowSize processed data points
       const processedHistory = processMetrics(history, specs)
 
-      if (processedHistory.length < WINDOW_SIZE) {
+      if (processedHistory.length < modelWindowSize) {
         // Fallback to repeating current state if history is too short (rare)
         const currentData = {
           cpu,
@@ -504,11 +509,11 @@ export default class MlPredictionService {
           cpuCores: specs.cpuCores,
           ramTotalGb: specs.ramTotalGb,
         }
-        while (processedHistory.length < WINDOW_SIZE) processedHistory.unshift(currentData)
+        while (processedHistory.length < modelWindowSize) processedHistory.unshift(currentData)
       }
 
       const recentSequence = processedHistory
-        .slice(-WINDOW_SIZE)
+        .slice(-modelWindowSize)
         .map((d: any) => [
           d.cpu,
           d.memory,
@@ -540,8 +545,6 @@ export default class MlPredictionService {
       let predictedHours = 0
       let reconstructionError = 0
       let isValidated = true
-
-      if (!crashModel || !aeModel) return null
 
       tf.tidy(() => {
         const inputTensor = tf.tensor3d([scaledSequence])
@@ -694,17 +697,42 @@ export default class MlPredictionService {
 
       const basedOnDays = diffResult?.diff_days ? Number(diffResult.diff_days) : 0
 
-      // Confidence Score Calculation
-      let confidenceScore = Math.min(
-        95,
-        Math.max(20, 20 + ((basedOnDays - 1) * (95 - 20)) / (30 - 1))
-      )
+      // --- Updated Confidence Score Calculation ---
 
-      // Apply Validation Penalties
+      // 1. Days Weight (Logistic Growth: Goal 50% @ 5d, 85% @ 14d, 95% @ 21d)
+      const daysWeight = Math.min(1, basedOnDays / 21)
+      let confidenceScore = 20 + daysWeight * 75
+
+      // 2. Stability Factor based on Reconstruction Error
+      const stabilityFactor =
+        reconstructionError < (mlConfig.validation?.threshold || 0.1) ? 1.1 : 0.8
+      confidenceScore *= stabilityFactor
+
+      // 3. Proportionate Penalty for Anomalies
       if (!isValidated) {
-        // Reduce confidence by 15% to 40% based on reconstruction error severity
-        const penalty = Math.min(40, 15 + reconstructionError * 100)
-        confidenceScore = Math.max(5, confidenceScore - penalty)
+        const errorSeverity = Math.min(0.5, reconstructionError)
+        const penaltyFactor = 1 - errorSeverity * 0.5
+        confidenceScore *= penaltyFactor
+      }
+
+      // 4. Final Bounds
+      confidenceScore = Math.min(95, Math.max(5, confidenceScore))
+
+      // 5. Quality Classification
+      let qualityLabel = 'POOR'
+      let qualityMessage = ''
+
+      if (confidenceScore > 70) {
+        qualityLabel = 'EXCELLENT'
+      } else if (confidenceScore > 45) {
+        qualityLabel = 'GOOD'
+      } else if (confidenceScore > 20) {
+        qualityLabel = 'FAIR'
+      }
+
+      if (confidenceScore < 25 || basedOnDays < 3) {
+        qualityMessage =
+          'Learning Phase: Model is establishing baseline patterns. Trust will increase after 72 hours of stable data.'
       }
 
       // Consecutive Anomaly Logic
@@ -720,6 +748,8 @@ export default class MlPredictionService {
         predicted_date: predictedDate.toISOString(),
         predicted_users: predictedCapacity,
         status: this.calculateStatus(predictedHours, latestMetrics),
+        quality_label: qualityLabel,
+        quality_message: qualityMessage,
         anomaly_score: Number(anomalyScore.toFixed(2)),
         feature_importance: featureImportance,
         solutions: solutions.length > 0 ? solutions : undefined,

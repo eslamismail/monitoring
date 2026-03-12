@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon'
 import { DoubleExponentialSmoothing } from './double_exponential_smoothing.js'
 
-export const WINDOW_SIZE = 10
+export const WINDOW_SIZE = 24
 export const FEATURE_COUNT = 23
 
 export interface MlSpecs {
@@ -90,23 +90,24 @@ export const mlConfig = {
  */
 export function sanitizeMetric(m: MetricHistory): boolean {
   const val = Number(m.value)
+  if (isNaN(val)) return false
 
-  // 1. Basic range checks for percentage-based metrics
+  // 1. القواعد الصارمة (Hard Limits)
   if (['cpu', 'memory', 'disk'].includes(m.metricType)) {
     if (val < 0 || val > 100) return false
   }
 
-  // 2. Impossible spikes (e.g. status code metrics or counter wraps)
-  if (m.metricType === 'cpu' && val > 120) return false // Allow slight burst but not garbage
-
-  // 3. Process count should be positive and reasonable
-  if (m.metricType === 'process_stats') {
-    if (val < 0 || val > 10000) return false
+  // 2. التعامل مع الـ Network Spikes (الأهم في حالتك)
+  // الـ Network غالباً ما يكون فيه قيم شاذة جداً تفسد الـ Scaler
+  if (['network_in', 'network_out'].includes(m.metricType)) {
+    // إذا كانت القيمة ضخمة جداً فجأة (أكبر من 1GB/s مثلاً) قد تكون خطأ في القراءة
+    if (val < 0 || val > 1024 * 1024 * 1024) return false
   }
 
-  // 4. Network values must be non-negative
-  if (['network_in', 'network_out'].includes(m.metricType)) {
-    if (val < 0) return false
+  // 3. فحص الـ Metadata (تحسين الـ Quality)
+  // إذا كانت المتركس تحتوي على معلومات صفرية أو ناقصة بشكل متكرر
+  if (m.metricType === 'process_stats' && (!m.metadata || val === 0)) {
+    return false // السيرفر لا يمكن أن يكون فيه 0 عمليات وهو يعمل
   }
 
   return true

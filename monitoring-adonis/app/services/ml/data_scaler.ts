@@ -12,7 +12,7 @@ export class DataScaler {
   }
 
   /**
-   * Fit the scaler to the provided data.
+   * Fit the scaler to the provided data using an outlier-resistant 2-pass Z-Score approach.
    */
   fit(data: number[][] | Float32Array) {
     const isTypedArray = data instanceof Float32Array
@@ -20,27 +20,51 @@ export class DataScaler {
     if (rows === 0) return
 
     const cols = this.featureCount
-
     this.means = new Array(cols).fill(0)
     this.stds = new Array(cols).fill(0)
 
-    // Calculate means
+    // Pass 1: Calculate initial means and stds
+    const initialMeans = new Array(cols).fill(0)
+    const initialStds = new Array(cols).fill(0)
+
     for (let j = 0; j < cols; j++) {
       let sum = 0
       for (let i = 0; i < rows; i++) {
         sum += isTypedArray ? (data as Float32Array)[i * cols + j] : (data as number[][])[i][j]
       }
-      this.means[j] = sum / rows
-    }
+      initialMeans[j] = sum / rows
 
-    // Calculate standard deviations
-    for (let j = 0; j < cols; j++) {
       let sumSqDiff = 0
       for (let i = 0; i < rows; i++) {
         const val = isTypedArray ? (data as Float32Array)[i * cols + j] : (data as number[][])[i][j]
+        sumSqDiff += Math.pow(val - initialMeans[j], 2)
+      }
+      initialStds[j] = Math.sqrt(sumSqDiff / rows) + 1e-8
+    }
+
+    // Pass 2: Calculate final means and stds based on clipped data (3-sigma clipping)
+    for (let j = 0; j < cols; j++) {
+      let sum = 0
+      for (let i = 0; i < rows; i++) {
+        let val = isTypedArray ? (data as Float32Array)[i * cols + j] : (data as number[][])[i][j]
+        // Z-Score Clipping: Cap values at +/- 3 standard deviations
+        const z = (val - initialMeans[j]) / initialStds[j]
+        if (z > 3) val = initialMeans[j] + 3 * initialStds[j]
+        else if (z < -3) val = initialMeans[j] - 3 * initialStds[j]
+        
+        sum += val
+      }
+      this.means[j] = sum / rows
+
+      let sumSqDiff = 0
+      for (let i = 0; i < rows; i++) {
+        let val = isTypedArray ? (data as Float32Array)[i * cols + j] : (data as number[][])[i][j]
+        const z = (val - initialMeans[j]) / initialStds[j]
+        if (z > 3) val = initialMeans[j] + 3 * initialStds[j]
+        else if (z < -3) val = initialMeans[j] - 3 * initialStds[j]
+
         sumSqDiff += Math.pow(val - this.means[j], 2)
       }
-      // Add a small epsilon to avoid division by zero
       this.stds[j] = Math.sqrt(sumSqDiff / rows) + 1e-8
     }
   }

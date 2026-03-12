@@ -26,6 +26,8 @@ interface Prediction {
   data_end_date?: string;
   is_validated?: boolean;
   reconstruction_error?: number;
+  quality_label?: string;
+  quality_message?: string;
   sanity_predicted_hours?: number;
   trigger_heavy_logging?: boolean;
   anomaly_score?: number;
@@ -198,7 +200,19 @@ const getStatusColor = (status: string | undefined) => {
   return "grey";
 };
 
-const getDataQuality = (error: number) => {
+const getDataQuality = (prediction: Prediction) => {
+  if (prediction.quality_label) {
+    const color =
+      prediction.quality_label === "EXCELLENT" || prediction.quality_label === "GOOD"
+        ? "success"
+        : prediction.quality_label === "FAIR"
+          ? "warning"
+          : "error";
+    return { label: prediction.quality_label, color };
+  }
+
+  // Fallback for older models
+  const error = prediction.reconstruction_error || 0;
   if (error < 0.1) return { label: "EXCELLENT", color: "success" };
   if (error < 0.4) return { label: "DEVIATED", color: "warning" };
   return { label: "POOR", color: "error" };
@@ -475,44 +489,61 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     <div
                       class="diagnostics-hud d-flex align-center rounded-pill py-1 px-2 border"
                       :style="{
-                        borderColor: server.prediction.is_validated ? 'rgba(var(--v-theme-primary), 0.2)' : 'rgba(var(--v-theme-error), 0.4)',
-                        backgroundColor: server.prediction.is_validated ? 'rgba(var(--v-theme-surface-variant), 0.8)' : 'rgba(var(--v-theme-error), 0.1)'
+                        borderColor: server.prediction.is_validated
+                          ? 'rgba(var(--v-theme-primary), 0.2)'
+                          : 'rgba(var(--v-theme-error), 0.4)',
+                        backgroundColor: server.prediction.is_validated
+                          ? 'rgba(var(--v-theme-surface-variant), 0.8)'
+                          : 'rgba(var(--v-theme-error), 0.1)',
                       }"
                     >
                       <div class="d-flex align-center pe-2">
                         <div
                           class="status-indicator"
                           :style="{
-                            backgroundColor: server.prediction.is_validated ? 'rgb(var(--v-theme-success))' : 'rgb(var(--v-theme-error))',
-                            boxShadow: `0 0 8px rgb(var(--v-theme-${server.prediction.is_validated ? 'success' : 'error'}))`
+                            backgroundColor: server.prediction.is_validated
+                              ? 'rgb(var(--v-theme-success))'
+                              : 'rgb(var(--v-theme-error))',
+                            boxShadow: `0 0 8px rgb(var(--v-theme-${server.prediction.is_validated ? 'success' : 'error'}))`,
                           }"
-                          :class="{ 'pulse-opacity': !server.prediction.is_validated }"
+                          :class="{
+                            'pulse-opacity': !server.prediction.is_validated,
+                          }"
                         ></div>
                       </div>
 
                       <v-divider vertical length="12" class="opacity-20 mx-1" />
 
                       <div class="d-flex align-center gap-2 px-2">
-                        <span class="text-[8px] font-black opacity-50 uppercase tracking-widest">QUAL</span>
+                        <span
+                          class="text-[8px] font-black opacity-50 uppercase tracking-widest"
+                          >QUAL</span
+                        >
                         <span
                           class="text-[10px] font-mono font-bold"
-                          :class="`text-${getDataQuality(server.prediction.reconstruction_error || 0).color}`"
+                          :class="`text-${getDataQuality(server.prediction).color}`"
                         >
-                          {{
-                            getDataQuality(
-                              server.prediction.reconstruction_error || 0,
-                            ).label
-                          }}
+                          {{ getDataQuality(server.prediction).label }}
                         </span>
+                        <v-tooltip activator="parent" location="top" v-if="server.prediction.quality_message">
+                          {{ server.prediction.quality_message }}
+                        </v-tooltip>
                       </div>
 
                       <v-divider vertical length="12" class="opacity-20 mx-1" />
 
                       <div class="d-flex align-center gap-2 pl-2 pr-1">
-                        <span class="text-[8px] font-black opacity-50 uppercase tracking-widest">TRC</span>
-                        <span class="text-[10px] font-mono font-bold opacity-80">
+                        <span
+                          class="text-[8px] font-black opacity-50 uppercase tracking-widest"
+                          >TRC</span
+                        >
+                        <span
+                          class="text-[10px] font-mono font-bold opacity-80"
+                        >
                           {{
-                            server.prediction.reconstruction_error?.toFixed(4) || "0.0000"
+                            server.prediction.reconstruction_error?.toFixed(
+                              4,
+                            ) || "0.0000"
                           }}
                         </span>
                       </div>
@@ -526,9 +557,14 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                         color="error"
                         variant="tonal"
                         class="text-[9px] font-black tracking-widest pulse-opacity"
-                        style="height: 26px; border: 1px solid rgba(var(--v-theme-error), 0.4);"
+                        style="
+                          height: 26px;
+                          border: 1px solid rgba(var(--v-theme-error), 0.4);
+                        "
                       >
-                        <v-icon start size="12" class="mr-1">mdi-alert-outline</v-icon>
+                        <v-icon start size="12" class="mr-1"
+                          >mdi-alert-outline</v-icon
+                        >
                         ANOMALY
                       </v-chip>
 
@@ -538,11 +574,13 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                         color="error"
                         variant="flat"
                         class="text-[9px] font-black tracking-widest pulse-opacity"
-                        style="height: 26px;"
+                        style="height: 26px"
                       >
                         <v-icon start size="12" class="mr-1">mdi-radar</v-icon>
                         INSTAB
-                        <v-tooltip activator="parent" location="top">Instability detected: Deep log active</v-tooltip>
+                        <v-tooltip activator="parent" location="top"
+                          >Instability detected: Deep log active</v-tooltip
+                        >
                       </v-chip>
                     </div>
                   </div>
