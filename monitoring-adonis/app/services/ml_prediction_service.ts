@@ -34,7 +34,7 @@ import { mlConfig } from '../../config/ml.js'
 
 @inject()
 export default class MlPredictionService {
-  private anomalySession: ort.InferenceSession | null = null
+  private onnxSessionCache: Map<string, ort.InferenceSession> = new Map()
   private modelCache: Map<string, tf.LayersModel> = new Map()
   private scalerCache: Map<number, DataScaler> = new Map()
   private readonly MAX_CACHED_DEVICES = 20
@@ -175,7 +175,9 @@ export default class MlPredictionService {
       // Disk: convert used_kb/total_kb to percentage
       if (row.metricType === MetricType.DISK && row.metadata) {
         const md = row.metadata as any
-        if (md.used_kb && md.total_kb && Number(md.total_kb) > 0) {
+        if (md.effective_percentage !== undefined) {
+          processedValue = Number(md.effective_percentage)
+        } else if (md.used_kb && md.total_kb && Number(md.total_kb) > 0) {
           processedValue = (Number(md.used_kb) / Number(md.total_kb)) * 100
         }
       }
@@ -183,7 +185,9 @@ export default class MlPredictionService {
       // Memory: convert used_blocks/total_blocks to percentage
       if (row.metricType === MetricType.MEMORY && row.metadata) {
         const md = row.metadata as any
-        if (md.used_blocks && md.total_blocks && Number(md.total_blocks) > 0) {
+        if (md.effective_percentage !== undefined) {
+          processedValue = Number(md.effective_percentage)
+        } else if (md.used_blocks && md.total_blocks && Number(md.total_blocks) > 0) {
           processedValue = (Number(md.used_blocks) / Number(md.total_blocks)) * 100
         }
       }
@@ -412,7 +416,9 @@ export default class MlPredictionService {
       let memory = mlConfig.defaults.memory
       if (latestMetrics.memory) {
         const memMeta = latestMetrics.memory.metadata
-        if (memMeta?.used_blocks && memMeta?.total_blocks && Number(memMeta.total_blocks) > 0) {
+        if (memMeta?.effective_percentage !== undefined) {
+          memory = Number(memMeta.effective_percentage)
+        } else if (memMeta?.used_blocks && memMeta?.total_blocks && Number(memMeta.total_blocks) > 0) {
           memory = (Number(memMeta.used_blocks) / Number(memMeta.total_blocks)) * 100
         } else {
           memory = Number(latestMetrics.memory.value) || mlConfig.defaults.memory
@@ -428,7 +434,9 @@ export default class MlPredictionService {
           let count = 0
           for (const part of diskPartitions) {
             const md = part.metadata
-            if (md?.used_kb && md?.total_kb && Number(md.total_kb) > 0) {
+            if (md?.effective_percentage !== undefined) {
+              percentSum += Number(md.effective_percentage)
+            } else if (md?.used_kb && md?.total_kb && Number(md.total_kb) > 0) {
               percentSum += (Number(md.used_kb) / Number(md.total_kb)) * 100
             } else {
               percentSum += Number(part.value || 0)
@@ -667,10 +675,11 @@ export default class MlPredictionService {
       try {
         const anomalyModelPath = app.makePath('storage', 'models', 'anomaly_model.onnx')
         if (await this.fileExists(anomalyModelPath)) {
-          if (!this.anomalySession) {
-            this.anomalySession = await ort.InferenceSession.create(anomalyModelPath)
+          let session = this.onnxSessionCache.get(anomalyModelPath)
+          if (!session) {
+            session = await ort.InferenceSession.create(anomalyModelPath)
+            this.onnxSessionCache.set(anomalyModelPath, session)
           }
-          const session = this.anomalySession
           const feeds: any = {}
           // Use current features (last point of the sequence) for single-point ONNX model
           const currentFeatures = recentSequence[recentSequence.length - 1]

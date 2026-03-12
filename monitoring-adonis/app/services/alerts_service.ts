@@ -80,9 +80,13 @@ export default class AlertsService {
     await alert.delete()
   }
 
-  async toggle(id: number) {
+  async toggle(id: number, targetIsActive?: boolean) {
     const alert = await this.show(id)
-    alert.isActive = !alert.isActive
+    if (targetIsActive !== undefined) {
+      alert.isActive = targetIsActive
+    } else {
+      alert.isActive = !alert.isActive
+    }
     await alert.save()
     return alert
   }

@@ -57,7 +57,8 @@ export default class AlertsController extends BaseController {
    * Toggle alert active status.
    */
   async toggle(ctx: HttpContext) {
-    const alert = await this.alertsService.toggle(ctx.params.id)
+    const isActive = ctx.request.input('is_active')
+    const alert = await this.alertsService.toggle(ctx.params.id, isActive)
     return this.success(ctx, alert, 'Alert status toggled')
   }
 }

@@ -189,6 +189,7 @@ export default class HeavyLoggingService {
     return await Incident.create({
       alertId: aiAlert.id,
       deviceId: device.id,
+      userId: device.userId,
       status: IncidentStatus.OPEN,
       severity: AlertSeverity.CRITICAL,
       message: `AI Anomaly Detected: Forensic data captured (Score: ${anomalyScore})`,

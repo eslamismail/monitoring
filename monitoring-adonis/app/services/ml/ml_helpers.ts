@@ -179,7 +179,10 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const g = sortedVals[i]
     const cpu = g.cpu || mlConfig.defaults.cpu
     const memory = g.memory || mlConfig.defaults.memory
-    const disk = g.diskCount > 1 ? (g.disk || mlConfig.defaults.disk) / g.diskCount : (g.disk || mlConfig.defaults.disk)
+    const disk =
+      g.diskCount > 1
+        ? (g.disk || mlConfig.defaults.disk) / g.diskCount
+        : g.disk || mlConfig.defaults.disk
     const procs = g.processes || mlConfig.defaults.procs
     const maxCP = g.maxCpuProc || mlConfig.defaults.maxCpuProc
     const maxMP = g.maxMemProc || mlConfig.defaults.maxMemProc

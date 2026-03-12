@@ -35,10 +35,10 @@ const fetchData = async () => {
       }),
       deviceService.getAll(),
     ]);
-    const rawAlerts = alertsRes.data || alertsRes;
+    const rawAlerts = (alertsRes as any).data || alertsRes;
     alerts.value = rawAlerts.map((a: any) => ({
       ...a,
-      is_active: Boolean(a.is_active),
+      is_active: Boolean(a.is_active ?? a.isActive),
     }));
     devices.value = devicesRes.data;
   } catch (err: any) {
@@ -53,9 +53,9 @@ watch([filterDevice, filterSeverity, filterMetricType], () => fetchData());
 
 const toggleAlert = async (alert: any) => {
   try {
-    await alertService.toggle(alert.id, !alert.is_active);
-    alert.is_active = !alert.is_active;
+    await alertService.toggle(alert.id, alert.is_active);
   } catch (err: any) {
+    alert.is_active = !alert.is_active; // Revert on error
     console.error("Toggle failed:", err);
   }
 };
@@ -161,8 +161,9 @@ const deleteAlert = async () => {
                 </div>
               </div>
               <v-switch
-                :model-value="alert.is_active"
-                @click.stop="toggleAlert(alert)"
+                v-model="alert.is_active"
+                @change="toggleAlert(alert)"
+                @click.stop
                 color="success"
                 hide-details
                 density="compact"

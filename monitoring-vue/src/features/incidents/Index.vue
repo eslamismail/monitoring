@@ -314,14 +314,14 @@ const tableHeaders = [
       >
         <template v-slot:item.source="{ item }">
           <v-chip
-            :color="item.metricType === 'ai_anomaly' ? 'purple-darken-1' : 'blue-grey-darken-1'"
+            :color="item.alert?.metric_type === 'ai_anomaly' ? 'purple-darken-1' : 'blue-grey-darken-1'"
             size="small"
             variant="flat"
           >
             <v-icon start size="14">
-              {{ item.metricType === "ai_anomaly" ? "mdi-brain" : "mdi-lightning-bolt" }}
+              {{ item.alert?.metric_type === "ai_anomaly" ? "mdi-brain" : "mdi-lightning-bolt" }}
             </v-icon>
-            {{ item.metricType === "ai_anomaly" ? "AI" : "System" }}
+            {{ item.alert?.metric_type === "ai_anomaly" ? "AI" : "System" }}
           </v-chip>
         </template>
 

@@ -66,7 +66,7 @@ onMounted(async () => {
     form.operator = alertData.operator;
     form.threshold = alertData.threshold;
     form.severity = alertData.severity;
-    form.is_active = Boolean(alertData.is_active);
+    form.is_active = Boolean(alertData.is_active ?? (alertData as any).isActive);
     form.description = alertData.description ?? "";
   } catch (err: any) {
     console.error("Failed to fetch data:", err);

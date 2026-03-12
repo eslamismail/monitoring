@@ -72,14 +72,34 @@ export default class IncidentsService {
     if (query.device_id) qb.where('device_id', query.device_id)
     if (query.severity) qb.where('severity', query.severity)
     if (query.metric_type) {
-      qb.whereIn('alert_id', (sub) => {
-        sub.from('alerts').select('id').where('metric_type', query.metric_type!)
-      })
+      if (query.metric_type === 'ai_anomaly') {
+        qb.where((q) => {
+          q.where('message', 'like', '%AI Anomaly%').orWhere(
+            'message',
+            'like',
+            '%Anomaly detected%'
+          )
+        })
+      } else {
+        qb.whereIn('alert_id', (sub) => {
+          sub.from('alerts').select('id').where('metric_type', query.metric_type!)
+        })
+      }
     }
     if (query.exclude_metric_type) {
-      qb.whereNotIn('alert_id', (sub) => {
-        sub.from('alerts').select('id').where('metric_type', query.exclude_metric_type!)
-      })
+      if (query.exclude_metric_type === 'ai_anomaly') {
+        qb.where((q) => {
+          q.whereNot('message', 'like', '%AI Anomaly%').andWhereNot(
+            'message',
+            'like',
+            '%Anomaly detected%'
+          )
+        })
+      } else {
+        qb.whereNotIn('alert_id', (sub) => {
+          sub.from('alerts').select('id').where('metric_type', query.exclude_metric_type!)
+        })
+      }
     }
 
     const result = await qb.orderBy('triggered_at', 'desc').paginate(page, limit)
@@ -92,11 +112,7 @@ export default class IncidentsService {
   async show(id: number, userId?: number) {
     const qb = Incident.query().where('id', id)
     if (userId) qb.where('user_id', userId)
-    return qb
-      .preload('alert')
-      .preload('device')
-      .preload('acknowledgedByUser')
-      .firstOrFail()
+    return qb.preload('alert').preload('device').preload('acknowledgedByUser').firstOrFail()
   }
 
   /**
