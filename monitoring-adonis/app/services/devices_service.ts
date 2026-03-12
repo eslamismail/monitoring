@@ -7,6 +7,10 @@ import MetricCollectorService from '#services/metric_collector_service'
 import MlPredictionService from '#services/ml_prediction_service'
 import BroadcastService from '#services/broadcast_service'
 import db from '@adonisjs/lucid/services/db'
+import Metric from '#models/metric'
+import Incident from '#models/incident'
+import Setting from '#models/setting'
+import DeviceGroup from '#models/device_group'
 import { formatPaginatedResponse } from '#helpers/pagination_helper'
 
 @inject()
@@ -18,17 +22,15 @@ export default class DevicesService {
     private broadcast: BroadcastService
   ) {}
 
-  async index(query: {
-    search?: string
-    status?: string
-    group?: string
-    page?: number
-    limit?: number
-  }) {
+  /**
+   * List devices with optional filtering and pagination, scoped to user.
+   */
+  async index(userId: number, query: any = {}) {
     const page = query.page || 1
     const limit = query.limit || 15
 
     const qb = Device.query()
+      .where('user_id', userId)
       .select('*')
       .select(
         db
@@ -71,8 +73,7 @@ export default class DevicesService {
     // Fetch latest uptime for these devices
     const deviceIds = result.map((d) => d.id)
     if (deviceIds.length > 0) {
-      const { default: MetricModel } = await import('#models/metric')
-      const uptimes = await MetricModel.query()
+      const uptimes = await Metric.query()
         .whereIn('id', (q) => {
           q.from('metrics')
             .select(db.raw('MAX(id)'))
@@ -95,17 +96,22 @@ export default class DevicesService {
       }
     }
 
-    return formatPaginatedResponse(result)
+    return result
   }
 
-  async getAllAiPredictions() {
-    const devices = await Device.query().preload('group').preload('spec')
+  /**
+   * Get batch AI predictions for all active devices of a user.
+   */
+  async getAllAiPredictions(userId: number) {
+    const devices = await Device.query()
+      .where('user_id', userId)
+      .preload('group')
+      .preload('spec')
 
     const results = []
 
     // Fetch AI train interval from settings
-    const { default: SettingModel } = await import('#models/setting')
-    const aiIntervalSetting = await SettingModel.findBy('key', 'ai_train_interval')
+    const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
     const aiTrainInterval = aiIntervalSetting
       ? Number.parseInt(aiIntervalSetting.value || '24')
       : 24
@@ -130,9 +136,6 @@ export default class DevicesService {
           aiPrediction = device.latestPrediction
         } else {
           aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
-          if (aiPrediction?.trigger_heavy_logging) {
-            this.collectorService.triggerHeavyLogging(device).catch(() => {})
-          }
         }
       } catch (err) {
         console.error(`Failed to get AI prediction for device ${device.id}`, err)
@@ -176,9 +179,10 @@ export default class DevicesService {
     })
   }
 
-  async show(id: number) {
+  async show(id: number, userId: number) {
     const device = await Device.query()
       .where('id', id)
+      .where('user_id', userId) // Added userId filter
       .preload('group')
       .preload('alerts')
       .preload('customOids')
@@ -187,12 +191,11 @@ export default class DevicesService {
     return device
   }
 
-  async getShowData(id: number) {
-    const device = await this.show(id)
+  async getShowData(id: number, userId: number) {
+    const device = await this.show(id, userId) // Pass userId to show
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
 
-    const { default: MetricModel } = await import('#models/metric')
-    const rawMetrics = await MetricModel.query()
+    const rawMetrics = await Metric.query()
       .where('device_id', id)
       .where('collected_at', '>=', oneDayAgo)
       .orderBy('collected_at', 'asc')
@@ -209,8 +212,7 @@ export default class DevicesService {
     }
 
     const latestMetrics = await this.getLatestMetrics(device)
-    const { default: IncidentModel } = await import('#models/incident')
-    const incidents = await IncidentModel.query()
+    const incidents = await Incident.query()
       .where('device_id', id)
       .preload('alert')
       .orderBy('triggered_at', 'desc')
@@ -234,16 +236,13 @@ export default class DevicesService {
         aiPrediction = device.latestPrediction
       } else {
         aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
-        if (aiPrediction?.trigger_heavy_logging) {
-          this.collectorService.triggerHeavyLogging(device).catch(() => {})
-        }
       }
     } catch (err) {
       console.error('Failed to get AI prediction:', err)
     }
 
     // Fetch latest forensic incident ID
-    const forensicIncident = await IncidentModel.query()
+    const forensicIncident = await Incident.query()
       .where('device_id', id)
       .andWhere((q) => {
         q.where('message', 'like', '%validation failed%').orWhere(
@@ -261,7 +260,6 @@ export default class DevicesService {
   }
 
   async getLatestMetrics(device: Device): Promise<Record<string, any>> {
-    const { default: MetricModel } = await import('#models/metric')
     const latestBatches = await db
       .from('metrics')
       .where('device_id', device.id)
@@ -271,7 +269,7 @@ export default class DevicesService {
 
     if (latestBatches.length === 0) return {}
 
-    const rows = await MetricModel.query()
+    const rows = await Metric.query()
       .where('device_id', device.id)
       .andWhere((q) => {
         for (const batch of latestBatches) {
@@ -345,12 +343,12 @@ export default class DevicesService {
       /* ignore */
     }
 
-    return this.show(device.id)
+    return this.show(device.id, userId) // Pass userId to show
   }
 
-  async update(id: number, data: any) {
+  async update(id: number, data: any, userId: number) {
     const mappedData = this.mapDataToCamelCase(data)
-    const device = await this.show(id)
+    const device = await this.show(id, userId) // Pass userId to show
     device.merge(mappedData)
     await device.save()
 
@@ -376,11 +374,11 @@ export default class DevicesService {
       /* ignore */
     }
 
-    return this.show(id)
+    return this.show(id, userId) // Pass userId to show
   }
 
-  async destroy(id: number) {
-    const device = await this.show(id)
+  async destroy(id: number, userId: number) {
+    const device = await this.show(id, userId) // Pass userId to show
     // Delete ML models first
     await this.mlPredictionService.deleteModels(id)
     await device.delete()
@@ -435,13 +433,13 @@ export default class DevicesService {
     return result
   }
 
-  async poll(id: number) {
-    const device = await this.show(id)
+  async poll(id: number, userId: number) {
+    const device = await this.show(id, userId) // Pass userId to show
     await this.collectorService.collectForDevice(device)
   }
 
-  async trainModel(id: number) {
-    const device = await this.show(id)
+  async trainModel(id: number, userId: number) {
+    const device = await this.show(id, userId) // Pass userId to show
     await this.mlPredictionService.trainForDevice(device.id)
     await device.refresh()
 
@@ -450,8 +448,7 @@ export default class DevicesService {
     const prediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
 
     // Fetch AI train interval from settings
-    const { default: SettingModel } = await import('#models/setting')
-    const aiIntervalSetting = await SettingModel.findBy('key', 'ai_train_interval')
+    const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
     const aiTrainInterval = aiIntervalSetting
       ? Number.parseInt(aiIntervalSetting.value || '24')
       : 24
@@ -518,6 +515,7 @@ export default class DevicesService {
 
   async getMetrics(
     id: number,
+    userId: number, // Added userId
     query: { hours?: number; minutes?: number; metric_type?: string } = {}
   ) {
     const hours = query.hours ?? 24
@@ -528,8 +526,7 @@ export default class DevicesService {
       timeAgo = new Date(Date.now() - hours * 60 * 60 * 1000)
     }
 
-    const { default: MetricModel } = await import('#models/metric')
-    const qb = MetricModel.query()
+    const qb = Metric.query()
       .where('device_id', id)
       .where('collected_at', '>=', timeAgo)
       .whereNotIn('metric_type', ['offline'])
@@ -551,33 +548,45 @@ export default class DevicesService {
       })
     }
 
-    const device = await this.show(id)
+    const device = await this.show(id, userId) // Pass userId to show
     const latest = await this.getLatestMetrics(device)
 
     return { ...metrics, latest }
   }
 
-  async getProcesses(id: number) {
-    const device = await this.show(id)
+  async getDeviceWithMetrics(id: number, userId?: number) {
+    const qb = Device.query().where('id', id)
+    if (userId) qb.where('user_id', userId)
+    const device = await qb.firstOrFail()
+    return this.protocol.resolve(device).getProcesses(device)
+  }
+
+  async getProcesses(id: number, userId: number) { // Updated to accept userId
+    const device = await this.show(id, userId) // Pass userId to show
     return this.protocol.resolve(device).getProcesses(device)
   }
 
   async getGroups() {
-    const { default: DeviceGroupModel } = await import('#models/device_group')
-    return DeviceGroupModel.query().orderBy('name', 'asc')
+    return DeviceGroup.query().orderBy('name', 'asc')
   }
 
+  /**
+   * Get paginated metrics history for a device.
+   */
   async getMetricsHistory(
     id: number,
-    query: { page?: number; limit?: number; metric_type?: string; hours?: number }
+    query: { page?: number; limit?: number; metric_type?: string; hours?: number } = {},
+    userId: number
   ) {
+    // Verify device belongs to user
+    await this.show(id, userId)
+
     const page = query.page || 1
     const limit = query.limit || 25
     const hours = query.hours || 24
-    const since = new Date(Date.now() - hours * 60 * 60 * 1000)
+    const since = DateTime.now().minus({ hours }).toJSDate()
 
-    const { default: MetricModel } = await import('#models/metric')
-    const qb = MetricModel.query()
+    const qb = Metric.query()
       .where('device_id', id)
       .where('collected_at', '>=', since)
       .whereNotIn('metric_type', ['offline'])

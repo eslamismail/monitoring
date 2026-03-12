@@ -12,6 +12,9 @@ export default class Incident extends BaseModel {
   declare id: number
 
   @column()
+  declare userId: number | null
+
+  @column()
   declare alertId: number
 
   @column()
@@ -57,6 +60,10 @@ export default class Incident extends BaseModel {
   // @ts-ignore
   @belongsTo(() => Device)
   declare device: BelongsTo<typeof Device>
+
+  // @ts-ignore
+  @belongsTo(() => User)
+  declare user: BelongsTo<typeof User>
 
   // @ts-ignore
   @belongsTo(() => User, {

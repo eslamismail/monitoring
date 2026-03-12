@@ -10,6 +10,7 @@ export interface MlConfig {
   data: {
     historyDays: number
     minHistoryForForecast: number
+    minHistoryForTraining: number
     rollingAvgWindow: number
   }
   defaults: {
@@ -88,6 +89,7 @@ export const mlConfig: MlConfig = Object.freeze({
   data: {
     historyDays: 30,
     minHistoryForForecast: 5,
+    minHistoryForTraining: 20,
     rollingAvgWindow: 5,
   },
 

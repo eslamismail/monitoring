@@ -1,11 +1,15 @@
 import { DateTime } from 'luxon'
-import { BaseModel, column, hasMany } from '@adonisjs/lucid/orm'
-import type { HasMany } from '@adonisjs/lucid/types/relations'
+import { BaseModel, column, hasMany, belongsTo } from '@adonisjs/lucid/orm'
+import type { HasMany, BelongsTo } from '@adonisjs/lucid/types/relations'
 import Device from '#models/device'
+import User from '#models/user'
 
 export default class DeviceGroup extends BaseModel {
   @column({ isPrimary: true })
   declare id: number
+
+  @column()
+  declare userId: number | null
 
   @column()
   declare name: string
@@ -25,4 +29,8 @@ export default class DeviceGroup extends BaseModel {
   // @ts-ignore
   @hasMany(() => Device)
   declare devices: HasMany<typeof Device>
+
+  // @ts-ignore
+  @belongsTo(() => User)
+  declare user: BelongsTo<typeof User>
 }

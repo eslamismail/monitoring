@@ -20,8 +20,8 @@ export default class DevicesController extends BaseController {
    * List devices with optional filtering and pagination.
    */
   async index(ctx: HttpContext) {
-    const query = ctx.request.qs()
-    const data = await this.devicesService.index(query)
+    const user = ctx.auth.getUserOrFail() as User
+    const data = await this.devicesService.index(user.id, ctx.request.qs())
     return this.paginate(ctx, data)
   }
 
@@ -47,7 +47,8 @@ export default class DevicesController extends BaseController {
    * Get batch AI predictions for all active devices.
    */
   async getAiPredictions(ctx: HttpContext) {
-    const data = await this.devicesService.getAllAiPredictions()
+    const user = ctx.auth.getUserOrFail() as User
+    const data = await this.devicesService.getAllAiPredictions(user.id)
     return this.success(ctx, data)
   }
 
@@ -64,7 +65,8 @@ export default class DevicesController extends BaseController {
    * Show device details with metrics and incidents.
    */
   async show(ctx: HttpContext) {
-    const data = await this.devicesService.getShowData(ctx.params.id)
+    const user = ctx.auth.getUserOrFail() as User
+    const data = await this.devicesService.getShowData(ctx.params.id, user.id)
     return this.success(ctx, data)
   }
 
@@ -72,8 +74,9 @@ export default class DevicesController extends BaseController {
    * Update device details.
    */
   async update(ctx: HttpContext) {
+    const user = ctx.auth.getUserOrFail() as User
     const data = await ctx.request.validateUsing(updateDeviceValidator)
-    const device = await this.devicesService.update(ctx.params.id, data)
+    const device = await this.devicesService.update(ctx.params.id, data, user.id)
     return this.success(ctx, device, 'Device updated successfully')
   }
 
@@ -81,7 +84,8 @@ export default class DevicesController extends BaseController {
    * Delete a device.
    */
   async destroy(ctx: HttpContext) {
-    await this.devicesService.destroy(ctx.params.id)
+    const user = ctx.auth.getUserOrFail() as User
+    await this.devicesService.destroy(ctx.params.id, user.id)
     return this.success(ctx, null, 'Device deleted successfully')
   }
 
@@ -89,7 +93,8 @@ export default class DevicesController extends BaseController {
    * Trigger a manual poll for a device.
    */
   async poll(ctx: HttpContext) {
-    await this.devicesService.poll(ctx.params.id)
+    const user = ctx.auth.getUserOrFail() as User
+    await this.devicesService.poll(ctx.params.id, user.id)
     return this.success(ctx, null, 'Poll triggered successfully')
   }
 
@@ -97,7 +102,8 @@ export default class DevicesController extends BaseController {
    * Train/Retrain ML model for a specific device.
    */
   async train(ctx: HttpContext) {
-    const result = await this.devicesService.trainModel(ctx.params.id)
+    const user = ctx.auth.getUserOrFail() as User
+    const result = await this.devicesService.trainModel(ctx.params.id, user.id)
     return this.success(ctx, result, 'Model training initiated')
   }
 
@@ -105,12 +111,13 @@ export default class DevicesController extends BaseController {
    * Get device metrics history (for charts).
    */
   async metrics(ctx: HttpContext) {
+    const user = ctx.auth.getUserOrFail() as User
     const query = {
       hours: ctx.request.input('hours') ? Number(ctx.request.input('hours')) : undefined,
       minutes: ctx.request.input('minutes') ? Number(ctx.request.input('minutes')) : undefined,
       metric_type: ctx.request.input('metric_type') || undefined,
     }
-    const data = await this.devicesService.getMetrics(ctx.params.id, query)
+    const data = await this.devicesService.getMetrics(ctx.params.id, user.id, query)
     return this.success(ctx, data)
   }
 
@@ -118,7 +125,8 @@ export default class DevicesController extends BaseController {
    * Get running processes on a device.
    */
   async processes(ctx: HttpContext) {
-    const data = await this.devicesService.getProcesses(ctx.params.id)
+    const user = ctx.auth.getUserOrFail() as User
+    const data = await this.devicesService.getProcesses(ctx.params.id, user.id)
     return this.success(ctx, data)
   }
 
@@ -126,13 +134,14 @@ export default class DevicesController extends BaseController {
    * Get paginated metrics history for a device (for data table).
    */
   async metricsHistory(ctx: HttpContext) {
+    const user = ctx.auth.getUserOrFail() as User
     const query = {
       page: ctx.request.input('page') ? Number(ctx.request.input('page')) : undefined,
       limit: ctx.request.input('limit') ? Number(ctx.request.input('limit')) : undefined,
       metric_type: ctx.request.input('metric_type') || undefined,
       hours: ctx.request.input('hours') ? Number(ctx.request.input('hours')) : undefined,
     }
-    const data = await this.devicesService.getMetricsHistory(ctx.params.id, query)
+    const data = await this.devicesService.getMetricsHistory(ctx.params.id, query, user.id)
     return this.paginate(ctx, data)
   }
 }

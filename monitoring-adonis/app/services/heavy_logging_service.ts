@@ -1,21 +1,27 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { DateTime } from 'luxon'
-import Device from '#models/device'
-import logger from '@adonisjs/core/services/logger'
 import { inject } from '@adonisjs/core'
-import WinrmService from '#services/winrm_service'
-import { AlertOperator } from '../enums/alert_enums.js'
 import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
+import logger from '@adonisjs/core/services/logger'
 
+import Device from '#models/device'
+import Alert from '#models/alert'
+import Incident from '#models/incident'
+import WinrmService from '#services/winrm_service'
 import AgentService from '#services/agent_service'
+import BroadcastService from '#services/broadcast_service'
+
+import { AlertOperator, AlertSeverity } from '../enums/alert_enums.js'
+import { IncidentStatus } from '../enums/incident_status.js'
 
 @inject()
 export default class HeavyLoggingService {
   constructor(
     private winrm: WinrmService,
-    private agent: AgentService
+    private agent: AgentService,
+    private broadcast: BroadcastService
   ) {}
 
   /**
@@ -57,32 +63,8 @@ export default class HeavyLoggingService {
 
       await this.saveIncidentLog(device, forensicData)
 
-      // ALSO: Create a formal Incident so it appears in the "Heavy Logs" list
-      const { default: Alert } = await import('#models/alert')
-      const { default: Incident } = await import('#models/incident')
-      const { IncidentStatus } = await import('../enums/incident_status.js')
-
-      const aiAlert = await Alert.firstOrCreate(
-        { name: 'AI Anomaly Detection' },
-        {
-          name: 'AI Anomaly Detection',
-          metricType: 'ai_anomaly',
-          operator: AlertOperator.GT,
-          threshold: 0.85,
-          severity: 'critical' as any,
-          isActive: true,
-        }
-      )
-
-      await Incident.create({
-        alertId: aiAlert.id,
-        deviceId: device.id,
-        status: IncidentStatus.OPEN,
-        severity: 'critical',
-        message: `AI Anomaly Detected: Forensic data captured (Score: ${context.anomaly_score})`,
-        triggeredValue: context.anomaly_score,
-        triggeredAt: now,
-      })
+      // Create a formal AI Anomaly Incident
+      const incident = await this.ensureAiIncident(device, context.anomaly_score)
 
       // Update last log timestamp surgically to avoid lock contention with main process
       await db
@@ -90,6 +72,25 @@ export default class HeavyLoggingService {
         .where('id', device.id)
         .update({ last_heavy_log_at: now.toFormat('yyyy-MM-dd HH:mm:ss') })
       device.lastHeavyLogAt = now // Update in-memory for consistency
+
+      // Broadcast the heavy log event
+      await this.broadcast.emit('ai_insights', 'ai_insights.heavy_log', {
+        device_id: device.id,
+        device_name: device.name,
+        incident_id: incident.id,
+        anomaly_score: context.anomaly_score,
+      })
+
+      // Emit to dashboard room
+      this.broadcast.emit('dashboard', 'alert.triggered', {
+        incident_id: incident.id,
+        device_id: incident.deviceId,
+        device_name: device.name,
+        severity: incident.severity,
+        message: incident.message,
+        status: incident.status,
+        triggered_at: incident.triggeredAt.toISO(),
+      })
 
       logger.info(`✅ [HeavyLogging] Forensic data saved for Device ${device.id}`)
     } catch (error) {
@@ -163,5 +164,36 @@ export default class HeavyLoggingService {
     const filePath = path.join(dir, filename)
 
     await fs.writeFile(filePath, JSON.stringify(data, null, 2))
+  }
+
+  // ==========================================
+  // STORE FUNCTIONS (Database & State Persistence)
+  // ==========================================
+
+  /**
+   * Ensures an AI Anomaly alert exists and creates a new incident.
+   */
+  private async ensureAiIncident(device: Device, anomalyScore: number) {
+    const aiAlert = await Alert.firstOrCreate(
+      { name: 'AI Anomaly Detection' },
+      {
+        name: 'AI Anomaly Detection',
+        metricType: 'ai_anomaly',
+        operator: AlertOperator.GT,
+        threshold: 0.85,
+        severity: AlertSeverity.CRITICAL,
+        isActive: true,
+      }
+    )
+
+    return await Incident.create({
+      alertId: aiAlert.id,
+      deviceId: device.id,
+      status: IncidentStatus.OPEN,
+      severity: AlertSeverity.CRITICAL,
+      message: `AI Anomaly Detected: Forensic data captured (Score: ${anomalyScore})`,
+      triggeredValue: anomalyScore,
+      triggeredAt: DateTime.now(),
+    })
   }
 }

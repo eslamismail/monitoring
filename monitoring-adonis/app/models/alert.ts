@@ -3,12 +3,16 @@ import { BaseModel, column, belongsTo, hasMany } from '@adonisjs/lucid/orm'
 import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import Device from '#models/device'
 import Incident from '#models/incident'
+import User from '#models/user'
 
 import { AlertOperator, AlertSeverity } from '../enums/alert_enums.js'
 
 export default class Alert extends BaseModel {
   @column({ isPrimary: true })
   declare id: number
+
+  @column()
+  declare userId: number | null
 
   @column()
   declare deviceId: number | null
@@ -46,6 +50,10 @@ export default class Alert extends BaseModel {
   // @ts-ignore
   @belongsTo(() => Device)
   declare device: BelongsTo<typeof Device>
+
+  // @ts-ignore
+  @belongsTo(() => User)
+  declare user: BelongsTo<typeof User>
 
   // @ts-ignore
   // @ts-ignore

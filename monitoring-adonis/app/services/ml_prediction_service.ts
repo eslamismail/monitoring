@@ -1,38 +1,49 @@
+import { Worker } from 'node:worker_threads'
+import path from 'node:path'
+import { writeFile, readFile, mkdir, unlink, access, rm } from 'node:fs/promises'
+import * as tf from '@tensorflow/tfjs'
+import * as ort from 'onnxruntime-node'
 import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
 import app from '@adonisjs/core/services/app'
-import { writeFile, readFile, mkdir, unlink, access, rm } from 'node:fs/promises'
 import logger from '@adonisjs/core/services/logger'
-import path from 'node:path'
+import db from '@adonisjs/lucid/services/db'
+
 import Device from '#models/device'
+import Incident from '#models/incident'
+import Metric from '#models/metric'
+import BroadcastService from '#services/broadcast_service'
+import HeavyLoggingService from '#services/heavy_logging_service'
+import IncidentsService from '#services/incidents_service'
+
 import { MetricType } from '../enums/metric_type.js'
-import * as tf from '@tensorflow/tfjs'
-import * as ort from 'onnxruntime-node'
-import { Worker } from 'node:worker_threads'
+import { IncidentStatus } from '../enums/incident_status.js'
 import { DataScaler } from './ml/data_scaler.js'
 import { nodeFileSystem } from './ml/node_fs_handler.js'
 import { DoubleExponentialSmoothing } from './ml/double_exponential_smoothing.js'
 import {
   WINDOW_SIZE,
-  mlConfig,
   processMetrics,
   MlSpecs,
   MetricHistory,
   sanitizeMetric,
 } from './ml/ml_helpers.js'
 
-import db from '@adonisjs/lucid/services/db'
-import HeavyLoggingService from '#services/heavy_logging_service'
-import Metric from '#models/metric'
+// Configuration
+import { mlConfig } from '../../config/ml.js'
 
 @inject()
 export default class MlPredictionService {
-  private static anomalySession: ort.InferenceSession | null = null
-  private static modelCache: Map<string, tf.LayersModel> = new Map()
-  private static scalerCache: Map<string, DataScaler> = new Map()
-  private static readonly MAX_CACHED_DEVICES = 20
+  private anomalySession: ort.InferenceSession | null = null
+  private modelCache: Map<number, tf.LayersModel> = new Map()
+  private scalerCache: Map<number, DataScaler> = new Map()
+  private readonly MAX_CACHED_DEVICES = 20
 
-  constructor(private heavyLogging: HeavyLoggingService) {}
+  constructor(
+    private heavyLogging: HeavyLoggingService,
+    private broadcast: BroadcastService,
+    private incidentsService: IncidentsService
+  ) {}
 
   private async fileExists(path: string) {
     try {
@@ -98,9 +109,8 @@ export default class MlPredictionService {
     const aeModelPath = await this.getAutoencoderPath(deviceId)
 
     // Clear in-memory cache
-    MlPredictionService.modelCache.delete(`${deviceId}_crash`)
-    MlPredictionService.modelCache.delete(`${deviceId}_ae`)
-    MlPredictionService.scalerCache.delete(deviceId.toString())
+    this.modelCache.delete(deviceId)
+    this.scalerCache.delete(deviceId)
 
     const legacyCapModelPath = path.join(
       await this.ensureModelsDir(),
@@ -257,11 +267,15 @@ export default class MlPredictionService {
           // Update Cache with new scaler from worker
           if (result.scaler) {
             const scaler = DataScaler.fromJSON(result.scaler)
-            MlPredictionService.scalerCache.set(deviceId.toString(), scaler)
+            this.scalerCache.set(deviceId, scaler)
           }
 
           device.lastTrainedAt = DateTime.now()
           await device.save()
+
+          // Auto-resolve any open AI incidents after successful training
+          await this.resolveAiIncidents(device.id, 'Auto-resolved after successful model training')
+
           resolve(true)
         } else {
           logger.error(
@@ -298,7 +312,7 @@ export default class MlPredictionService {
     const capModelPath = await this.getCapacityModelPath(device.id)
     const aeModelPath = await this.getAutoencoderPath(device.id)
 
-    let model: tf.LayersModel | null = null
+    let crashModel: tf.LayersModel | null = null
     let aeModel: tf.LayersModel | null = null
     let scaler: DataScaler | null = null
     let capData: any
@@ -317,21 +331,17 @@ export default class MlPredictionService {
       profileData = fetchedProfile
 
       // 2. In-Memory Caching logic
-      const crashCacheKey = `${device.id}_crash`
-      const aeCacheKey = `${device.id}_ae`
-      const scalerCacheKey = device.id.toString()
+      crashModel = this.modelCache.get(device.id) || null
+      aeModel = this.modelCache.get(device.id) || null
+      scaler = this.scalerCache.get(device.id) || null
 
-      model = MlPredictionService.modelCache.get(crashCacheKey) || null
-      aeModel = MlPredictionService.modelCache.get(aeCacheKey) || null
-      scaler = MlPredictionService.scalerCache.get(scalerCacheKey) || null
-
-      if (model && aeModel) {
+      if (crashModel && aeModel) {
         // Cache Hit: Update order (Mark as most recently used)
-        this.updateCacheOrder(crashCacheKey, model)
-        this.updateCacheOrder(aeCacheKey, aeModel)
+        this.updateCacheOrder(device.id, crashModel)
+        this.updateCacheOrder(device.id, aeModel)
       }
 
-      if (!model || !aeModel || !scaler) {
+      if (!crashModel || !aeModel || !scaler) {
         try {
           if (!(await this.fileExists(path.join(modelPath, 'model.json')))) {
             logger.info(`[MlPredictionService] Triggering training for device ${device.id}...`)
@@ -339,7 +349,7 @@ export default class MlPredictionService {
           }
 
           // Reload from disk
-          const [loadedModel, loadedAe, loadedScalerData, loadedCapData] = await Promise.all([
+          const [loadedCrashModel, loadedAe, loadedScalerData, loadedCapData] = await Promise.all([
             tf.loadLayersModel(nodeFileSystem(modelPath)),
             tf.loadLayersModel(nodeFileSystem(aeModelPath)),
             readFile(path.join(modelPath, 'scaler.json'), 'utf-8'),
@@ -348,17 +358,17 @@ export default class MlPredictionService {
             ),
           ])
 
-          model = loadedModel
+          crashModel = loadedCrashModel
           aeModel = loadedAe
           scaler = DataScaler.fromJSON(loadedScalerData)
           capData = loadedCapData
 
           // Update Cache
-          MlPredictionService.modelCache.set(crashCacheKey, model)
-          MlPredictionService.modelCache.set(aeCacheKey, aeModel)
-          MlPredictionService.scalerCache.set(scalerCacheKey, scaler)
+          this.modelCache.set(device.id, crashModel)
+          this.modelCache.set(device.id, aeModel)
+          this.scalerCache.set(device.id, scaler)
           this.manageCacheLimit()
-        } catch (e) {
+        } catch (e: any) {
           logger.error(
             `[MlPredictionService] Failed to load/train models for device ${device.id}: ${e.message}`
           )
@@ -371,7 +381,7 @@ export default class MlPredictionService {
         }
       }
 
-      if (!model || !aeModel || !scaler || !capData) return null
+      if (!crashModel || !aeModel || !scaler || !capData) return null
 
       const now = new Date()
       const cpu = latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value) : mlConfig.defaults.cpu
@@ -531,13 +541,13 @@ export default class MlPredictionService {
       let reconstructionError = 0
       let isValidated = true
 
-      if (!model || !aeModel) return null
+      if (!crashModel || !aeModel) return null
 
       tf.tidy(() => {
         const inputTensor = tf.tensor3d([scaledSequence])
 
         // 1. Prediction
-        const prediction = (model as tf.LayersModel).predict(inputTensor) as tf.Tensor
+        const prediction = (crashModel as tf.LayersModel).predict(inputTensor) as tf.Tensor
         predictedHours = prediction.dataSync()[0]
 
         // 2. Autoencoder Validation (Input Validation)
@@ -607,10 +617,10 @@ export default class MlPredictionService {
       try {
         const anomalyModelPath = app.makePath('storage', 'models', 'anomaly_model.onnx')
         if (await this.fileExists(anomalyModelPath)) {
-          if (!MlPredictionService.anomalySession) {
-            MlPredictionService.anomalySession = await ort.InferenceSession.create(anomalyModelPath)
+          if (!this.anomalySession) {
+            this.anomalySession = await ort.InferenceSession.create(anomalyModelPath)
           }
-          const session = MlPredictionService.anomalySession
+          const session = this.anomalySession
           const feeds: any = {}
           // Use current features (last point of the sequence) for single-point ONNX model
           const currentFeatures = recentSequence[recentSequence.length - 1]
@@ -744,6 +754,17 @@ export default class MlPredictionService {
             anomaly_score: anomalyScore,
           })
           .catch((err) => logger.error(`HeavyLogging trigger background error: ${err.message}`))
+      } else if (
+        anomalyScore < 0.1 &&
+        reconstructionError < (mlConfig.validation?.threshold || 0.1)
+      ) {
+        // Auto-resolve if environment has stabilized
+        this.resolveAiIncidents(
+          device.id,
+          'Auto-resolved: Environment stabilized (low anomaly score)'
+        ).catch((err: any) =>
+          logger.error(`Auto-resolve failed for device ${device.id}: ${err.message}`)
+        )
       }
 
       // Persist to database
@@ -767,35 +788,26 @@ export default class MlPredictionService {
     }
   }
 
-  private updateCacheOrder(key: string, model: tf.LayersModel) {
-    MlPredictionService.modelCache.delete(key)
-    MlPredictionService.modelCache.set(key, model)
+  private updateCacheOrder(deviceId: number, model: tf.LayersModel) {
+    // Re-insert to mark as most recently used (Map maintains insertion order)
+    this.modelCache.delete(deviceId)
+    this.modelCache.set(deviceId, model)
   }
 
   private manageCacheLimit() {
-    // Each device has 2 models (crash, ae).
-    const limit = MlPredictionService.MAX_CACHED_DEVICES * 2
-    if (MlPredictionService.modelCache.size <= limit) return
-
-    // Evict oldest (Map maintains insertion order)
-    const keys = Array.from(MlPredictionService.modelCache.keys())
-    const oldestKey = keys[0]
-
-    if (oldestKey) {
-      // Extract device ID from key (e.g., "4_crash" -> "4")
-      const deviceIdPrefix = oldestKey.split('_')[0]
-      const relatedKeys = [`${deviceIdPrefix}_crash`, `${deviceIdPrefix}_ae`]
-
-      for (const k of relatedKeys) {
-        const model = MlPredictionService.modelCache.get(k)
+    if (this.modelCache.size > this.MAX_CACHED_DEVICES) {
+      const oldestKey = this.modelCache.keys().next().value
+      if (oldestKey !== undefined) {
+        const model = this.modelCache.get(oldestKey)
         if (model) {
           try {
             model.dispose()
-          } catch (e) {
-            logger.error(`Error disposing model ${k}: ${e.message}`)
+          } catch (e: any) {
+            logger.error(`Error disposing model for device ${oldestKey}: ${e.message}`)
           }
-          MlPredictionService.modelCache.delete(k)
         }
+        this.modelCache.delete(oldestKey)
+        this.scalerCache.delete(oldestKey)
       }
     }
   }
@@ -881,5 +893,64 @@ export default class MlPredictionService {
     }
 
     return solutions
+  }
+
+  /**
+   * Resolves all open/acknowledged AI-related incidents for a device.
+   */
+  public async resolveAiIncidents(deviceId: number, notes: string) {
+    try {
+      const incidents = await Incident.query()
+        .where('device_id', deviceId)
+        .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
+        .andWhere((q) => {
+          q.where('message', 'like', '%AI Anomaly%').orWhere(
+            'message',
+            'like',
+            '%Anomaly detected%'
+          )
+        })
+
+      if (incidents.length > 0) {
+        logger.info(
+          `[MlPredictionService] Resolving ${incidents.length} AI incidents for device ${deviceId}`
+        )
+
+        await Incident.query()
+          .whereIn(
+            'id',
+            incidents.map((i) => i.id)
+          )
+          .update({
+            status: IncidentStatus.RESOLVED,
+            resolvedAt: DateTime.now(),
+            notes: notes,
+          })
+
+        // Fetch the device to get userId
+        const device = await Device.find(deviceId)
+        if (!device) {
+          logger.warn(`[MlPredictionService] Device ${deviceId} not found for incident resolution.`)
+          return
+        }
+
+        // Refresh and broadcast global stats
+        const stats = await this.incidentsService.getStats(device.userId!)
+        await this.broadcast.broadcast('dashboard.updated', { stats })
+
+        // Broadcast a single incident.updated event for all resolved incidents
+        await this.broadcast.broadcast('incident.updated', {
+          incident_ids: incidents.map((i) => i.id),
+          status: IncidentStatus.RESOLVED,
+          device_id: deviceId,
+          user_id: device.userId,
+          stats: stats,
+        })
+      }
+    } catch (err: any) {
+      logger.error(
+        `[MlPredictionService] Error resolving AI incidents for device ${deviceId}: ${err.message}`
+      )
+    }
   }
 }

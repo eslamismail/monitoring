@@ -19,14 +19,19 @@ export default class IncidentsService {
   /**
    * Get incident statistics: open, acknowledged, resolved in last 24h.
    */
-  async getStats() {
-    const open = await Incident.query().where('status', IncidentStatus.OPEN).count('* as total')
+  async getStats(userId: number) {
+    const open = await Incident.query()
+      .where('user_id', userId)
+      .where('status', IncidentStatus.OPEN)
+      .count('* as total')
     const acknowledged = await Incident.query()
+      .where('user_id', userId)
       .where('status', IncidentStatus.ACKNOWLEDGED)
       .count('* as total')
 
     const twentyFourHoursAgo = DateTime.now().minus({ hours: 24 })
     const resolved24h = await Incident.query()
+      .where('user_id', userId)
       .where('status', IncidentStatus.RESOLVED)
       .where('resolved_at', '>=', twentyFourHoursAgo.toJSDate())
       .count('* as total')
@@ -46,19 +51,22 @@ export default class IncidentsService {
   /**
    * List incidents with optional filtering and pagination.
    */
-  async index(query: {
-    status?: string
-    device_id?: number
-    severity?: string
-    metric_type?: string
-    exclude_metric_type?: string
-    page?: number
-    limit?: number
-  }) {
+  async index(
+    userId: number,
+    query: {
+      status?: string
+      device_id?: number
+      severity?: string
+      metric_type?: string
+      exclude_metric_type?: string
+      page?: number
+      limit?: number
+    }
+  ) {
     const page = query.page || 1
     const limit = query.limit || 15
 
-    const qb = Incident.query().preload('alert').preload('device')
+    const qb = Incident.query().where('user_id', userId).preload('alert').preload('device')
 
     if (query.status) qb.where('status', query.status)
     if (query.device_id) qb.where('device_id', query.device_id)
@@ -81,9 +89,10 @@ export default class IncidentsService {
   /**
    * Find a single incident by ID.
    */
-  async show(id: number) {
-    return Incident.query()
-      .where('id', id)
+  async show(id: number, userId?: number) {
+    const qb = Incident.query().where('id', id)
+    if (userId) qb.where('user_id', userId)
+    return qb
       .preload('alert')
       .preload('device')
       .preload('acknowledgedByUser')
@@ -94,14 +103,14 @@ export default class IncidentsService {
    * Acknowledge an incident.
    */
   async acknowledge(id: number, userId: number, notes?: string) {
-    const inc = await this.show(id)
+    const inc = await this.show(id, userId)
     inc.status = IncidentStatus.ACKNOWLEDGED
     inc.acknowledgedAt = DateTime.now()
     inc.acknowledgedBy = userId
     if (notes) inc.notes = notes
     await inc.save()
 
-    const stats = await this.getStats()
+    const stats = await this.getStats(userId)
     await this.broadcastService.broadcast('incident.updated', {
       incident_id: inc.id,
       status: inc.status,
@@ -115,14 +124,14 @@ export default class IncidentsService {
   /**
    * Resolve an incident.
    */
-  async resolve(id: number, notes?: string) {
-    const inc = await this.show(id)
+  async resolve(id: number, userId: number, notes?: string) {
+    const inc = await this.show(id, userId)
     inc.status = IncidentStatus.RESOLVED
     inc.resolvedAt = DateTime.now()
     if (notes) inc.notes = notes
     await inc.save()
 
-    const stats = await this.getStats()
+    const stats = await this.getStats(userId)
     await this.broadcastService.broadcast('incident.updated', {
       incident_id: inc.id,
       status: inc.status,
@@ -136,8 +145,8 @@ export default class IncidentsService {
   /**
    * Get forensic report for an incident.
    */
-  async getForensicReport(id: number) {
-    const incident = await this.show(id)
+  async getForensicReport(id: number, userId: number) {
+    const incident = await this.show(id, userId)
     const deviceId = incident.deviceId
     const triggeredAt = incident.triggeredAt.toMillis()
 

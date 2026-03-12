@@ -1,9 +1,7 @@
 import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
 import Device from '#models/device'
-import IncidentLog from '#models/incident_log'
 import { MetricType } from '../enums/metric_type.js'
-import { AlertOperator } from '../enums/alert_enums.js'
 import MetricCollectorFactory from '#services/metric_collector_factory'
 import DiskCollector from '#services/collectors/disk_collector'
 import NetworkCollector from '#services/collectors/network_collector'
@@ -18,6 +16,8 @@ import { DeviceSpecs } from '#services/collectors/collector_interface'
 import logger from '@adonisjs/core/services/logger'
 import pMap from 'p-map'
 import db from '@adonisjs/lucid/services/db'
+import Metric from '#models/metric'
+import DeviceSpec from '#models/device_spec'
 
 @inject()
 export default class MetricCollectorService {
@@ -223,14 +223,7 @@ export default class MetricCollectorService {
         })
 
         if (validMetrics.length > 0) {
-          const metricModule = await import('#models/metric')
-          const MetricModel = metricModule.default
-          if (!MetricModel) {
-            throw new Error(
-              `MetricModel is undefined! Module keys: ${Object.keys(metricModule).join(', ')}`
-            )
-          }
-          const savedMetrics = await MetricModel.createMany(validMetrics)
+          const savedMetrics = await Metric.createMany(validMetrics)
           await this.alertEngine.evaluateDevice(device, savedMetrics)
         }
 
@@ -308,11 +301,7 @@ export default class MetricCollectorService {
 
       // Persist the offline metric so history is recorded
       try {
-        const metricModule = await import('#models/metric')
-        const MetricModel = metricModule.default
-        if (MetricModel) {
-          await MetricModel.create(fakeMetric)
-        }
+        await Metric.create(fakeMetric)
       } catch (err: any) {
         logger.error(`Failed to save offline metric for device ${device.id}: ${err.message}`)
       }
@@ -382,8 +371,6 @@ export default class MetricCollectorService {
         const specs = (await protocolService.getDeviceSpecs(device)) as DeviceSpecs | null
         logger.debug(`Synchronized specs for device ${device.id}: ${JSON.stringify(specs)}`)
         if (specs) {
-          const deviceSpecModule = await import('#models/device_spec')
-          const DeviceSpec = deviceSpecModule.default
           await DeviceSpec.updateOrCreate(
             { deviceId: device.id },
             {
@@ -427,14 +414,7 @@ export default class MetricCollectorService {
     const globalInterval = await this.settingsService.get<number>('polling_interval', 60)
 
     // Find devices that need polling — use per-device interval if set, otherwise use global setting
-    const deviceModule = await import('#models/device')
-    const DeviceModel = deviceModule.default
-    if (!DeviceModel) {
-      throw new Error(
-        `DeviceModel is undefined for collectAll! Module keys: ${Object.keys(deviceModule).join(', ')}`
-      )
-    }
-    const allDevices = await DeviceModel.query().where((query: any) => {
+    const allDevices = await Device.query().where((query: any) => {
       query
         .whereNull('last_polled_at')
         .orWhereRaw(
@@ -501,17 +481,22 @@ export default class MetricCollectorService {
 
     // Single dashboard broadcast at the end of the batch — avoids N expensive queries
     if (devices.length > 0) {
-      try {
-        const stats = await this.dashboardService.getStats()
-        const snapshot = await this.dashboardService.getLiveSnapshot()
-        await this.broadcastService.emit('dashboard', 'dashboard.updated', {
+      // Group devices by userId to avoid broadcasting everyone's data to everyone
+      const userIds = [...new Set(devices.map((d) => d.userId).filter(Boolean))] as number[]
+
+      for (const uid of userIds) {
+        try {
+        const stats = await this.dashboardService.getStats(uid)
+        const snapshot = await this.dashboardService.getLiveSnapshot(uid)
+        await this.broadcastService.emit(`user:${uid}`, 'dashboard.updated', {
           global_stats: stats,
           devices: snapshot.devices,
           incidents: snapshot.incidents,
           updated_at: new Date().toISOString(),
         })
-      } catch (e: any) {
-        logger.error(`Failed to emit bulk dashboard update: ${e.message}`)
+        } catch (e: any) {
+          logger.error(`Failed to emit bulk dashboard update for user ${uid}: ${e.message}`)
+        }
       }
     }
 
@@ -535,92 +520,14 @@ export default class MetricCollectorService {
   }
 
   /**
-   * Trigger immediate capture of top processes as "Heavy Logs"
-   */
-  async triggerHeavyLogging(device: Device) {
-    logger.warn(`[HeavyLogging] Triggered for device ${device.id} due to persistent anomalies.`)
-    try {
-      const processes = await this.protocol.resolve(device).getProcesses(device)
-      if (processes && processes.length > 0) {
-        const topProcesses = processes.slice(0, 10).map((p: any) => ({
-          name: p.name,
-          cpu: p.cpu,
-          mem: p.mem,
-        }))
-
-        // Persist as Incident Log
-        await IncidentLog.create({
-          deviceId: device.id,
-          type: 'heavy_log',
-          data: {
-            top_processes: topProcesses,
-            total_processes: processes.length,
-          },
-        })
-
-        // ALSO: Create a formal Incident so it appears in the "Heavy Logs" list
-        const { default: Alert } = await import('#models/alert')
-        const { default: Incident } = await import('#models/incident')
-        const { IncidentStatus } = await import('../enums/incident_status.js')
-
-        const aiAlert = await Alert.firstOrCreate(
-          { name: 'AI Anomaly Detection' },
-          {
-            name: 'AI Anomaly Detection',
-            metricType: 'ai_anomaly',
-            operator: AlertOperator.GT,
-            threshold: 0.85,
-            severity: 'critical' as any,
-            isActive: true,
-          }
-        )
-
-        await Incident.create({
-          alertId: aiAlert.id,
-          deviceId: device.id,
-          status: IncidentStatus.OPEN,
-          severity: 'critical',
-          message: `AI Anomaly Detected: Forensic data captured`,
-          triggeredValue: 1, // Dummy value
-          triggeredAt: DateTime.now(),
-        })
-
-        // Also save as a metric for historical trending
-        const metricModule = await import('#models/metric')
-        const MetricModel = metricModule.default
-        await MetricModel.create({
-          deviceId: device.id,
-          metricType: MetricType.PROCESS_STATS,
-          value: processes.length,
-          unit: 'count',
-          metadata: {
-            top_processes: topProcesses,
-            is_heavy_log: true,
-            triggered_at: DateTime.now().toISO(),
-          },
-          collectedAt: DateTime.now(),
-        })
-
-        // Broadcast the heavy log event
-        await this.broadcastService.emit('ai_insights', 'ai_insights.heavy_log', {
-          device_id: device.id,
-          device_name: device.name,
-          processes: topProcesses,
-        })
-      }
-    } catch (err: any) {
-      logger.error(`[HeavyLogging] Failed for device ${device.id}: ${err.message}`)
-    }
-  }
-
-  /**
    * Emit a consolidated dashboard update via WebSocket.
    */
   private async emitDashboardUpdate(device: Device): Promise<void> {
+    if (!device.userId) return
     try {
-      const stats = await this.dashboardService.getStats()
-      const snapshot = await this.dashboardService.getLiveSnapshot()
-      await this.broadcastService.emit('dashboard', 'dashboard.updated', {
+      const stats = await this.dashboardService.getStats(device.userId)
+      const snapshot = await this.dashboardService.getLiveSnapshot(device.userId)
+      await this.broadcastService.emit(`user:${device.userId}`, 'dashboard.updated', {
         device_id: device.id,
         device_name: device.name,
         last_polled_at: device.lastPolledAt,
@@ -631,7 +538,7 @@ export default class MetricCollectorService {
         updated_at: new Date().toISOString(),
       })
     } catch (e: any) {
-      logger.error(`Failed to emit dashboard update: ${e.message}`)
+      logger.error(`Failed to emit dashboard update for device ${device.id}: ${e.message}`)
     }
   }
 
