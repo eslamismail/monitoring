@@ -51,6 +51,8 @@ const selectedMetricType = ref("all");
 
 const timeframeOptions = [
   { title: "Last 1 Hour", value: 60 },
+  { title: "Last 2 Hours", value: 120 },
+  { title: "Last 3 Hours", value: 180 },
   { title: "Last 6 Hours", value: 360 },
   { title: "Last 24 Hours", value: 1440 },
   { title: "Last 7 Days", value: 10080 },
