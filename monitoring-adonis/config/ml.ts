@@ -130,11 +130,11 @@ export const mlConfig: MlConfig = Object.freeze({
     criticalDiskThreshold: 95,
     criticalNetThreshold: 100, // MB/s
     penaltyBase: 1.5,
-    stressCpuWeight: 0.05,
-    stressMemWeight: 0.05,
-    stressDiskWeight: 0.02,
-    stressProcsWeight: 0.005,
-    stressNetWeight: 0.02,
+    stressCpuWeight: 0.005,      // Was 0.05 — reduced 10x (CPU is 0-100%)
+    stressMemWeight: 0.005,      // Was 0.05 — reduced 10x (Memory is 0-100%)
+    stressDiskWeight: 0.001,     // Was 0.02 — reduced 20x (Disk can be summed % or high values)
+    stressProcsWeight: 0.0005,   // Was 0.005 — reduced 10x
+    stressNetWeight: 0.001,      // Was 0.02 — reduced 20x
   },
 
   /**

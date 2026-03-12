@@ -167,16 +167,10 @@ const mainNavItems = [
     route: "devices.index",
   },
   {
-    title: "System Incidents",
+    title: "Incidents",
     icon: "mdi-alert-circle-outline",
     activeIcon: "mdi-alert-circle",
-    route: "incidents_system.index",
-  },
-  {
-    title: "AI Incidents",
-    icon: "mdi-brain",
-    activeIcon: "mdi-brain",
-    route: "incidents_ai.index",
+    route: "incidents.index",
   },
   {
     title: "AI Insights",
@@ -310,8 +304,7 @@ const logout = () => {
         icon
         variant="text"
         size="small"
-        class="mx-1"
-        @click="router.push({ name: 'incidents_system.index' })"
+        @click="router.push({ name: 'incidents.index' })"
       >
         <v-badge
           :color="notificationCount > 0 ? 'error' : 'grey'"
@@ -447,7 +440,7 @@ const logout = () => {
             class="mt-3"
             @click="
               alertSnackbar.show = false;
-              router.push({ name: 'incidents_system.index' });
+              router.push({ name: 'incidents.index' });
             "
           >
             View Details

@@ -35,7 +35,7 @@ import { mlConfig } from '../../config/ml.js'
 @inject()
 export default class MlPredictionService {
   private anomalySession: ort.InferenceSession | null = null
-  private modelCache: Map<number, tf.LayersModel> = new Map()
+  private modelCache: Map<string, tf.LayersModel> = new Map()
   private scalerCache: Map<number, DataScaler> = new Map()
   private readonly MAX_CACHED_DEVICES = 20
 
@@ -109,7 +109,8 @@ export default class MlPredictionService {
     const aeModelPath = await this.getAutoencoderPath(deviceId)
 
     // Clear in-memory cache
-    this.modelCache.delete(deviceId)
+    this.modelCache.delete(`${deviceId}_crash`)
+    this.modelCache.delete(`${deviceId}_ae`)
     this.scalerCache.delete(deviceId)
 
     const legacyCapModelPath = path.join(
@@ -167,12 +168,33 @@ export default class MlPredictionService {
       .orderBy('collected_at', 'asc')
 
     // Convert back to format expected by processMetrics
-    return metrics.map((row) => ({
-      collectedAt: row.collectedAt,
-      metricType: row.metricType,
-      value: row.value,
-      metadata: row.metadata || {},
-    }))
+    // Normalize disk and memory values to proper percentages using metadata
+    return metrics.map((row) => {
+      let processedValue = row.value
+
+      // Disk: convert used_kb/total_kb to percentage
+      if (row.metricType === MetricType.DISK && row.metadata) {
+        const md = row.metadata as any
+        if (md.used_kb && md.total_kb && Number(md.total_kb) > 0) {
+          processedValue = (Number(md.used_kb) / Number(md.total_kb)) * 100
+        }
+      }
+
+      // Memory: convert used_blocks/total_blocks to percentage
+      if (row.metricType === MetricType.MEMORY && row.metadata) {
+        const md = row.metadata as any
+        if (md.used_blocks && md.total_blocks && Number(md.total_blocks) > 0) {
+          processedValue = (Number(md.used_blocks) / Number(md.total_blocks)) * 100
+        }
+      }
+
+      return {
+        collectedAt: row.collectedAt,
+        metricType: row.metricType,
+        value: processedValue,
+        metadata: row.metadata || {},
+      }
+    })
   }
 
   private shouldRetrain(device: Device, anomalyScore: number): boolean {
@@ -331,14 +353,14 @@ export default class MlPredictionService {
       profileData = fetchedProfile
 
       // 2. In-Memory Caching logic
-      crashModel = this.modelCache.get(device.id) || null
-      aeModel = this.modelCache.get(device.id) || null
+      crashModel = this.modelCache.get(`${device.id}_crash`) || null
+      aeModel = this.modelCache.get(`${device.id}_ae`) || null
       scaler = this.scalerCache.get(device.id) || null
 
       if (crashModel && aeModel) {
         // Cache Hit: Update order (Mark as most recently used)
-        this.updateCacheOrder(device.id, crashModel)
-        this.updateCacheOrder(device.id, aeModel)
+        this.updateCacheOrder(`${device.id}_crash`, crashModel)
+        this.updateCacheOrder(`${device.id}_ae`, aeModel)
       }
 
       if (!crashModel || !aeModel || !scaler) {
@@ -363,9 +385,9 @@ export default class MlPredictionService {
           scaler = DataScaler.fromJSON(loadedScalerData)
           capData = loadedCapData
 
-          // Update Cache
-          this.modelCache.set(device.id, crashModel)
-          this.modelCache.set(device.id, aeModel)
+          // Update Cache (use composite keys to avoid collision)
+          this.modelCache.set(`${device.id}_crash`, crashModel)
+          this.modelCache.set(`${device.id}_ae`, aeModel)
           this.scalerCache.set(device.id, scaler)
           this.manageCacheLimit()
         } catch (e: any) {
@@ -385,25 +407,49 @@ export default class MlPredictionService {
 
       const now = new Date()
       const cpu = latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value) : mlConfig.defaults.cpu
-      const memory = latestMetrics.memory?.value
-        ? Number(latestMetrics.memory.value)
-        : mlConfig.defaults.memory
+
+      // Memory: use metadata for accurate percentage if available
+      let memory = mlConfig.defaults.memory
+      if (latestMetrics.memory) {
+        const memMeta = latestMetrics.memory.metadata
+        if (memMeta?.used_blocks && memMeta?.total_blocks && Number(memMeta.total_blocks) > 0) {
+          memory = (Number(memMeta.used_blocks) / Number(memMeta.total_blocks)) * 100
+        } else {
+          memory = Number(latestMetrics.memory.value) || mlConfig.defaults.memory
+        }
+      }
+
+      // Disk: use metadata for accurate percentage, averaged across partitions
       let disk = mlConfig.defaults.disk
       if (latestMetrics.disk) {
-        const diskVal = Object.values(latestMetrics.disk).reduce(
-          (acc: number, curr: any) => acc + Number(curr.value || 0),
-          0
-        ) as number
-        disk = diskVal
+        const diskPartitions = Object.values(latestMetrics.disk) as any[]
+        if (diskPartitions.length > 0) {
+          let percentSum = 0
+          let count = 0
+          for (const part of diskPartitions) {
+            const md = part.metadata
+            if (md?.used_kb && md?.total_kb && Number(md.total_kb) > 0) {
+              percentSum += (Number(md.used_kb) / Number(md.total_kb)) * 100
+            } else {
+              percentSum += Number(part.value || 0)
+            }
+            count++
+          }
+          disk = count > 0 ? percentSum / count : mlConfig.defaults.disk
+        }
       }
 
       const procStats = latestMetrics[MetricType.PROCESS_STATS] || {}
       const procCount = procStats.value ? Number(procStats.value) : mlConfig.defaults.procs
       const maxCpuProc = procStats.metadata?.max_cpu || mlConfig.defaults.maxCpuProc
-      const maxMemProc = procStats.metadata?.max_mem || mlConfig.defaults.maxMemProc
+      // max_mem is in bytes, convert to MB for display
+      const maxMemProc = procStats.metadata?.max_mem
+        ? Number(procStats.metadata.max_mem) / (1024 * 1024)
+        : mlConfig.defaults.maxMemProc
 
-      const netIn = latestMetrics[MetricType.NETWORK_IN]?.value || mlConfig.defaults.networkIn
-      const netOut = latestMetrics[MetricType.NETWORK_OUT]?.value || mlConfig.defaults.networkOut
+      // Network: values are already in bytes, will be divided by netDivisor in stress calc
+      const netIn = Number(latestMetrics[MetricType.NETWORK_IN]?.value) || mlConfig.defaults.networkIn
+      const netOut = Number(latestMetrics[MetricType.NETWORK_OUT]?.value) || mlConfig.defaults.networkOut
 
       // Forecast for input
       // We already have 'history' from the parallel Promise.all above
@@ -594,7 +640,8 @@ export default class MlPredictionService {
       ) {
         const excessCpu = Math.max(0, forecastCpu - mlConfig.longevity.criticalCpuThreshold)
         const excessMem = Math.max(0, forecastMem - mlConfig.longevity.criticalMemThreshold)
-        penaltyMultiplier = Math.pow(mlConfig.longevity.penaltyBase, Math.max(excessCpu, excessMem))
+        // Logarithmic dampening instead of raw exponential to avoid crushing predictions
+        penaltyMultiplier = 1 + Math.log1p(Math.max(excessCpu, excessMem)) * 0.5
       }
 
       const stress =
@@ -664,19 +711,26 @@ export default class MlPredictionService {
 
       const totalImpact = cpuImpact + memImpact + diskImpact + netImpact
 
-      let featureImportance = {
-        cpu: 25,
-        memory: 25,
-        disk: 25,
-        network: 25,
-      }
+      let featureImportance: { cpu: number; memory: number; disk: number; network: number }
 
       if (totalImpact > 0) {
+        // Proportional to stress contribution
         featureImportance = {
           cpu: Number(((cpuImpact / totalImpact) * 100).toFixed(1)),
           memory: Number(((memImpact / totalImpact) * 100).toFixed(1)),
           disk: Number(((diskImpact / totalImpact) * 100).toFixed(1)),
           network: Number(((netImpact / totalImpact) * 100).toFixed(1)),
+        }
+      } else {
+        // Fallback: show actual usage as relative importance so the HUD feels "alive"
+        const netRawVal = ((netIn || 0) + (netOut || 0)) / (mlConfig.defaults.netDivisor || 1048576)
+        const totalUsage = (forecastCpu || 1) + (forecastMem || 1) + (disk || 1) + netRawVal
+        const safeTotal = totalUsage > 0 ? totalUsage : 4
+        featureImportance = {
+          cpu: Number((((forecastCpu || 1) / safeTotal) * 100).toFixed(1)),
+          memory: Number((((forecastMem || 1) / safeTotal) * 100).toFixed(1)),
+          disk: Number((((disk || 1) / safeTotal) * 100).toFixed(1)),
+          network: Number(((netRawVal / safeTotal) * 100).toFixed(1)),
         }
       }
 
@@ -818,10 +872,10 @@ export default class MlPredictionService {
     }
   }
 
-  private updateCacheOrder(deviceId: number, model: tf.LayersModel) {
+  private updateCacheOrder(cacheKey: string, model: tf.LayersModel) {
     // Re-insert to mark as most recently used (Map maintains insertion order)
-    this.modelCache.delete(deviceId)
-    this.modelCache.set(deviceId, model)
+    this.modelCache.delete(cacheKey)
+    this.modelCache.set(cacheKey, model)
   }
 
   private manageCacheLimit() {
@@ -837,7 +891,9 @@ export default class MlPredictionService {
           }
         }
         this.modelCache.delete(oldestKey)
-        this.scalerCache.delete(oldestKey)
+        // Extract numeric device ID from composite key (e.g. "21_crash" -> 21)
+        const numericId = Number(oldestKey.split('_')[0])
+        if (!isNaN(numericId)) this.scalerCache.delete(numericId)
       }
     }
   }

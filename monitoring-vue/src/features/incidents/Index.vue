@@ -42,6 +42,7 @@ const filterStatus = ref<string>("");
 const filterSeverity = ref<string | null>(null);
 const filterDevice = ref<number | null>(null);
 const filterMetricType = ref<string | null>(null);
+const filterSource = ref<string>("all"); // 'all', 'system', 'ai'
 
 const fetchData = async (page = 1) => {
   loading.value = true;
@@ -51,8 +52,8 @@ const fetchData = async (page = 1) => {
       status: filterStatus.value || undefined,
       severity: filterSeverity.value || undefined,
       device_id: filterDevice.value || undefined,
-      metric_type: filterMetricType.value || undefined,
-      exclude_metric_type: "ai_anomaly",
+      metric_type: filterSource.value === 'ai' ? 'ai_anomaly' : filterMetricType.value || undefined,
+      exclude_metric_type: filterSource.value === 'system' ? 'ai_anomaly' : undefined,
     };
     const [incRes, statsRes, devicesRes] = await Promise.all([
       incidentService.getAll(params),
@@ -82,7 +83,9 @@ const fetchData = async (page = 1) => {
 // Duplicate import removed
 
 const onAlertTriggered = (event: any) => {
-  if (event.metric_type === "ai_anomaly") return;
+  // Respect current source filter
+  if (filterSource.value === "system" && event.metric_type === "ai_anomaly") return;
+  if (filterSource.value === "ai" && event.metric_type !== "ai_anomaly") return;
 
   // Only add to the list if we are viewing page 1 and (looking at open incidents or all incidents)
   const isViewingOpen = filterStatus.value === "open" || !filterStatus.value;
@@ -92,12 +95,13 @@ const onAlertTriggered = (event: any) => {
     if (!incidents.value.data) incidents.value.data = [];
     incidents.value.data.unshift({
       id: event.incident_id,
-      device: { name: event.device_name },
+      device_name: event.device_name,
       message: event.message,
       severity: event.severity,
       status: "open" as const,
+      metricType: event.metric_type,
       triggered_at: event.updated_at || new Date().toISOString(),
-    } as Incident);
+    } as unknown as Incident);
     // Pop the last one if we exceed the page items
     if (incidents.value.data.length > 15) {
       incidents.value.data.pop();
@@ -140,7 +144,7 @@ onUnmounted(() => {
   socket.off("incident.updated", onIncidentUpdated);
 });
 
-watch([filterStatus, filterSeverity, filterDevice, filterMetricType], () =>
+watch([filterStatus, filterSeverity, filterDevice, filterMetricType, filterSource], () =>
   fetchData(1),
 );
 
@@ -172,6 +176,7 @@ const openAnalysis = (id: number) => {
 };
 
 const tableHeaders = [
+  { title: "Source", key: "source", sortable: false },
   { title: "Severity", key: "severity", sortable: false },
   { title: "Device", key: "device", sortable: false },
   { title: "Message", key: "message", sortable: false },
@@ -258,10 +263,26 @@ const tableHeaders = [
             { title: 'Disk', value: 'disk' },
             { title: 'Uptime', value: 'uptime' },
             { title: 'Offline', value: 'offline' },
+            { title: 'AI Anomaly', value: 'ai_anomaly' },
           ]"
           item-title="title"
           item-value="value"
           clearable
+          hide-details
+          :disabled="filterSource === 'ai'"
+        />
+      </v-col>
+      <v-col cols="12" sm="3">
+        <v-select
+          v-model="filterSource"
+          label="Source"
+          :items="[
+            { title: 'All Incidents', value: 'all' },
+            { title: 'System Only', value: 'system' },
+            { title: 'AI Insights Only', value: 'ai' },
+          ]"
+          item-title="title"
+          item-value="value"
           hide-details
         />
       </v-col>
@@ -291,6 +312,19 @@ const tableHeaders = [
         "
         class="cursor-pointer"
       >
+        <template v-slot:item.source="{ item }">
+          <v-chip
+            :color="item.metricType === 'ai_anomaly' ? 'purple-darken-1' : 'blue-grey-darken-1'"
+            size="small"
+            variant="flat"
+          >
+            <v-icon start size="14">
+              {{ item.metricType === "ai_anomaly" ? "mdi-brain" : "mdi-lightning-bolt" }}
+            </v-icon>
+            {{ item.metricType === "ai_anomaly" ? "AI" : "System" }}
+          </v-chip>
+        </template>
+
         <template v-slot:item.severity="{ item }">
           <v-chip :color="getSeverityColor(item.severity)" size="small">
             <v-icon start size="14">{{

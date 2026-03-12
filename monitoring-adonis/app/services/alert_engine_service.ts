@@ -73,6 +73,7 @@ export default class AlertEngineService {
           severity: incident.severity,
           message: incident.message,
           status: incident.status,
+          metric_type: alert.metricType,
           triggered_at: incident.triggeredAt.toISO(),
         }
 
@@ -87,16 +88,31 @@ export default class AlertEngineService {
           .catch((err) => logger.error(`Failed to trigger email notification: ${err.message}`))
       }
     } else {
-      // Auto-resolve open incidents for this alert+device
-      await Incident.query()
+      // Auto-resolve open incidents for this alert+device when condition clears
+      const openIncidents = await Incident.query()
         .where('alert_id', alert.id)
         .where('device_id', device.id)
         .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
-        .update({
-          status: IncidentStatus.RESOLVED,
-          resolvedAt: DateTime.now(),
-          notes: 'Auto-resolved: condition cleared',
+
+      for (const inc of openIncidents) {
+        inc.status = IncidentStatus.RESOLVED
+        inc.resolvedAt = DateTime.now()
+        inc.notes = 'Auto-resolved: condition cleared'
+        await inc.save()
+
+        // Broadcast so frontend updates in real-time
+        const stats = await this.getIncidentStats(device.userId!)
+        await this.broadcastService.broadcast('incident.updated', {
+          incident_id: inc.id,
+          status: inc.status,
+          device_id: inc.deviceId,
+          stats,
         })
+
+        logger.info(
+          `Auto-resolved incident ${inc.id} for alert=${alert.id} device=${device.id}`
+        )
+      }
     }
   }
 
@@ -108,6 +124,7 @@ export default class AlertEngineService {
     const incident = await Incident.create({
       alertId: alert.id,
       deviceId: device.id,
+      userId: device.userId,
       status: IncidentStatus.OPEN,
       severity: alert.severity as any,
       message,
@@ -186,5 +203,32 @@ export default class AlertEngineService {
     }
 
     return `${metricName}${identifierPart} ${opText[alert.operator] ?? 'triggered'} threshold: current value ${valueStr}, threshold ${thresholdStr}`
+  }
+
+  /**
+   * Get incident stats for broadcasting (matches IncidentsService.getStats format).
+   */
+  private async getIncidentStats(userId: number) {
+    const [openRes, ackRes, resolvedRes] = await Promise.all([
+      Incident.query()
+        .where('user_id', userId)
+        .where('status', IncidentStatus.OPEN)
+        .count('* as total'),
+      Incident.query()
+        .where('user_id', userId)
+        .where('status', IncidentStatus.ACKNOWLEDGED)
+        .count('* as total'),
+      Incident.query()
+        .where('user_id', userId)
+        .where('status', IncidentStatus.RESOLVED)
+        .where('resolved_at', '>=', DateTime.now().minus({ hours: 24 }).toJSDate())
+        .count('* as total'),
+    ])
+
+    return {
+      open: Number(openRes[0].$extras.total),
+      acknowledged: Number(ackRes[0].$extras.total),
+      resolved_24h: Number(resolvedRes[0].$extras.total),
+    }
   }
 }

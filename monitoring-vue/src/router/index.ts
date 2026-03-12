@@ -64,14 +64,8 @@ const routes: Array<RouteRecordRaw> = [
   },
   {
     path: "/incidents",
-    name: "incidents_system.index",
+    name: "incidents.index",
     component: () => import("@features/incidents/Index.vue"),
-    meta: { requiresAuth: true },
-  },
-  {
-    path: "/incidents/ai",
-    name: "incidents_ai.index",
-    component: () => import("@features/incidents/AiIncidents.vue"),
     meta: { requiresAuth: true },
   },
   {

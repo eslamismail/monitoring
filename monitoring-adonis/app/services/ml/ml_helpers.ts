@@ -54,11 +54,11 @@ export const mlConfig = {
     criticalDiskThreshold: 95,
     criticalNetThreshold: 100,
     penaltyBase: 1.5,
-    stressCpuWeight: 0.05,
-    stressMemWeight: 0.05,
-    stressDiskWeight: 0.02,
-    stressProcsWeight: 0.005,
-    stressNetWeight: 0.02,
+    stressCpuWeight: 0.005,
+    stressMemWeight: 0.005,
+    stressDiskWeight: 0.001,
+    stressProcsWeight: 0.0005,
+    stressNetWeight: 0.001,
   },
   xgboost: {
     objective: 'reg:linear',
@@ -140,6 +140,7 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     else if (type === 'memory') grouped[timeKey].memory = val
     else if (type === 'disk') {
       grouped[timeKey].disk = (grouped[timeKey].disk || 0) + val
+      grouped[timeKey].diskCount = (grouped[timeKey].diskCount || 0) + 1
     } else if (type === 'process_stats') {
       grouped[timeKey].processes = val
       grouped[timeKey].maxCpuProc = m.metadata?.max_cpu || 0
@@ -178,7 +179,7 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const g = sortedVals[i]
     const cpu = g.cpu || mlConfig.defaults.cpu
     const memory = g.memory || mlConfig.defaults.memory
-    const disk = g.disk || mlConfig.defaults.disk
+    const disk = g.diskCount > 1 ? (g.disk || mlConfig.defaults.disk) / g.diskCount : (g.disk || mlConfig.defaults.disk)
     const procs = g.processes || mlConfig.defaults.procs
     const maxCP = g.maxCpuProc || mlConfig.defaults.maxCpuProc
     const maxMP = g.maxMemProc || mlConfig.defaults.maxMemProc
