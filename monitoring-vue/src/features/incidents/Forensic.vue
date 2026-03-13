@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
+import moment from "moment";
 import { useRoute, useRouter } from "vue-router";
 import { useTheme } from "vuetify";
 import { incidentService } from "@api";
@@ -106,7 +107,7 @@ const parsedLogs = computed(() => {
     return logs.split("\n").map((line) => ({
       Message: line,
       LevelDisplayName: "Info",
-      TimeCreated: new Date(),
+      TimeCreated: moment().toDate(),
     }));
   }
 

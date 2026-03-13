@@ -1,11 +1,12 @@
 <script setup>
 import { ref, computed, watch } from "vue";
+import moment from "moment";
 
 const props = defineProps({
   networkMetrics: { type: Object, default: () => ({}) },
 });
 
-const lastUpdate = ref(Date.now());
+const lastUpdate = ref(moment());
 const previousMetrics = ref({});
 const bandwidths = ref({});
 
@@ -34,8 +35,8 @@ const formatBytes = (bytes) => {
 watch(
   () => props.networkMetrics,
   (newMetrics) => {
-    const now = Date.now();
-    const timeDiff = (now - lastUpdate.value) / 1000;
+    const now = moment();
+    const timeDiff = (now.valueOf() - lastUpdate.value.valueOf()) / 1000;
     if (timeDiff <= 0) return;
 
     const newBandwidths = { ...bandwidths.value };

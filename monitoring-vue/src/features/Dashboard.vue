@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from "vue";
+import moment from "moment";
 import { useRouter } from "vue-router";
 import StatCard from "@common/StatCard.vue";
 import { dashboardService } from "@api";
@@ -12,7 +13,7 @@ const router = useRouter();
 // ——— State ———————————————————————————————————————————————————————————
 const liveDevices = ref<Device[]>([]);
 const liveIncidents = ref<Incident[]>([]);
-const lastUpdated = ref(new Date());
+const lastUpdated = ref(moment());
 const isConnected = ref(false);
 const loading = ref(true);
 
@@ -132,7 +133,7 @@ const fetchData = async () => {
 
     liveIncidents.value =
       (incidentsRes as PaginatedResponse<Incident>).data || incidentsRes;
-    lastUpdated.value = new Date();
+    lastUpdated.value = moment();
   } catch (err: any) {
     console.error("Failed to fetch dashboard data:", err);
   } finally {
@@ -145,7 +146,7 @@ const onConnect = () => (isConnected.value = true);
 const onDisconnect = () => (isConnected.value = false);
 
 const onDashboardUpdated = (event: any) => {
-  lastUpdated.value = new Date();
+  lastUpdated.value = moment();
 
   // Update global stats and history
   if (event.global_stats) {
@@ -265,7 +266,7 @@ onUnmounted(() => {
           <div class="v-divider vertical mx-4"></div>
           <div class="timestamp">
             <v-icon size="16" class="mr-1">mdi-clock-outline</v-icon>
-            {{ formatTimeOnly(lastUpdated.toISOString()) }}
+            {{ formatTimeOnly(lastUpdated) }}
           </div>
           <v-btn
             color="primary"

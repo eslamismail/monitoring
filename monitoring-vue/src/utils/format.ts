@@ -1,3 +1,5 @@
+import moment from "moment";
+
 export const formatUptime = (seconds: number): string => {
   if (seconds === null || seconds === undefined) return "—";
 
@@ -62,60 +64,32 @@ export const formatHoursHuman = (hours: number | null | undefined): string => {
   return parts.length ? parts.join(" ") : "0h";
 };
 
-export const formatDate = (dateString: string | null | undefined): string => {
-  if (!dateString) return "—";
-  return new Date(dateString).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+export const formatDate = (date: any): string => {
+  if (!date) return "—";
+  return moment(date).format("MMM D, YYYY");
 };
 
-export const formatDateTime = (dateString: string | null | undefined): string => {
-  if (!dateString) return "—";
-  return new Date(dateString).toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+export const formatDateTime = (date: any): string => {
+  if (!date) return "—";
+  return moment(date).format("MMM D, YYYY, hh:mm A");
 };
 
-export const formatTimeOnly = (dateString: string | number | null | undefined): string => {
-  if (!dateString) return "—";
-  return new Date(dateString).toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: true,
-  });
+export const formatTimeOnly = (date: any): string => {
+  if (!date) return "—";
+  return moment(date).format("hh:mm:ss A");
 };
 
-export const formatRelativeTime = (dateString: string | null | undefined): string => {
-  if (!dateString) return "—";
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000);
-
-  if (diffInSeconds < 60) return "just now";
-  
-  const diffInMinutes = Math.floor(diffInSeconds / 60);
-  if (diffInMinutes < 60) return `${diffInMinutes}m ago`;
-  
-  const diffInHours = Math.floor(diffInMinutes / 60);
-  if (diffInHours < 24) return `${diffInHours}h ago`;
-  
-  const diffInDays = Math.floor(diffInHours / 24);
-  if (diffInDays < 7) return `${diffInDays}d ago`;
-  
-  return formatDate(dateString);
+export const formatRelativeTime = (date: any): string => {
+  if (!date) return "—";
+  return moment(date).fromNow();
 };
 
-export const formatShortDate = (dateString: string | null | undefined): string => {
-  if (!dateString) return "—";
-  return new Date(dateString).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
+export const formatShortDate = (date: any): string => {
+  if (!date) return "—";
+  return moment(date).format("MMM D");
+};
+
+export const formatPreciseDateTime = (date: any): string => {
+  if (!date) return "—";
+  return moment(date).format("YYYY-MM-DD HH:mm:ss.SSS");
 };

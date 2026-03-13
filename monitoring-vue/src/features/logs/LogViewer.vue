@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { format } from "date-fns";
 import axios from "@utils/axios";
+import { formatPreciseDateTime } from "@utils/format";
 import type { UnifiedResponse } from "@types";
 
 interface LogEntry {
@@ -216,7 +216,7 @@ onMounted(fetchLogs);
         <!-- Time Column -->
         <template v-slot:item.time="{ item }">
           <div class="text-body-2 text-medium-emphasis text-no-wrap">
-            {{ format(new Date(item.time), "yyyy-MM-dd HH:mm:ss.SSS") }}
+            {{ formatPreciseDateTime(item.time) }}
           </div>
         </template>
 

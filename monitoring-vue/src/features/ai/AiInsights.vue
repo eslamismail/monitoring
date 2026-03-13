@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from "vue";
 import axios from "@utils/axios";
 import { formatHoursHuman, formatDateTime, formatUptime } from "@utils/format";
 import { useSocket } from "@composables/useSocket";
+import moment from "moment";
 
 interface Prediction {
   predicted_hours: number;
@@ -61,7 +62,7 @@ const isRefreshing = ref(false);
 const servers = ref<ServerPrediction[]>([]);
 const trainingStates = ref<Record<number, boolean>>({});
 const highlightedServers = ref<Record<number, boolean>>({});
-const now = ref(new Date());
+const now = ref(moment());
 
 const notification = ref({
   show: false,
@@ -187,7 +188,7 @@ onMounted(() => {
 
   // Update clock every second for countdowns
   setInterval(() => {
-    now.value = new Date();
+    now.value = moment();
   }, 1000);
 });
 
@@ -219,17 +220,17 @@ const getDataQuality = (prediction: Prediction) => {
 
 const formatCountdown = (targetDate: string | null) => {
   if (!targetDate) return "N/A";
-  const target = new Date(targetDate);
-  const diff = target.getTime() - now.value.getTime();
+  const target = moment(targetDate);
+  const diff = target.diff(now.value, "seconds");
 
   if (diff <= 0) return "TRAINING SOON...";
 
-  return formatUptime(Math.floor(diff / 1000));
+  return formatUptime(diff);
 };
 
 const getMillisecondsUntil = (targetDate: string | null) => {
   if (!targetDate) return Infinity;
-  return new Date(targetDate).getTime() - now.value.getTime();
+  return moment(targetDate).diff(now.value);
 };
 
 const formatNumber = (val: number | undefined) => {

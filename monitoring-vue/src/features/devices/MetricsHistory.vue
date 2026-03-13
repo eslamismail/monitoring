@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
+import moment from "moment";
 import { useRoute, useRouter } from "vue-router";
 import { Line } from "vue-chartjs";
 import {
@@ -110,11 +111,11 @@ const metricTypeCounts = computed(() => {
 
 /** Date range string based on selected timeframe */
 const dateRange = computed(() => {
-  const now = new Date();
-  const from = new Date(now.getTime() - timeframe.value * 60 * 1000);
+  const now = moment();
+  const from = moment().subtract(timeframe.value, "minutes");
   return {
-    from: formatDateTime(from.toISOString()),
-    to: formatDateTime(now.toISOString()),
+    from: formatDateTime(from),
+    to: formatDateTime(now),
   };
 });
 

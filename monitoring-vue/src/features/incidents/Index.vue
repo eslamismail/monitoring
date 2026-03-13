@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, onUnmounted } from "vue";
+import moment from "moment";
 import { useRouter } from "vue-router";
 import PageHeader from "@common/PageHeader.vue";
 import StatCard from "@common/StatCard.vue";
@@ -100,7 +101,7 @@ const onAlertTriggered = (event: any) => {
       severity: event.severity,
       status: "open" as const,
       metricType: event.metric_type,
-      triggered_at: event.updated_at || new Date().toISOString(),
+      triggered_at: event.updated_at || moment().toISOString(),
     } as unknown as Incident);
     // Pop the last one if we exceed the page items
     if (incidents.value.data.length > 15) {

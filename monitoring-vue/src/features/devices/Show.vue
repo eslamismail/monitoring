@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, reactive, onMounted, onUnmounted } from "vue";
+import moment from "moment";
 import { useRoute, useRouter } from "vue-router";
 import { Line } from "vue-chartjs";
 import {
@@ -47,7 +48,7 @@ const activeTab = ref("overview");
 const isConnected = ref(false);
 const isPolling = ref(false);
 
-const currentTime = ref(Date.now());
+const currentTime = ref(moment());
 let timer = null;
 
 const deleteDialog = ref(false);
@@ -114,12 +115,12 @@ const fetchData = async () => {
     if (metricsRes.data) {
       history.cpu =
         metricsRes.data.cpu?.map((m) => [
-          new Date(m.collected_at).getTime(),
+          moment(m.collected_at).valueOf(),
           m.value,
         ]) || [];
       history.memory =
         metricsRes.data.memory?.map((m) => [
-          new Date(m.collected_at).getTime(),
+          moment(m.collected_at).valueOf(),
           m.value,
         ]) || [];
       // Set latest metrics
@@ -165,7 +166,7 @@ onMounted(() => {
   fetchData();
 
   timer = setInterval(() => {
-    currentTime.value = Date.now();
+    currentTime.value = moment();
   }, 1000);
 
   socket.on("connect", () => {
@@ -179,9 +180,9 @@ onMounted(() => {
   socket.emit("join", `device.${deviceId}`);
 
   socket.on(`device.${deviceId}.updated`, (event) => {
-    const timeStr = formatTimeOnly(new Date().toISOString());
+    const timeStr = formatTimeOnly(moment());
     const newLog = {
-      id: Date.now(),
+      id: moment().valueOf(),
       time: timeStr,
       cpu: null,
       memory: null,
@@ -219,8 +220,8 @@ onMounted(() => {
     const metricsArray2 = event.raw_metrics || event.metrics || [];
     if (Array.isArray(metricsArray2) && metricsArray2.length > 0) {
       const ts = event.updated_at
-        ? new Date(event.updated_at).getTime()
-        : Date.now();
+        ? moment(event.updated_at).valueOf()
+: moment().valueOf();
 
       liveLatestMetrics.lastPolledAt = ts;
 
@@ -331,13 +332,13 @@ const formatValue = (type, value) => {
     const baseValue = Number(uptimeData.value);
     if (isNaN(baseValue)) return "—";
 
-    const collectedAt = new Date(
+    const collectedAt = moment(
       uptimeData.collectedAt || uptimeData.collected_at || uptimeData.timestamp,
-    ).getTime();
+    ).valueOf();
 
     if (isNaN(collectedAt)) return "—";
 
-    const elapsed = Math.floor((currentTime.value - collectedAt) / 1000);
+    const elapsed = Math.floor((currentTime.value.valueOf() - collectedAt) / 1000);
     const currentUptime = Math.max(0, baseValue + elapsed);
 
     const months = Math.floor(currentUptime / 2592000); // 30 days

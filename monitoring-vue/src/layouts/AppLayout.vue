@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, onMounted, watch } from "vue";
+import moment from "moment";
 import { useRouter, useRoute } from "vue-router";
 import { useTheme } from "vuetify";
 import { useAuthStore } from "@stores/auth";
@@ -146,11 +147,7 @@ const showGlobalStatusAlert = (event) => {
 };
 
 const updateTime = () => {
-  currentTime.value = new Date().toLocaleTimeString("en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
+  currentTime.value = moment().format("hh:mm A");
 };
 
 const mainNavItems = [
