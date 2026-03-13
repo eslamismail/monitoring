@@ -91,50 +91,20 @@ export class SystemCollector {
   async getCpuMetrics() {
     return this.trace("getCpuMetrics", async () => {
       try {
-        // Sample CPU times twice over a short interval to calculate real-time load
-        const startUsage = os.cpus();
-        await new Promise((resolve) => setTimeout(resolve, 200));
-        const endUsage = os.cpus();
-
-        let totalIdle = 0;
-        let totalTick = 0;
-
-        for (let i = 0; i < startUsage.length; i++) {
-          const start = startUsage[i].times;
-          const end = endUsage[i].times;
-
-          const idle = end.idle - start.idle;
-          const tick =
-            Object.values(end).reduce((a, b) => a + b, 0) -
-            Object.values(start).reduce((a, b) => a + b, 0);
-
-          totalIdle += idle;
-          totalTick += tick;
-        }
-
-        const currentLoad =
-          totalTick === 0 ? 0 : 100 - (100 * totalIdle) / totalTick;
-        const cpu0 = endUsage[0];
-
-        let avgLoad = 0;
-        if (!this.isWindows) {
-          const loadAvg = os.loadavg();
-          avgLoad = Number(loadAvg[0].toFixed(2));
-        } else {
-          avgLoad = Number((currentLoad / 100).toFixed(2));
-        }
+        const data = await this.withTimeout(si.currentLoad(), 3000);
+        const cpuInfo = await this.withTimeout(si.cpu(), 2000);
 
         return {
-          manufacturer: "Processor",
-          brand: cpu0.model,
-          cores: endUsage.length,
-          physicalCores: endUsage.length,
-          currentLoad: Number(currentLoad.toFixed(2)),
-          currentLoadUser: 0,
-          currentLoadSystem: 0,
-          avgLoad,
-          currentSpeed: cpu0.speed,
-          maxSpeed: cpu0.speed,
+          brand: cpuInfo.brand,
+          cores: cpuInfo.cores,
+          physicalCores: cpuInfo.physicalCores,
+          currentLoad: Number(data.currentLoad.toFixed(2)),
+          currentLoadUser: Number(data.currentLoadUser.toFixed(2)),
+          currentLoadSystem: Number(data.currentLoadSystem.toFixed(2)),
+          avgLoad: !this.isWindows
+            ? os.loadavg()[0]
+            : Number((data.currentLoad / 100).toFixed(2)),
+          currentSpeed: cpuInfo.speed,
         };
       } catch (err) {
         const cpus = os.cpus();
