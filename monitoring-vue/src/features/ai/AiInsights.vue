@@ -507,27 +507,20 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     <!-- Unified Metrics Pill -->
                     <div
                       class="diagnostics-hud d-flex align-center rounded-pill py-1 px-2 border"
-                      :style="{
-                        borderColor: server.prediction.is_validated
-                          ? 'rgba(var(--v-theme-primary), 0.2)'
-                          : 'rgba(var(--v-theme-error), 0.4)',
-                        backgroundColor: server.prediction.is_validated
-                          ? 'rgba(var(--v-theme-surface-variant), 0.8)'
-                          : 'rgba(var(--v-theme-error), 0.1)',
-                      }"
+                      :class="[
+                        server.prediction.is_validated
+                          ? 'hud-validated'
+                          : 'hud-anomaly',
+                      ]"
                     >
                       <div class="d-flex align-center pe-2">
                         <div
                           class="status-indicator"
-                          :style="{
-                            backgroundColor: server.prediction.is_validated
-                              ? 'rgb(var(--v-theme-success))'
-                              : 'rgb(var(--v-theme-error))',
-                            boxShadow: `0 0 8px rgb(var(--v-theme-${server.prediction.is_validated ? 'success' : 'error'}))`,
-                          }"
-                          :class="{
-                            'pulse-opacity': !server.prediction.is_validated,
-                          }"
+                          :class="[
+                            server.prediction.is_validated
+                              ? 'status-online'
+                              : 'status-alert pulse-opacity',
+                          ]"
                         ></div>
                       </div>
 
@@ -579,11 +572,8 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                         size="small"
                         color="error"
                         variant="tonal"
-                        class="text-[9px] font-black tracking-widest pulse-opacity"
-                        style="
-                          height: 26px;
-                          border: 1px solid rgba(var(--v-theme-error), 0.4);
-                        "
+                        class="text-[9px] font-black tracking-widest pulse-opacity alert-chip"
+                        style="height: 26px"
                       >
                         <v-icon start size="12" class="mr-1"
                           >mdi-alert-outline</v-icon
@@ -1487,14 +1477,42 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 
 /* DIAGNOSTICS HUD */
 .diagnostics-hud {
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(12px);
+  background: rgba(var(--v-theme-surface), 0.6) !important;
+  border-color: rgba(var(--v-theme-on-surface), 0.08) !important;
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 15px -5px rgba(0, 0, 0, 0.1);
+}
+
+.diagnostics-hud.hud-validated {
+  border-color: rgba(var(--v-theme-primary), 0.2) !important;
+  background: rgba(var(--v-theme-primary), 0.05) !important;
+}
+
+.diagnostics-hud.hud-anomaly {
+  border-color: rgba(var(--v-theme-error), 0.3) !important;
+  background: rgba(var(--v-theme-error), 0.05) !important;
 }
 
 .status-indicator {
   width: 6px;
   height: 6px;
   border-radius: 50%;
+  transition: all 0.3s ease;
+}
+
+.status-indicator.status-online {
+  background-color: rgb(var(--v-theme-success));
+  box-shadow: 0 0 10px rgba(var(--v-theme-success), 0.5);
+}
+
+.status-indicator.status-alert {
+  background-color: rgb(var(--v-theme-error));
+  box-shadow: 0 0 10px rgba(var(--v-theme-error), 0.5);
+}
+
+.alert-chip {
+  border: 1px solid rgba(var(--v-theme-error), 0.3) !important;
 }
 
 .sanity-bar-container {
