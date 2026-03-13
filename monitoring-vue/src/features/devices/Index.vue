@@ -357,45 +357,45 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
           </div>
         </template>
         <template v-slot:item.ip_address="{ item }">
-          <code>{{ item.ip_address }}</code>
+          <code>{{ item.ip_address || item.ipAddress }}</code>
         </template>
         <template v-slot:item.spec.cpu_cores="{ item }">
-          <span v-if="item.spec?.cpu_cores" class="text-caption"
-            >{{ item.spec.cpu_cores }} Cores</span
+          <span v-if="item.spec?.cpu_cores || item.spec?.cpuCores" class="text-caption"
+            >{{ item.spec.cpu_cores || item.spec.cpuCores }} Cores</span
           >
           <span v-else class="text-medium-emphasis">—</span>
         </template>
         <template v-slot:item.spec.ram_total_gb="{ item }">
-          <span v-if="item.spec?.ram_total_gb" class="text-caption"
-            >{{ item.spec.ram_total_gb }} GB</span
+          <span v-if="item.spec?.ram_total_gb || item.spec?.ramTotalGb" class="text-caption"
+            >{{ item.spec.ram_total_gb || item.spec.ramTotalGb }} GB</span
           >
           <span v-else class="text-medium-emphasis">—</span>
         </template>
         <template v-slot:item.uptime="{ item }">
           <v-chip size="small" label variant="tonal" color="info">
-            {{ formatUptime(item?.uptime?.value || 0) }}
+            {{ formatUptime(getUptimeValue(item) || 0) }}
           </v-chip>
         </template>
         <template v-slot:item.spec.os_name="{ item }">
-          <div class="d-flex align-center" v-if="item.spec?.os_name">
+          <div class="d-flex align-center" v-if="item.spec?.os_name || item.spec?.osName">
             <v-icon size="14" class="mr-1" color="medium-emphasis">{{
-              item.spec.os_name.toLowerCase().includes("windows")
+              (item.spec.os_name || item.spec.osName || "").toLowerCase().includes("windows")
                 ? "mdi-microsoft-windows"
                 : "mdi-linux"
             }}</v-icon>
-            <span class="text-caption">{{ item.spec.os_name }}</span>
+            <span class="text-caption">{{ item.spec.os_name || item.spec.osName }}</span>
           </div>
           <span v-else class="text-medium-emphasis">—</span>
         </template>
         <template v-slot:item.spec.os_version="{ item }">
-          <span v-if="item.spec?.os_version" class="text-caption">{{
-            item.spec.os_version
+          <span v-if="item.spec?.os_version || item.spec?.osVersion" class="text-caption">{{
+            item.spec.os_version || item.spec.osVersion
           }}</span>
           <span v-else class="text-medium-emphasis">—</span>
         </template>
         <template v-slot:item.polling_interval="{ item }">
           <v-chip size="x-small" label variant="tonal" color="secondary">
-            {{ formatUptime(item.polling_interval || 0) }}
+            {{ formatUptime(item.polling_interval || item.pollingInterval || 0) }}
           </v-chip>
         </template>
         <template v-slot:item.actions="{ item }">
@@ -494,7 +494,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
             </div>
             <div class="text-body-2 text-medium-emphasis d-flex align-center">
               <v-icon size="14" class="mr-1">mdi-ip-network</v-icon>
-              {{ device.ip_address }}
+              {{ device.ip_address || device.ipAddress }}
             </div>
 
             <div v-if="device.spec" class="mt-2 d-flex flex-wrap gap-2">
@@ -505,7 +505,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
                 density="comfortable"
               >
                 <v-icon start size="12">mdi-cpu-64-bit</v-icon>
-                {{ device.spec.cpu_cores }}
+                {{ device.spec.cpu_cores || device.spec.cpuCores }}
               </v-chip>
               <v-chip
                 size="x-small"
@@ -514,7 +514,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
                 density="comfortable"
               >
                 <v-icon start size="12">mdi-memory</v-icon>
-                {{ device.spec.ram_total_gb }}G
+                {{ device.spec.ram_total_gb || device.spec.ramTotalGb }}G
               </v-chip>
               <v-chip
                 size="x-small"
@@ -526,18 +526,18 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
                 {{ formatUptime(getUptimeValue(device) || 0) }}
               </v-chip>
               <v-chip
-                v-if="device.spec.os_name"
+                v-if="device.spec.os_name || device.spec.osName"
                 size="x-small"
                 variant="tonal"
                 color="orange"
                 density="comfortable"
               >
                 <v-icon start size="12">{{
-                  device.spec.os_name.toLowerCase().includes("windows")
+                  (device.spec.os_name || device.spec.osName || "").toLowerCase().includes("windows")
                     ? "mdi-microsoft-windows"
                     : "mdi-linux"
                 }}</v-icon>
-                {{ device.spec.os_name }}
+                {{ device.spec.os_name || device.spec.osName }}
               </v-chip>
               <v-chip
                 size="x-small"
@@ -546,7 +546,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
                 density="comfortable"
               >
                 <v-icon start size="12">mdi-refresh</v-icon>
-                {{ formatUptime(device.polling_interval || 0) }}
+                {{ formatUptime(device.polling_interval || device.pollingInterval || 0) }}
               </v-chip>
             </div>
             <div v-else class="mt-2 text-caption text-medium-emphasis italic">

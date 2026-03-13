@@ -96,7 +96,18 @@ export default class DevicesService {
       }
     }
 
-    return result
+    // Map result to JSON to include extras and follow naming strategy
+    const serialized = result.serialize()
+    serialized.data = serialized.data.map((d: any, index: number) => {
+      const original = result[index]
+      return {
+        ...d,
+        uptime: original.$extras.uptime || null,
+        latest_forensic_id: original.$extras.latest_forensic_id || null,
+      }
+    })
+
+    return serialized
   }
 
   /**
@@ -255,8 +266,8 @@ export default class DevicesService {
       .first()
 
     const latestForensicId = forensicIncident ? forensicIncident.id : null
-
-    return { device, metrics, latestMetrics, incidents, aiPrediction, latestForensicId }
+    
+    return { device: device.toJSON(), metrics, latestMetrics, incidents, aiPrediction, latestForensicId }
   }
 
   async getLatestMetrics(device: Device): Promise<Record<string, any>> {

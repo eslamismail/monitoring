@@ -784,28 +784,28 @@ const formatDiskSpace = (metadataStr) => {
                   <div v-if="device.spec" class="d-flex flex-column gap-1 mt-1">
                     <div class="d-flex align-center">
                       <v-icon size="14" class="mr-1">mdi-cpu-64-bit</v-icon>
-                      <span>{{ device.spec.cpu_cores || "—" }} CPU Cores</span>
+                      <span>{{ device.spec.cpu_cores || device.spec.cpuCores || "—" }} CPU Cores</span>
                     </div>
                     <div class="d-flex align-center">
                       <v-icon size="14" class="mr-1">mdi-memory</v-icon>
-                      <span>{{ device.spec.ram_total_gb || "—" }} GB RAM</span>
+                      <span>{{ device.spec.ram_total_gb || device.spec.ramTotalGb || "—" }} GB RAM</span>
                     </div>
                     <div class="d-flex align-center">
                       <v-icon size="14" class="mr-1">mdi-harddisk</v-icon>
                       <span
-                        >{{ device.spec.storage_total_gb || "—" }} GB Total
+                        >{{ device.spec.storage_total_gb || device.spec.storageTotalGb || "—" }} GB Total
                         Storage</span
                       >
                     </div>
-                    <div class="d-flex align-center" v-if="device.spec.os_name">
+                    <div class="d-flex align-center" v-if="device.spec.os_name || device.spec.osName">
                       <v-icon size="14" class="mr-1">{{
-                        device.spec.os_name.toLowerCase().includes("windows")
+                        (device.spec.os_name || device.spec.osName || "").toLowerCase().includes("windows")
                           ? "mdi-microsoft-windows"
                           : "mdi-linux"
                       }}</v-icon>
                       <span
-                        >{{ device.spec.os_name }}
-                        {{ device.spec.os_version }}</span
+                        >{{ device.spec.os_name || device.spec.osName }}
+                        {{ device.spec.os_version || device.spec.osVersion }}</span
                       >
                     </div>
                   </div>
