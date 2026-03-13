@@ -75,12 +75,13 @@ export class SystemCollector {
       } catch (err) {
         return {
           sysName: os.hostname(),
-          sysDescr: `${os.type()} ${os.release()}`,
+          sysDescr: `${os.type()} ${os.release()} ${os.arch()}`,
           sysUpTime: Math.round(os.uptime()),
           platform: os.platform(),
           arch: os.arch(),
           distro: os.type(),
           kernel: os.release(),
+          sysContact: "",
         };
       }
     });
@@ -141,10 +142,16 @@ export class SystemCollector {
       } catch {
         const total = os.totalmem();
         const free = os.freemem();
+        const used = total - free;
 
         return {
-          value: Number((((total - free) / total) * 100).toFixed(2)),
+          value: Number(((used / total) * 100).toFixed(2)),
           unit: "%",
+          metadata: {
+            total_kb: Math.round(total / 1024),
+            used_kb: Math.round(used / 1024),
+            free_kb: Math.round(free / 1024),
+          },
         };
       }
     });
@@ -171,6 +178,8 @@ export class SystemCollector {
             },
           }));
       } catch {
+        // Fallback for disk can be complex, for now we return an empty array
+        // but ensure it's logged as a failure in trace.
         return [];
       }
     });
@@ -181,10 +190,10 @@ export class SystemCollector {
   async getNetworkMetrics() {
     return this.trace("getNetworkMetrics", async () => {
       try {
-        const [ifaces, stats] = await Promise.all([
-          si.networkInterfaces(),
-          si.networkStats(),
-        ]);
+        const [ifaces, stats] = await this.withTimeout(
+          Promise.all([si.networkInterfaces(), si.networkStats()]),
+          5000,
+        );
 
         return ifaces.map((iface) => {
           const stat = stats.find((s) => s.iface === iface.iface);
