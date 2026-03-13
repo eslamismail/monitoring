@@ -15,6 +15,7 @@ import Metric from '#models/metric'
 import BroadcastService from '#services/broadcast_service'
 import HeavyLoggingService from '#services/heavy_logging_service'
 import IncidentsService from '#services/incidents_service'
+import PredictionHistory from '#models/prediction_history'
 
 import { MetricType } from '../enums/metric_type.js'
 import { IncidentStatus } from '../enums/incident_status.js'
@@ -864,6 +865,26 @@ export default class MlPredictionService {
       device.latestPrediction = result
       device.lastPredictedAt = DateTime.now()
       await device.save()
+
+      // Save to prediction history
+      try {
+        await PredictionHistory.create({
+          deviceId: device.id,
+          predictedHours: result.predicted_hours,
+          predictedDays: result.predicted_days,
+          predictedDate: DateTime.fromISO(result.predicted_date),
+          predictedUsers: result.predicted_users,
+          status: result.status,
+          qualityLabel: result.quality_label,
+          anomalyScore: result.anomaly_score,
+          confidenceScore: result.confidence_score,
+          reconstructionError: result.reconstruction_error,
+          featureImportance: result.feature_importance,
+          solutions: result.solutions,
+        })
+      } catch (err: any) {
+        logger.error(`Failed to save prediction history for device ${device.id}: ${err.message}`)
+      }
 
       // Adaptive Retraining Schedule
       if (this.shouldRetrain(device, anomalyScore)) {

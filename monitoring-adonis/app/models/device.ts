@@ -10,6 +10,7 @@ import Incident from '#models/incident'
 import CustomOid from '#models/custom_oid'
 import DeviceSpec from '#models/device_spec'
 import IncidentLog from '#models/incident_log'
+import PredictionHistory from '#models/prediction_history'
 
 export default class Device extends BaseModel {
   @column({ isPrimary: true })
@@ -128,6 +129,12 @@ export default class Device extends BaseModel {
   @column.dateTime()
   declare lastTrainedAt: DateTime | null
 
+  @column()
+  declare predictionStatus: string | null
+
+  @column()
+  declare predictionAnomalyScore: number | null
+
   @column({
     prepare: (value: any) => (value ? JSON.stringify(value) : null),
     consume: (value: any) => {
@@ -193,4 +200,8 @@ export default class Device extends BaseModel {
   // @ts-ignore
   @hasMany(() => IncidentLog)
   declare incidentLogs: HasMany<typeof IncidentLog>
+
+  // @ts-ignore
+  @hasMany(() => PredictionHistory)
+  declare predictionHistories: HasMany<typeof PredictionHistory>
 }
