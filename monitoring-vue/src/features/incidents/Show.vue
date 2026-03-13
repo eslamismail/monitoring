@@ -3,7 +3,7 @@ import { ref, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { incidentService } from "@api";
-import moment from "moment";
+import { formatDateTime, formatRelativeTime } from "@utils/format";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import type { Incident } from "@types";
 
@@ -95,17 +95,17 @@ const resolve = async () => {
             <v-list>
               <v-list-item
                 title="Triggered At"
-                :subtitle="moment(incident.triggered_at).format('LLL')"
+                :subtitle="formatDateTime(incident.triggered_at)"
               />
               <v-list-item
                 v-if="incident.acknowledged_at"
                 title="Acknowledged At"
-                :subtitle="moment(incident.acknowledged_at).format('LLL')"
+                :subtitle="formatDateTime(incident.acknowledged_at)"
               />
               <v-list-item
                 v-if="incident.resolved_at"
                 title="Resolved At"
-                :subtitle="moment(incident.resolved_at).format('LLL')"
+                :subtitle="formatDateTime(incident.resolved_at)"
               />
               <v-list-item
                 v-if="incident.triggered_value"
@@ -160,7 +160,7 @@ const resolve = async () => {
                       {{ ticket.severity }}
                     </v-chip>
                   </td>
-                  <td>{{ moment(ticket.triggered_at).fromNow() }}</td>
+                  <td>{{ formatRelativeTime(ticket.triggered_at) }}</td>
                   <td class="text-truncate" style="max-width: 200px">
                     {{ ticket.message }}
                   </td>

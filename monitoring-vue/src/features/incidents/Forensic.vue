@@ -3,7 +3,7 @@ import { ref, onMounted, computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useTheme } from "vuetify";
 import { incidentService } from "@api";
-import moment from "moment";
+import { formatDateTime, formatTimeOnly } from "@utils/format";
 
 const route = useRoute();
 const router = useRouter();
@@ -468,9 +468,7 @@ const groupedDiscoveredData = computed(() => {
                     </div>
                     <div class="text-caption font-mono text-disabled mt-4">
                       Captured:
-                      {{
-                        moment(rawData.timestamp).format("YYYY-MM-DD HH:mm:ss")
-                      }}
+                      {{ formatDateTime(rawData.timestamp) }}
                     </div>
                   </v-card-text>
                 </v-card>
@@ -815,9 +813,9 @@ const groupedDiscoveredData = computed(() => {
                     >
                       [{{ log.LevelDisplayName || "WARNING" }}]
                     </span>
-                    <span class="text-caption text-disabled font-mono">{{
-                      moment(log.TimeCreated).format("HH:mm:ss")
-                    }}</span>
+                    <span class="text-caption text-primary font-mono mr-3">
+                      {{ formatTimeOnly(log.TimeCreated) }}
+                    </span>
                   </div>
                   <div class="text-body-2 font-mono log-message">
                     {{ log.Message }}

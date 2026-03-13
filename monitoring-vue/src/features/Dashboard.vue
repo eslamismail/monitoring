@@ -3,7 +3,7 @@ import { ref, onMounted, onUnmounted, computed } from "vue";
 import { useRouter } from "vue-router";
 import StatCard from "@common/StatCard.vue";
 import { dashboardService } from "@api";
-import moment from "moment";
+import { formatRelativeTime, formatTimeOnly, formatShortDate } from "@utils/format";
 import socket from "@utils/socket";
 import type { Device, Incident, PaginatedResponse } from "@types";
 
@@ -75,8 +75,8 @@ const avgUptime = computed(() => {
 
 const formattedDataRange = computed(() => {
   if (!dataRange.value.start || !dataRange.value.end) return "No Data";
-  const start = moment(dataRange.value.start).format("MMM DD");
-  const end = moment(dataRange.value.end).format("MMM DD");
+  const start = formatShortDate(dataRange.value.start);
+  const end = formatShortDate(dataRange.value.end);
   return `${start} - ${end}`;
 });
 
@@ -265,7 +265,7 @@ onUnmounted(() => {
           <div class="v-divider vertical mx-4"></div>
           <div class="timestamp">
             <v-icon size="16" class="mr-1">mdi-clock-outline</v-icon>
-            {{ moment(lastUpdated).format("HH:mm:ss") }}
+            {{ formatTimeOnly(lastUpdated.toISOString()) }}
           </div>
           <v-btn
             color="primary"
@@ -390,7 +390,7 @@ onUnmounted(() => {
                     <div class="item-top">
                       <span class="item-node">{{ incident.device_name }}</span>
                       <span class="item-time">{{
-                        moment(incident.triggered_at).fromNow()
+                        formatRelativeTime(incident.triggered_at)
                       }}</span>
                     </div>
                     <p class="item-msg">{{ incident.message }}</p>

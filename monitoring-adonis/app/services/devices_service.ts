@@ -456,7 +456,15 @@ export default class DevicesService {
 
   async trainModel(id: number, userId: number) {
     const device = await this.show(id, userId) // Pass userId to show
-    await this.mlPredictionService.trainForDevice(device.id)
+    const trainResult = (await this.mlPredictionService.trainForDevice(device.id)) as {
+      success: boolean
+      error?: string
+    }
+
+    if (!trainResult.success) {
+      return { success: false, error: trainResult.error || 'Training failed' }
+    }
+
     await device.refresh()
 
     // Return fresh prediction after training

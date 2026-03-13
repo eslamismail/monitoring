@@ -274,7 +274,7 @@ export default class MlPredictionService {
       `[MlPredictionService] Offloading training for device ${deviceId} to Worker Thread...`
     )
 
-    return new Promise((resolve, reject) => {
+    return new Promise((resolve) => {
       const worker = new Worker(new URL('./ml/training_worker.ts', import.meta.url), {
         workerData: {
           deviceId,
@@ -303,12 +303,12 @@ export default class MlPredictionService {
           // Auto-resolve any open AI incidents after successful training
           await this.resolveAiIncidents(device.id, 'Auto-resolved after successful model training')
 
-          resolve(true)
+          resolve({ success: true })
         } else {
-          logger.error(
-            `[MlPredictionService] Worker training failed for device ${deviceId}: ${result.error}`
+          logger.warn(
+            `[MlPredictionService] Worker training skipped for device ${deviceId}: ${result.error}`
           )
-          reject(new Error(result.error))
+          resolve({ success: false, error: result.error })
         }
       })
 
@@ -316,13 +316,13 @@ export default class MlPredictionService {
         logger.error(
           `[MlPredictionService] Worker Thread Error for device ${deviceId}: ${err.message}`
         )
-        reject(err)
+        resolve({ success: false, error: err.message })
       })
 
       worker.on('exit', (code) => {
         if (code !== 0) {
           logger.error(`[MlPredictionService] Worker Thread exited with code ${code}`)
-          reject(new Error(`Worker exited with code ${code}`))
+          resolve({ success: false, error: `Worker exited with code ${code}` })
         }
       })
     })

@@ -8,7 +8,7 @@ import FilterBar from "@common/FilterBar.vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { incidentService, deviceService } from "@api";
 import socket from "@utils/socket";
-import moment from "moment";
+import { formatRelativeTime } from "@utils/format";
 import type { Incident, PaginatedResponse } from "@types";
 // IncidentAnalysisModal import removed
 
@@ -353,7 +353,7 @@ const tableHeaders = [
 
         <template v-slot:item.triggered_at="{ item }">
           <span class="text-caption">{{
-            moment(item.triggered_at).fromNow()
+            formatRelativeTime(item.triggered_at)
           }}</span>
         </template>
 

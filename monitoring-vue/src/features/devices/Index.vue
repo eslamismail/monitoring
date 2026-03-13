@@ -9,7 +9,7 @@ import ConfirmDialog from "@base/ConfirmDialog.vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { deviceService } from "@api";
 import socket from "@utils/socket";
-import { formatUptime } from "@utils/format";
+import { formatUptime, formatDate } from "@utils/format";
 import type { Device, DeviceGroup, PaginatedResponse } from "@types";
 
 const router = useRouter();
@@ -59,6 +59,7 @@ const tableHeaders = [
     align: "end" as const,
     class: "d-none d-md-table-cell",
   },
+  { title: "Added", key: "created_at", align: "end" as const },
   { title: "Actions", key: "actions", align: "end" as const, sortable: false },
 ];
 
@@ -398,6 +399,11 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
             {{ formatUptime(item.polling_interval || item.pollingInterval || 0) }}
           </v-chip>
         </template>
+        <template v-slot:item.created_at="{ item }">
+          <span class="text-caption text-medium-emphasis">
+            {{ formatDate(item.created_at) }}
+          </span>
+        </template>
         <template v-slot:item.actions="{ item }">
           <div @click.stop>
             <v-btn
@@ -495,6 +501,10 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
             <div class="text-body-2 text-medium-emphasis d-flex align-center">
               <v-icon size="14" class="mr-1">mdi-ip-network</v-icon>
               {{ device.ip_address || device.ipAddress }}
+            </div>
+
+            <div class="text-caption text-medium-emphasis mb-2">
+              Added: {{ formatDate(device.created_at) }}
             </div>
 
             <div v-if="device.spec" class="mt-2 d-flex flex-wrap gap-2">

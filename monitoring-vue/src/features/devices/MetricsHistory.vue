@@ -17,7 +17,7 @@ import "chartjs-adapter-date-fns";
 import PageHeader from "@common/PageHeader.vue";
 import { deviceService } from "@api";
 import { useChartOptions } from "@composables/useChartOptions";
-import moment from "moment";
+import { formatDateTime } from "@utils/format";
 
 ChartJS.register(
   CategoryScale,
@@ -113,8 +113,8 @@ const dateRange = computed(() => {
   const now = new Date();
   const from = new Date(now.getTime() - timeframe.value * 60 * 1000);
   return {
-    from: moment(from).format("lll"),
-    to: moment(now).format("lll"),
+    from: formatDateTime(from.toISOString()),
+    to: formatDateTime(now.toISOString()),
   };
 });
 
@@ -429,7 +429,7 @@ onMounted(() => {
               density="comfortable"
             >
               <template v-slot:item.collected_at="{ item }">
-                {{ moment(item.collected_at).format("lll") }}
+                {{ formatDateTime(item.collected_at) }}
               </template>
               <template v-slot:item.metric_type="{ item }">
                 <v-chip size="x-small" label class="text-uppercase">{{

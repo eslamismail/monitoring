@@ -23,7 +23,7 @@ import { useChartOptions } from "@composables/useChartOptions";
 import { deviceService } from "@api";
 import axios from "@utils/axios";
 import socket from "@utils/socket";
-import moment from "moment";
+import { formatTimeOnly, formatRelativeTime } from "@utils/format";
 
 ChartJS.register(
   CategoryScale,
@@ -114,12 +114,12 @@ const fetchData = async () => {
     if (metricsRes.data) {
       history.cpu =
         metricsRes.data.cpu?.map((m) => [
-          moment.utc(m.collected_at).local().valueOf(),
+          new Date(m.collected_at).getTime(),
           m.value,
         ]) || [];
       history.memory =
         metricsRes.data.memory?.map((m) => [
-          moment.utc(m.collected_at).local().valueOf(),
+          new Date(m.collected_at).getTime(),
           m.value,
         ]) || [];
       // Set latest metrics
@@ -179,9 +179,7 @@ onMounted(() => {
   socket.emit("join", `device.${deviceId}`);
 
   socket.on(`device.${deviceId}.updated`, (event) => {
-    console.log("updated", moment().format("hh:mm:ss A"));
-
-    const timeStr = moment().format("hh:mm:ss A");
+    const timeStr = formatTimeOnly(new Date().toISOString());
     const newLog = {
       id: Date.now(),
       time: timeStr,
@@ -453,7 +451,7 @@ const formatDiskSpace = (metadataStr) => {
             <span v-if="liveLatestMetrics.lastPolledAt" class="ml-2">
               <v-icon size="14">mdi-clock-outline</v-icon>
               Last Polled:
-              {{ moment(liveLatestMetrics.lastPolledAt).format("hh:mm:ss A") }}
+              {{ formatTimeOnly(liveLatestMetrics.lastPolledAt) }}
             </span>
           </div>
         </div>
@@ -664,7 +662,7 @@ const formatDiskSpace = (metadataStr) => {
                       {{ inc.message }}
                     </v-list-item-title>
                     <v-list-item-subtitle class="text-caption">
-                      {{ moment(inc.triggered_at).fromNow() }}
+                      {{ formatRelativeTime(inc.triggered_at) }}
                     </v-list-item-subtitle>
                   </v-list-item>
                 </v-list>

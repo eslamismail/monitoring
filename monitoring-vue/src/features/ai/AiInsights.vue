@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
 import axios from "@utils/axios";
-import { formatHoursHuman } from "@utils/format";
+import { formatHoursHuman, formatDateTime, formatUptime } from "@utils/format";
 import { useSocket } from "@composables/useSocket";
-import moment from "moment";
 
 interface Prediction {
   predicted_hours: number;
@@ -62,7 +61,7 @@ const isRefreshing = ref(false);
 const servers = ref<ServerPrediction[]>([]);
 const trainingStates = ref<Record<number, boolean>>({});
 const highlightedServers = ref<Record<number, boolean>>({});
-const now = ref(moment());
+const now = ref(new Date());
 
 const notification = ref({
   show: false,
@@ -188,7 +187,7 @@ onMounted(() => {
 
   // Update clock every second for countdowns
   setInterval(() => {
-    now.value = moment();
+    now.value = new Date();
   }, 1000);
 });
 
@@ -220,19 +219,17 @@ const getDataQuality = (prediction: Prediction) => {
 
 const formatCountdown = (targetDate: string | null) => {
   if (!targetDate) return "N/A";
-  const target = moment(targetDate);
-  const diff = target.diff(now.value);
+  const target = new Date(targetDate);
+  const diff = target.getTime() - now.value.getTime();
 
   if (diff <= 0) return "TRAINING SOON...";
 
-  const duration = moment.duration(diff);
-  const hours = Math.floor(duration.asHours());
-  const minutes = duration.minutes();
-  const seconds = duration.seconds();
+  return formatUptime(Math.floor(diff / 1000));
+};
 
-  if (hours > 0) return `${hours}h ${minutes}m ${seconds}s`;
-  if (minutes > 0) return `${minutes}m ${seconds}s`;
-  return `${seconds}s`;
+const getMillisecondsUntil = (targetDate: string | null) => {
+  if (!targetDate) return Infinity;
+  return new Date(targetDate).getTime() - now.value.getTime();
 };
 
 const formatNumber = (val: number | undefined) => {
@@ -462,13 +459,13 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                   >
                     <v-icon size="10" class="mr-1">mdi-history</v-icon>
                     LAST TRAINED:
-                    {{ moment(server.last_trained_at).format("lll") }}
+                    {{ formatDateTime(server.last_trained_at) }}
                   </div>
                   <div
                     v-if="server.next_train_at"
                     class="text-[9px] font-mono mt-1 d-flex align-center"
                     :class="
-                      moment(server.next_train_at).diff(now) < 300000
+                      getMillisecondsUntil(server.next_train_at) < 300000
                         ? 'text-warning font-black pulse-opacity'
                         : 'opacity-30'
                     "
@@ -676,7 +673,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       >
                         UNTIL
                         {{
-                          moment(server.prediction.predicted_date).format("lll")
+                          formatDateTime(server.prediction.predicted_date)
                         }}
                       </div>
 
@@ -945,11 +942,11 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     </div>
                     <span class="text-[10px] font-mono opacity-60">
                       {{
-                        moment(server.prediction.data_start_date).format("lll")
+                        formatDateTime(server.prediction.data_start_date)
                       }}
                       →
                       {{
-                        moment(server.prediction.data_end_date).format("lll")
+                        formatDateTime(server.prediction.data_end_date)
                       }}
                     </span>
                   </div>
