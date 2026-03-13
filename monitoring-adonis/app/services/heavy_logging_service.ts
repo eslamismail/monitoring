@@ -112,7 +112,7 @@ export default class HeavyLoggingService {
     const normalizedProcesses = data.map((p: any) => ({
       ProcessId: p.pid,
       Name: p.name,
-      MemoryMB: p.memory?.rss ? Math.round(p.memory.rss / 1024 / 1024) : 0,
+      MemoryMB: p.memory || 0,
       CommandLine: p.user || 'N/A',
       Status: p.status,
     }))

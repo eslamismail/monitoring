@@ -485,7 +485,7 @@ export default class MlPredictionService {
       const maxCpuProc = procStats.metadata?.max_cpu || mlConfig.defaults.maxCpuProc
       // max_mem is in bytes, convert to MB for display
       const maxMemProc = procStats.metadata?.max_mem
-        ? Number(procStats.metadata.max_mem) / (1024 * 1024)
+        ? Number(procStats.metadata.max_mem)
         : mlConfig.defaults.maxMemProc
 
       // Network: values are divided by netDivisor to get MB/s

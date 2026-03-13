@@ -322,24 +322,19 @@ export default class SnmpService implements DeviceProtocolService {
           let cpuDelta = cpuTime - hist.cpuTime
           const timeDelta = (now - hist.timestamp) / 10 // centi-seconds
 
-          // Handle 32-bit Counter Roll-over (hrSWRunPerfCPU can wrap around)
+          // Handle 32-bit Counter Wrap-around
           if (cpuDelta < 0) {
-            cpuDelta = Math.pow(2, 32) - hist.cpuTime + cpuTime
+            cpuDelta = cpuDelta + 4294967296
           }
 
-          // Ensure at least 1 second (> 100 centi-seconds) for a stable reading 
-          if (cpuDelta > 0 && timeDelta > 100) {
+          // Smart History Update: Only update when cpuDelta > 0 to expand window if no update from agent
+          if (cpuDelta > 0 && timeDelta > 0) {
             const rawCpu = (cpuDelta / timeDelta) * 100
             cpuPercent = rawCpu / cpuCores
 
-            // Only update history when we have a valid measurement
-            deviceHistory!.set(pidNum, { cpuTime, timestamp: now })
-          } else if (cpuDelta < 0) {
-            // Reset if it's still negative (unlikely or process restarted)
+            // Only update history when the counter actually advanced
             deviceHistory!.set(pidNum, { cpuTime, timestamp: now })
           }
-          // If cpuDelta is 0 or time window is too small, we don't update history,
-          // allowing the window to expand for the next poll.
         } else {
           // First time seeing this PID
           deviceHistory!.set(pidNum, { cpuTime, timestamp: now })
@@ -351,8 +346,8 @@ export default class SnmpService implements DeviceProtocolService {
           type: Number(types[i] ?? 1),
           status: statusMap[Number(statuses[i] ?? 0)] ?? 'unknown',
           cpu_time: cpuTime,
-          cpu_percent: Math.round(cpuPercent * 100) / 100,
-          memory: Number(memories[i] ?? 0),
+          cpu_percent: parseFloat(cpuPercent.toFixed(2)),
+          memory: parseFloat((Number(memories[i] ?? 0) / 1024).toFixed(2)),
         }
       })
 
@@ -576,8 +571,10 @@ export default class SnmpService implements DeviceProtocolService {
       return descriptions.slice(0, 15).map((desc, i) => {
         const interfaceName = String(desc)
         // Use 64-bit counters if available, otherwise fallback to 32-bit
-        const currentRx = inHCOctets[i] !== undefined ? Number(inHCOctets[i]) : Number(inOctets[i] ?? 0)
-        const currentTx = outHCOctets[i] !== undefined ? Number(outHCOctets[i]) : Number(outOctets[i] ?? 0)
+        const currentRx =
+          inHCOctets[i] !== undefined ? Number(inHCOctets[i]) : Number(inOctets[i] ?? 0)
+        const currentTx =
+          outHCOctets[i] !== undefined ? Number(outHCOctets[i]) : Number(outOctets[i] ?? 0)
 
         let speedIn = 0
         let speedOut = 0
