@@ -370,16 +370,37 @@ export default class MlPredictionService {
 
       if (!crashModel || !aeModel || !scaler) {
         try {
+          // If model doesn't exist, try to train
           if (!(await this.fileExists(path.join(modelPath, 'model.json')))) {
-            logger.info(`[MlPredictionService] Triggering training for device ${device.id}...`)
-            await this.trainForDevice(device.id)
+            logger.info(`[MlPredictionService] Triggering first-time training for device ${device.id}...`)
+            try {
+              await this.trainForDevice(device.id)
+            } catch (trainErr: any) {
+              logger.warn(
+                `[MlPredictionService] Initial training skipped or failed for device ${device.id}: ${trainErr.message}`
+              )
+              return null // Cannot predict without model
+            }
+          }
+
+          // Double check file existence before loading to avoid ENOENT
+          const modelJsonPath = path.join(modelPath, 'model.json')
+          const aeJsonPath = path.join(aeModelPath, 'model.json')
+          const scalerJsonPath = path.join(modelPath, 'scaler.json')
+
+          if (
+            !(await this.fileExists(modelJsonPath)) ||
+            !(await this.fileExists(aeJsonPath)) ||
+            !(await this.fileExists(scalerJsonPath))
+          ) {
+            return null
           }
 
           // Reload from disk
           const [loadedCrashModel, loadedAe, loadedScalerData, loadedCapData] = await Promise.all([
             tf.loadLayersModel(nodeFileSystem(modelPath)),
             tf.loadLayersModel(nodeFileSystem(aeModelPath)),
-            readFile(path.join(modelPath, 'scaler.json'), 'utf-8'),
+            readFile(scalerJsonPath, 'utf-8'),
             this.fileExists(capModelPath).then(async (exists) =>
               exists ? JSON.parse(await readFile(capModelPath, 'utf8')) : null
             ),
