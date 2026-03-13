@@ -863,7 +863,7 @@ export default class MlPredictionService {
           device.consecutiveAnomalies >= 3 || (!isValidated && reconstructionError > 0.5),
         total_rows: history.length,
         is_validated: isValidated,
-        reconstruction_error: Number(reconstructionError.toFixed(4)),
+        reconstruction_error: Number(Math.min(10000, reconstructionError).toFixed(4)),
         sanity_predicted_hours: Number(sanityPredictedHours.toFixed(2)),
         data_start_date:
           history.length > 0

@@ -285,7 +285,7 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
       forecastMem * mlConfig.longevity.stressMemWeight +
       disk * mlConfig.longevity.stressDiskWeight +
       procs * mlConfig.longevity.stressProcsWeight +
-      ((netIn + netOut) / mlConfig.defaults.netDivisor) * mlConfig.longevity.stressNetWeight
+      (netIn + netOut) * mlConfig.longevity.stressNetWeight
     let hoursToFailure = baseLife / stress / penaltyMultiplier
 
     results.push({

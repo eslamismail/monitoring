@@ -93,9 +93,9 @@ export class DataScaler {
         const priorStd = DataScaler.GLOBAL_PRIORS_STDS[j]
         const priorVar = Math.pow(priorStd, 2)
         const blendedVar = (localVar * rows + priorVar * priorWeight) / (rows + priorWeight)
-        this.stds[j] = Math.sqrt(blendedVar) + 1e-8
+        this.stds[j] = Math.sqrt(blendedVar) + 0.01
       } else {
-        this.stds[j] = Math.sqrt(localVar) + 1e-8
+        this.stds[j] = Math.sqrt(localVar) + 0.01
       }
     }
   }
