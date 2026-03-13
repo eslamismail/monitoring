@@ -11,6 +11,7 @@ import Metric from '#models/metric'
 import Incident from '#models/incident'
 import Setting from '#models/setting'
 import DeviceGroup from '#models/device_group'
+import HeavyLoggingService from '#services/heavy_logging_service'
 import { formatPaginatedResponse } from '#helpers/pagination_helper'
 
 @inject()
@@ -19,7 +20,8 @@ export default class DevicesService {
     private protocol: ProtocolResolver,
     private collectorService: MetricCollectorService,
     private mlPredictionService: MlPredictionService,
-    private broadcast: BroadcastService
+    private broadcast: BroadcastService,
+    private heavyLogging: HeavyLoggingService
   ) {}
 
   /**
@@ -390,8 +392,11 @@ export default class DevicesService {
 
   async destroy(id: number, userId: number) {
     const device = await this.show(id, userId) // Pass userId to show
-    // Delete ML models first
+    
+    // Delete ML models and Heavy Logs first
     await this.mlPredictionService.deleteModels(id)
+    await this.heavyLogging.deleteLogs(id)
+    
     await device.delete()
   }
 
