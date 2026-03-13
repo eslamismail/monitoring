@@ -38,8 +38,12 @@ export default class ProcessCollector implements MetricCollector {
       unit: 'count',
       metadata: {
         total_count: count,
-        top_cpu: topByCpu.map((p) => ({ name: p.name, cpu: p.cpu_percent, pid: p.pid })),
-        top_mem: topByMem.map((p) => ({ name: p.name, mem: p.memory_mb || p.memory, pid: p.pid })),
+        top_cpu: topByCpu.map((p) => ({ name: p.name, cpu_percent: p.cpu_percent, pid: p.pid })),
+        top_mem: topByMem.map((p) => ({
+          name: p.name,
+          memory_mb: p.memory_mb || p.memory,
+          pid: p.pid,
+        })),
         max_cpu: topByCpu[0]?.cpu_percent || 0,
         max_mem: topByMem[0]?.memory_mb || topByMem[0]?.memory || 0,
         top_cpu_name: topByCpu[0]?.name || 'unknown',

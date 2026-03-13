@@ -73,8 +73,9 @@ export default class Metric extends BaseModel {
       return typeof value === 'object' ? JSON.stringify(value) : value
     },
     consume: (value: any) => {
-      if (!value || value === '[object Object]') return null
+      if (!value) return null
       if (typeof value === 'object') return value
+      if (typeof value === 'string' && value === '[object Object]') return null
       try {
         return JSON.parse(value)
       } catch {

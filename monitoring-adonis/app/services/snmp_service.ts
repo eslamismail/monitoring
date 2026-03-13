@@ -308,6 +308,8 @@ export default class SnmpService implements DeviceProtocolService {
         deviceHistory = new Map()
         this.cpuHistory.set(device.id, deviceHistory)
       }
+      // Use preloaded spec if available to avoid redundant protocol calls
+      const cpuCores = device.spec?.cpuCores || 1
 
       const processes = pids.map((pid, i) => {
         const pidNum = Number(pid)
@@ -317,20 +319,27 @@ export default class SnmpService implements DeviceProtocolService {
         const hist = deviceHistory!.get(pidNum)
 
         if (hist) {
-          const cpuDelta = cpuTime - hist.cpuTime
-          const uptimeDelta = (now - hist.timestamp) / 10 // centi-seconds
+          let cpuDelta = cpuTime - hist.cpuTime
+          const timeDelta = (now - hist.timestamp) / 10 // centi-seconds
 
-          if (cpuDelta > 0 && uptimeDelta > 0) {
-            cpuPercent = (cpuDelta / uptimeDelta) * 100
-            // Only update history when we actually see a change
+          // Handle 32-bit Counter Roll-over (hrSWRunPerfCPU can wrap around)
+          if (cpuDelta < 0) {
+            cpuDelta = Math.pow(2, 32) - hist.cpuTime + cpuTime
+          }
+
+          // Ensure at least 1 second (> 100 centi-seconds) for a stable reading 
+          if (cpuDelta > 0 && timeDelta > 100) {
+            const rawCpu = (cpuDelta / timeDelta) * 100
+            cpuPercent = rawCpu / cpuCores
+
+            // Only update history when we have a valid measurement
             deviceHistory!.set(pidNum, { cpuTime, timestamp: now })
           } else if (cpuDelta < 0) {
-            // Process probably restarted
+            // Reset if it's still negative (unlikely or process restarted)
             deviceHistory!.set(pidNum, { cpuTime, timestamp: now })
           }
-          // If cpuDelta is 0, we don't update deviceHistory.
-          // This keeps the baseline 'stuck' at the old value/time,
-          // allowing the window to widen until the SNMP agent refreshes its cache.
+          // If cpuDelta is 0 or time window is too small, we don't update history,
+          // allowing the window to expand for the next poll.
         } else {
           // First time seeing this PID
           deviceHistory!.set(pidNum, { cpuTime, timestamp: now })

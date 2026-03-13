@@ -352,7 +352,6 @@ export default class WinrmService implements DeviceProtocolService {
 
     try {
       const rawResult = await this.executePs(device, cmd)
-      const results: any[] = []
       const now = Date.now()
       let deviceNetHistory = this.netHistory.get(device.id)
       if (!deviceNetHistory) {
@@ -441,14 +440,30 @@ export default class WinrmService implements DeviceProtocolService {
   /** Processes - FIXED VERSION */
   public async getProcesses(device: Device): Promise<any[]> {
     const cmd = `
-      $procData = Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | Where-Object { $_.Name -notmatch 'Idle|_Total' };
-      $procData | Sort-Object PercentProcessorTime -Descending | Select-Object -First 100 | Select-Object
-        @{N='pid';E={$_.IDProcess}},
-        @{N='name';E={$_.Name}},
-        @{N='cpu_percent';E={$_.PercentProcessorTime}},
-        @{N='memory_mb';E={[Math]::Round($_.WorkingSetPrivate / 1MB, 2)}},
-        @{N='status';E={'running'}} |
-      ConvertTo-Json -Depth 3
+      $cpuInfo = Get-CimInstance Win32_Processor;
+      $cpuCores = ($cpuInfo | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum;
+      if (!$cpuCores) { $cpuCores = 1 };
+
+      $samples = Get-Counter '\\Process(*)\\% Processor Time' -ErrorAction SilentlyContinue | 
+                 Select-Object -ExpandProperty CounterSamples | 
+                 Where-Object { $_.InstanceName -notmatch 'idle|_total|system' } | 
+                 Sort-Object CookedValue -Descending | Select-Object -First 100;
+
+      $allProcs = Get-Process | Group-Object Name -AsHashtable;
+
+      $results = foreach ($s in $samples) {
+          $p = $allProcs[$s.InstanceName] | Select-Object -First 1;
+          if ($p) {
+              @{
+                  pid = $p.Id;
+                  name = $s.InstanceName;
+                  cpu_percent = [Math]::Round($s.CookedValue / $cpuCores, 2);
+                  memory_mb = [Math]::Round($p.WorkingSet64 / 1MB, 2);
+                  status = 'running'
+              }
+          }
+      };
+      $results | ConvertTo-Json -Depth 2
     `.trim()
 
     try {
