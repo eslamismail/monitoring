@@ -27,6 +27,20 @@ export const formatUptime = (seconds: number): string => {
   return parts.join(" ");
 };
 
+export const getCountdownParts = (seconds: number) => {
+  if (seconds === null || seconds === undefined) return null;
+
+  const months = Math.floor(seconds / (30 * 24 * 3600));
+  const remainingSeconds = months > 0 ? seconds % (30 * 24 * 3600) : seconds;
+
+  const days = Math.floor(remainingSeconds / (24 * 3600));
+  const hours = Math.floor((remainingSeconds % (24 * 3600)) / 3600);
+  const minutes = Math.floor((remainingSeconds % 3600) / 60);
+  const secs = Math.floor(remainingSeconds % 60);
+
+  return { months, days, hours, minutes, seconds: secs };
+};
+
 export const formatHoursHuman = (hours: number | null | undefined): string => {
   if (hours === null || hours === undefined) return "—";
   if (hours <= 0) return "0h";

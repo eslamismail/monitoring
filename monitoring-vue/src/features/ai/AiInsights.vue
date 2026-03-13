@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
 import axios from "@utils/axios";
-import { formatHoursHuman, formatDateTime, formatUptime } from "@utils/format";
+import { formatHoursHuman, formatDateTime, getCountdownParts } from "@utils/format";
 import { useSocket } from "@composables/useSocket";
 import moment from "moment";
 
@@ -220,19 +220,38 @@ const getDataQuality = (prediction: Prediction) => {
   return { label: "POOR", color: "error" };
 };
 
-const formatCountdown = (targetDate: string | null) => {
-  if (!targetDate) return "N/A";
+const getCountdownUnits = (targetDate: string | null) => {
+  if (!targetDate) return [];
   const target = moment(targetDate);
   const diff = target.diff(now.value, "seconds");
+  if (diff <= 0) return [];
 
-  if (diff <= 0) return "TRAINING SOON...";
+  const parts = getCountdownParts(diff);
+  if (!parts) return [];
 
-  return formatUptime(diff);
+  const units = [];
+  if (parts.months > 0)
+    units.push({ label: "MO", val: String(parts.months).padStart(2, "0") });
+  if (parts.days > 0 || units.length > 0)
+    units.push({ label: "DAYS", val: String(parts.days).padStart(2, "0") });
+  units.push({ label: "HRS", val: String(parts.hours).padStart(2, "0") });
+  units.push({ label: "MINS", val: String(parts.minutes).padStart(2, "0") });
+  units.push({ label: "SECS", val: String(parts.seconds).padStart(2, "0") });
+
+  return units.slice(-4); // Only show last 4 units for better fit
 };
 
-const getMillisecondsUntil = (targetDate: string | null) => {
-  if (!targetDate) return Infinity;
-  return moment(targetDate).diff(now.value);
+const getSyncProgress = (
+  lastTrained: string | null,
+  nextTrain: string | null,
+) => {
+  if (!lastTrained || !nextTrain) return 100;
+  const start = moment(lastTrained);
+  const end = moment(nextTrain);
+  const total = end.diff(start);
+  const elapsed = now.value.diff(start);
+  const progress = Math.round((elapsed / total) * 100);
+  return Math.min(100, Math.max(0, progress));
 };
 
 const formatNumber = (val: number | undefined) => {
@@ -471,17 +490,12 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                   </div>
                   <div
                     v-if="server.next_train_at"
-                    class="text-[9px] font-mono mt-1 d-flex align-center"
-                    :class="
-                      getMillisecondsUntil(server.next_train_at) < 300000
-                        ? 'text-warning font-black pulse-opacity'
-                        : 'opacity-30'
-                    "
+                    class="text-[9px] font-mono mt-1 d-flex align-center opacity-30"
                   >
                     <v-icon size="10" class="mr-1">mdi-timer-sand</v-icon>
-                    NEXT TRAIN IN:
+                    SCHEDULED CALIBRATION:
                     <span class="ml-1">{{
-                      formatCountdown(server.next_train_at)
+                      formatDateTime(server.next_train_at)
                     }}</span>
                   </div>
 
@@ -638,6 +652,72 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     hw.val
                   }}</span>
                 </div>
+              </div>
+            </div>
+
+            <!-- NEURAL RECHARGE ZONE -->
+            <div v-if="server.next_train_at" class="px-4 px-sm-6 pb-6">
+              <div
+                class="neural-recharge-zone pa-4 rounded-xl border border-primary-20 bg-primary-5"
+              >
+                <div class="d-flex justify-space-between align-center mb-3">
+                  <div class="d-flex align-center gap-2">
+                    <v-icon size="14" color="primary" class="pulse-opacity"
+                      >mdi-brain-sync</v-icon
+                    >
+                    <span
+                      class="text-[10px] font-black tracking-widest text-primary uppercase"
+                      >Neural Calibration</span
+                    >
+                  </div>
+                  <v-chip
+                    size="x-small"
+                    color="primary"
+                    variant="flat"
+                    class="text-[9px] font-bold"
+                  >
+                    {{
+                      getSyncProgress(
+                        server.last_trained_at,
+                        server.next_train_at,
+                      )
+                    }}% READY
+                  </v-chip>
+                </div>
+
+                <div class="countdown-grid d-flex gap-2">
+                  <div
+                    v-for="(unit, key) in getCountdownUnits(
+                      server.next_train_at,
+                    )"
+                    :key="key"
+                    class="countdown-unit flex-grow-1 text-center pa-2 rounded-lg border"
+                  >
+                    <div
+                      class="text-h6 font-weight-black font-mono leading-none"
+                    >
+                      {{ unit.val }}
+                    </div>
+                    <div
+                      class="text-[8px] font-black opacity-40 uppercase tracking-tighter"
+                    >
+                      {{ unit.label }}
+                    </div>
+                  </div>
+                </div>
+
+                <v-progress-linear
+                  :model-value="
+                    getSyncProgress(
+                      server.last_trained_at,
+                      server.next_train_at,
+                    )
+                  "
+                  height="3"
+                  color="primary"
+                  rounded
+                  class="mt-4 recharge-progress-line"
+                ></v-progress-linear>
               </div>
             </div>
 
@@ -1448,5 +1528,35 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 .sanity-comparison-box {
   background: rgba(var(--v-theme-on-surface), 0.04);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+}
+
+/* --- NEURAL RECHARGE --- */
+.neural-recharge-zone {
+  border-style: dashed !important;
+  background: rgba(var(--v-theme-primary), 0.02) !important;
+  transition: all 0.3s ease;
+}
+
+.neural-recharge-zone:hover {
+  background: rgba(var(--v-theme-primary), 0.05) !important;
+  border-color: rgba(var(--v-theme-primary), 0.4) !important;
+}
+
+.countdown-unit {
+  background: rgba(var(--v-theme-surface), 0.8);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+  min-width: 45px;
+}
+
+.recharge-progress-line {
+  box-shadow: 0 0 10px rgba(var(--v-theme-primary), 0.2);
+}
+
+.border-primary-20 {
+  border-color: rgba(var(--v-theme-primary), 0.2) !important;
+}
+
+.bg-primary-5 {
+  background-color: rgba(var(--v-theme-primary), 0.05) !important;
 }
 </style>
