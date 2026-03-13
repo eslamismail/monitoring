@@ -116,10 +116,7 @@ export default class DevicesService {
    * Get batch AI predictions for all active devices of a user.
    */
   async getAllAiPredictions(userId: number) {
-    const devices = await Device.query()
-      .where('user_id', userId)
-      .preload('group')
-      .preload('spec')
+    const devices = await Device.query().where('user_id', userId).preload('group').preload('spec')
 
     const results = []
 
@@ -181,6 +178,7 @@ export default class DevicesService {
         prediction: aiPrediction,
         last_trained_at: device.lastTrainedAt,
         next_train_at: nextTrainAt.toISO(),
+        created_at: device.createdAt,
       })
     }
 
@@ -268,8 +266,15 @@ export default class DevicesService {
       .first()
 
     const latestForensicId = forensicIncident ? forensicIncident.id : null
-    
-    return { device: device.toJSON(), metrics, latestMetrics, incidents, aiPrediction, latestForensicId }
+
+    return {
+      device: device.toJSON(),
+      metrics,
+      latestMetrics,
+      incidents,
+      aiPrediction,
+      latestForensicId,
+    }
   }
 
   async getLatestMetrics(device: Device): Promise<Record<string, any>> {
@@ -392,11 +397,11 @@ export default class DevicesService {
 
   async destroy(id: number, userId: number) {
     const device = await this.show(id, userId) // Pass userId to show
-    
+
     // Delete ML models and Heavy Logs first
     await this.mlPredictionService.deleteModels(id)
     await this.heavyLogging.deleteLogs(id)
-    
+
     await device.delete()
   }
 
@@ -585,7 +590,8 @@ export default class DevicesService {
     return this.protocol.resolve(device).getProcesses(device)
   }
 
-  async getProcesses(id: number, userId: number) { // Updated to accept userId
+  async getProcesses(id: number, userId: number) {
+    // Updated to accept userId
     const device = await this.show(id, userId) // Pass userId to show
     return this.protocol.resolve(device).getProcesses(device)
   }

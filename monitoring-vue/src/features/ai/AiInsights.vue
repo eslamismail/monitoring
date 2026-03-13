@@ -55,6 +55,7 @@ interface ServerPrediction {
   prediction: Prediction | null;
   last_trained_at: string | null;
   next_train_at: string | null;
+  created_at: string | null;
 }
 
 const loading = ref(true);
@@ -203,7 +204,8 @@ const getStatusColor = (status: string | undefined) => {
 const getDataQuality = (prediction: Prediction) => {
   if (prediction.quality_label) {
     const color =
-      prediction.quality_label === "EXCELLENT" || prediction.quality_label === "GOOD"
+      prediction.quality_label === "EXCELLENT" ||
+      prediction.quality_label === "GOOD"
         ? "success"
         : prediction.quality_label === "FAIR"
           ? "warning"
@@ -451,6 +453,11 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                   <div
                     class="text-caption font-mono opacity-40 d-flex align-center mt-1"
                   >
+                    {{ formatDateTime(server.created_at) }}
+                  </div>
+                  <div
+                    class="text-caption font-mono opacity-40 d-flex align-center mt-1"
+                  >
                     <v-icon size="12" class="mr-1">mdi-nas</v-icon>
                     {{ server.ip_address }}
                   </div>
@@ -523,7 +530,11 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                         >
                           {{ getDataQuality(server.prediction).label }}
                         </span>
-                        <v-tooltip activator="parent" location="top" v-if="server.prediction.quality_message">
+                        <v-tooltip
+                          activator="parent"
+                          location="top"
+                          v-if="server.prediction.quality_message"
+                        >
                           {{ server.prediction.quality_message }}
                         </v-tooltip>
                       </div>
@@ -673,9 +684,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                         class="text-[11px] font-mono opacity-40"
                       >
                         UNTIL
-                        {{
-                          formatDateTime(server.prediction.predicted_date)
-                        }}
+                        {{ formatDateTime(server.prediction.predicted_date) }}
                       </div>
 
                       <div class="d-flex align-center mt-3 opacity-60">
@@ -942,13 +951,9 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       >
                     </div>
                     <span class="text-[10px] font-mono opacity-60">
-                      {{
-                        formatDateTime(server.prediction.data_start_date)
-                      }}
+                      {{ formatDateTime(server.prediction.data_start_date) }}
                       →
-                      {{
-                        formatDateTime(server.prediction.data_end_date)
-                      }}
+                      {{ formatDateTime(server.prediction.data_end_date) }}
                     </span>
                   </div>
                 </div>

@@ -172,23 +172,32 @@ export default class HeavyLoggingService {
   public async deleteLogs(deviceId: number) {
     const dir = app.makePath('storage/logs/incidents')
     try {
-      if (!(await fs.access(dir).then(() => true).catch(() => false))) {
+      if (
+        !(await fs
+          .access(dir)
+          .then(() => true)
+          .catch(() => false))
+      ) {
         return
       }
 
       const files = await fs.readdir(dir)
       const prefix = `device_${deviceId}_`
-      
+
       for (const file of files) {
         if (file.startsWith(prefix)) {
-          await fs.unlink(path.join(dir, file)).catch((err) => 
-            logger.error(`[HeavyLogging] Failed to delete log file ${file}: ${err.message}`)
-          )
+          await fs
+            .unlink(path.join(dir, file))
+            .catch((err) =>
+              logger.error(`[HeavyLogging] Failed to delete log file ${file}: ${err.message}`)
+            )
         }
       }
       logger.info(`[HeavyLogging] Cleaned up forensic logs for Device ${deviceId}`)
     } catch (error) {
-      logger.error(`[HeavyLogging] Error during log cleanup for Device ${deviceId}: ${error.message}`)
+      logger.error(
+        `[HeavyLogging] Error during log cleanup for Device ${deviceId}: ${error.message}`
+      )
     }
   }
 

@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import { DoubleExponentialSmoothing } from './double_exponential_smoothing.js'
+import { MetricType } from '../../enums/metric_type.js'
 
 export const WINDOW_SIZE = 24
 export const FEATURE_COUNT = 23
@@ -25,7 +26,7 @@ export const mlConfig = {
   data: {
     historyDays: 30,
     minHistoryForForecast: 5,
-    minHistoryForTraining: 500, // Minimum aggregated points for training
+    minHistoryForTraining: 120, // يعني ساعتين من البيانات لو التجميع كل دقيقة
     rollingAvgWindow: 5,
   },
   defaults: {
@@ -98,19 +99,50 @@ export function sanitizeMetric(m: MetricHistory): boolean {
   }
 
   // 2. التعامل مع الـ Network Spikes (الأهم في حالتك)
-  // الـ Network غالباً ما يكون فيه قيم شاذة جداً تفسد الـ Scaler
   if (['network_in', 'network_out'].includes(m.metricType)) {
-    // إذا كانت القيمة ضخمة جداً فجأة (أكبر من 1GB/s مثلاً) قد تكون خطأ في القراءة
-    if (val < 0 || val > 1024 * 1024 * 1024) return false
+    // تجاهل الكروت المطفية
+    if (m.metadata?.status === 'down') return false
+
+    // إذا كانت القيمة ضخمة جداً فجأة (أكبر من 2GB/s مثلاً) قد تكون خطأ في القراءة
+    // سنستخدم حد 2048MB كحد أقصى منطقي
+    if (val < 0 || val > 2048 * 1024 * 1024) return false
   }
 
   // 3. فحص الـ Metadata (تحسين الـ Quality)
-  // إذا كانت المتركس تحتوي على معلومات صفرية أو ناقصة بشكل متكرر
   if (m.metricType === 'process_stats' && (!m.metadata || val === 0)) {
-    return false // السيرفر لا يمكن أن يكون فيه 0 عمليات وهو يعمل
+    return false
   }
 
   return true
+}
+
+/**
+ * Normalizes metric values (like disk and memory) to percentages using metadata.
+ */
+export function normalizeMetricValue(type: string | number, value: number, metadata?: any): number {
+  if (!metadata) return value
+
+  // Handle Disk
+  if (type === MetricType.DISK || type === 'disk') {
+    if (metadata.effective_percentage !== undefined) {
+      return Number(metadata.effective_percentage)
+    }
+    if (metadata.used_kb && metadata.total_kb && Number(metadata.total_kb) > 0) {
+      return (Number(metadata.used_kb) / Number(metadata.total_kb)) * 100
+    }
+  }
+
+  // Handle Memory
+  if (type === MetricType.MEMORY || type === 'memory') {
+    if (metadata.effective_percentage !== undefined) {
+      return Number(metadata.effective_percentage)
+    }
+    if (metadata.used_blocks && metadata.total_blocks && Number(metadata.total_blocks) > 0) {
+      return (Number(metadata.used_blocks) / Number(metadata.total_blocks)) * 100
+    }
+  }
+
+  return value
 }
 
 export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
@@ -121,7 +153,7 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const millis =
       typeof m.collectedAt === 'number' ? m.collectedAt : DateTime.fromISO(m.collectedAt).toMillis()
     const d = new Date(millis)
-    const timeKey = Math.floor(millis / 300000).toString() // 5m intervals
+    const timeKey = Math.floor(millis / 60000).toString() // 1m intervals
     if (!grouped[timeKey]) {
       grouped[timeKey] = {
         timestamp: millis,
@@ -146,9 +178,13 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
       grouped[timeKey].maxCpuProc = m.metadata?.max_cpu || 0
       grouped[timeKey].maxMemProc = m.metadata?.max_mem || 0
     } else if (type === 'network_in') {
-      grouped[timeKey].netIn = (grouped[timeKey].netIn || 0) + val
+      grouped[timeKey].netInSum = (grouped[timeKey].netInSum || 0) + val
+      grouped[timeKey].netInCount = (grouped[timeKey].netInCount || 0) + 1
+      grouped[timeKey].netIn = grouped[timeKey].netInSum / grouped[timeKey].netInCount
     } else if (type === 'network_out') {
-      grouped[timeKey].netOut = (grouped[timeKey].netOut || 0) + val
+      grouped[timeKey].netOutSum = (grouped[timeKey].netOutSum || 0) + val
+      grouped[timeKey].netOutCount = (grouped[timeKey].netOutCount || 0) + 1
+      grouped[timeKey].netOut = grouped[timeKey].netOutSum / grouped[timeKey].netOutCount
     }
   }
 
@@ -186,8 +222,9 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const procs = g.processes || mlConfig.defaults.procs
     const maxCP = g.maxCpuProc || mlConfig.defaults.maxCpuProc
     const maxMP = g.maxMemProc || mlConfig.defaults.maxMemProc
-    const netIn = g.netIn || mlConfig.defaults.networkIn
-    const netOut = g.netOut || mlConfig.defaults.networkOut
+    const divisor = mlConfig.defaults.netDivisor || 1048576
+    const netIn = (g.netIn || mlConfig.defaults.networkIn) / divisor
+    const netOut = (g.netOut || mlConfig.defaults.networkOut) / divisor
 
     const cpuLag1 = i > 0 ? sortedVals[i - 1].cpu || cpu : cpu
     const cpuLag2 = i > 1 ? sortedVals[i - 2].cpu || cpuLag1 : cpuLag1

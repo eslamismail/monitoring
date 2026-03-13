@@ -13,11 +13,8 @@ export default class SnmpService implements DeviceProtocolService {
   private sessionPool = new Map<number, { session: any; lastUsed: number }>()
   private readonly SESSION_TTL_MS = 30_000 // 30 seconds
 
-  /**
-   * CPU tracking history to calculate percentage from total CPU time.
-   * Keyed by device ID, then by PID.
-   */
   private cpuHistory = new Map<number, Map<number, { cpuTime: number; timestamp: number }>>()
+  private netHistory = new Map<number, Map<string, { rx: number; tx: number; timestamp: number }>>()
 
   constructor() {
     // Periodic sweep: close sessions that haven't been used in > TTL
@@ -560,15 +557,40 @@ export default class SnmpService implements DeviceProtocolService {
         7: 'lowerLayerDown',
       }
 
+      const now = Date.now()
+      let deviceNetHistory = this.netHistory.get(device.id)
+      if (!deviceNetHistory) {
+        deviceNetHistory = new Map()
+        this.netHistory.set(device.id, deviceNetHistory)
+      }
+
       return descriptions.slice(0, 15).map((desc, i) => {
+        const interfaceName = String(desc)
         // Use 64-bit counters if available, otherwise fallback to 32-bit
-        const rx = inHCOctets[i] !== undefined ? Number(inHCOctets[i]) : Number(inOctets[i] ?? 0)
-        const tx = outHCOctets[i] !== undefined ? Number(outHCOctets[i]) : Number(outOctets[i] ?? 0)
+        const currentRx = inHCOctets[i] !== undefined ? Number(inHCOctets[i]) : Number(inOctets[i] ?? 0)
+        const currentTx = outHCOctets[i] !== undefined ? Number(outHCOctets[i]) : Number(outOctets[i] ?? 0)
+
+        let speedIn = 0
+        let speedOut = 0
+        const hist = deviceNetHistory!.get(interfaceName)
+
+        if (hist) {
+          const timeDelta = (now - hist.timestamp) / 1000 // in seconds
+          if (timeDelta > 0) {
+            // Speed = (Current reading - Previous reading) / Time
+            // We use Math.max(0) in case the counter reset
+            speedIn = Math.max(0, currentRx - hist.rx) / timeDelta
+            speedOut = Math.max(0, currentTx - hist.tx) / timeDelta
+          }
+        }
+
+        // Update history for the next reading
+        deviceNetHistory!.set(interfaceName, { rx: currentRx, tx: currentTx, timestamp: now })
 
         return {
-          name: String(desc),
-          in_octets: rx,
-          out_octets: tx,
+          name: interfaceName,
+          in_octets: Math.round(speedIn), // Now returning Speed (Bytes/sec)
+          out_octets: Math.round(speedOut),
           status: statusMap[Number(statuses[i] ?? 2)] ?? 'unknown',
         }
       })

@@ -11,7 +11,6 @@ import db from '@adonisjs/lucid/services/db'
 
 import Device from '#models/device'
 import Incident from '#models/incident'
-import Metric from '#models/metric'
 import BroadcastService from '#services/broadcast_service'
 import HeavyLoggingService from '#services/heavy_logging_service'
 import IncidentsService from '#services/incidents_service'
@@ -28,6 +27,7 @@ import {
   MlSpecs,
   MetricHistory,
   sanitizeMetric,
+  normalizeMetricValue,
 } from './ml/ml_helpers.js'
 
 // Configuration
@@ -39,6 +39,9 @@ export default class MlPredictionService {
   private modelCache: Map<string, tf.LayersModel> = new Map()
   private scalerCache: Map<number, DataScaler> = new Map()
   private readonly MAX_CACHED_DEVICES = 20
+  private activeTrainingWorkers = 0
+  private readonly MAX_CONCURRENT_TRAININGS = 2
+  private trainingQueue: (() => void)[] = []
 
   constructor(
     private heavyLogging: HeavyLoggingService,
@@ -101,6 +104,23 @@ export default class MlPredictionService {
     await writeFile(await this.getProfilePath(deviceId), JSON.stringify(profile))
   }
 
+  private async acquireTrainingSlot(): Promise<void> {
+    if (this.activeTrainingWorkers < this.MAX_CONCURRENT_TRAININGS) {
+      this.activeTrainingWorkers++
+      return Promise.resolve()
+    }
+    return new Promise((resolve) => this.trainingQueue.push(resolve))
+  }
+
+  private releaseTrainingSlot(): void {
+    this.activeTrainingWorkers--
+    const next = this.trainingQueue.shift()
+    if (next) {
+      this.activeTrainingWorkers++
+      next()
+    }
+  }
+
   /**
    * Delete models and their associated config files.
    */
@@ -150,14 +170,12 @@ export default class MlPredictionService {
     const historyDays = mlConfig.data.historyDays
     const thirtyDaysAgo = DateTime.now().minus({ days: historyDays }).toSQL()
 
-    // Using Lucid query for Full History (Raw Data)
-    const metrics = await Metric.query()
-      .select('collected_at')
-      .select('metric_type')
-      .select('value')
-      .select('metadata')
+    // Using Raw Database Query for performance and lower memory overhead
+    const metrics = await db
+      .from('metrics')
+      .select('collected_at', 'metric_type', 'value', 'metadata')
       .where('device_id', deviceId)
-      .andWhere('collected_at', '>=', thirtyDaysAgo)
+      .andWhere('collected_at', '>=', thirtyDaysAgo!)
       .whereIn('metric_type', [
         MetricType.CPU,
         MetricType.MEMORY,
@@ -168,36 +186,19 @@ export default class MlPredictionService {
       ])
       .orderBy('collected_at', 'asc')
 
-    // Convert back to format expected by processMetrics
-    // Normalize disk and memory values to proper percentages using metadata
     return metrics.map((row) => {
-      let processedValue = row.value
-
-      // Disk: convert used_kb/total_kb to percentage
-      if (row.metricType === MetricType.DISK && row.metadata) {
-        const md = row.metadata as any
-        if (md.effective_percentage !== undefined) {
-          processedValue = Number(md.effective_percentage)
-        } else if (md.used_kb && md.total_kb && Number(md.total_kb) > 0) {
-          processedValue = (Number(md.used_kb) / Number(md.total_kb)) * 100
-        }
-      }
-
-      // Memory: convert used_blocks/total_blocks to percentage
-      if (row.metricType === MetricType.MEMORY && row.metadata) {
-        const md = row.metadata as any
-        if (md.effective_percentage !== undefined) {
-          processedValue = Number(md.effective_percentage)
-        } else if (md.used_blocks && md.total_blocks && Number(md.total_blocks) > 0) {
-          processedValue = (Number(md.used_blocks) / Number(md.total_blocks)) * 100
-        }
-      }
+      // Handle JSON parsing if the driver doesn't do it automatically
+      const metadata = typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata
+      const processedValue = normalizeMetricValue(row.metric_type, row.value, metadata)
 
       return {
-        collectedAt: row.collectedAt,
-        metricType: row.metricType,
+        collectedAt:
+          row.collected_at instanceof Date
+            ? DateTime.fromJSDate(row.collected_at)
+            : row.collected_at,
+        metricType: row.metric_type,
         value: processedValue,
-        metadata: row.metadata || {},
+        metadata: metadata || {},
       }
     })
   }
@@ -274,7 +275,19 @@ export default class MlPredictionService {
       `[MlPredictionService] Offloading training for device ${deviceId} to Worker Thread...`
     )
 
+    await this.acquireTrainingSlot()
+
     return new Promise((resolve) => {
+      const timeoutMillis = 15 * 60 * 1000 // 15 minutes
+      const timeout = setTimeout(() => {
+        worker.terminate()
+        logger.error(
+          `[MlPredictionService] Training worker for device ${deviceId} timed out after 15m. terminating.`
+        )
+        this.releaseTrainingSlot()
+        resolve({ success: false, error: 'Training timed out' })
+      }, timeoutMillis)
+
       const worker = new Worker(new URL('./ml/training_worker.ts', import.meta.url), {
         workerData: {
           deviceId,
@@ -288,6 +301,8 @@ export default class MlPredictionService {
       })
 
       worker.on('message', async (result) => {
+        clearTimeout(timeout)
+        this.releaseTrainingSlot()
         if (result.success) {
           logger.info(`[MlPredictionService] Worker completed training for device ${deviceId}`)
 
@@ -313,6 +328,8 @@ export default class MlPredictionService {
       })
 
       worker.on('error', (err) => {
+        clearTimeout(timeout)
+        this.releaseTrainingSlot()
         logger.error(
           `[MlPredictionService] Worker Thread Error for device ${deviceId}: ${err.message}`
         )
@@ -320,7 +337,9 @@ export default class MlPredictionService {
       })
 
       worker.on('exit', (code) => {
+        clearTimeout(timeout)
         if (code !== 0) {
+          this.releaseTrainingSlot()
           logger.error(`[MlPredictionService] Worker Thread exited with code ${code}`)
           resolve({ success: false, error: `Worker exited with code ${code}` })
         }
@@ -372,7 +391,9 @@ export default class MlPredictionService {
         try {
           // If model doesn't exist, try to train
           if (!(await this.fileExists(path.join(modelPath, 'model.json')))) {
-            logger.info(`[MlPredictionService] Triggering first-time training for device ${device.id}...`)
+            logger.info(
+              `[MlPredictionService] Triggering first-time training for device ${device.id}...`
+            )
             try {
               await this.trainForDevice(device.id)
             } catch (trainErr: any) {
@@ -437,14 +458,11 @@ export default class MlPredictionService {
       // Memory: use metadata for accurate percentage if available
       let memory = mlConfig.defaults.memory
       if (latestMetrics.memory) {
-        const memMeta = latestMetrics.memory.metadata
-        if (memMeta?.effective_percentage !== undefined) {
-          memory = Number(memMeta.effective_percentage)
-        } else if (memMeta?.used_blocks && memMeta?.total_blocks && Number(memMeta.total_blocks) > 0) {
-          memory = (Number(memMeta.used_blocks) / Number(memMeta.total_blocks)) * 100
-        } else {
-          memory = Number(latestMetrics.memory.value) || mlConfig.defaults.memory
-        }
+        memory = normalizeMetricValue(
+          MetricType.MEMORY,
+          latestMetrics.memory.value,
+          latestMetrics.memory.metadata
+        )
       }
 
       // Disk: use metadata for accurate percentage, averaged across partitions
@@ -455,14 +473,7 @@ export default class MlPredictionService {
           let percentSum = 0
           let count = 0
           for (const part of diskPartitions) {
-            const md = part.metadata
-            if (md?.effective_percentage !== undefined) {
-              percentSum += Number(md.effective_percentage)
-            } else if (md?.used_kb && md?.total_kb && Number(md.total_kb) > 0) {
-              percentSum += (Number(md.used_kb) / Number(md.total_kb)) * 100
-            } else {
-              percentSum += Number(part.value || 0)
-            }
+            percentSum += normalizeMetricValue(MetricType.DISK, part.value, part.metadata)
             count++
           }
           disk = count > 0 ? percentSum / count : mlConfig.defaults.disk
@@ -477,9 +488,14 @@ export default class MlPredictionService {
         ? Number(procStats.metadata.max_mem) / (1024 * 1024)
         : mlConfig.defaults.maxMemProc
 
-      // Network: values are already in bytes, will be divided by netDivisor in stress calc
-      const netIn = Number(latestMetrics[MetricType.NETWORK_IN]?.value) || mlConfig.defaults.networkIn
-      const netOut = Number(latestMetrics[MetricType.NETWORK_OUT]?.value) || mlConfig.defaults.networkOut
+      // Network: values are divided by netDivisor to get MB/s
+      const divisor = mlConfig.defaults.netDivisor || 1048576
+      const netIn =
+        (Number(latestMetrics[MetricType.NETWORK_IN]?.value) || mlConfig.defaults.networkIn) /
+        divisor
+      const netOut =
+        (Number(latestMetrics[MetricType.NETWORK_OUT]?.value) || mlConfig.defaults.networkOut) /
+        divisor
 
       // Forecast for input
       // We already have 'history' from the parallel Promise.all above
@@ -506,14 +522,14 @@ export default class MlPredictionService {
 
         const netInHist = history
           .filter((m: any) => m.metricType === MetricType.NETWORK_IN)
-          .map((m: any) => Number(m.value))
+          .map((m: any) => Number(m.value) / divisor)
         const netInTS = new DoubleExponentialSmoothing()
         netInTS.fit(netInHist)
         forecastNetIn = Math.max(0, netInTS.predict(mlConfig.smoothing.forecastSteps))
 
         const netOutHist = history
           .filter((m: any) => m.metricType === MetricType.NETWORK_OUT)
-          .map((m: any) => Number(m.value))
+          .map((m: any) => Number(m.value) / divisor)
         const netOutTS = new DoubleExponentialSmoothing()
         netOutTS.fit(netOutHist)
         forecastNetOut = Math.max(0, netOutTS.predict(mlConfig.smoothing.forecastSteps))
@@ -654,10 +670,7 @@ export default class MlPredictionService {
         isValidated = false
       }
 
-      // Update baseline profile (Self-Learning)
-      if (isValidated) {
-        this.updateProfile(device.id, now.getHours(), reconstructionError).catch(() => {})
-      }
+      // --- Manual Stress Validation (Output Validation) ---
 
       predictedHours = Math.max(1, Math.min(predictedHours, mlConfig.longevity.baseLifeDays * 24))
 
@@ -680,8 +693,8 @@ export default class MlPredictionService {
         (forecastMem || 0) * (mlConfig.longevity.stressMemWeight || 0.05) +
         (disk || 0) * (mlConfig.longevity.stressDiskWeight || 0.02) +
         (procCount || 0) * (mlConfig.longevity.stressProcsWeight || 0.005) +
-        ((Number(netIn || 0) + Number(netOut || 0)) / (mlConfig.defaults.netDivisor || 1048576)) *
-          (mlConfig.longevity.stressNetWeight || 0.02)
+        (netIn + netOut) * (mlConfig.longevity.stressNetWeight || 0.02)
+
 
       const safeBaseLife = (mlConfig.longevity.baseLifeDays || 365 * 3) * 24
       const sanityPredictedHours = safeBaseLife / Math.max(0.1, stress) / (penaltyMultiplier || 1)
@@ -737,8 +750,7 @@ export default class MlPredictionService {
       const memImpact = (forecastMem || 0) * (mlConfig.longevity.stressMemWeight || 0.05)
       const diskImpact = (disk || 0) * (mlConfig.longevity.stressDiskWeight || 0.02)
       const netImpact =
-        (((netIn || 0) + (netOut || 0)) / (mlConfig.defaults.netDivisor || 1048576)) *
-        (mlConfig.longevity.stressNetWeight || 0.02)
+        ((netIn || 0) + (netOut || 0)) * (mlConfig.longevity.stressNetWeight || 0.02)
 
       const totalImpact = cpuImpact + memImpact + diskImpact + netImpact
 
@@ -754,7 +766,7 @@ export default class MlPredictionService {
         }
       } else {
         // Fallback: show actual usage as relative importance so the HUD feels "alive"
-        const netRawVal = ((netIn || 0) + (netOut || 0)) / (mlConfig.defaults.netDivisor || 1048576)
+        const netRawVal = netIn || 0 + netOut || 0
         const totalUsage = (forecastCpu || 1) + (forecastMem || 1) + (disk || 1) + netRawVal
         const safeTotal = totalUsage > 0 ? totalUsage : 4
         featureImportance = {
@@ -802,6 +814,12 @@ export default class MlPredictionService {
 
       // 4. Final Bounds
       confidenceScore = Math.min(95, Math.max(5, confidenceScore))
+
+      // Update baseline profile (Self-Learning)
+      // Only update if we have enough trust in the current model state (40% confidence or 48h data)
+      if (isValidated && (confidenceScore > 40 || basedOnDays >= 2)) {
+        this.updateProfile(device.id, now.getHours(), reconstructionError).catch(() => {})
+      }
 
       // 5. Quality Classification
       let qualityLabel = 'POOR'

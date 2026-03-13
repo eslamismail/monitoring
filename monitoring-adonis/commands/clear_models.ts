@@ -19,13 +19,13 @@ export default class ClearModels extends BaseCommand {
     try {
       this.logger.info('Fetching devices to clear their models...')
       const devices = await Device.query().select('id')
-      
+
       let deletedCount = 0
       for (const device of devices) {
         await mlService.deleteModels(device.id)
         deletedCount++
       }
-      
+
       this.logger.success(`Models successfully cleared for ${deletedCount} device(s).`)
     } catch (error: any) {
       this.logger.error(`Failed to delete models using deleteModels: ${error.message}`)
@@ -39,7 +39,9 @@ export default class ClearModels extends BaseCommand {
       this.logger.error(`Failed to reset database cache: ${error.message}`)
     }
 
-    this.logger.warning('NOTE: Restart the monitoring server to clear the in-memory cache of the prediction service.')
+    this.logger.warning(
+      'NOTE: Restart the monitoring server to clear the in-memory cache of the prediction service.'
+    )
     this.logger.info('Done.')
   }
 }

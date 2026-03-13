@@ -5,6 +5,7 @@ import { DeviceProtocolService } from '#services/collectors/collector_interface'
 
 export default class WinrmService implements DeviceProtocolService {
   private static readonly WINRM_TIMEOUT_MS = 15_000 // 15 seconds max per WinRM call
+  private netHistory = new Map<number, Map<string, { rx: number; tx: number; timestamp: number }>>()
 
   private getOptions(device: Device) {
     if (!device.ipAddress) {
@@ -352,26 +353,86 @@ export default class WinrmService implements DeviceProtocolService {
     try {
       const rawResult = await this.executePs(device, cmd)
       const results: any[] = []
-
-      if (typeof rawResult === 'string') {
-        const lines = rawResult.split('\n').filter((l) => l.includes('NET_DATA|'))
-        for (const line of lines) {
-          const parts = line.trim().split('|')
-          results.push({
-            name: parts[1],
-            in_octets: Number(parts[2]),
-            out_octets: Number(parts[3]),
-            status: parts[4] || 'unknown',
-          })
-        }
+      const now = Date.now()
+      let deviceNetHistory = this.netHistory.get(device.id)
+      if (!deviceNetHistory) {
+        deviceNetHistory = new Map()
+        this.netHistory.set(device.id, deviceNetHistory)
       }
 
-      if (results.length > 0) return results
+      const parseNetData = (rawText: string) => {
+        const lines = rawText.split('\n').filter((l) => l.includes('NET_DATA|'))
+        const parsed: any[] = []
+        for (const line of lines) {
+          const parts = line.trim().split('|')
+          const interfaceName = parts[1]
+          const currentRx = Number(parts[2])
+          const currentTx = Number(parts[3])
+          const status = parts[4] || 'unknown'
+
+          let speedIn = 0
+          let speedOut = 0
+          const hist = deviceNetHistory!.get(interfaceName)
+
+          if (hist) {
+            const timeDelta = (now - hist.timestamp) / 1000 // in seconds
+            if (timeDelta > 0) {
+              speedIn = Math.max(0, currentRx - hist.rx) / timeDelta
+              speedOut = Math.max(0, currentTx - hist.tx) / timeDelta
+            }
+          }
+
+          deviceNetHistory!.set(interfaceName, {
+            rx: currentRx,
+            tx: currentTx,
+            timestamp: now,
+          })
+
+          parsed.push({
+            name: interfaceName,
+            in_octets: Math.round(speedIn),
+            out_octets: Math.round(speedOut),
+            status,
+          })
+        }
+        return parsed
+      }
+
+      if (typeof rawResult === 'string') {
+        const parsed = parseNetData(rawResult)
+        if (parsed.length > 0) return parsed
+      }
 
       // Fallback
       const interfaces = this.ensureObject(rawResult)
       const list = Array.isArray(interfaces) ? interfaces : interfaces ? [interfaces] : []
-      return list.filter((i: any) => i && typeof i === 'object' && i.name !== undefined)
+      return list
+        .filter((i: any) => i && typeof i === 'object' && i.name !== undefined)
+        .map((i: any) => {
+          const interfaceName = i.name
+          const currentRx = Number(i.in_octets || 0)
+          const currentTx = Number(i.out_octets || 0)
+
+          let speedIn = 0
+          let speedOut = 0
+          const hist = deviceNetHistory!.get(interfaceName)
+
+          if (hist) {
+            const timeDelta = (now - hist.timestamp) / 1000
+            if (timeDelta > 0) {
+              speedIn = Math.max(0, currentRx - hist.rx) / timeDelta
+              speedOut = Math.max(0, currentTx - hist.tx) / timeDelta
+            }
+          }
+
+          deviceNetHistory!.set(interfaceName, { rx: currentRx, tx: currentTx, timestamp: now })
+
+          return {
+            ...i,
+            in_octets: Math.round(speedIn),
+            out_octets: Math.round(speedOut),
+          }
+        })
     } catch {
       return []
     }

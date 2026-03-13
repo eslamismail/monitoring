@@ -7,12 +7,23 @@ export class DataScaler {
   private stds: number[] = []
   private featureCount: number = 0
 
+  private static readonly GLOBAL_PRIORS_MEANS = [
+    30.0, 40.0, 50.0, 100.0, 10.0, 500.0, 1048576, 1048576, 30.0, 40.0, 1048576, 1048576, 30.0,
+    30.0, 40.0, 40.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 8.0,
+  ]
+
+  private static readonly GLOBAL_PRIORS_STDS = [
+    20.0, 25.0, 20.0, 50.0, 10.0, 500.0, 5242880, 5242880, 20.0, 25.0, 5242880, 5242880, 20.0, 20.0,
+    25.0, 25.0, 10.0, 0.7, 0.7, 0.7, 0.7, 2.0, 4.0,
+  ]
+
   constructor(featureCount: number) {
     this.featureCount = featureCount
   }
 
   /**
    * Fit the scaler to the provided data using an outlier-resistant 2-pass Z-Score approach.
+   * Blends with Global Priors to prevent bias on device with low/stable initial data.
    */
   fit(data: number[][] | Float32Array) {
     const isTypedArray = data instanceof Float32Array
@@ -43,6 +54,10 @@ export class DataScaler {
     }
 
     // Pass 2: Calculate final means and stds based on clipped data (3-sigma clipping)
+    // AND blend with Global Priors for stability
+    const priorWeight = 150 // Equivalent to 150 samples of "representative" data
+    const usePriors = cols === DataScaler.GLOBAL_PRIORS_MEANS.length
+
     for (let j = 0; j < cols; j++) {
       let sum = 0
       for (let i = 0; i < rows; i++) {
@@ -51,10 +66,17 @@ export class DataScaler {
         const z = (val - initialMeans[j]) / initialStds[j]
         if (z > 3) val = initialMeans[j] + 3 * initialStds[j]
         else if (z < -3) val = initialMeans[j] - 3 * initialStds[j]
-        
+
         sum += val
       }
-      this.means[j] = sum / rows
+
+      const rawMean = sum / rows
+      if (usePriors) {
+        const priorMean = DataScaler.GLOBAL_PRIORS_MEANS[j]
+        this.means[j] = (rawMean * rows + priorMean * priorWeight) / (rows + priorWeight)
+      } else {
+        this.means[j] = rawMean
+      }
 
       let sumSqDiff = 0
       for (let i = 0; i < rows; i++) {
@@ -65,7 +87,16 @@ export class DataScaler {
 
         sumSqDiff += Math.pow(val - this.means[j], 2)
       }
-      this.stds[j] = Math.sqrt(sumSqDiff / rows) + 1e-8
+
+      const localVar = sumSqDiff / rows
+      if (usePriors) {
+        const priorStd = DataScaler.GLOBAL_PRIORS_STDS[j]
+        const priorVar = Math.pow(priorStd, 2)
+        const blendedVar = (localVar * rows + priorVar * priorWeight) / (rows + priorWeight)
+        this.stds[j] = Math.sqrt(blendedVar) + 1e-8
+      } else {
+        this.stds[j] = Math.sqrt(localVar) + 1e-8
+      }
     }
   }
 

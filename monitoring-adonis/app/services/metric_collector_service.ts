@@ -486,14 +486,14 @@ export default class MetricCollectorService {
 
       for (const uid of userIds) {
         try {
-        const stats = await this.dashboardService.getStats(uid)
-        const snapshot = await this.dashboardService.getLiveSnapshot(uid)
-        await this.broadcastService.emit(`user:${uid}`, 'dashboard.updated', {
-          global_stats: stats,
-          devices: snapshot.devices,
-          incidents: snapshot.incidents,
-          updated_at: new Date().toISOString(),
-        })
+          const stats = await this.dashboardService.getStats(uid)
+          const snapshot = await this.dashboardService.getLiveSnapshot(uid)
+          await this.broadcastService.emit(`user:${uid}`, 'dashboard.updated', {
+            global_stats: stats,
+            devices: snapshot.devices,
+            incidents: snapshot.incidents,
+            updated_at: new Date().toISOString(),
+          })
         } catch (e: any) {
           logger.error(`Failed to emit bulk dashboard update for user ${uid}: ${e.message}`)
         }

@@ -24,14 +24,14 @@ export default class extends BaseSchema {
       table.decimal('reconstruction_error', 15, 4).nullable()
       table.jsonb('feature_importance').nullable()
       table.jsonb('solutions').nullable()
-      
+
       table.timestamp('created_at')
       table.timestamp('updated_at')
 
       // Indexes for performance
       table.index(['device_id'])
       table.index(['status'])
-      table.index(['anomaly_score']) // can use DESC in query 
+      table.index(['anomaly_score']) // can use DESC in query
       table.index(['created_at'])
     })
   }

@@ -222,8 +222,8 @@ export class SystemCollector {
           return {
             name: iface.iface,
             status: iface.operstate === "up" ? "up" : "down",
-            in_octets: stat?.rx_bytes || 0,
-            out_octets: stat?.tx_bytes || 0,
+            in_octets: stat?.rx_sec || 0,
+            out_octets: stat?.tx_sec || 0,
             ip_address: iface.ip4 || iface.ip6,
             mac_address: iface.mac,
           };

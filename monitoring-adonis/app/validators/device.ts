@@ -8,9 +8,7 @@ export const storeDeviceValidator = vine.compile(
     name: vine.string().trim().minLength(2).maxLength(100),
     connection_type: vine.enum(['snmp', 'winrm', 'local_agent']).optional(),
     hostname: vine.string().trim().optional(),
-    ip_address: vine
-      .string()
-      .trim(),
+    ip_address: vine.string().trim(),
     snmp_version: vine.number().range([1, 3]).optional(),
     snmp_community: vine.string().trim().optional(),
     snmp_port: vine.number().range([1, 65535]).optional(),
@@ -43,10 +41,7 @@ export const updateDeviceValidator = vine.compile(
     name: vine.string().trim().minLength(2).maxLength(100).optional(),
     connection_type: vine.enum(['snmp', 'winrm', 'local_agent']).optional(),
     hostname: vine.string().trim().optional(),
-    ip_address: vine
-      .string()
-      .trim()
-      .optional(),
+    ip_address: vine.string().trim().optional(),
     snmp_version: vine.number().range([1, 3]).optional(),
     snmp_community: vine.string().trim().optional(),
     snmp_port: vine.number().range([1, 65535]).optional(),
@@ -78,9 +73,7 @@ export const updateDeviceValidator = vine.compile(
  */
 export const testConnectionValidator = vine.compile(
   vine.object({
-    ip_address: vine
-      .string()
-      .trim(),
+    ip_address: vine.string().trim(),
     snmp_version: vine.number().range([1, 3]).optional(),
     snmp_community: vine.string().trim().optional(),
     snmp_port: vine.number().range([1, 65535]).optional(),

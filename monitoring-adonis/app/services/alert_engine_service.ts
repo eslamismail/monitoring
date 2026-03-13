@@ -109,9 +109,7 @@ export default class AlertEngineService {
           stats,
         })
 
-        logger.info(
-          `Auto-resolved incident ${inc.id} for alert=${alert.id} device=${device.id}`
-        )
+        logger.info(`Auto-resolved incident ${inc.id} for alert=${alert.id} device=${device.id}`)
       }
     }
   }
