@@ -221,7 +221,7 @@ onMounted(() => {
     if (Array.isArray(metricsArray2) && metricsArray2.length > 0) {
       const ts = event.updated_at
         ? moment(event.updated_at).valueOf()
-: moment().valueOf();
+        : moment().valueOf();
 
       liveLatestMetrics.lastPolledAt = ts;
 
@@ -338,7 +338,9 @@ const formatValue = (type, value) => {
 
     if (isNaN(collectedAt)) return "—";
 
-    const elapsed = Math.floor((currentTime.value.valueOf() - collectedAt) / 1000);
+    const elapsed = Math.floor(
+      (currentTime.value.valueOf() - collectedAt) / 1000,
+    );
     const currentUptime = Math.max(0, baseValue + elapsed);
 
     const months = Math.floor(currentUptime / 2592000); // 30 days
@@ -783,28 +785,51 @@ const formatDiskSpace = (metadataStr) => {
                   <div v-if="device.spec" class="d-flex flex-column gap-1 mt-1">
                     <div class="d-flex align-center">
                       <v-icon size="14" class="mr-1">mdi-cpu-64-bit</v-icon>
-                      <span>{{ device.spec.cpu_cores || device.spec.cpuCores || "—" }} CPU Cores</span>
+                      <span
+                        >{{
+                          device.spec.cpu_cores || device.spec.cpuCores || "—"
+                        }}
+                        CPU Cores</span
+                      >
                     </div>
                     <div class="d-flex align-center">
                       <v-icon size="14" class="mr-1">mdi-memory</v-icon>
-                      <span>{{ device.spec.ram_total_gb || device.spec.ramTotalGb || "—" }} GB RAM</span>
+                      <span
+                        >{{
+                          device.spec.ram_total_gb ||
+                          device.spec.ramTotalGb ||
+                          "—"
+                        }}
+                        GB RAM</span
+                      >
                     </div>
                     <div class="d-flex align-center">
                       <v-icon size="14" class="mr-1">mdi-harddisk</v-icon>
                       <span
-                        >{{ device.spec.storage_total_gb || device.spec.storageTotalGb || "—" }} GB Total
-                        Storage</span
+                        >{{
+                          device.spec.storage_total_gb ||
+                          device.spec.storageTotalGb ||
+                          "—"
+                        }}
+                        GB Total Storage</span
                       >
                     </div>
-                    <div class="d-flex align-center" v-if="device.spec.os_name || device.spec.osName">
+                    <div
+                      class="d-flex align-center"
+                      v-if="device.spec.os_name || device.spec.osName"
+                    >
                       <v-icon size="14" class="mr-1">{{
-                        (device.spec.os_name || device.spec.osName || "").toLowerCase().includes("windows")
+                        (device.spec.os_name || device.spec.osName || "")
+                          .toLowerCase()
+                          .includes("windows")
                           ? "mdi-microsoft-windows"
                           : "mdi-linux"
                       }}</v-icon>
                       <span
                         >{{ device.spec.os_name || device.spec.osName }}
-                        {{ device.spec.os_version || device.spec.osVersion }}</span
+                        {{
+                          device.spec.os_version || device.spec.osVersion
+                        }}</span
                       >
                     </div>
                   </div>
@@ -816,7 +841,7 @@ const formatDiskSpace = (metadataStr) => {
               <v-divider class="my-2" />
               <v-list-item
                 title="Poll Interval"
-                :subtitle="`${device.polling_interval || 60} seconds`"
+                :subtitle="`${device.polling_interval || device.pollingInterval || 60} seconds`"
               />
             </v-list>
           </v-card>
