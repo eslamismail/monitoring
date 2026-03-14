@@ -1460,7 +1460,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 }
 
 .neural-snackbar {
-  backdrop-filter: blur(10px);
+  /* backdrop-filter: blur(10px); */
   border: 1px solid rgba(var(--v-theme-primary), 0.2);
 }
 .pulse-opacity {
