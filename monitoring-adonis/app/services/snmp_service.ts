@@ -221,7 +221,7 @@ export default class SnmpService implements DeviceProtocolService {
     device: Device
   ): Promise<{ success: boolean; message: string; sysDescr?: string }> {
     try {
-      const value = await this.get(device, STANDARD_OIDS.sysDescr)
+      const value = await this.get(device, STANDARD_OIDS.sys_descr)
       return {
         success: true,
         message: 'Connection successful',
@@ -239,11 +239,11 @@ export default class SnmpService implements DeviceProtocolService {
   /** Fetch standard system info OIDs in a single request */
   public async getSystemInfo(device: Device): Promise<Record<string, any>> {
     const oidMap: Record<string, string> = {
-      sysDescr: STANDARD_OIDS.sysDescr,
-      sysName: STANDARD_OIDS.sysName,
-      sysLocation: STANDARD_OIDS.sysLocation,
-      sysContact: STANDARD_OIDS.sysContact,
-      sysUpTime: STANDARD_OIDS.sysUpTime,
+      sysDescr: STANDARD_OIDS.sys_descr,
+      sysName: STANDARD_OIDS.sys_name,
+      sysLocation: STANDARD_OIDS.sys_location,
+      sysContact: STANDARD_OIDS.sys_contact,
+      sysUpTime: STANDARD_OIDS.sys_up_time,
     }
 
     const oids = Object.values(oidMap).map((o) => (o.startsWith('.') ? o.slice(1) : o))
@@ -608,7 +608,7 @@ export default class SnmpService implements DeviceProtocolService {
 
   public async getUptime(device: Device): Promise<number | null> {
     try {
-      const uptime = await this.get(device, STANDARD_OIDS.sysUpTime)
+      const uptime = await this.get(device, STANDARD_OIDS.sys_up_time)
       if (uptime !== null) {
         return Math.floor(Number(uptime) / 100)
       }

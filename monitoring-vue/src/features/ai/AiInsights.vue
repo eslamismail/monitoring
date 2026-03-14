@@ -111,8 +111,7 @@ const trainModel = async (server: ServerPrediction) => {
           servers.value[index].next_train_at = data.next_train_at;
 
         // Sync other fields if returned
-        if (data.name !== undefined)
-          servers.value[index].name = data.name;
+        if (data.name !== undefined) servers.value[index].name = data.name;
         if (data.status !== undefined)
           servers.value[index].status = data.status;
         if (data.ip_address !== undefined)
@@ -155,8 +154,7 @@ onMounted(() => {
           servers.value[index].next_train_at = event.next_train_at;
 
         // Update other server fields if provided
-        if (event.name !== undefined)
-          servers.value[index].name = event.name;
+        if (event.name !== undefined) servers.value[index].name = event.name;
         if (event.status !== undefined)
           servers.value[index].status = event.status;
         if (event.ip_address !== undefined)

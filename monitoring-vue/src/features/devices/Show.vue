@@ -24,7 +24,11 @@ import { useChartOptions } from "@composables/useChartOptions";
 import { deviceService } from "@api";
 import axios from "@utils/axios";
 import { useSocket } from "@composables/useSocket";
-import { formatTimeOnly, formatRelativeTime } from "@utils/format";
+import {
+  formatTimeOnly,
+  formatRelativeTime,
+  getCountdownParts,
+} from "@utils/format";
 
 ChartJS.register(
   CategoryScale,
@@ -788,20 +792,21 @@ const formatDiskSpace = (metadataStr) => {
                     </div>
                     <div class="d-flex align-center">
                       <v-icon size="14" class="mr-1">mdi-harddisk</v-icon>
-                      <span>{{ device.spec.storage_total_gb || "—" }} GB Total Storage</span>
+                      <span
+                        >{{ device.spec.storage_total_gb || "—" }} GB Total
+                        Storage</span
+                      >
                     </div>
-                    <div
-                      class="d-flex align-center"
-                      v-if="device.spec.os_name"
-                    >
+                    <div class="d-flex align-center" v-if="device.spec.os_name">
                       <v-icon size="14" class="mr-1">{{
-                        device.spec.os_name
-                          .toLowerCase()
-                          .includes("windows")
+                        device.spec.os_name.toLowerCase().includes("windows")
                           ? "mdi-microsoft-windows"
                           : "mdi-linux"
                       }}</v-icon>
-                      <span>{{ device.spec.os_name }} {{ device.spec.os_version }}</span>
+                      <span
+                        >{{ device.spec.os_name }}
+                        {{ device.spec.os_version }}</span
+                      >
                     </div>
                   </div>
                   <div v-else class="text-caption italic mt-1">
