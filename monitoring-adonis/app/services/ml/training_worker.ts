@@ -87,6 +87,7 @@ async function runTraining() {
     try {
       await model.fit(xs, ys, {
         epochs: 100,
+        batchSize: 128,
         verbose: 0,
         validationSplit: 0.1,
         callbacks: [
@@ -94,6 +95,15 @@ async function runTraining() {
             monitor: 'val_loss',
             patience: 10,
           }),
+          {
+            onEpochEnd: (epoch: number, logs?: tf.Logs) => {
+              if (epoch % 10 === 0) {
+                console.log(
+                  `[Worker] Device ${deviceId} - Crash Predictor - Epoch ${epoch}: loss = ${logs?.loss.toFixed(6)}`
+                )
+              }
+            },
+          },
         ],
         yieldEvery: 'epoch',
       })
@@ -197,7 +207,19 @@ async function runTraining() {
     try {
       await aeModel.fit(xs, xs, {
         epochs: 50,
+        batchSize: 128,
         verbose: 0,
+        callbacks: [
+          {
+            onEpochEnd: (epoch: number, logs?: tf.Logs) => {
+              if (epoch % 10 === 0) {
+                console.log(
+                  `[Worker] Device ${deviceId} - Autoencoder - Epoch ${epoch}: loss = ${logs?.loss.toFixed(6)}`
+                )
+              }
+            },
+          },
+        ],
         yieldEvery: 'epoch',
       })
     } finally {

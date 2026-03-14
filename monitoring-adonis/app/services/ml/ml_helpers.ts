@@ -153,7 +153,7 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const millis =
       typeof m.collectedAt === 'number' ? m.collectedAt : DateTime.fromISO(m.collectedAt).toMillis()
     const d = new Date(millis)
-    const timeKey = Math.floor(millis / 60000).toString() // 1m intervals
+    const timeKey = Math.floor(millis / 300000).toString() // 5m intervals
     if (!grouped[timeKey]) {
       grouped[timeKey] = {
         timestamp: millis,

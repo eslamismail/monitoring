@@ -278,11 +278,11 @@ export default class MlPredictionService {
     await this.acquireTrainingSlot()
 
     return new Promise((resolve) => {
-      const timeoutMillis = 15 * 60 * 1000 // 15 minutes
+      const timeoutMillis = 30 * 60 * 1000 // 30 minutes
       const timeout = setTimeout(() => {
         worker.terminate()
         logger.error(
-          `[MlPredictionService] Training worker for device ${deviceId} timed out after 15m. terminating.`
+          `[MlPredictionService] Training worker for device ${deviceId} timed out after 30m. terminating.`
         )
         this.releaseTrainingSlot()
         resolve({ success: false, error: 'Training timed out' })
