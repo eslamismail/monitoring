@@ -425,29 +425,6 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
         <template v-slot:item.actions="{ item }">
           <div @click.stop>
             <v-btn
-              v-if="item.latest_forensic_id || item.$extras?.latest_forensic_id"
-              icon
-              size="small"
-              variant="flat"
-              color="error"
-              class="pulse-button mr-1"
-              @click="
-                router.push({
-                  name: 'incidents.forensic',
-                  params: {
-                    id:
-                      item.latest_forensic_id ||
-                      item.$extras?.latest_forensic_id,
-                  },
-                })
-              "
-            >
-              <v-icon size="16">mdi-magnify-scan</v-icon>
-              <v-tooltip activator="parent" location="top"
-                >View Incident Report</v-tooltip
-              >
-            </v-btn>
-            <v-btn
               icon
               size="small"
               variant="text"
