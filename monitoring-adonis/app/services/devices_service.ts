@@ -371,15 +371,7 @@ export default class DevicesService {
       if (info && (info.sys_name || info.sys_descr)) {
         if (info.sys_name) {
           device.sys_name = String(info.sys_name)
-          // Only overwrite display name if it's currently generic or empty
-          if (
-            !data.name ||
-            device.name.includes('(snmp)') ||
-            device.name.includes('(agent)') ||
-            device.name.includes('(winrm)')
-          ) {
-            device.name = `${String(info.sys_name)} (${device.connection_type})`
-          }
+          device.name = `${String(info.sys_name)} (${device.connection_type})`
         }
         if (info.sys_descr) device.sys_descr = String(info.sys_descr)
         if (info.sys_location) device.sys_location = String(info.sys_location)
@@ -389,7 +381,6 @@ export default class DevicesService {
     } catch {
       /* ignore */
     }
-
     return this.show(id, userId) // Pass userId to show
   }
 
