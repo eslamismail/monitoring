@@ -1,5 +1,7 @@
 import { Server } from 'socket.io'
 import server from '@adonisjs/core/services/server'
+import User from '#models/user'
+import { Secret } from '@adonisjs/core/helpers'
 
 class WsService {
   public io: Server | undefined
@@ -18,8 +20,44 @@ class WsService {
       },
     })
 
+    this.io.use(async (socket, next) => {
+      try {
+        // 1. Extract token from auth or headers
+        let token = socket.handshake.auth.token
+        if (!token) {
+          const authHeader = socket.handshake.headers.authorization
+          if (authHeader && authHeader.startsWith('Bearer ')) {
+            token = authHeader.substring(7)
+          }
+        }
+
+        if (!token) {
+          return next(new Error('Authentication failed: Token missing'))
+        }
+
+        // 2. Verify token using Secret wrapper (required by AdonisJS 6)
+        const parsedToken = await User.accessTokens.verify(new Secret(token))
+        if (!parsedToken) {
+          return next(new Error('Authentication failed: Invalid token'))
+        }
+
+        // 3. Fetch user and attach to socket data
+        const user = await User.find(parsedToken.tokenableId)
+        if (!user) {
+          return next(new Error('Authentication failed: User not found'))
+        }
+
+        socket.data.user = user
+        next()
+      } catch (error) {
+        console.error('Socket authentication error:', error)
+        next(new Error('Authentication failed: Server error'))
+      }
+    })
+
     this.io.on('connection', (socket) => {
-      console.log(`Client connected: ${socket.id}`)
+      const user = socket.data.user as User
+      console.log(`Client connected: ${socket.id} (User: ${user?.email || 'Unknown'})`)
 
       socket.on('join', (room) => {
         console.log(`Client ${socket.id} joined room: ${room}`)
