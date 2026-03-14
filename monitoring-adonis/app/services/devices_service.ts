@@ -139,7 +139,9 @@ export default class DevicesService {
           device.latest_prediction.data_start_date &&
           device.latest_prediction.data_end_date
         const isFresh =
-          device.last_predicted_at && device.last_predicted_at > fifteenMinutesAgo && hasRequiredFields
+          device.last_predicted_at &&
+          device.last_predicted_at > fifteenMinutesAgo &&
+          hasRequiredFields
 
         if (isFresh && device.latest_prediction) {
           aiPrediction = device.latest_prediction
@@ -240,7 +242,9 @@ export default class DevicesService {
         device.latest_prediction.data_start_date &&
         device.latest_prediction.data_end_date
       const isFresh =
-        device.last_predicted_at && device.last_predicted_at > fifteenMinutesAgo && hasRequiredFields
+        device.last_predicted_at &&
+        device.last_predicted_at > fifteenMinutesAgo &&
+        hasRequiredFields
 
       if (isFresh && device.latest_prediction) {
         aiPrediction = device.latest_prediction
@@ -319,7 +323,6 @@ export default class DevicesService {
     return result
   }
 
-
   async create(data: any, userId: number) {
     const device = await Device.create({
       ...data,
@@ -368,7 +371,15 @@ export default class DevicesService {
       if (info && (info.sys_name || info.sys_descr)) {
         if (info.sys_name) {
           device.sys_name = String(info.sys_name)
-          device.name = `${String(info.sys_name)} (${device.connection_type})`
+          // Only overwrite display name if it's currently generic or empty
+          if (
+            !data.name ||
+            device.name.includes('(snmp)') ||
+            device.name.includes('(agent)') ||
+            device.name.includes('(winrm)')
+          ) {
+            device.name = `${String(info.sys_name)} (${device.connection_type})`
+          }
         }
         if (info.sys_descr) device.sys_descr = String(info.sys_descr)
         if (info.sys_location) device.sys_location = String(info.sys_location)

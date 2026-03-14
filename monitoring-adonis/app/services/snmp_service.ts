@@ -10,7 +10,7 @@ export default class SnmpService implements DeviceProtocolService {
    * Keyed by device ID. Dramatically reduces UDP churn when polling
    * 100+ devices concurrently (each device fires ~6 collectors).
    */
-  private sessionPool = new Map<number, { session: any; lastUsed: number }>()
+  private sessionPool = new Map<number, { session: any; lastUsed: number; params: string }>()
   private readonly SESSION_TTL_MS = 30_000 // 30 seconds
 
   private cpuHistory = new Map<number, Map<number, { cpuTime: number; timestamp: number }>>()
@@ -38,20 +38,31 @@ export default class SnmpService implements DeviceProtocolService {
    * creating 5+ UDP sockets per device per polling cycle.
    */
   private getSession(device: Device): any {
+    const params = JSON.stringify({
+      ip: device.ip_address,
+      port: device.snmp_port,
+      version: device.snmp_version,
+      community: device.snmp_community,
+      user: device.snmp_username,
+      authPass: device.snmp_auth_password,
+      privPass: device.snmp_priv_password,
+      level: device.snmp_security_level,
+    })
+
     const cached = this.sessionPool.get(device.id)
-    if (cached && Date.now() - cached.lastUsed < this.SESSION_TTL_MS) {
+    if (cached && Date.now() - cached.lastUsed < this.SESSION_TTL_MS && cached.params === params) {
       cached.lastUsed = Date.now()
       return cached.session
     }
 
-    // Close old session if it exists
+    // Close old session if it exists (either expired or params changed)
     if (cached) {
       this.closeSession(cached.session)
       this.sessionPool.delete(device.id)
     }
 
     const session = this.createSession(device)
-    this.sessionPool.set(device.id, { session, lastUsed: Date.now() })
+    this.sessionPool.set(device.id, { session, lastUsed: Date.now(), params })
     return session
   }
 
@@ -239,11 +250,11 @@ export default class SnmpService implements DeviceProtocolService {
   /** Fetch standard system info OIDs in a single request */
   public async getSystemInfo(device: Device): Promise<Record<string, any>> {
     const oidMap: Record<string, string> = {
-      sysDescr: STANDARD_OIDS.sys_descr,
-      sysName: STANDARD_OIDS.sys_name,
-      sysLocation: STANDARD_OIDS.sys_location,
-      sysContact: STANDARD_OIDS.sys_contact,
-      sysUpTime: STANDARD_OIDS.sys_up_time,
+      sys_descr: STANDARD_OIDS.sys_descr,
+      sys_name: STANDARD_OIDS.sys_name,
+      sys_location: STANDARD_OIDS.sys_location,
+      sys_contact: STANDARD_OIDS.sys_contact,
+      sys_up_time: STANDARD_OIDS.sys_up_time,
     }
 
     const oids = Object.values(oidMap).map((o) => (o.startsWith('.') ? o.slice(1) : o))
