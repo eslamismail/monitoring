@@ -15,7 +15,7 @@ export default class CustomCollector implements MetricCollector {
 
   supports(device: Device): boolean {
     // Return true if device has any custom queries configured
-    return !!device.customOids && device.customOids.length > 0
+    return !!device.custom_oids && device.custom_oids.length > 0
   }
 
   async collect(_device: Device): Promise<CollectorResult | null> {
@@ -27,17 +27,17 @@ export default class CustomCollector implements MetricCollector {
     const results: (CollectorResult & { identifier: string })[] = []
 
     // Ensure customOids are loaded
-    if (!device.customOids) {
-      await device.load('customOids')
+    if (!device.custom_oids) {
+      await device.load('custom_oids')
     }
 
-    if (!device.customOids || device.customOids.length === 0) {
+    if (!device.custom_oids || device.custom_oids.length === 0) {
       return []
     }
 
     const service = this.protocol.resolve(device)
 
-    for (const custom of device.customOids) {
+    for (const custom of device.custom_oids) {
       try {
         const value = await service.executeCustomQuery(device, custom.oid)
 

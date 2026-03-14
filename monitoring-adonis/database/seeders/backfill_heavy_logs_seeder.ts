@@ -14,11 +14,11 @@ export default class extends BaseSeeder {
       { name: 'AI Anomaly Detection' },
       {
         name: 'AI Anomaly Detection',
-        metricType: 'ai_anomaly',
+        metric_type: 'ai_anomaly',
         operator: AlertOperator.GT,
         threshold: 0.85,
         severity: 'critical' as any,
-        isActive: true,
+        is_active: true,
       }
     )
 
@@ -36,21 +36,21 @@ export default class extends BaseSeeder {
     for (const log of logs) {
       // Check if we already have an incident for this log (based on triggered_at and device)
       const existing = await Incident.query()
-        .where('device_id', log.deviceId)
+        .where('device_id', log.device_id)
         .where('alert_id', aiAlert.id)
-        .where('triggered_at', log.createdAt.toSQL()!)
+        .where('triggered_at', log.created_at.toSQL()!)
         .first()
 
       if (!existing) {
         await Incident.create({
-          alertId: aiAlert.id,
-          deviceId: log.deviceId,
+          alert_id: aiAlert.id,
+          device_id: log.device_id,
           status: IncidentStatus.RESOLVED,
           severity: 'critical',
           message: `AI Anomaly Detected: Forensic data recovered (Historical)`,
-          triggeredValue: 1.0,
-          triggeredAt: log.createdAt,
-          resolvedAt: log.createdAt,
+          triggered_value: 1.0,
+          triggered_at: log.created_at,
+          resolved_at: log.created_at,
         })
         createdCount++
       }
