@@ -226,7 +226,7 @@ export default class MlPredictionService {
 
     // Log the drop rate
     if (sanitizedMetrics.length < rawMetricsAtMain.length) {
-      logger.info(
+      logger.debug(
         `[MlPredictionService] Filtered out ${
           rawMetricsAtMain.length - sanitizedMetrics.length
         } outliers for device ${deviceId}`
@@ -255,7 +255,7 @@ export default class MlPredictionService {
       if (diffDays < 7) {
         try {
           existingScaler = JSON.parse(await readFile(scalerPath, 'utf-8'))
-          logger.info(`[MlPredictionService] Reusing existing scaler for device ${deviceId}`)
+          logger.debug(`[MlPredictionService] Reusing existing scaler for device ${deviceId}`)
         } catch {
           // Ignore parse errors, will fit new one
         }
@@ -271,7 +271,7 @@ export default class MlPredictionService {
     const capacityModelPath = await this.getCapacityModelPath(deviceId)
     const aeModelPath = await this.getAutoencoderPath(deviceId)
 
-    logger.info(
+    logger.debug(
       `[MlPredictionService] Offloading training for device ${deviceId} to Worker Thread...`
     )
 
@@ -304,7 +304,7 @@ export default class MlPredictionService {
         clearTimeout(timeout)
         this.releaseTrainingSlot()
         if (result.success) {
-          logger.info(`[MlPredictionService] Worker completed training for device ${deviceId}`)
+          logger.debug(`[MlPredictionService] Worker completed training for device ${deviceId}`)
 
           // Update Cache with new scaler from worker
           if (result.scaler) {

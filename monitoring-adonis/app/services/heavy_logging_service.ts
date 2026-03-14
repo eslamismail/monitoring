@@ -92,7 +92,7 @@ export default class HeavyLoggingService {
         triggered_at: incident.triggered_at.toISO(),
       })
 
-      logger.info(`✅ [HeavyLogging] Forensic data saved for Device ${device.id}`)
+      logger.info(`✅ [HeavyLogging] Captured forensics for Device ${device.id}`)
     } catch (error) {
       logger.error(
         `❌ [HeavyLogging] Failed forensic capture for Device ${device.id}: ${error.message}`
@@ -104,7 +104,7 @@ export default class HeavyLoggingService {
    * Captures forensics via the Remote Agent.
    */
   private async captureAgentForensics(device: Device) {
-    logger.info(`🌐 [HeavyLogging] Fetching remote diagnostics for Device ${device.id}`)
+    logger.debug(`🌐 [HeavyLogging] Fetching remote diagnostics for Device ${device.id}`)
     const data = await this.agent.getProcesses(device)
 
     // Normalize agent data to match the standard forensic structure
@@ -193,7 +193,7 @@ export default class HeavyLoggingService {
             )
         }
       }
-      logger.info(`[HeavyLogging] Cleaned up forensic logs for Device ${deviceId}`)
+      logger.debug(`[HeavyLogging] Cleaned up forensic logs for Device ${deviceId}`)
     } catch (error) {
       logger.error(
         `[HeavyLogging] Error during log cleanup for Device ${deviceId}: ${error.message}`

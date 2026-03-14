@@ -78,7 +78,7 @@ export default class MailService {
   async sendAlertNotification(incident: Incident, device: Device): Promise<void> {
     const emailEnabled = await this.settingsService.get<boolean>('email_notifications', false)
     if (!emailEnabled) {
-      logger.info('Email notifications disabled in settings, skipping.')
+      logger.debug('Email notifications disabled in settings, skipping.')
       return
     }
 

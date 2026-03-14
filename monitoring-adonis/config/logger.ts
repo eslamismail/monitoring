@@ -16,7 +16,14 @@ const loggerConfig = defineConfig({
       level: env.get('LOG_LEVEL'),
       transport: {
         targets: targets()
-          .pushIf(!app.inProduction, targets.pretty())
+          .pushIf(
+            !app.inProduction,
+            targets.pretty({
+              ignore: 'pid,hostname',
+              translateTime: 'HH:MM:ss',
+              colorize: true,
+            })
+          )
           .push({
             target: 'pino/file',
             options: { destination: app.tmpPath('app.log'), append: true, mkdir: true },
