@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
 import axios from "@utils/axios";
-import { formatHoursHuman, formatDateTime, getCountdownParts } from "@utils/format";
+import {
+  formatHoursHuman,
+  formatDateTime,
+  getCountdownParts,
+} from "@utils/format";
 import { useSocket } from "@composables/useSocket";
 import moment from "moment";
 
@@ -164,7 +168,7 @@ onMounted(() => {
           servers.value[index].metrics = event.metrics;
 
         // Trigger highlight animation
-        highlightedServers.value[event.deviceId] = true;
+        highlightedServers.value[event.deviceId] = false;
         setTimeout(() => {
           highlightedServers.value[event.deviceId] = false;
         }, 5000);
