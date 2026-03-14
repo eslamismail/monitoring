@@ -55,9 +55,15 @@ class WsService {
       }
     })
 
-    this.io.on('connection', (socket) => {
+    this.io.on('connection', async (socket) => {
       const user = socket.data.user as User
       console.log(`Client connected: ${socket.id} (User: ${user?.email || 'Unknown'})`)
+
+      // Save socket_id to user database
+      if (user) {
+        user.socket_id = socket.id
+        await user.save()
+      }
 
       socket.on('join', (room) => {
         console.log(`Client ${socket.id} joined room: ${room}`)
@@ -69,8 +75,14 @@ class WsService {
         socket.leave(room)
       })
 
-      socket.on('disconnect', () => {
+      socket.on('disconnect', async () => {
         console.log(`Client disconnected: ${socket.id}`)
+
+        // Clear socket_id from user database
+        if (user) {
+          user.socket_id = null
+          await user.save()
+        }
       })
     })
   }
