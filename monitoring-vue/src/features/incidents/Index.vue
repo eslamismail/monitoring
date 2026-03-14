@@ -8,7 +8,7 @@ import EmptyState from "@base/EmptyState.vue";
 import FilterBar from "@common/FilterBar.vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { incidentService, deviceService } from "@api";
-import socket from "@utils/socket";
+import { useSocket } from "@composables/useSocket";
 import { formatRelativeTime } from "@utils/format";
 import type { Incident, PaginatedResponse } from "@types";
 // IncidentAnalysisModal import removed
@@ -20,6 +20,7 @@ const {
   getIncidentStatusColor,
   getIncidentStatusIcon,
 } = useDeviceStatus();
+const { on } = useSocket();
 
 const incidents = ref<PaginatedResponse<Incident>>({
   data: [],
@@ -136,13 +137,11 @@ const onIncidentUpdated = (event: any) => {
 onMounted(() => {
   fetchData();
 
-  socket.on("alert.triggered", onAlertTriggered);
-  socket.on("incident.updated", onIncidentUpdated);
+  on("alert.triggered", onAlertTriggered);
+  on("incident.updated", onIncidentUpdated);
 });
 
 onUnmounted(() => {
-  socket.off("alert.triggered", onAlertTriggered);
-  socket.off("incident.updated", onIncidentUpdated);
 });
 
 watch([filterStatus, filterSeverity, filterDevice, filterMetricType, filterSource], () =>

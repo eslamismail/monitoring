@@ -9,12 +9,13 @@ import StatCard from "@common/StatCard.vue";
 import ConfirmDialog from "@base/ConfirmDialog.vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { deviceService } from "@api";
-import socket from "@utils/socket";
+import { useSocket } from "@composables/useSocket";
 import { formatUptime, formatDate, formatDateTime } from "@utils/format";
 import type { Device, DeviceGroup, PaginatedResponse } from "@types";
 
 const router = useRouter();
 const { getStatusColor } = useDeviceStatus();
+const { on, join } = useSocket();
 
 const currentTime = ref(moment());
 let timer: any = null;
@@ -131,13 +132,13 @@ const fetchData = async (p = page.value) => {
 
 onMounted(() => {
   fetchData();
-  socket.emit("join", "dashboard");
+  join("dashboard");
 
   timer = setInterval(() => {
     currentTime.value = moment();
   }, 1000);
 
-  socket.on("dashboard.updated", (event: any) => {
+  on("dashboard.updated", (event: any) => {
     if (event.devices && Array.isArray(event.devices)) {
       // Create a map for quick lookup
       const deviceMap = new Map(event.devices.map((d: any) => [d.id, d]));
@@ -153,7 +154,7 @@ onMounted(() => {
     }
   });
 
-  socket.on("metrics.updated", (event: any) => {
+  on("metrics.updated", (event: any) => {
     if (event.device_id && event.status) {
       const idx = devices.value.data.findIndex((d) => d.id === event.device_id);
       if (idx !== -1) {
@@ -165,9 +166,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (timer) clearInterval(timer);
-  socket.off("dashboard.updated");
-  socket.off("metrics.updated");
-  socket.emit("leave", "dashboard");
 });
 
 watch([status, group], () => {
@@ -228,7 +226,6 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
         >
       </template>
     </PageHeader>
-    {{ devices?.data[0]?.spec }}
     <v-row class="mb-4">
       <v-col cols="6" sm="3">
         <StatCard

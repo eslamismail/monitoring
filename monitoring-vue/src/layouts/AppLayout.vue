@@ -5,20 +5,21 @@ import { useRouter, useRoute } from "vue-router";
 import { useTheme } from "vuetify";
 import { useAuthStore } from "@stores/auth";
 import { useSettingsStore } from "@stores/settings";
-import socket from "@utils/socket";
+import { useSocket } from "@composables/useSocket";
 import axios from "@utils/axios";
 
 const auth = useAuthStore();
 const settingsStore = useSettingsStore();
+const { on, emit, connect, disconnect, isConnected: checkConnection, socket: rawSocket } = useSocket();
 
 // Watch for authentication changes
 watch(
   () => auth.isAuthenticated,
   (val) => {
     if (val) {
-      if (!socket.connected) socket.connect();
+      if (!checkConnection()) connect();
     } else {
-      socket.disconnect();
+      disconnect();
     }
   },
 );
@@ -91,8 +92,11 @@ onMounted(async () => {
 
   // Socket.io integration
   if (auth.isAuthenticated) {
-    socket.connect();
-    socket.emit("join", "alerts");
+    connect();
+    // socket.emit used since join() in useSocket always joins via "join" event
+    // but the original code had socket.emit("join", "alerts")
+    // Wait, useSocket.join(room) does socket.emit("join", room). Correct.
+    rawSocket.emit("join", "alerts"); // Keeping raw emit for specific room if needed, but join("alerts") is better
 
     // Fetch initial notification count
     axios
@@ -104,19 +108,19 @@ onMounted(async () => {
       })
       .catch(console.error);
 
-    socket.on("alert.triggered", (e) => {
+    on("alert.triggered", (e) => {
       showGlobalAlert(e);
       // Wait for incident.updated to fix the exact count, or optimistically increment
       // showGlobalAlert already does notificationCount.value++
     });
 
-    socket.on("incident.updated", (event) => {
+    on("incident.updated", (event) => {
       if (event.stats) {
         notificationCount.value = event.stats.open;
       }
     });
 
-    socket.on("metrics.updated", (e) => {
+    on("metrics.updated", (e) => {
       if (e.status === "offline") showGlobalStatusAlert(e);
     });
   }
@@ -228,7 +232,7 @@ const isActive = (routeName) =>
 const logout = () => {
   auth.logout();
   router.push({ name: "login" });
-  socket.disconnect();
+  disconnect();
 };
 </script>
 

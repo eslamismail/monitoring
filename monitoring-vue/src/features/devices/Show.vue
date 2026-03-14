@@ -23,7 +23,7 @@ import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { useChartOptions } from "@composables/useChartOptions";
 import { deviceService } from "@api";
 import axios from "@utils/axios";
-import socket from "@utils/socket";
+import { useSocket } from "@composables/useSocket";
 import { formatTimeOnly, formatRelativeTime } from "@utils/format";
 
 ChartJS.register(
@@ -41,6 +41,7 @@ const route = useRoute();
 const router = useRouter();
 const { getStatusColor, getSeverityColor, getMetricColor } = useDeviceStatus();
 const { baseLineOptions, createLineDataset, metricColors } = useChartOptions();
+const { on, emit, join, isConnected: checkConnection } = useSocket();
 
 const device = ref(null);
 const loading = ref(true);
@@ -169,17 +170,17 @@ onMounted(() => {
     currentTime.value = moment();
   }, 1000);
 
-  socket.on("connect", () => {
+  on("connect", () => {
     isConnected.value = true;
   });
-  socket.on("disconnect", () => {
+  on("disconnect", () => {
     isConnected.value = false;
   });
 
   const deviceId = route.params.id;
-  socket.emit("join", `device.${deviceId}`);
+  join(`device.${deviceId}`);
 
-  socket.on(`device.${deviceId}.updated`, (event) => {
+  on(`device.${deviceId}.updated`, (event) => {
     const timeStr = formatTimeOnly(moment());
     const newLog = {
       id: moment().valueOf(),
@@ -290,12 +291,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (timer) clearInterval(timer);
-  if (device.value) {
-    const deviceId = device.value.id;
-
-    socket.off(`device.${deviceId}.updated`);
-    socket.emit("leave", `device.${deviceId}`);
-  }
 });
 
 const pollNow = async () => {

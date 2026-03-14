@@ -5,10 +5,11 @@ import { useRouter } from "vue-router";
 import StatCard from "@common/StatCard.vue";
 import { dashboardService } from "@api";
 import { formatRelativeTime, formatTimeOnly, formatShortDate } from "@utils/format";
-import socket from "@utils/socket";
+import { useSocket } from "@composables/useSocket";
 import type { Device, Incident, PaginatedResponse } from "@types";
 
 const router = useRouter();
+const { on, join, isConnected: checkConnection } = useSocket();
 
 // ——— State ———————————————————————————————————————————————————————————
 const liveDevices = ref<Device[]>([]);
@@ -223,22 +224,16 @@ const onIncidentUpdated = (event: any) => {
 // ——— Lifecycle ———————————————————————————————————————————————————————
 onMounted(() => {
   fetchData();
-  socket.on("connect", onConnect);
-  socket.on("disconnect", onDisconnect);
-  socket.emit("join", "dashboard");
-  socket.on("dashboard.updated", onDashboardUpdated);
-  socket.on("alert.triggered", onAlertTriggered);
-  socket.on("incident.updated", onIncidentUpdated);
-  if (socket.connected) onConnect();
+  on("connect", onConnect);
+  on("disconnect", onDisconnect);
+  join("dashboard");
+  on("dashboard.updated", onDashboardUpdated);
+  on("alert.triggered", onAlertTriggered);
+  on("incident.updated", onIncidentUpdated);
+  if (checkConnection()) onConnect();
 });
 
 onUnmounted(() => {
-  socket.off("connect", onConnect);
-  socket.off("disconnect", onDisconnect);
-  socket.off("dashboard.updated", onDashboardUpdated);
-  socket.off("alert.triggered", onAlertTriggered);
-  socket.off("incident.updated", onIncidentUpdated);
-  socket.emit("leave", "dashboard");
 });
 </script>
 
