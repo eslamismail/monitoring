@@ -168,7 +168,7 @@ onMounted(() => {
           servers.value[index].metrics = event.metrics;
 
         // Trigger highlight animation
-        highlightedServers.value[event.deviceId] = false;
+        highlightedServers.value[event.deviceId] = true;
         setTimeout(() => {
           highlightedServers.value[event.deviceId] = false;
         }, 5000);
