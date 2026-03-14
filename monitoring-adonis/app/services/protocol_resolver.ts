@@ -22,10 +22,10 @@ export default class ProtocolResolver {
 
   /**
    * Return the correct protocol service for the given device,
-   * based on its `connectionType`.
+   * based on its `connection_type`.
    */
   resolve(device: Device): DeviceProtocolService {
-    switch (device.connectionType) {
+    switch (device.connection_type) {
       case 'winrm':
         return this.winrm
       case 'local_agent':
