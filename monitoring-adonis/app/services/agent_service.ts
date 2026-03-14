@@ -177,7 +177,7 @@ export default class AgentService implements DeviceProtocolService {
     }
 
     if (!system?.sysUpTime && !system?.sysuptime) return null
- 
+
     const value = Number(system.sysUpTime ?? system.sysuptime)
     return Number.isNaN(value) ? null : value
   }

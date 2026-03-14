@@ -227,6 +227,8 @@ export class SystemCollector {
       try {
         const data = await this.withTimeout(si.processes(), 4000);
 
+        console.log(data);
+
         return data.list
           .map((p) => ({
             pid: p.pid,

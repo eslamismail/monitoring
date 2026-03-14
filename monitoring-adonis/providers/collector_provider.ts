@@ -65,13 +65,13 @@ export default class CollectorProvider {
      * JOB 2: AI Training Check
      * Frequency: Every 5 seconds
      */
-    cron.schedule('*/5 * * * * *', async () => {
+    cron.schedule('* * * * *', async () => {
       if (this.isAiTraining) return
       this.isAiTraining = true
       await this.runAiTrainingCycle(logger, mlService, broadcast, devicesService)
     })
 
-    logger.info('[CollectorProvider] Scheduler active: Metrics (10s), AI Training (5s).')
+    logger.info('[CollectorProvider] Scheduler active: Metrics (60s), AI Training (60s).')
   }
 
   private async getAiTrainInterval() {
