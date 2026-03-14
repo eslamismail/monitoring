@@ -46,7 +46,7 @@ export default class IncidentsController extends BaseController {
     const user = ctx.auth.getUserOrFail() as User
     const incident = await this.incidentsService.show(ctx.params.id, user.id)
     const data = await this.incidentsService.index(user.id, {
-      device_id: incident.deviceId,
+      device_id: incident.device_id,
       limit: 10,
     })
     return this.paginate(ctx, data)

@@ -59,9 +59,9 @@ const liveLatestMetrics = reactive({
   disk: {},
   custom: {},
   uptime: null,
-  lastPolledAt: null,
+  last_polled_at: null,
 });
-const latestForensicId = ref(null);
+const latest_forensic_id = ref(null);
 const liveIncidents = ref([]);
 const liveNetworkStats = reactive({});
 const history = reactive({ cpu: [], memory: [], disk: {} });
@@ -135,7 +135,7 @@ const fetchData = async () => {
           metricsRes.data.latest.uptime?.collected_at;
 
         if (latestTs) {
-          liveLatestMetrics.lastPolledAt = latestTs;
+          liveLatestMetrics.last_polled_at = latestTs;
         }
 
         // Disk metrics require special mapped keys since they come as an object of partitions
@@ -150,7 +150,7 @@ const fetchData = async () => {
         }
       }
     }
-    latestForensicId.value = devRes.latestForensicId;
+    latest_forensic_id.value = devRes.latest_forensic_id;
   } catch (err) {
     if (err.response?.status === 404) {
       router.push({ name: "devices.index" });
@@ -192,9 +192,9 @@ onMounted(() => {
     const metricsArray = event.raw_metrics || event.metrics || [];
     if (Array.isArray(metricsArray)) {
       metricsArray.forEach((m) => {
-        if (m.metricType === "cpu") newLog.cpu = m.value;
-        if (m.metricType === "memory") newLog.memory = m.value;
-        if (m.metricType === "disk" && m.identifier) {
+        if (m.metric_type === "cpu") newLog.cpu = m.value;
+        if (m.metric_type === "memory") newLog.memory = m.value;
+        if (m.metric_type === "disk" && m.identifier) {
           newLog.disk[m.identifier] = m;
         }
       });
@@ -223,12 +223,12 @@ onMounted(() => {
         ? moment(event.updated_at).valueOf()
         : moment().valueOf();
 
-      liveLatestMetrics.lastPolledAt = ts;
+      liveLatestMetrics.last_polled_at = ts;
 
-      const hasDisk = metricsArray2.some((m) => m.metricType === "disk");
-      const hasCustom = metricsArray2.some((m) => m.metricType === "custom");
+      const hasDisk = metricsArray2.some((m) => m.metric_type === "disk");
+      const hasCustom = metricsArray2.some((m) => m.metric_type === "custom");
       const hasNetwork = metricsArray2.some((m) =>
-        m.metricType?.startsWith("network"),
+        m.metric_type?.startsWith("network"),
       );
 
       const newDiskMetrics = hasDisk ? {} : { ...liveLatestMetrics.disk };
@@ -247,27 +247,27 @@ onMounted(() => {
           }
         }
 
-        if (m.metricType === "cpu") {
+        if (m.metric_type === "cpu") {
           liveLatestMetrics.cpu = m;
           history.cpu.push([ts, m.value]);
           while (history.cpu.length > 0 && history.cpu[0][0] < oneHourAgo)
             history.cpu.shift();
-        } else if (m.metricType === "memory") {
+        } else if (m.metric_type === "memory") {
           liveLatestMetrics.memory = m;
           history.memory.push([ts, m.value]);
           while (history.memory.length > 0 && history.memory[0][0] < oneHourAgo)
             history.memory.shift();
-        } else if (m.metricType === "disk" && m.identifier) {
+        } else if (m.metric_type === "disk" && m.identifier) {
           newDiskMetrics[m.identifier] = m;
-        } else if (m.metricType === "custom" && m.identifier) {
+        } else if (m.metric_type === "custom" && m.identifier) {
           newCustomMetrics[m.identifier] = m;
-        } else if (m.metricType && m.metricType.startsWith("network")) {
+        } else if (m.metric_type && m.metric_type.startsWith("network")) {
           const iface = m.identifier || "unknown";
           if (!newNetworkStats[iface]) newNetworkStats[iface] = {};
-          if (m.metricType === "network_in") newNetworkStats[iface].in = m;
+          if (m.metric_type === "network_in") newNetworkStats[iface].in = m;
           else newNetworkStats[iface].out = m;
           networkChanged = true;
-        } else if (m.metricType === "uptime") {
+        } else if (m.metric_type === "uptime") {
           liveLatestMetrics.uptime = m;
         }
       });
@@ -333,7 +333,7 @@ const formatValue = (type, value) => {
     if (isNaN(baseValue)) return "—";
 
     const collectedAt = moment(
-      uptimeData.collectedAt || uptimeData.collected_at || uptimeData.timestamp,
+      uptimeData.collected_at || uptimeData.timestamp,
     ).valueOf();
 
     if (isNaN(collectedAt)) return "—";
@@ -451,23 +451,23 @@ const formatDiskSpace = (metadataStr) => {
                   ? "Local Agent"
                   : `SNMPv${device.snmp_version}`
             }}
-            <span v-if="liveLatestMetrics.lastPolledAt" class="ml-2">
+            <span v-if="liveLatestMetrics.last_polled_at" class="ml-2">
               <v-icon size="14">mdi-clock-outline</v-icon>
               Last Polled:
-              {{ formatTimeOnly(liveLatestMetrics.lastPolledAt) }}
+              {{ formatTimeOnly(liveLatestMetrics.last_polled_at) }}
             </span>
           </div>
         </div>
         <div class="d-flex gap-2">
           <v-btn
-            v-if="latestForensicId"
+            v-if="latest_forensic_id"
             variant="flat"
             color="error"
             class="pulse-button"
             @click="
               router.push({
                 name: 'incidents.forensic',
-                params: { id: latestForensicId },
+                params: { id: latest_forensic_id },
               })
             "
           >
@@ -785,52 +785,28 @@ const formatDiskSpace = (metadataStr) => {
                   <div v-if="device.spec" class="d-flex flex-column gap-1 mt-1">
                     <div class="d-flex align-center">
                       <v-icon size="14" class="mr-1">mdi-cpu-64-bit</v-icon>
-                      <span
-                        >{{
-                          device.spec.cpu_cores || device.spec.cpuCores || "—"
-                        }}
-                        CPU Cores</span
-                      >
+                      <span>{{ device.spec.cpu_cores || "—" }} CPU Cores</span>
                     </div>
                     <div class="d-flex align-center">
                       <v-icon size="14" class="mr-1">mdi-memory</v-icon>
-                      <span
-                        >{{
-                          device.spec.ram_total_gb ||
-                          device.spec.ramTotalGb ||
-                          "—"
-                        }}
-                        GB RAM</span
-                      >
+                      <span>{{ device.spec.ram_total_gb || "—" }} GB RAM</span>
                     </div>
                     <div class="d-flex align-center">
                       <v-icon size="14" class="mr-1">mdi-harddisk</v-icon>
-                      <span
-                        >{{
-                          device.spec.storage_total_gb ||
-                          device.spec.storageTotalGb ||
-                          "—"
-                        }}
-                        GB Total Storage</span
-                      >
+                      <span>{{ device.spec.storage_total_gb || "—" }} GB Total Storage</span>
                     </div>
                     <div
                       class="d-flex align-center"
-                      v-if="device.spec.os_name || device.spec.osName"
+                      v-if="device.spec.os_name"
                     >
                       <v-icon size="14" class="mr-1">{{
-                        (device.spec.os_name || device.spec.osName || "")
+                        device.spec.os_name
                           .toLowerCase()
                           .includes("windows")
                           ? "mdi-microsoft-windows"
                           : "mdi-linux"
                       }}</v-icon>
-                      <span
-                        >{{ device.spec.os_name || device.spec.osName }}
-                        {{
-                          device.spec.os_version || device.spec.osVersion
-                        }}</span
-                      >
+                      <span>{{ device.spec.os_name }} {{ device.spec.os_version }}</span>
                     </div>
                   </div>
                   <div v-else class="text-caption italic mt-1">
@@ -841,7 +817,7 @@ const formatDiskSpace = (metadataStr) => {
               <v-divider class="my-2" />
               <v-list-item
                 title="Poll Interval"
-                :subtitle="`${device.polling_interval || device.pollingInterval || 60} seconds`"
+                :subtitle="`${device.polling_interval || 60} seconds`"
               />
             </v-list>
           </v-card>

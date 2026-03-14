@@ -127,23 +127,23 @@ export default class CollectorProvider {
           const latestMetrics = await devicesService.getLatestMetrics(device)
           const prediction = await mlService.predictForDevice(device, latestMetrics)
 
-          const nextTrainAt = device.lastTrainedAt
-            ? device.lastTrainedAt.plus({ hours: aiTrainInterval })
+          const nextTrainAt = device.last_trained_at
+            ? device.last_trained_at.plus({ hours: aiTrainInterval })
             : DateTime.now()
 
           await broadcast.emit('ai_insights', 'ai_insights.updated', {
-            deviceId: device.id,
-            deviceName: device.name,
+            device_id: device.id,
+            device_name: device.name,
             status: device.status,
-            ip_address: device.ipAddress,
+            ip_address: device.ip_address,
             device_group: device.group?.name || 'Unassigned',
             spec: device.spec
               ? {
-                  os_name: device.spec.osName,
-                  os_version: device.spec.osVersion,
-                  cpu_cores: device.spec.cpuCores,
-                  ram_total_gb: device.spec.ramTotalGb,
-                  storage_total_gb: device.spec.storageTotalGb,
+                  os_name: device.spec.os_name,
+                  os_version: device.spec.os_version,
+                  cpu_cores: device.spec.cpu_cores,
+                  ram_total_gb: device.spec.ram_total_gb,
+                  storage_total_gb: device.spec.storage_total_gb,
                 }
               : null,
             metrics: {
@@ -155,7 +155,7 @@ export default class CollectorProvider {
                 : (0).toFixed(2),
             },
             prediction: prediction,
-            last_trained_at: device.lastTrainedAt?.toISO(),
+            last_trained_at: device.last_trained_at?.toISO(),
             next_train_at: nextTrainAt.toISO(),
           })
 

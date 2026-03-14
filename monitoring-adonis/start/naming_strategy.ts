@@ -1,7 +1,7 @@
 import { BaseModel, SnakeCaseNamingStrategy } from '@adonisjs/lucid/orm'
 import string from '@adonisjs/core/helpers/string'
 
-class CustomNamingStrategy extends SnakeCaseNamingStrategy {
+export class CustomNamingStrategy extends SnakeCaseNamingStrategy {
   serializedName(_model: typeof BaseModel, propertyName: string): string {
     return string.snakeCase(propertyName)
   }

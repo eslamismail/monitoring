@@ -45,16 +45,16 @@ export default class AlertsService {
     try {
       return await Alert.create({
         name: data.name,
-        deviceId: data.device_id !== undefined ? data.device_id : data.deviceId,
-        metricType: data.metric_type || data.metricType,
+        device_id: data.device_id !== undefined ? data.device_id : data.deviceId,
+        metric_type: data.metric_type || data.metricType,
         identifier: data.identifier,
         operator: data.operator,
         threshold: data.threshold,
         severity: data.severity,
-        isActive: data.is_active !== undefined ? data.is_active : data.isActive,
+        is_active: data.is_active !== undefined ? data.is_active : data.isActive,
       })
     } catch (err) {
-      console.error('AlERT CREATE ERROR:', err)
+      console.error('ALERT CREATE ERROR:', err)
       throw err
     }
   }
@@ -63,13 +63,13 @@ export default class AlertsService {
     const alert = await this.show(id)
     alert.merge({
       name: data.name ?? alert.name,
-      deviceId: data.device_id !== undefined ? data.device_id : (data.deviceId ?? alert.deviceId),
-      metricType: data.metric_type ?? data.metricType ?? alert.metricType,
+      device_id: data.device_id !== undefined ? data.device_id : (data.deviceId ?? alert.device_id),
+      metric_type: data.metric_type ?? data.metricType ?? alert.metric_type,
       identifier: data.identifier !== undefined ? data.identifier : alert.identifier,
       operator: data.operator ?? alert.operator,
       threshold: data.threshold ?? alert.threshold,
       severity: data.severity ?? alert.severity,
-      isActive: data.is_active !== undefined ? data.is_active : (data.isActive ?? alert.isActive),
+      is_active: data.is_active !== undefined ? data.is_active : (data.isActive ?? alert.is_active),
     })
     await alert.save()
     return alert
@@ -83,9 +83,9 @@ export default class AlertsService {
   async toggle(id: number, targetIsActive?: boolean) {
     const alert = await this.show(id)
     if (targetIsActive !== undefined) {
-      alert.isActive = targetIsActive
+      alert.is_active = targetIsActive
     } else {
-      alert.isActive = !alert.isActive
+      alert.is_active = !alert.is_active
     }
     await alert.save()
     return alert

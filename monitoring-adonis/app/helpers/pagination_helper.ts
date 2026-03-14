@@ -2,6 +2,9 @@
  * Helper to ensure paginated results have a snake_case meta object.
  */
 export function formatPaginatedResponse(paginator: any) {
+  if (!paginator || typeof paginator.toJSON !== 'function') {
+    return { data: paginator?.data || paginator || [], meta: paginator?.meta || null }
+  }
   const json = paginator.toJSON()
 
   const meta = json.meta

@@ -115,10 +115,10 @@ export default class MailService {
           <h2 style="color: ${incident.severity === AlertSeverity.CRITICAL ? '#dc2626' : '#d97706'}">
             New Alert Triggered
           </h2>
-          <p><strong>Device:</strong> ${device.name} (${device.ipAddress})</p>
+          <p><strong>Device:</strong> ${device.name} (${device.ip_address})</p>
           <p><strong>Severity:</strong> ${incident.severity.toUpperCase()}</p>
           <p><strong>Message:</strong> ${incident.message}</p>
-          <p><strong>Time:</strong> ${incident.triggeredAt.toISO()}</p>
+          <p><strong>Time:</strong> ${incident.triggered_at.toISO()}</p>
           <hr />
           <p><small>This is an automated message from your SNMP Monitoring Platform.</small></p>
         </div>

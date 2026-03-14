@@ -196,7 +196,7 @@ export default class MetricCollectorService {
       if (metricsData.length === 0) throw new Error('No metrics collected')
 
       device.status = DeviceStatus.ONLINE
-      device.lastPolledAt = now
+      device.last_polled_at = now
       await device.save()
 
       if (metricsData.length > 0) {
@@ -214,7 +214,7 @@ export default class MetricCollectorService {
 
           if (!isValid) {
             logger.warn(
-              `Filtering out invalid metric for device ${device.id}: type=${m.metricType}, identifier=${m.identifier}, value=${m.value}`
+              `Filtering out invalid metric for device ${device.id}: type=${m.metric_type}, identifier=${m.identifier}, value=${m.value}`
             )
           } else {
             m.value = val
@@ -242,28 +242,28 @@ export default class MetricCollectorService {
       const latest_metrics: Record<string, any> = {}
 
       for (const m of metricsData) {
-        if (!groupedMetrics[m.metricType]) groupedMetrics[m.metricType] = []
-        groupedMetrics[m.metricType].push({
+        if (!groupedMetrics[m.metric_type]) groupedMetrics[m.metric_type] = []
+        groupedMetrics[m.metric_type].push({
           value: Number(m.value),
-          collected_at: m.collectedAt.toMillis(),
+          collected_at: m.collected_at.toMillis(),
           identifier: m.identifier,
         })
 
         const data = {
           value: m.value,
           unit: m.unit,
-          collected_at: m.collectedAt.toMillis(),
+          collected_at: m.collected_at.toMillis(),
           metadata: m.metadata,
         }
 
-        if (m.metricType === 'disk' && m.identifier) {
+        if (m.metric_type === 'disk' && m.identifier) {
           if (!latest_metrics.disk) latest_metrics.disk = {}
           latest_metrics.disk[m.identifier] = data
-        } else if (m.metricType === 'custom' && m.identifier) {
+        } else if (m.metric_type === 'custom' && m.identifier) {
           if (!latest_metrics.custom) latest_metrics.custom = {}
           latest_metrics.custom[m.identifier] = data
         } else {
-          latest_metrics[m.metricType] = data
+          latest_metrics[m.metric_type] = data
         }
       }
 
@@ -276,10 +276,10 @@ export default class MetricCollectorService {
         raw_metrics: metricsData, // fallback
         status: device.status,
         device_data: {
-          sys_name: device.sysName,
-          sys_location: device.sysLocation,
-          sys_descr: device.sysDescr,
-          ip_address: device.ipAddress,
+          sys_name: device.sys_name,
+          sys_location: device.sys_location,
+          sys_descr: device.sys_descr,
+          ip_address: device.ip_address,
           spec: device.spec ? device.spec.toJSON() : null,
         },
       })
@@ -309,7 +309,7 @@ export default class MetricCollectorService {
       await this.broadcastService.emit(`device.${device.id}`, `device.${device.id}.updated`, {
         device_id: device.id,
         metrics: {},
-        latestMetrics: {},
+        latest_metrics: {},
         raw_metrics: [],
         status: device.status,
       })
@@ -321,13 +321,13 @@ export default class MetricCollectorService {
     // Periodic sync: every 1 hour or if metadata/specs are missing
     await device.load('spec')
     const hasMissingSpecs =
-      !device.spec || !device.spec.cpuCores || !device.spec.ramTotalGb || !device.spec.osName
+      !device.spec || !device.spec.cpu_cores || !device.spec.ram_total_gb || !device.spec.os_name
 
     const isTimeForSync =
-      !device.lastSuccessfulPollAt || now.diff(device.lastSuccessfulPollAt, 'hours').hours >= 1
+      !device.last_successful_poll_at || now.diff(device.last_successful_poll_at, 'hours').hours >= 1
 
     const shouldSyncMetadata =
-      !device.sysName || !device.sysDescr || hasMissingSpecs || isTimeForSync
+      !device.sys_name || !device.sys_descr || hasMissingSpecs || isTimeForSync
 
     if (shouldSyncMetadata) {
       try {
@@ -336,31 +336,31 @@ export default class MetricCollectorService {
         const info = await protocolService.getSystemInfo(device)
         let metadataChanged = false
 
-        if (info && (info.sysName || info.sysDescr)) {
-          if (info.sysName && device.sysName !== String(info.sysName)) {
-            device.sysName = String(info.sysName)
-            device.name = `${String(info.sysName)} (${device.connectionType})`
+        if (info && (info.sys_name || info.sys_descr)) {
+          if (info.sys_name && device.sys_name !== String(info.sys_name)) {
+            device.sys_name = String(info.sys_name)
+            device.name = `${String(info.sys_name)} (${device.connection_type})`
             metadataChanged = true
           }
-          if (info.sysDescr && device.sysDescr !== String(info.sysDescr)) {
-            device.sysDescr = String(info.sysDescr)
+          if (info.sys_descr && device.sys_descr !== String(info.sys_descr)) {
+            device.sys_descr = String(info.sys_descr)
             metadataChanged = true
           }
-          if (info.sysLocation && device.sysLocation !== String(info.sysLocation)) {
-            device.sysLocation = String(info.sysLocation)
+          if (info.sys_location && device.sys_location !== String(info.sys_location)) {
+            device.sys_location = String(info.sys_location)
             metadataChanged = true
           }
-          if (info.sysContact && device.sysContact !== String(info.sysContact)) {
-            device.sysContact = String(info.sysContact)
+          if (info.sys_contact && device.sys_contact !== String(info.sys_contact)) {
+            device.sys_contact = String(info.sys_contact)
             metadataChanged = true
           }
-
+ 
           logger.debug(`Synchronized metadata for device ${device.id}`)
         }
 
         // Always update this if the protocol service call didn't throw,
         // marking a successful communication attempt for metadata.
-        device.lastSuccessfulPollAt = now
+        device.last_successful_poll_at = now
         metadataChanged = true
 
         if (metadataChanged) {
@@ -372,14 +372,14 @@ export default class MetricCollectorService {
         logger.debug(`Synchronized specs for device ${device.id}: ${JSON.stringify(specs)}`)
         if (specs) {
           await DeviceSpec.updateOrCreate(
-            { deviceId: device.id },
+            { device_id: device.id },
             {
-              deviceId: device.id,
-              cpuCores: specs.cpuCores ?? specs.cpucores,
-              ramTotalGb: specs.ramTotalGb ?? specs.ramtotalgb,
-              storageTotalGb: specs.storageTotalGb ?? specs.storagetotalgb,
-              osName: specs.osName ?? specs.osname,
-              osVersion: specs.osVersion ?? specs.osversion,
+              device_id: device.id,
+              cpu_cores: specs.cpu_cores ?? specs.cpucores,
+              ram_total_gb: specs.ram_total_gb ?? specs.ramtotalgb,
+              storage_total_gb: specs.storage_total_gb ?? specs.storagetotalgb,
+              os_name: specs.os_name ?? specs.osname,
+              os_version: specs.os_version ?? specs.osversion,
             }
           )
           // Refresh the spec relation on the device instance to avoid stale data in events
@@ -442,7 +442,7 @@ export default class MetricCollectorService {
 
     for (const d of devices) {
       const bucket =
-        d.connectionType === 'winrm' ? winrm : d.connectionType === 'local_agent' ? agent : snmp
+        d.connection_type === 'winrm' ? winrm : d.connection_type === 'local_agent' ? agent : snmp
       if (d.status === DeviceStatus.OFFLINE) {
         bucket.offline.push(d)
       } else {
@@ -482,7 +482,7 @@ export default class MetricCollectorService {
     // Single dashboard broadcast at the end of the batch — avoids N expensive queries
     if (devices.length > 0) {
       // Group devices by userId to avoid broadcasting everyone's data to everyone
-      const userIds = [...new Set(devices.map((d) => d.userId).filter(Boolean))] as number[]
+      const userIds = [...new Set(devices.map((d) => d.user_id).filter(Boolean))] as number[]
 
       for (const uid of userIds) {
         try {
@@ -523,14 +523,14 @@ export default class MetricCollectorService {
    * Emit a consolidated dashboard update via WebSocket.
    */
   private async emitDashboardUpdate(device: Device): Promise<void> {
-    if (!device.userId) return
+    if (!device.user_id) return
     try {
-      const stats = await this.dashboardService.getStats(device.userId)
-      const snapshot = await this.dashboardService.getLiveSnapshot(device.userId)
-      await this.broadcastService.emit(`user:${device.userId}`, 'dashboard.updated', {
+      const stats = await this.dashboardService.getStats(device.user_id)
+      const snapshot = await this.dashboardService.getLiveSnapshot(device.user_id)
+      await this.broadcastService.emit(`user:${device.user_id}`, 'dashboard.updated', {
         device_id: device.id,
         device_name: device.name,
-        last_polled_at: device.lastPolledAt,
+        last_polled_at: device.last_polled_at,
         status: device.status,
         global_stats: stats,
         devices: snapshot.devices,
@@ -555,13 +555,13 @@ export default class MetricCollectorService {
     metadata?: Record<string, any>
   ) {
     return {
-      deviceId: device.id,
-      metricType: type,
+      device_id: device.id,
+      metric_type: type,
       value: value,
       unit: unit,
       identifier: identifier,
       metadata: metadata || null,
-      collectedAt: collectedAt,
+      collected_at: collectedAt,
     }
   }
 }

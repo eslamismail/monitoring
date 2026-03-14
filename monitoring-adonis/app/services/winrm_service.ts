@@ -8,17 +8,17 @@ export default class WinrmService implements DeviceProtocolService {
   private netHistory = new Map<number, Map<string, { rx: number; tx: number; timestamp: number }>>()
 
   private getOptions(device: Device) {
-    if (!device.ipAddress) {
+    if (!device.ip_address) {
       throw new Error('Device IP address is missing')
     }
-
+ 
     return {
-      host: device.ipAddress,
-      username: device.winrmUsername ?? '',
-      password: device.winrmPassword ?? '',
-      port: device.winrmPort ?? 5985,
-      useHttps: device.winrmUseHttps ?? false,
-      rejectUnauthorized: device.winrmVerifySsl ?? true,
+      host: device.ip_address,
+      username: device.winrm_username ?? '',
+      password: device.winrm_password ?? '',
+      port: device.winrm_port ?? 5985,
+      useHttps: device.winrm_use_https ?? false,
+      rejectUnauthorized: device.winrm_verify_ssl ?? true,
     }
   }
 
@@ -169,7 +169,7 @@ export default class WinrmService implements DeviceProtocolService {
   /** Uptime */
   public async getUptime(device: Device): Promise<number | null> {
     const info = await this.getSystemInfo(device)
-    return info.sysUpTime !== undefined ? Number(info.sysUpTime) : null
+    return info.sys_up_time !== undefined ? Number(info.sys_up_time) : null
   }
 
   /** System Info */
@@ -189,11 +189,11 @@ export default class WinrmService implements DeviceProtocolService {
     try {
       const result = this.ensureObject(await this.executePs(device, cmd)) ?? {}
       return {
-        sysName: result.sysname,
-        sysDescr: result.sysdescr,
-        sysUpTime: result.sysuptime,
-        sysLocation: result.syslocation,
-        sysContact: result.syscontact,
+        sys_name: result.sysname,
+        sys_descr: result.sysdescr,
+        sys_up_time: result.sysuptime,
+        sys_location: result.syslocation,
+        sys_contact: result.syscontact,
       }
     } catch {
       return {}
@@ -567,14 +567,12 @@ export default class WinrmService implements DeviceProtocolService {
 
       if (!result) return null
 
-      // Since executePs normalizes keys to lowercase, we map them back to what MetricCollectorService expects
       return {
-        cpuCores: result.cpucores !== undefined ? result.cpucores : result.cpuCores,
-        ramTotalGb: result.ramtotalgb !== undefined ? result.ramtotalgb : result.ramTotalGb,
-        storageTotalGb:
-          result.storagetotalgb !== undefined ? result.storagetotalgb : result.storageTotalGb,
-        osName: result.osname !== undefined ? result.osname : result.osName,
-        osVersion: result.osversion !== undefined ? result.osversion : result.osVersion,
+        cpu_cores: result.cpu_cores ?? result.cpucores ?? null,
+        ram_total_gb: result.ram_total_gb ?? result.ramtotalgb ?? null,
+        storage_total_gb: result.storage_total_gb ?? result.storagetotalgb ?? null,
+        os_name: result.os_name ?? result.osname ?? null,
+        os_version: result.os_version ?? result.osversion ?? null,
       }
     } catch (err) {
       logger.error(`Failed to get device specs for WinRM device ${device.id}: ${err.message}`)

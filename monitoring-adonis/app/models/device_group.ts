@@ -4,12 +4,15 @@ import type { HasMany, BelongsTo } from '@adonisjs/lucid/types/relations'
 import Device from '#models/device'
 import User from '#models/user'
 
+import { CustomNamingStrategy } from '#start/naming_strategy'
+
 export default class DeviceGroup extends BaseModel {
+  static namingStrategy = new CustomNamingStrategy()
   @column({ isPrimary: true })
   declare id: number
 
   @column()
-  declare userId: number | null
+  declare user_id: number | null
 
   @column()
   declare name: string
@@ -21,16 +24,20 @@ export default class DeviceGroup extends BaseModel {
   declare description: string | null
 
   @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime
+  declare created_at: DateTime
 
   @column.dateTime({ autoCreate: true, autoUpdate: true })
-  declare updatedAt: DateTime | null
+  declare updated_at: DateTime | null
 
   // @ts-ignore
-  @hasMany(() => Device)
+  @hasMany(() => Device, {
+    foreignKey: 'device_group_id',
+  })
   declare devices: HasMany<typeof Device>
 
   // @ts-ignore
-  @belongsTo(() => User)
+  @belongsTo(() => User, {
+    foreignKey: 'user_id',
+  })
   declare user: BelongsTo<typeof User>
 }

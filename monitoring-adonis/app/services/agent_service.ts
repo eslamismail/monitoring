@@ -13,13 +13,13 @@ export default class AgentService implements DeviceProtocolService {
   }
 
   private getBaseUrl(device: Device): string {
-    const protocol = device.agentUseHttps ? 'https' : 'http'
-    const port = device.agentPort || 3001
-    return `${protocol}://${device.ipAddress}:${port}`
+    const protocol = device.agent_use_https ? 'https' : 'http'
+    const port = device.agent_port || 3001
+    return `${protocol}://${device.ip_address}:${port}`
   }
 
   private async request(device: Device, endpoint: string): Promise<any | null> {
-    if (!device.agentToken) {
+    if (!device.agent_token) {
       logger.warn(`Device ${device.id} has no agent token configured`)
       return null
     }
@@ -29,7 +29,7 @@ export default class AgentService implements DeviceProtocolService {
     try {
       const response = await got(url, {
         headers: {
-          'x-auth-token': device.agentToken,
+          'x-auth-token': device.agent_token,
         },
         timeout: {
           request: 5000,
@@ -87,11 +87,11 @@ export default class AgentService implements DeviceProtocolService {
     if (!system) return {}
 
     return {
-      sysName: system.sysName ?? null,
-      sysDescr: system.sysDescr ?? null,
-      sysLocation: system.sysLocation ?? null,
-      sysContact: system.sysContact ?? null,
-      sysUpTime: system.sysUpTime ?? null,
+      sys_name: system.sysName ?? system.sysname ?? null,
+      sys_descr: system.sysDescr ?? system.sysdescr ?? null,
+      sys_location: system.sysLocation ?? system.syslocation ?? null,
+      sys_contact: system.sysContact ?? system.syscontact ?? null,
+      sys_up_time: system.sysUpTime ?? system.sysuptime ?? null,
     }
   }
 
@@ -176,14 +176,14 @@ export default class AgentService implements DeviceProtocolService {
       system = await this.request(device, '/system')
     }
 
-    if (!system?.sysUpTime) return null
-
-    const value = Number(system.sysUpTime)
+    if (!system?.sysUpTime && !system?.sysuptime) return null
+ 
+    const value = Number(system.sysUpTime ?? system.sysuptime)
     return Number.isNaN(value) ? null : value
   }
 
   async executeCustomQuery(device: Device, query: string): Promise<number | null> {
-    if (!device.agentToken) {
+    if (!device.agent_token) {
       logger.warn(`Device ${device.id} has no agent token configured`)
       return null
     }
@@ -194,7 +194,7 @@ export default class AgentService implements DeviceProtocolService {
       const response = await got
         .post(url, {
           headers: {
-            'x-auth-token': device.agentToken,
+            'x-auth-token': device.agent_token,
           },
           json: {
             command: query,
@@ -251,13 +251,13 @@ export default class AgentService implements DeviceProtocolService {
     }
 
     return {
-      cpuCores: cpu?.cores || null,
-      ramTotalGb: memory?.metadata?.total_kb
+      cpu_cores: cpu?.cores || null,
+      ram_total_gb: memory?.metadata?.total_kb
         ? Math.round((memory.metadata.total_kb / 1024 / 1024) * 100) / 100
         : null,
-      storageTotalGb: storageTotalGb || null,
-      osName: system?.distro || null,
-      osVersion: system?.kernel || null,
+      storage_total_gb: storageTotalGb || null,
+      os_name: system?.distro || null,
+      os_version: system?.kernel || null,
     }
   }
 }

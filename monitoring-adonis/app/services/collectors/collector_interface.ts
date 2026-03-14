@@ -8,11 +8,11 @@ export interface CollectorResult {
 }
 
 export interface DeviceSpecs {
-  cpuCores: number | null
-  ramTotalGb: number | null
-  storageTotalGb: number | null
-  osName: string | null
-  osVersion: string | null
+  cpu_cores: number | null
+  ram_total_gb: number | null
+  storage_total_gb: number | null
+  os_name: string | null
+  os_version: string | null
   // Lowercase variants for WinRM normalization compatibility
   cpucores?: number | null
   ramtotalgb?: number | null

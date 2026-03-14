@@ -17,7 +17,6 @@ export interface Device {
   created_at?: string;
   updated_at?: string;
   latest_forensic_id?: number | null;
-  latestForensicId?: number | null;
   spec?: DeviceSpec;
   [key: string]: any;
 }
@@ -25,17 +24,11 @@ export interface Device {
 export interface DeviceSpec {
   id?: number;
   device_id: number;
-  deviceId?: number;
   cpu_cores: number | null;
-  cpuCores?: number | null;
   ram_total_gb: number | null;
-  ramTotalGb?: number | null;
   storage_total_gb: number | null;
-  storageTotalGb?: number | null;
   os_name: string | null;
-  osName?: string | null;
   os_version: string | null;
-  osVersion?: string | null;
 }
 
 export interface DeviceGroup {

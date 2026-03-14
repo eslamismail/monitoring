@@ -70,11 +70,11 @@ const parsedProcesses = computed((): any[] => {
       let memMB = parseInt(memStr.replace(/[^0-9]/g, "")) / 1024;
 
       return {
-        ProcessId: obj["PID"],
-        Name: obj["Image Name"],
-        MemoryMB: Math.round(memMB * 100) / 100,
-        Status: obj["Status"],
-        CommandLine:
+        process_id: obj["PID"],
+        name: obj["Image Name"],
+        memory_mb: Math.round(memMB * 100) / 100,
+        status: obj["Status"],
+        command_line:
           obj["Window Title"] !== "N/A"
             ? obj["Window Title"]
             : obj["User Name"],
@@ -88,10 +88,10 @@ const parsedProcesses = computed((): any[] => {
     return lines.slice(1).map((line) => {
       const parts = line.trim().split(/\s+/);
       return {
-        ProcessId: parts[1],
-        Name: parts[10] || parts[0],
-        MemoryMB: parseFloat(parts[3] || "0"),
-        CommandLine: parts.slice(10).join(" "),
+        process_id: parts[1],
+        name: parts[10] || parts[0],
+        memory_mb: parseFloat(parts[3] || "0"),
+        command_line: parts.slice(10).join(" "),
       };
     });
   }
@@ -105,9 +105,9 @@ const parsedLogs = computed(() => {
 
   if (typeof logs === "string") {
     return logs.split("\n").map((line) => ({
-      Message: line,
-      LevelDisplayName: "Info",
-      TimeCreated: moment().toDate(),
+      message: line,
+      level_display_name: "Info",
+      time_created: moment().toDate(),
     }));
   }
 
@@ -116,8 +116,8 @@ const parsedLogs = computed(() => {
 
 const filteredLogs = computed(() => {
   return parsedLogs.value.filter((log: any) => {
-    const level = (log.LevelDisplayName || "").toLowerCase();
-    const msg = (log.Message || "").toLowerCase();
+    const level = (log.level_display_name || log.LevelDisplayName || "").toLowerCase();
+    const msg = (log.message || log.Message || "").toLowerCase();
     return (
       level.includes("error") ||
       level.includes("warning") ||
@@ -153,8 +153,8 @@ const topRemoteIPs = computed(() => {
   const counts: Record<string, number> = {};
   connections.value.forEach((conn: any) => {
     const ip =
-      conn.RemoteAddress ||
       conn.remote_address ||
+      conn.RemoteAddress ||
       (typeof conn === "string" ? conn.split(/\s+/)[4] : null);
     if (ip && ip !== "0.0.0.0" && ip !== "::" && !ip.startsWith("127.")) {
       const cleanIp = ip.split(":")[0];
@@ -543,11 +543,11 @@ const groupedDiscoveredData = computed(() => {
               <v-card-text class="pa-6">
                 <!-- Critical Alerts Banner -->
                 <div
-                  v-if="rawData.treatment.Critical_Alerts?.length"
+                  v-if="rawData.treatment.critical_alerts?.length"
                   class="mb-6"
                 >
                   <div
-                    v-for="(alert, idx) in rawData.treatment.Critical_Alerts"
+                    v-for="(alert, idx) in rawData.treatment.critical_alerts"
                     :key="idx"
                     class="critical-alert-banner pa-3 mb-2 rounded d-flex align-center"
                   >
@@ -568,7 +568,7 @@ const groupedDiscoveredData = computed(() => {
                     <div
                       class="analysis-text-box pa-4 rounded mb-6 font-mono text-body-2"
                     >
-                      {{ rawData.treatment.Root_Cause_Analysis }}
+                      {{ rawData.treatment.root_cause_analysis }}
                     </div>
 
                     <div class="analysis-section-title mb-4">
@@ -581,7 +581,7 @@ const groupedDiscoveredData = computed(() => {
                       <div
                         v-for="(
                           rec, idx
-                        ) in rawData.treatment.Final_Recommendation?.split(
+                        ) in rawData.treatment.final_recommendation?.split(
                           '\n',
                         )"
                         :key="idx"
@@ -614,8 +614,8 @@ const groupedDiscoveredData = computed(() => {
                           >
                           <span class="text-body-2 font-weight-bold"
                             >{{
-                              rawData.treatment.Resource_Summary
-                                .Total_RAM_Usage_MB
+                              rawData.treatment.resource_summary
+                                .total_ram_usage_mb
                             }}
                             MB</span
                           >
@@ -635,15 +635,15 @@ const groupedDiscoveredData = computed(() => {
                           <span
                             class="text-body-2 font-weight-bold"
                             :class="
-                              rawData.treatment.Resource_Summary
-                                .Memory_Compression_MB > 1024
+                              rawData.treatment.resource_summary
+                                .memory_compression_mb > 1024
                                 ? 'text-error'
                                 : ''
                             "
                           >
                             {{
-                              rawData.treatment.Resource_Summary
-                                .Memory_Compression_MB
+                              rawData.treatment.resource_summary
+                                .memory_compression_mb
                             }}
                             MB
                           </span>
@@ -662,12 +662,12 @@ const groupedDiscoveredData = computed(() => {
                           >
                           <span class="text-body-2 font-weight-bold">
                             {{
-                              rawData.treatment.Resource_Summary
-                                .Browser_Usage_MB
+                              rawData.treatment.resource_summary
+                                .browser_usage_mb
                             }}
                             MB ({{
-                              rawData.treatment.Resource_Summary
-                                .Browser_Percentage
+                              rawData.treatment.resource_summary
+                                .browser_percentage
                             }})
                           </span>
                         </div>
@@ -690,14 +690,14 @@ const groupedDiscoveredData = computed(() => {
                         class="text-body-2 font-mono"
                         style="font-size: 11px"
                       >
-                        {{ rawData.treatment.AI_Validity.Analysis_Linkage }}
+                        {{ rawData.treatment.ai_validity.analysis_linkage }}
                       </div>
                     </div>
 
                     <v-chip
                       size="small"
                       :color="
-                        rawData.treatment.AI_Validity.Retrain_Recommendation.startsWith(
+                        rawData.treatment.ai_validity.retrain_recommendation.startsWith(
                           'Yes',
                         )
                           ? 'amber'
@@ -707,7 +707,7 @@ const groupedDiscoveredData = computed(() => {
                       class="w-100 mt-2 font-mono"
                     >
                       RETRAIN_REQUIRED:
-                      {{ rawData.treatment.AI_Validity.Retrain_Recommendation }}
+                      {{ rawData.treatment.ai_validity.retrain_recommendation }}
                     </v-chip>
                   </v-col>
                 </v-row>
@@ -745,27 +745,27 @@ const groupedDiscoveredData = computed(() => {
                   <tbody>
                     <tr
                       v-for="proc in parsedProcesses"
-                      :key="proc.ProcessId"
+                      :key="proc.process_id"
                       class="matrix-row"
                     >
                       <td class="font-mono text-primary">
-                        {{ proc.ProcessId }}
+                        {{ proc.process_id }}
                       </td>
                       <td class="font-weight-bold text-white">
-                        {{ proc.Name }}
+                        {{ proc.name }}
                       </td>
                       <td>
                         <div class="d-flex align-center">
                           <span
                             class="mr-2 font-mono text-caption"
-                            :class="proc.MemoryMB > 500 ? 'text-error' : ''"
-                            >{{ proc.MemoryMB }}MB</span
+                            :class="proc.memory_mb > 500 ? 'text-error' : ''"
+                            >{{ proc.memory_mb }}MB</span
                           >
                           <v-progress-linear
                             :model-value="
-                              Math.min(100, (proc.MemoryMB / 2000) * 100)
+                              Math.min(100, (proc.memory_mb / 2000) * 100)
                             "
-                            :color="proc.MemoryMB > 500 ? 'error' : 'primary'"
+                            :color="proc.memory_mb > 500 ? 'error' : 'primary'"
                             height="4"
                             class="rounded-pill"
                             style="width: 60px"
@@ -777,7 +777,7 @@ const groupedDiscoveredData = computed(() => {
                           class="text-truncate d-inline-block text-caption text-disabled"
                           style="max-width: 150px"
                         >
-                          {{ proc.CommandLine || proc.Status || "CORE_SYSTEM" }}
+                          {{ proc.command_line || proc.status || "CORE_SYSTEM" }}
                         </span>
                       </td>
                     </tr>
@@ -810,16 +810,16 @@ const groupedDiscoveredData = computed(() => {
                   <div class="d-flex justify-space-between align-center mb-1">
                     <span
                       class="font-mono text-uppercase text-caption font-weight-black"
-                      :style="{ color: getLogColor(log.LevelDisplayName) }"
+                      :style="{ color: getLogColor(log.level_display_name) }"
                     >
-                      [{{ log.LevelDisplayName || "WARNING" }}]
+                      [{{ log.level_display_name || "WARNING" }}]
                     </span>
                     <span class="text-caption text-primary font-mono mr-3">
-                      {{ formatTimeOnly(log.TimeCreated) }}
+                      {{ formatTimeOnly(log.time_created) }}
                     </span>
                   </div>
                   <div class="text-body-2 font-mono log-message">
-                    {{ log.Message }}
+                    {{ log.message }}
                   </div>
                 </div>
                 <div v-if="filteredLogs.length === 0" class="pa-10 text-center">

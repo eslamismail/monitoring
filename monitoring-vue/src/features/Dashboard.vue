@@ -18,9 +18,9 @@ const isConnected = ref(false);
 const loading = ref(true);
 
 const liveStats = ref({
-  avgCpu: 0,
-  avgMemory: 0,
-  avgDisk: 0,
+  avg_cpu: 0,
+  avg_memory: 0,
+  avg_disk: 0,
 });
 
 const statsHistory = ref({
@@ -91,9 +91,9 @@ const fetchData = async () => {
       dashboardService.getChartData(),
     ]);
 
-    liveStats.value.avgCpu = Math.round(statsRes.cpu || 0);
-    liveStats.value.avgMemory = Math.round(statsRes.memory || 0);
-    liveStats.value.avgDisk = Math.round(statsRes.disk || 0);
+    liveStats.value.avg_cpu = Math.round(statsRes.cpu || 0);
+    liveStats.value.avg_memory = Math.round(statsRes.memory || 0);
+    liveStats.value.avg_disk = Math.round(statsRes.disk || 0);
 
     if (statsRes.data_range) {
       dataRange.value = statsRes.data_range;
@@ -155,19 +155,19 @@ const onDashboardUpdated = (event: any) => {
 
     if (event.global_stats.cpu !== undefined) {
       const val = Math.round(event.global_stats.cpu);
-      liveStats.value.avgCpu = val;
+      liveStats.value.avg_cpu = val;
       newHistory.cpu = [...newHistory.cpu, val].slice(-MAX_HISTORY);
       changed = true;
     }
     if (event.global_stats.memory !== undefined) {
       const val = Math.round(event.global_stats.memory);
-      liveStats.value.avgMemory = val;
+      liveStats.value.avg_memory = val;
       newHistory.memory = [...newHistory.memory, val].slice(-MAX_HISTORY);
       changed = true;
     }
     if (event.global_stats.disk !== undefined) {
       const val = Math.round(event.global_stats.disk);
-      liveStats.value.avgDisk = val;
+      liveStats.value.avg_disk = val;
       newHistory.disk = [...newHistory.disk, val].slice(-MAX_HISTORY);
       changed = true;
     }
@@ -293,7 +293,7 @@ onUnmounted(() => {
               <v-col cols="12" md="4">
                 <StatCard
                   label="Global CPU"
-                  :value="liveStats.avgCpu"
+                  :value="liveStats.avg_cpu"
                   suffix="%"
                   icon="mdi-cpu-64-bit"
                   color="primary"
@@ -303,7 +303,7 @@ onUnmounted(() => {
               <v-col cols="12" md="4">
                 <StatCard
                   label="Global RAM"
-                  :value="liveStats.avgMemory"
+                  :value="liveStats.avg_memory"
                   suffix="%"
                   icon="mdi-memory"
                   color="info"
@@ -313,7 +313,7 @@ onUnmounted(() => {
               <v-col cols="12" md="4">
                 <StatCard
                   label="Storage"
-                  :value="liveStats.avgDisk"
+                  :value="liveStats.avg_disk"
                   suffix="%"
                   icon="mdi-database-outline"
                   color="warning"

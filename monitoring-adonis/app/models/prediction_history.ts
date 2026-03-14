@@ -2,40 +2,42 @@ import { DateTime } from 'luxon'
 import { BaseModel, column, belongsTo } from '@adonisjs/lucid/orm'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import Device from '#models/device'
+import { CustomNamingStrategy } from '#start/naming_strategy'
 
 export default class PredictionHistory extends BaseModel {
+  static namingStrategy = new CustomNamingStrategy()
   @column({ isPrimary: true })
   declare id: number
 
   @column()
-  declare deviceId: number
+  declare device_id: number
 
   @column()
-  declare predictedHours: number | null
+  declare predicted_hours: number | null
 
   @column()
-  declare predictedDays: number | null
+  declare predicted_days: number | null
 
   @column.dateTime()
-  declare predictedDate: DateTime | null
+  declare predicted_date: DateTime | null
 
   @column()
-  declare predictedUsers: number | null
+  declare predicted_users: number | null
 
   @column()
   declare status: string | null
 
   @column()
-  declare qualityLabel: string | null
+  declare quality_label: string | null
 
   @column()
-  declare anomalyScore: number | null
+  declare anomaly_score: number | null
 
   @column()
-  declare confidenceScore: number | null
+  declare confidence_score: number | null
 
   @column()
-  declare reconstructionError: number | null
+  declare reconstruction_error: number | null
 
   @column({
     prepare: (value: any) => (value ? JSON.stringify(value) : null),
@@ -48,7 +50,7 @@ export default class PredictionHistory extends BaseModel {
       }
     },
   })
-  declare featureImportance: any | null
+  declare feature_importance: any | null
 
   @column({
     prepare: (value: any) => (value ? JSON.stringify(value) : null),
@@ -64,11 +66,13 @@ export default class PredictionHistory extends BaseModel {
   declare solutions: any | null
 
   @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime
+  declare created_at: DateTime
 
   @column.dateTime({ autoCreate: true, autoUpdate: true })
-  declare updatedAt: DateTime
+  declare updated_at: DateTime
 
-  @belongsTo(() => Device)
+  @belongsTo(() => Device, {
+    foreignKey: 'device_id',
+  })
   declare device: BelongsTo<typeof Device>
 }

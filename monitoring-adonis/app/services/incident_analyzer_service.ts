@@ -21,29 +21,29 @@ interface ForensicData {
 }
 
 interface AnalysisResult {
-  Critical_Alerts: string[]
-  Resource_Summary: {
-    Total_RAM_Usage_MB: number
-    Memory_Compression_MB: number
-    Browser_Usage_MB: number
-    Browser_Percentage: string
-    High_Resource_Processes: Array<{ name: string; pid: string; mem_mb: number }>
+  critical_alerts: string[]
+  resource_summary: {
+    total_ram_usage_mb: number
+    memory_compression_mb: number
+    browser_usage_mb: number
+    browser_percentage: string
+    high_resource_processes: Array<{ name: string; pid: string; mem_mb: number }>
   }
-  Process_Correlations: {
-    Potential_Leaks: string[]
-    Unresponsive_Heavy_CPU: string[]
+  process_correlations: {
+    potential_leaks: string[]
+    unresponsive_heavy_cpu: string[]
   }
-  AI_Validity: {
-    Reconstruction_Error: number
-    Analysis_Linkage: string
-    Retrain_Recommendation: string
+  ai_validity: {
+    reconstruction_error: number
+    analysis_linkage: string
+    retrain_recommendation: string
   }
-  OS_Diagnostics: {
-    Agent_Status: string
-    Critical_Event_IDs: number[]
+  os_diagnostics: {
+    agent_status: string
+    critical_event_ids: number[]
   }
-  Root_Cause_Analysis: string
-  Final_Recommendation: string
+  root_cause_analysis: string
+  final_recommendation: string
 }
 
 @inject()
@@ -55,29 +55,29 @@ export default class IncidentAnalyzerService {
     const { ai_context, system_diagnostics, timestamp } = data
 
     const result: AnalysisResult = {
-      Critical_Alerts: [],
-      Resource_Summary: {
-        Total_RAM_Usage_MB: 0,
-        Memory_Compression_MB: 0,
-        Browser_Usage_MB: 0,
-        Browser_Percentage: '0%',
-        High_Resource_Processes: [],
+      critical_alerts: [],
+      resource_summary: {
+        total_ram_usage_mb: 0,
+        memory_compression_mb: 0,
+        browser_usage_mb: 0,
+        browser_percentage: '0%',
+        high_resource_processes: [],
       },
-      Process_Correlations: {
-        Potential_Leaks: [],
-        Unresponsive_Heavy_CPU: [],
+      process_correlations: {
+        potential_leaks: [],
+        unresponsive_heavy_cpu: [],
       },
-      AI_Validity: {
-        Reconstruction_Error: ai_context?.reconstruction_error || 0,
-        Analysis_Linkage: 'Normal',
-        Retrain_Recommendation: 'No',
+      ai_validity: {
+        reconstruction_error: ai_context?.reconstruction_error || 0,
+        analysis_linkage: 'Normal',
+        retrain_recommendation: 'No',
       },
-      OS_Diagnostics: {
-        Agent_Status: 'Healthy',
-        Critical_Event_IDs: [],
+      os_diagnostics: {
+        agent_status: 'Healthy',
+        critical_event_ids: [],
       },
-      Root_Cause_Analysis: '',
-      Final_Recommendation: '',
+      root_cause_analysis: '',
+      final_recommendation: '',
     }
 
     // --- 1. OS Diagnostics Layer ---
@@ -86,22 +86,22 @@ export default class IncidentAnalyzerService {
       const now = new Date().getTime()
       if (now - logTime > 600000) {
         // 10 minutes stale
-        result.OS_Diagnostics.Agent_Status = 'Potential Agent Hang / Stale Logs'
-        result.Critical_Alerts.push('Agent may be hanging - Log timestamps are significantly old.')
+        result.os_diagnostics.agent_status = 'Potential Agent Hang / Stale Logs'
+        result.critical_alerts.push('Agent may be hanging - Log timestamps are significantly old.')
       }
     }
 
     const logs = system_diagnostics?.system_logs || []
     const criticalIds = [1000, 7031, 1129, 5719]
-    result.OS_Diagnostics.Critical_Event_IDs = logs
+    result.os_diagnostics.critical_event_ids = logs
       .filter((l: any) => criticalIds.includes(l.Id))
       .map((l: any) => l.Id)
 
     if (
-      result.OS_Diagnostics.Critical_Event_IDs.includes(1129) ||
-      result.OS_Diagnostics.Critical_Event_IDs.includes(5719)
+      result.os_diagnostics.critical_event_ids.includes(1129) ||
+      result.os_diagnostics.critical_event_ids.includes(5719)
     ) {
-      result.Critical_Alerts.push('Server is isolated from the Domain Controller.')
+      result.critical_alerts.push('Server is isolated from the Domain Controller.')
     }
 
     // --- 2. Memory & Process Layer ---
@@ -124,22 +124,22 @@ export default class IncidentAnalyzerService {
         const memMb = Math.round(memKb / 1024)
         const status = parts[6] || '' // Status usually at index 6 in /v
 
-        result.Resource_Summary.Total_RAM_Usage_MB += memMb
+        result.resource_summary.total_ram_usage_mb += memMb
         procMap.set(name, (procMap.get(name) || 0) + 1)
 
         if (name.toLowerCase().includes('memory compression')) {
-          result.Resource_Summary.Memory_Compression_MB += memMb
+          result.resource_summary.memory_compression_mb += memMb
         }
 
         if (
           name.toLowerCase().includes('chrome.exe') ||
           name.toLowerCase().includes('msedge.exe')
         ) {
-          result.Resource_Summary.Browser_Usage_MB += memMb
+          result.resource_summary.browser_usage_mb += memMb
         }
 
         if (memMb > 500) {
-          result.Resource_Summary.High_Resource_Processes.push({ name, pid, mem_mb: memMb })
+          result.resource_summary.high_resource_processes.push({ name, pid, mem_mb: memMb })
         }
 
         if (memMb > maxMemVal) {
@@ -153,7 +153,7 @@ export default class IncidentAnalyzerService {
           (status.includes('Not Responding') || status.includes('Unknown')) &&
           cpuTime !== '0:00:00'
         ) {
-          result.Process_Correlations.Unresponsive_Heavy_CPU.push(
+          result.process_correlations.unresponsive_heavy_cpu.push(
             `${name} (PID: ${pid}, CPU: ${cpuTime})`
           )
         }
@@ -165,11 +165,11 @@ export default class IncidentAnalyzerService {
         const pid = proc.ProcessId?.toString() || 'N/A'
         const memMb = Math.round(proc.MemoryMB || 0)
 
-        result.Resource_Summary.Total_RAM_Usage_MB += memMb
+        result.resource_summary.total_ram_usage_mb += memMb
         procMap.set(name, (procMap.get(name) || 0) + 1)
 
         if (memMb > 500) {
-          result.Resource_Summary.High_Resource_Processes.push({ name, pid, mem_mb: memMb })
+          result.resource_summary.high_resource_processes.push({ name, pid, mem_mb: memMb })
         }
 
         if (memMb > maxMemVal) {
@@ -180,15 +180,15 @@ export default class IncidentAnalyzerService {
     }
 
     // Finalize Summaries
-    if (result.Resource_Summary.Total_RAM_Usage_MB > 0) {
+    if (result.resource_summary.total_ram_usage_mb > 0) {
       const pct =
-        (result.Resource_Summary.Browser_Usage_MB / result.Resource_Summary.Total_RAM_Usage_MB) *
+        (result.resource_summary.browser_usage_mb / result.resource_summary.total_ram_usage_mb) *
         100
-      result.Resource_Summary.Browser_Percentage = `${pct.toFixed(1)}%`
+      result.resource_summary.browser_percentage = `${pct.toFixed(1)}%`
     }
 
-    if (result.Resource_Summary.Memory_Compression_MB > 1024) {
-      result.Critical_Alerts.push(
+    if (result.resource_summary.memory_compression_mb > 1024) {
+      result.critical_alerts.push(
         'Memory Compression exceeded 1GB - System is in severe throttle state.'
       )
     }
@@ -196,43 +196,43 @@ export default class IncidentAnalyzerService {
     // Leak Detection
     for (const [name, count] of procMap.entries()) {
       if (count > 5) {
-        result.Process_Correlations.Potential_Leaks.push(`${name} (Count: ${count})`)
+        result.process_correlations.potential_leaks.push(`${name} (Count: ${count})`)
       }
     }
 
     // --- 3. AI Correlation Layer ---
-    const error = result.AI_Validity.Reconstruction_Error
+    const error = result.ai_validity.reconstruction_error
     if (error > 10) {
-      result.AI_Validity.Analysis_Linkage = `Anomaly caused by sharp drift in RAM consumption due to process ${
+      result.ai_validity.analysis_linkage = `Anomaly caused by sharp drift in RAM consumption due to process ${
         maxMemProcName || 'unknown'
       }.`
-      result.AI_Validity.Retrain_Recommendation = 'Yes - Shift in process baseline detected.'
-      result.Critical_Alerts.push(
+      result.ai_validity.retrain_recommendation = 'Yes - Shift in process baseline detected.'
+      result.critical_alerts.push(
         `AI Anomaly Critical: Reconstruction error ${error.toFixed(2)} indicates environment drift.`
       )
     }
 
     // --- 4. Synthesis (Root Cause & Recommendations) ---
-    const isLeaking = result.Process_Correlations.Potential_Leaks.length > 0
-    const isExhausted = result.Resource_Summary.Total_RAM_Usage_MB > 8192 // Example 8GB threshold
+    const isLeaking = result.process_correlations.potential_leaks.length > 0
+    const isExhausted = result.resource_summary.total_ram_usage_mb > 8192 // Example 8GB threshold
 
-    result.Root_Cause_Analysis = `Analysis indicates ${
+    result.root_cause_analysis = `Analysis indicates ${
       isExhausted ? 'resource exhaustion' : 'unstable behavior'
     } due to ${maxMemProcName}. `
     if (isLeaking) {
-      result.Root_Cause_Analysis += `Potential process leak detected in (${result.Process_Correlations.Potential_Leaks.join(
+      result.root_cause_analysis += `Potential process leak detected in (${result.process_correlations.potential_leaks.join(
         ', '
       )}). `
     }
-    if (result.Resource_Summary.Memory_Compression_MB > 500) {
-      result.Root_Cause_Analysis +=
+    if (result.resource_summary.memory_compression_mb > 500) {
+      result.root_cause_analysis +=
         'Windows is using aggressive memory compression, increasing CPU overhead and delaying response.'
     }
 
-    result.Final_Recommendation = `1. Terminate repetitive or hanging processes (${maxMemProcName}). 
+    result.final_recommendation = `1. Terminate repetitive or hanging processes (${maxMemProcName}). 
 2. Restart the Monitoring Agent to clear local cache.
 3. ${
-      result.AI_Validity.Retrain_Recommendation.startsWith('Yes')
+      result.ai_validity.retrain_recommendation.startsWith('Yes')
         ? 'Retrain AI model to adapt to the new process baseline.'
         : 'Consult DevOps team to review available memory limits.'
     }`

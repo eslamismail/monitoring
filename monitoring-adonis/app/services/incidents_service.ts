@@ -112,7 +112,7 @@ export default class IncidentsService {
   async show(id: number, userId?: number) {
     const qb = Incident.query().where('id', id)
     if (userId) qb.where('user_id', userId)
-    return qb.preload('alert').preload('device').preload('acknowledgedByUser').firstOrFail()
+    return qb.preload('alert').preload('device').preload('acknowledged_by_user').firstOrFail()
   }
 
   /**
@@ -121,8 +121,8 @@ export default class IncidentsService {
   async acknowledge(id: number, userId: number, notes?: string) {
     const inc = await this.show(id, userId)
     inc.status = IncidentStatus.ACKNOWLEDGED
-    inc.acknowledgedAt = DateTime.now()
-    inc.acknowledgedBy = userId
+    inc.acknowledged_at = DateTime.now()
+    inc.acknowledged_by = userId
     if (notes) inc.notes = notes
     await inc.save()
 
@@ -130,7 +130,7 @@ export default class IncidentsService {
     await this.broadcastService.broadcast('incident.updated', {
       incident_id: inc.id,
       status: inc.status,
-      device_id: inc.deviceId,
+      device_id: inc.device_id,
       stats: stats,
     })
 
@@ -143,7 +143,7 @@ export default class IncidentsService {
   async resolve(id: number, userId: number, notes?: string) {
     const inc = await this.show(id, userId)
     inc.status = IncidentStatus.RESOLVED
-    inc.resolvedAt = DateTime.now()
+    inc.resolved_at = DateTime.now()
     if (notes) inc.notes = notes
     await inc.save()
 
@@ -151,7 +151,7 @@ export default class IncidentsService {
     await this.broadcastService.broadcast('incident.updated', {
       incident_id: inc.id,
       status: inc.status,
-      device_id: inc.deviceId,
+      device_id: inc.device_id,
       stats: stats,
     })
 
@@ -163,8 +163,8 @@ export default class IncidentsService {
    */
   async getForensicReport(id: number, userId: number) {
     const incident = await this.show(id, userId)
-    const deviceId = incident.deviceId
-    const triggeredAt = incident.triggeredAt.toMillis()
+    const deviceId = incident.device_id
+    const triggeredAt = incident.triggered_at.toMillis()
 
     const dir = app.makePath('storage/logs/incidents')
     try {

@@ -228,7 +228,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
         >
       </template>
     </PageHeader>
-
+    {{ devices?.data[0]?.spec }}
     <v-row class="mb-4">
       <v-col cols="6" sm="3">
         <StatCard
@@ -361,21 +361,17 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
           </div>
         </template>
         <template v-slot:item.ip_address="{ item }">
-          <code>{{ item.ip_address || item.ipAddress }}</code>
+          <code>{{ item.ip_address }}</code>
         </template>
         <template v-slot:item.spec.cpu_cores="{ item }">
-          <span
-            v-if="item.spec?.cpu_cores || item.spec?.cpuCores"
-            class="text-caption"
-            >{{ item.spec.cpu_cores || item.spec.cpuCores }} Cores</span
+          <span v-if="item.spec?.cpu_cores" class="text-caption"
+            >{{ item.spec.cpu_cores }} Cores</span
           >
           <span v-else class="text-medium-emphasis">—</span>
         </template>
         <template v-slot:item.spec.ram_total_gb="{ item }">
-          <span
-            v-if="item.spec?.ram_total_gb || item.spec?.ramTotalGb"
-            class="text-caption"
-            >{{ item.spec.ram_total_gb || item.spec.ramTotalGb }} GB</span
+          <span v-if="item.spec?.ram_total_gb" class="text-caption"
+            >{{ item.spec.ram_total_gb }} GB</span
           >
           <span v-else class="text-medium-emphasis">—</span>
         </template>
@@ -385,41 +381,30 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
           </v-chip>
         </template>
         <template v-slot:item.spec.os_name="{ item }">
-          <div
-            class="d-flex align-center"
-            v-if="item.spec?.os_name || item.spec?.osName"
-          >
+          <div class="d-flex align-center" v-if="item.spec?.os_name">
             <v-icon size="14" class="mr-1" color="medium-emphasis">{{
-              (item.spec.os_name || item.spec.osName || "")
-                .toLowerCase()
-                .includes("windows")
+              (item.spec.os_name || "").toLowerCase().includes("windows")
                 ? "mdi-microsoft-windows"
                 : "mdi-linux"
             }}</v-icon>
-            <span class="text-caption">{{
-              item.spec.os_name || item.spec.osName
-            }}</span>
+            <span class="text-caption">{{ item.spec.os_name }}</span>
           </div>
           <span v-else class="text-medium-emphasis">—</span>
         </template>
         <template v-slot:item.spec.os_version="{ item }">
-          <span
-            v-if="item.spec?.os_version || item.spec?.osVersion"
-            class="text-caption"
-            >{{ item.spec.os_version || item.spec.osVersion }}</span
-          >
+          <span v-if="item.spec?.os_version" class="text-caption">{{
+            item.spec.os_version
+          }}</span>
           <span v-else class="text-medium-emphasis">—</span>
         </template>
         <template v-slot:item.polling_interval="{ item }">
           <v-chip size="x-small" label variant="tonal" color="secondary">
-            {{
-              formatUptime(item.polling_interval || item.pollingInterval || 0)
-            }}
+            {{ formatUptime(item.polling_interval || 0) }}
           </v-chip>
         </template>
         <template v-slot:item.created_at="{ item }">
           <span class="text-caption text-medium-emphasis">
-            {{ formatDateTime(item.created_at || item.createdAt) }}
+            {{ formatDateTime(item.created_at) }}
           </span>
         </template>
         <template v-slot:item.actions="{ item }">
@@ -495,11 +480,11 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
             </div>
             <div class="text-body-2 text-medium-emphasis d-flex align-center">
               <v-icon size="14" class="mr-1">mdi-ip-network</v-icon>
-              {{ device.ip_address || device.ipAddress }}
+              {{ device.ip_address }}
             </div>
 
             <div class="text-caption text-medium-emphasis mb-2">
-              Added: {{ formatDate(device.created_at || device.createdAt) }}
+              Added: {{ formatDate(device.created_at) }}
             </div>
 
             <div v-if="device.spec" class="mt-2 d-flex flex-wrap gap-2">
@@ -510,7 +495,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
                 density="comfortable"
               >
                 <v-icon start size="12">mdi-cpu-64-bit</v-icon>
-                {{ device.spec.cpu_cores || device.spec.cpuCores }}
+                {{ device.spec.cpu_cores }}
               </v-chip>
               <v-chip
                 size="x-small"
@@ -519,7 +504,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
                 density="comfortable"
               >
                 <v-icon start size="12">mdi-memory</v-icon>
-                {{ device.spec.ram_total_gb || device.spec.ramTotalGb }}G
+                {{ device.spec.ram_total_gb }}G
               </v-chip>
               <v-chip
                 size="x-small"
@@ -531,20 +516,18 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
                 {{ formatUptime(getUptimeValue(device) || 0) }}
               </v-chip>
               <v-chip
-                v-if="device.spec.os_name || device.spec.osName"
+                v-if="device.spec.os_name"
                 size="x-small"
                 variant="tonal"
                 color="orange"
                 density="comfortable"
               >
                 <v-icon start size="12">{{
-                  (device.spec.os_name || device.spec.osName || "")
-                    .toLowerCase()
-                    .includes("windows")
+                  (device.spec.os_name || "").toLowerCase().includes("windows")
                     ? "mdi-microsoft-windows"
                     : "mdi-linux"
                 }}</v-icon>
-                {{ device.spec.os_name || device.spec.osName }}
+                {{ device.spec.os_name }}
               </v-chip>
               <v-chip
                 size="x-small"
@@ -553,11 +536,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
                 density="comfortable"
               >
                 <v-icon start size="12">mdi-refresh</v-icon>
-                {{
-                  formatUptime(
-                    device.polling_interval || device.pollingInterval || 0,
-                  )
-                }}
+                {{ formatUptime(device.polling_interval || 0) }}
               </v-chip>
             </div>
             <div v-else class="mt-2 text-caption text-medium-emphasis italic">
@@ -570,9 +549,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
           <v-card-actions class="px-4 py-3 bg-surface-light">
             <v-spacer></v-spacer>
             <v-btn
-              v-if="
-                device.latest_forensic_id || device.$extras?.latest_forensic_id
-              "
+              v-if="device.latest_forensic_id"
               variant="flat"
               color="error"
               size="small"
@@ -581,9 +558,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
                 router.push({
                   name: 'incidents.forensic',
                   params: {
-                    id:
-                      device.latest_forensic_id ||
-                      device.$extras?.latest_forensic_id,
+                    id: device.latest_forensic_id,
                   },
                 })
               "

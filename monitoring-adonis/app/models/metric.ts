@@ -2,15 +2,16 @@ import { DateTime } from 'luxon'
 import { BaseModel, column, belongsTo } from '@adonisjs/lucid/orm'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import Device from '#models/device'
+import { CustomNamingStrategy } from '#start/naming_strategy'
 
 import { MetricType } from '../enums/metric_type.js'
 
 export const STANDARD_OIDS: Record<string, string> = {
-  sysUpTime: '.1.3.6.1.2.1.1.3.0',
-  sysDescr: '.1.3.6.1.2.1.1.1.0',
-  sysName: '.1.3.6.1.2.1.1.5.0',
-  sysLocation: '.1.3.6.1.2.1.1.6.0',
-  sysContact: '.1.3.6.1.2.1.1.4.0',
+  sys_up_time: '.1.3.6.1.2.1.1.3.0',
+  sys_descr: '.1.3.6.1.2.1.1.1.0',
+  sys_name: '.1.3.6.1.2.1.1.5.0',
+  sys_location: '.1.3.6.1.2.1.1.6.0',
+  sys_contact: '.1.3.6.1.2.1.1.4.0',
   laLoadInt: '.1.3.6.1.4.1.2021.10.1.5.1',
   memTotalReal: '.1.3.6.1.4.1.2021.4.5.0',
   memAvailReal: '.1.3.6.1.4.1.2021.4.6.0',
@@ -46,14 +47,15 @@ export const STANDARD_OIDS: Record<string, string> = {
 }
 
 export default class Metric extends BaseModel {
+  static namingStrategy = new CustomNamingStrategy()
   @column({ isPrimary: true })
   declare id: number
 
   @column()
-  declare deviceId: number
+  declare device_id: number
 
   @column()
-  declare metricType: MetricType
+  declare metric_type: MetricType
 
   @column()
   declare oid: string | null
@@ -86,9 +88,11 @@ export default class Metric extends BaseModel {
   declare metadata: Record<string, any> | null
 
   @column.dateTime()
-  declare collectedAt: DateTime
+  declare collected_at: DateTime
 
   // @ts-ignore
-  @belongsTo(() => Device)
+  @belongsTo(() => Device, {
+    foreignKey: 'device_id',
+  })
   declare device: BelongsTo<typeof Device>
 }

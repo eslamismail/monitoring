@@ -66,22 +66,22 @@ export default class SnmpService implements DeviceProtocolService {
   /** Build a net-snmp session for the given device */
   private createSession(device: Device): any {
     const options: any = {
-      port: device.snmpPort || 161,
-      retries: device.snmpRetries ?? 1,
-      timeout: (device.snmpTimeout || 5) * 1000,
+      port: device.snmp_port || 161,
+      retries: device.snmp_retries ?? 1,
+      timeout: (device.snmp_timeout || 5) * 1000,
       transport: 'udp4',
       trapPort: 162,
       idBitsSize: 32,
     }
 
-    if (device.snmpVersion === 3) {
+    if (device.snmp_version === 3) {
       const v3Options: any = {
         ...options,
       }
-
+ 
       // Determine effective security level — fall back if priv fields are missing
-      let effectiveLevel = device.snmpSecurityLevel?.toLowerCase() || 'noauthnopriv'
-      if (effectiveLevel === 'authpriv' && !device.snmpPrivPassword) {
+      let effectiveLevel = device.snmp_security_level?.toLowerCase() || 'noauthnopriv'
+      if (effectiveLevel === 'authpriv' && !device.snmp_priv_password) {
         effectiveLevel = 'authnopriv'
         logger.warn(
           `Device ${device.id}: authPriv selected but no priv password — falling back to authNoPriv`
@@ -89,41 +89,41 @@ export default class SnmpService implements DeviceProtocolService {
       }
       if (
         (effectiveLevel === 'authnopriv' || effectiveLevel === 'authpriv') &&
-        !device.snmpAuthPassword
+        !device.snmp_auth_password
       ) {
         effectiveLevel = 'noauthnopriv'
         logger.warn(
           `Device ${device.id}: auth required but no auth password — falling back to noAuthNoPriv`
         )
       }
-
+ 
       const userOptions: any = {
-        name: device.snmpUsername || '',
+        name: device.snmp_username || '',
         level: this.mapSecurityLevel(effectiveLevel),
       }
-
-      if (device.snmpAuthPassword && effectiveLevel !== 'noauthnopriv') {
+ 
+      if (device.snmp_auth_password && effectiveLevel !== 'noauthnopriv') {
         userOptions.authProtocol =
-          device.snmpAuthProtocol?.toLowerCase() === 'sha'
+          device.snmp_auth_protocol?.toLowerCase() === 'sha'
             ? snmp.AuthProtocols.sha
             : snmp.AuthProtocols.md5
-        userOptions.authKey = device.snmpAuthPassword
+        userOptions.authKey = device.snmp_auth_password
       }
-
-      if (device.snmpPrivPassword && effectiveLevel === 'authpriv') {
+ 
+      if (device.snmp_priv_password && effectiveLevel === 'authpriv') {
         userOptions.privProtocol =
-          device.snmpPrivProtocol?.toLowerCase() === 'aes'
+          device.snmp_priv_protocol?.toLowerCase() === 'aes'
             ? snmp.PrivProtocols.aes
             : snmp.PrivProtocols.des
-        userOptions.privKey = device.snmpPrivPassword
+        userOptions.privKey = device.snmp_priv_password
       }
-
-      return snmp.createV3Session(device.ipAddress!, userOptions, v3Options)
+ 
+      return snmp.createV3Session(device.ip_address!, userOptions, v3Options)
     }
 
     // v1 / v2c
-    const version = device.snmpVersion === 1 ? snmp.Version1 : snmp.Version2c
-    return snmp.createSession(device.ipAddress!, device.snmpCommunity || 'public', {
+    const version = device.snmp_version === 1 ? snmp.Version1 : snmp.Version2c
+    return snmp.createSession(device.ip_address!, device.snmp_community || 'public', {
       ...options,
       version,
     })
@@ -309,7 +309,7 @@ export default class SnmpService implements DeviceProtocolService {
         this.cpuHistory.set(device.id, deviceHistory)
       }
       // Use preloaded spec if available to avoid redundant protocol calls
-      const cpuCores = device.spec?.cpuCores || 1
+      const cpu_cores = device.spec?.cpu_cores || 1
 
       const processes = pids.map((pid, i) => {
         const pidNum = Number(pid)
@@ -330,7 +330,7 @@ export default class SnmpService implements DeviceProtocolService {
           // Smart History Update: Only update when cpuDelta > 0 to expand window if no update from agent
           if (cpuDelta > 0 && timeDelta > 0) {
             const rawCpu = (cpuDelta / timeDelta) * 100
-            cpuPercent = rawCpu / cpuCores
+            cpuPercent = rawCpu / cpu_cores
 
             // Only update history when the counter actually advanced
             deviceHistory!.set(pidNum, { cpuTime, timestamp: now })
@@ -629,61 +629,61 @@ export default class SnmpService implements DeviceProtocolService {
     }
   }
 
-  private identifyOs(sysDescr: string): { osName: string | null; osVersion: string | null } {
-    if (!sysDescr) return { osName: null, osVersion: null }
+  private identifyOs(sysDescr: string): { os_name: string | null; os_version: string | null } {
+    if (!sysDescr) return { os_name: null, os_version: null }
 
     const desc = sysDescr.toLowerCase()
-    let osName: string | null = null
-    let osVersion: string | null = null
+    let os_name: string | null = null
+    let os_version: string | null = null
 
     if (desc.includes('windows')) {
-      osName = 'Windows'
+      os_name = 'Windows'
       // Try to get a more specific version from sysDescr first
       const buildMatch = sysDescr.match(/build\s+(\d+)/i)
       const versionMatch = sysDescr.match(/version\s+([\d\.]+)/i)
-
+ 
       if (buildMatch) {
-        osVersion = versionMatch
+        os_version = versionMatch
           ? `${versionMatch[1]} (Build ${buildMatch[1]})`
           : `Build ${buildMatch[1]}`
       } else {
-        osVersion = versionMatch ? versionMatch[1].trim() : null
+        os_version = versionMatch ? versionMatch[1].trim() : null
       }
-
+ 
       // If it's just reporting 6.3 (NT version), try to find "Windows 11" or "Windows 10" etc.
       const marketingMatch = sysDescr.match(/Windows\s+([\d\.\w\s]+?)(?=\s|$|version|build)/i)
-      if (marketingMatch && (!osVersion || osVersion === '6.3')) {
-        osVersion = marketingMatch[1].trim()
+      if (marketingMatch && (!os_version || os_version === '6.3')) {
+        os_version = marketingMatch[1].trim()
       }
     } else if (desc.includes('linux')) {
-      osName = 'Linux'
+      os_name = 'Linux'
       const match = sysDescr.match(/linux\s+version\s+([\d\.-]+)/i) || sysDescr.match(/#(\d+.*?) /)
-      osVersion = match ? match[1].trim() : null
-
-      if (desc.includes('ubuntu')) osName = 'Ubuntu'
-      else if (desc.includes('debian')) osName = 'Debian'
-      else if (desc.includes('centos')) osName = 'CentOS'
-      else if (desc.includes('red hat')) osName = 'Red Hat'
+      os_version = match ? match[1].trim() : null
+ 
+      if (desc.includes('ubuntu')) os_name = 'Ubuntu'
+      else if (desc.includes('debian')) os_name = 'Debian'
+      else if (desc.includes('centos')) os_name = 'CentOS'
+      else if (desc.includes('red hat')) os_name = 'Red Hat'
     } else if (desc.includes('cisco')) {
-      osName = 'Cisco IOS'
+      os_name = 'Cisco IOS'
       const match =
         sysDescr.match(/version\s+([\d\.\(\)\w]+)/i) ||
         sysDescr.match(/software\s+\(([\w\d\-]+)\),\s+version\s+([\d\.]+)/i)
-      osVersion = match ? match[1] : null
+      os_version = match ? match[1] : null
     }
 
-    return { osName, osVersion }
+    return { os_name, os_version }
   }
 
   public async getDeviceSpecs(device: Device): Promise<DeviceSpecs | null> {
-    let cpuCores: number | null = null
+    let cpu_cores: number | null = null
     try {
       const loads = await this.walk(device, STANDARD_OIDS.hrProcessorLoad)
-      cpuCores = loads.length > 0 ? loads.length : null
+      cpu_cores = loads.length > 0 ? loads.length : null
     } catch {}
 
-    let ramTotalGb: number | null = null
-    let storageTotalGb: number | null = null
+    let ram_total_gb: number | null = null
+    let storage_total_gb: number | null = null
 
     try {
       const [types, units, sizes, descriptions] = await Promise.all([
@@ -713,42 +713,42 @@ export default class SnmpService implements DeviceProtocolService {
       }
 
       if (totalRamBytes > 0) {
-        ramTotalGb = Math.round((totalRamBytes / 1024 / 1024 / 1024) * 100) / 100
+        ram_total_gb = Math.round((totalRamBytes / 1024 / 1024 / 1024) * 100) / 100
       }
       if (totalDiskBytes > 0) {
-        storageTotalGb = Math.round((totalDiskBytes / 1024 / 1024 / 1024) * 100) / 100
+        storage_total_gb = Math.round((totalDiskBytes / 1024 / 1024 / 1024) * 100) / 100
       }
     } catch (e: any) {
       logger.debug(`SNMP getDeviceSpecs hrStorageTable failed: ${e.message}`)
     }
 
     // Fallbacks
-    if (!ramTotalGb) {
+    if (!ram_total_gb) {
       try {
         const total = await this.get(device, STANDARD_OIDS.hrMemorySize)
         if (total) {
-          ramTotalGb = Math.round((Number(total) / 1024 / 1024) * 100) / 100
+          ram_total_gb = Math.round((Number(total) / 1024 / 1024) * 100) / 100
         }
       } catch {}
     }
 
-    if (!ramTotalGb) {
+    if (!ram_total_gb) {
       try {
         const total = await this.get(device, STANDARD_OIDS.memTotalReal)
         if (total) {
-          ramTotalGb = Math.round((Number(total) / 1024 / 1024) * 100) / 100
+          ram_total_gb = Math.round((Number(total) / 1024 / 1024) * 100) / 100
         }
       } catch {}
     }
 
-    const { osName, osVersion } = this.identifyOs(device.sysDescr || '')
-
+    const { os_name, os_version } = this.identifyOs(device.sys_descr || '')
+ 
     return {
-      cpuCores: cpuCores || null,
-      ramTotalGb: ramTotalGb || null,
-      storageTotalGb: storageTotalGb || null,
-      osName: osName || null,
-      osVersion: osVersion || null,
+      cpu_cores: cpu_cores || null,
+      ram_total_gb: ram_total_gb || null,
+      storage_total_gb: storage_total_gb || null,
+      os_name: os_name || null,
+      os_version: os_version || null,
     }
   }
 }

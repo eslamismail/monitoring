@@ -4,21 +4,23 @@ import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import Alert from '#models/alert'
 import Device from '#models/device'
 import User from '#models/user'
+import { CustomNamingStrategy } from '#start/naming_strategy'
 
 import { IncidentStatus } from '../enums/incident_status.js'
 
 export default class Incident extends BaseModel {
+  static namingStrategy = new CustomNamingStrategy()
   @column({ isPrimary: true })
   declare id: number
 
   @column()
-  declare userId: number | null
+  declare user_id: number | null
 
   @column()
-  declare alertId: number
+  declare alert_id: number
 
   @column()
-  declare deviceId: number
+  declare device_id: number
 
   @column()
   declare status: IncidentStatus
@@ -30,44 +32,50 @@ export default class Incident extends BaseModel {
   declare message: string
 
   @column()
-  declare triggeredValue: number
+  declare triggered_value: number
 
   @column.dateTime()
-  declare triggeredAt: DateTime
+  declare triggered_at: DateTime
 
   @column.dateTime()
-  declare acknowledgedAt: DateTime | null
+  declare acknowledged_at: DateTime | null
 
   @column.dateTime()
-  declare resolvedAt: DateTime | null
+  declare resolved_at: DateTime | null
 
   @column()
-  declare acknowledgedBy: number | null
+  declare acknowledged_by: number | null
 
   @column()
   declare notes: string | null
 
   @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime
+  declare created_at: DateTime
 
   @column.dateTime({ autoCreate: true, autoUpdate: true })
-  declare updatedAt: DateTime | null
+  declare updated_at: DateTime | null
 
   // @ts-ignore
-  @belongsTo(() => Alert)
+  @belongsTo(() => Alert, {
+    foreignKey: 'alert_id',
+  })
   declare alert: BelongsTo<typeof Alert>
 
   // @ts-ignore
-  @belongsTo(() => Device)
+  @belongsTo(() => Device, {
+    foreignKey: 'device_id',
+  })
   declare device: BelongsTo<typeof Device>
 
   // @ts-ignore
-  @belongsTo(() => User)
+  @belongsTo(() => User, {
+    foreignKey: 'user_id',
+  })
   declare user: BelongsTo<typeof User>
 
   // @ts-ignore
   @belongsTo(() => User, {
-    foreignKey: 'acknowledgedBy',
+    foreignKey: 'acknowledged_by',
   })
-  declare acknowledgedByUser: BelongsTo<typeof User>
+  declare acknowledged_by_user: BelongsTo<typeof User>
 }

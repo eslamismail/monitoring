@@ -100,7 +100,7 @@ const onAlertTriggered = (event: any) => {
       message: event.message,
       severity: event.severity,
       status: "open" as const,
-      metricType: event.metric_type,
+      metric_type: event.metric_type,
       triggered_at: event.updated_at || moment().toISOString(),
     } as unknown as Incident);
     // Pop the last one if we exceed the page items

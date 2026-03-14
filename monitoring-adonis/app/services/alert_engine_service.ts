@@ -29,20 +29,20 @@ export default class AlertEngineService {
     // Build keyed metric lookup
     const metricValues: Record<string, number> = {}
     for (const m of metrics) {
-      const key = m.identifier ? `${m.metricType}:${m.identifier}` : m.metricType
+      const key = m.identifier ? `${m.metric_type}:${m.identifier}` : m.metric_type
       metricValues[key] = Number(m.value)
     }
 
     for (const alert of alerts) {
       if (alert.identifier) {
-        const key = `${alert.metricType}:${alert.identifier}`
+        const key = `${alert.metric_type}:${alert.identifier}`
         if (key in metricValues) {
           await this.checkAlert(alert, metricValues[key], device)
         }
       } else {
         // Wildcard or exact metric (like offline without an identifier)
         for (const [k, v] of Object.entries(metricValues)) {
-          if (k === alert.metricType || k.startsWith(`${alert.metricType}:`)) {
+          if (k === alert.metric_type || k.startsWith(`${alert.metric_type}:`)) {
             await this.checkAlert(alert, v, device)
           }
         }
@@ -68,13 +68,13 @@ export default class AlertEngineService {
 
         const alertPayload = {
           incident_id: incident.id,
-          device_id: incident.deviceId,
+          device_id: incident.device_id,
           device_name: device.name,
           severity: incident.severity,
           message: incident.message,
           status: incident.status,
-          metric_type: alert.metricType,
-          triggered_at: incident.triggeredAt.toISO(),
+          metric_type: alert.metric_type,
+          triggered_at: incident.triggered_at.toISO(),
         }
 
         // Emit to 'alerts' room so all authenticated clients receive the notification
@@ -96,16 +96,16 @@ export default class AlertEngineService {
 
       for (const inc of openIncidents) {
         inc.status = IncidentStatus.RESOLVED
-        inc.resolvedAt = DateTime.now()
+        inc.resolved_at = DateTime.now()
         inc.notes = 'Auto-resolved: condition cleared'
         await inc.save()
 
         // Broadcast so frontend updates in real-time
-        const stats = await this.getIncidentStats(device.userId!)
+        const stats = await this.getIncidentStats(device.user_id!)
         await this.broadcastService.broadcast('incident.updated', {
           incident_id: inc.id,
           status: inc.status,
-          device_id: inc.deviceId,
+          device_id: inc.device_id,
           stats,
         })
 
@@ -120,14 +120,14 @@ export default class AlertEngineService {
   async createIncident(alert: Alert, triggeredValue: number, device: Device): Promise<Incident> {
     const message = this.buildMessage(alert, triggeredValue)
     const incident = await Incident.create({
-      alertId: alert.id,
-      deviceId: device.id,
-      userId: device.userId,
+      alert_id: alert.id,
+      device_id: device.id,
+      user_id: device.user_id,
       status: IncidentStatus.OPEN,
       severity: alert.severity as any,
       message,
-      triggeredValue,
-      triggeredAt: DateTime.now(),
+      triggered_value: triggeredValue,
+      triggered_at: DateTime.now(),
     })
 
     logger.info(
@@ -173,7 +173,7 @@ export default class AlertEngineService {
    * Build a human-readable alert message.
    */
   private buildMessage(alert: Alert, value: number): string {
-    if (alert.metricType === 'offline') {
+    if (alert.metric_type === 'offline') {
       return value === 1 ? 'Device went offline' : 'Device connectivity restored'
     }
 
@@ -184,12 +184,12 @@ export default class AlertEngineService {
       lte: 'is at or below',
       eq: 'equals',
     }
-    const metricName = alert.metricType.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    const metricName = alert.metric_type.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())
     const identifierPart = alert.identifier ? ` (${alert.identifier})` : ''
 
     let thresholdStr = Number(alert.threshold).toFixed(2) + '%'
     let valueStr = value.toFixed(2) + '%'
-    if (alert.metricType === 'uptime') {
+    if (alert.metric_type === 'uptime') {
       const formatUptime = (mins: number) => {
         if (mins >= 60) {
           return `${(mins / 60).toFixed(2)} hours`

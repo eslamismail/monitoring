@@ -35,7 +35,7 @@ export default class HeavyLoggingService {
     const now = DateTime.now()
 
     // One-shot check: If logged in the last 15 minutes, skip to avoid overhead
-    if (device.lastHeavyLogAt && now.diff(device.lastHeavyLogAt, 'minutes').minutes < 15) {
+    if (device.last_heavy_log_at && now.diff(device.last_heavy_log_at, 'minutes').minutes < 15) {
       return
     }
 
@@ -52,11 +52,11 @@ export default class HeavyLoggingService {
         system_diagnostics: {},
       }
 
-      if (device.connectionType === 'winrm') {
+      if (device.connection_type === 'winrm') {
         forensicData.system_diagnostics = await this.winrm.getForensicDiagnostics(device)
-      } else if (device.connectionType === 'local_agent') {
+      } else if (device.connection_type === 'local_agent') {
         forensicData.system_diagnostics = await this.captureAgentForensics(device)
-      } else if (device.connectionType === 'snmp') {
+      } else if (device.connection_type === 'snmp') {
         // Fallback for SNMP or others
         forensicData.system_diagnostics = await this.captureLocalForensics()
       }
@@ -71,7 +71,7 @@ export default class HeavyLoggingService {
         .from('devices')
         .where('id', device.id)
         .update({ last_heavy_log_at: now.toFormat('yyyy-MM-dd HH:mm:ss') })
-      device.lastHeavyLogAt = now // Update in-memory for consistency
+      device.last_heavy_log_at = now // Update in-memory for consistency
 
       // Broadcast the heavy log event
       await this.broadcast.emit('ai_insights', 'ai_insights.heavy_log', {
@@ -84,12 +84,12 @@ export default class HeavyLoggingService {
       // Emit to dashboard room
       this.broadcast.emit('dashboard', 'alert.triggered', {
         incident_id: incident.id,
-        device_id: incident.deviceId,
+        device_id: incident.device_id,
         device_name: device.name,
         severity: incident.severity,
         message: incident.message,
         status: incident.status,
-        triggered_at: incident.triggeredAt.toISO(),
+        triggered_at: incident.triggered_at.toISO(),
       })
 
       logger.info(`✅ [HeavyLogging] Forensic data saved for Device ${device.id}`)
@@ -213,23 +213,23 @@ export default class HeavyLoggingService {
       { name: 'AI Anomaly Detection' },
       {
         name: 'AI Anomaly Detection',
-        metricType: 'ai_anomaly',
+        metric_type: 'ai_anomaly',
         operator: AlertOperator.GT,
         threshold: 0.85,
         severity: AlertSeverity.CRITICAL,
-        isActive: true,
+        is_active: true,
       }
     )
 
     return await Incident.create({
-      alertId: aiAlert.id,
-      deviceId: device.id,
-      userId: device.userId,
+      alert_id: aiAlert.id,
+      device_id: device.id,
+      user_id: device.user_id,
       status: IncidentStatus.OPEN,
       severity: AlertSeverity.CRITICAL,
       message: `AI Anomaly Detected: Forensic data captured (Score: ${anomalyScore})`,
-      triggeredValue: anomalyScore,
-      triggeredAt: DateTime.now(),
+      triggered_value: anomalyScore,
+      triggered_at: DateTime.now(),
     })
   }
 }

@@ -12,7 +12,6 @@ import Incident from '#models/incident'
 import Setting from '#models/setting'
 import DeviceGroup from '#models/device_group'
 import HeavyLoggingService from '#services/heavy_logging_service'
-import { formatPaginatedResponse } from '#helpers/pagination_helper'
 
 @inject()
 export default class DevicesService {
@@ -87,9 +86,9 @@ export default class DevicesService {
 
       const uptimeMap: Record<number, any> = {}
       for (const m of uptimes) {
-        uptimeMap[m.deviceId] = {
+        uptimeMap[m.device_id] = {
           value: Number(m.value),
-          collected_at: m.collectedAt.toISO(),
+          collected_at: m.collected_at.toISO(),
         }
       }
 
@@ -136,14 +135,14 @@ export default class DevicesService {
       try {
         const fifteenMinutesAgo = DateTime.now().minus({ minutes: 15 })
         const hasRequiredFields =
-          device.latestPrediction &&
-          device.latestPrediction.data_start_date &&
-          device.latestPrediction.data_end_date
+          device.latest_prediction &&
+          device.latest_prediction.data_start_date &&
+          device.latest_prediction.data_end_date
         const isFresh =
-          device.lastPredictedAt && device.lastPredictedAt > fifteenMinutesAgo && hasRequiredFields
+          device.last_predicted_at && device.last_predicted_at > fifteenMinutesAgo && hasRequiredFields
 
-        if (isFresh && device.latestPrediction) {
-          aiPrediction = device.latestPrediction
+        if (isFresh && device.latest_prediction) {
+          aiPrediction = device.latest_prediction
         } else {
           aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
         }
@@ -152,23 +151,23 @@ export default class DevicesService {
       }
 
       // Calculate next training time
-      const nextTrainAt = device.lastTrainedAt
-        ? device.lastTrainedAt.plus({ hours: aiTrainInterval })
+      const nextTrainAt = device.last_trained_at
+        ? device.last_trained_at.plus({ hours: aiTrainInterval })
         : DateTime.now()
 
       results.push({
         id: device.id,
         name: device.name,
-        ip_address: device.ipAddress,
+        ip_address: device.ip_address,
         status: device.status,
         device_group: device.group?.name || 'Unassigned',
         spec: device.spec
           ? {
-              os_name: device.spec.osName,
-              os_version: device.spec.osVersion,
-              cpu_cores: device.spec.cpuCores,
-              ram_total_gb: device.spec.ramTotalGb,
-              storage_total_gb: device.spec.storageTotalGb,
+              os_name: device.spec.os_name,
+              os_version: device.spec.os_version,
+              cpu_cores: device.spec.cpu_cores,
+              ram_total_gb: device.spec.ram_total_gb,
+              storage_total_gb: device.spec.storage_total_gb,
             }
           : null,
         metrics: {
@@ -176,9 +175,9 @@ export default class DevicesService {
           memory: latestMetrics.memory?.value ? Number(latestMetrics.memory.value).toFixed(2) : 0,
         },
         prediction: aiPrediction,
-        last_trained_at: device.lastTrainedAt,
+        last_trained_at: device.last_trained_at,
         next_train_at: nextTrainAt.toISO(),
-        created_at: device.createdAt,
+        created_at: device.created_at,
       })
     }
 
@@ -196,7 +195,7 @@ export default class DevicesService {
       .where('user_id', userId) // Added userId filter
       .preload('group')
       .preload('alerts')
-      .preload('customOids')
+      .preload('custom_oids')
       .preload('spec')
       .firstOrFail()
     return device
@@ -214,10 +213,10 @@ export default class DevicesService {
     // Group by metric_type
     const metrics: Record<string, any[]> = {}
     for (const m of rawMetrics) {
-      if (!metrics[m.metricType]) metrics[m.metricType] = []
-      metrics[m.metricType].push({
+      if (!metrics[m.metric_type]) metrics[m.metric_type] = []
+      metrics[m.metric_type].push({
         value: Number(m.value),
-        collected_at: m.collectedAt.toMillis(),
+        collected_at: m.collected_at.toMillis(),
         identifier: m.identifier,
       })
     }
@@ -237,14 +236,14 @@ export default class DevicesService {
     try {
       const fifteenMinutesAgo = DateTime.now().minus({ minutes: 15 })
       const hasRequiredFields =
-        device.latestPrediction &&
-        device.latestPrediction.data_start_date &&
-        device.latestPrediction.data_end_date
+        device.latest_prediction &&
+        device.latest_prediction.data_start_date &&
+        device.latest_prediction.data_end_date
       const isFresh =
-        device.lastPredictedAt && device.lastPredictedAt > fifteenMinutesAgo && hasRequiredFields
+        device.last_predicted_at && device.last_predicted_at > fifteenMinutesAgo && hasRequiredFields
 
-      if (isFresh && device.latestPrediction) {
-        aiPrediction = device.latestPrediction
+      if (isFresh && device.latest_prediction) {
+        aiPrediction = device.latest_prediction
       } else {
         aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
       }
@@ -303,58 +302,47 @@ export default class DevicesService {
       const data = {
         value: m.value,
         unit: m.unit,
-        collected_at: m.collectedAt.toMillis(),
+        collected_at: m.collected_at.toMillis(),
         metadata: typeof m.metadata === 'string' ? JSON.parse(m.metadata) : m.metadata,
       }
 
-      if (m.metricType === 'disk' && m.identifier) {
+      if (m.metric_type === 'disk' && m.identifier) {
         if (!result.disk) result.disk = {}
         result.disk[m.identifier] = data
-      } else if (m.metricType === 'custom' && m.identifier) {
+      } else if (m.metric_type === 'custom' && m.identifier) {
         if (!result.custom) result.custom = {}
         result.custom[m.identifier] = data
       } else {
-        result[m.metricType] = data
+        result[m.metric_type] = data
       }
     }
     return result
   }
 
-  private mapDataToCamelCase(data: any) {
-    const result: any = {}
-    for (const key in data) {
-      if (key === 'custom_oids') continue
-      const camelKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase())
-      result[camelKey] = data[key]
-    }
-    if (data.custom_oids) result.custom_oids = data.custom_oids
-    return result
-  }
 
   async create(data: any, userId: number) {
-    const mappedData = this.mapDataToCamelCase(data)
     const device = await Device.create({
-      ...mappedData,
-      userId,
+      ...data,
+      user_id: userId,
       status: 'unknown' as any,
     })
 
     if (data.custom_oids && Array.isArray(data.custom_oids)) {
-      await device.related('customOids').createMany(data.custom_oids)
+      await device.related('custom_oids').createMany(data.custom_oids)
     }
 
     // Attempt initial name sync
     try {
       const info = await this.protocol.resolve(device).getSystemInfo(device)
 
-      if (info && (info.sysName || info.sysDescr)) {
-        if (info.sysName) {
-          device.sysName = String(info.sysName)
-          device.name = `${String(info.sysName)} (${device.connectionType})`
+      if (info && (info.sys_name || info.sys_descr)) {
+        if (info.sys_name) {
+          device.sys_name = String(info.sys_name)
+          device.name = `${String(info.sys_name)} (${device.connection_type})`
         }
-        if (info.sysDescr) device.sysDescr = String(info.sysDescr)
-        if (info.sysLocation) device.sysLocation = String(info.sysLocation)
-        if (info.sysContact) device.sysContact = String(info.sysContact)
+        if (info.sys_descr) device.sys_descr = String(info.sys_descr)
+        if (info.sys_location) device.sys_location = String(info.sys_location)
+        if (info.sys_contact) device.sys_contact = String(info.sys_contact)
         await device.save()
       }
     } catch {
@@ -365,27 +353,26 @@ export default class DevicesService {
   }
 
   async update(id: number, data: any, userId: number) {
-    const mappedData = this.mapDataToCamelCase(data)
     const device = await this.show(id, userId) // Pass userId to show
-    device.merge(mappedData)
+    device.merge(data)
     await device.save()
 
     if (data.custom_oids && Array.isArray(data.custom_oids)) {
-      await device.related('customOids').query().delete()
-      await device.related('customOids').createMany(data.custom_oids)
+      await device.related('custom_oids').query().delete()
+      await device.related('custom_oids').createMany(data.custom_oids)
     }
 
     try {
       const info = await this.protocol.resolve(device).getSystemInfo(device)
 
-      if (info && (info.sysName || info.sysDescr)) {
-        if (info.sysName) {
-          device.sysName = String(info.sysName)
-          device.name = `${String(info.sysName)} (${device.connectionType})`
+      if (info && (info.sys_name || info.sys_descr)) {
+        if (info.sys_name) {
+          device.sys_name = String(info.sys_name)
+          device.name = `${String(info.sys_name)} (${device.connection_type})`
         }
-        if (info.sysDescr) device.sysDescr = String(info.sysDescr)
-        if (info.sysLocation) device.sysLocation = String(info.sysLocation)
-        if (info.sysContact) device.sysContact = String(info.sysContact)
+        if (info.sys_descr) device.sys_descr = String(info.sys_descr)
+        if (info.sys_location) device.sys_location = String(info.sys_location)
+        if (info.sys_contact) device.sys_contact = String(info.sys_contact)
         await device.save()
       }
     } catch {
@@ -408,37 +395,37 @@ export default class DevicesService {
   async testConnection(data: any) {
     // The frontend sends snake_case keys but Device model uses camelCase
     const mapped: any = {
-      ipAddress: data.ip_address || data.ipAddress,
-      connectionType: data.connection_type || data.connectionType || 'snmp',
-      snmpVersion: Number(data.snmp_version ?? data.snmpVersion ?? 2),
-      snmpCommunity: data.snmp_community || data.snmpCommunity || 'public',
-      snmpPort: Number(data.snmp_port ?? data.snmpPort ?? 161),
-      snmpTimeout: Number(data.snmp_timeout ?? data.snmpTimeout ?? 5),
-      snmpRetries: Number(data.snmp_retries ?? data.snmpRetries ?? 1),
-      snmpUsername: data.snmp_username || data.snmpUsername || '',
-      snmpAuthProtocol: data.snmp_auth_protocol || data.snmpAuthProtocol || 'SHA',
-      snmpAuthPassword: data.snmp_auth_password || data.snmpAuthPassword || '',
-      snmpPrivProtocol: data.snmp_priv_protocol || data.snmpPrivProtocol || 'AES',
-      snmpPrivPassword: data.snmp_priv_password || data.snmpPrivPassword || '',
-      snmpSecurityLevel: data.snmp_security_level || data.snmpSecurityLevel || 'noAuthNoPriv',
-      winrmPort: Number(data.winrm_port ?? data.winrmPort ?? 5985),
-      winrmUsername: data.winrm_username || data.winrmUsername || '',
-      winrmPassword: data.winrm_password || data.winrmPassword || '',
-      winrmUseHttps: Boolean(data.winrm_use_https ?? data.winrmUseHttps),
-      winrmVerifySsl: Boolean(data.winrm_verify_ssl ?? data.winrmVerifySsl),
-      agentPort: Number(data.agent_port ?? data.agentPort ?? 3001),
-      agentToken: data.agent_token || data.agentToken || '',
-      agentUseHttps: Boolean(data.agent_use_https ?? data.agentUseHttps),
+      ip_address: data.ip_address,
+      connection_type: data.connection_type || 'snmp',
+      snmp_version: Number(data.snmp_version ?? 2),
+      snmp_community: data.snmp_community || 'public',
+      snmp_port: Number(data.snmp_port ?? 161),
+      snmp_timeout: Number(data.snmp_timeout ?? 5),
+      snmp_retries: Number(data.snmp_retries ?? 1),
+      snmp_username: data.snmp_username || '',
+      snmp_auth_protocol: data.snmp_auth_protocol || 'SHA',
+      snmp_auth_password: data.snmp_auth_password || '',
+      snmp_priv_protocol: data.snmp_priv_protocol || 'AES',
+      snmp_priv_password: data.snmp_priv_password || '',
+      snmp_security_level: data.snmp_security_level || 'noAuthNoPriv',
+      winrm_port: Number(data.winrm_port ?? 5985),
+      winrm_username: data.winrm_username || '',
+      winrm_password: data.winrm_password || '',
+      winrm_use_https: Boolean(data.winrm_use_https),
+      winrm_verify_ssl: Boolean(data.winrm_verify_ssl),
+      agent_port: Number(data.agent_port ?? 3001),
+      agent_token: data.agent_token || '',
+      agent_use_https: Boolean(data.agent_use_https),
     }
 
     const tempDevice = new Device()
     tempDevice.merge(mapped)
 
-    if (tempDevice.connectionType === 'winrm') {
+    if (tempDevice.connection_type === 'winrm') {
       return this.protocol.winrmService.testConnection(tempDevice)
     }
 
-    if (tempDevice.connectionType === 'local_agent') {
+    if (tempDevice.connection_type === 'local_agent') {
       const info = await this.protocol.agentService.getSystemInfo(tempDevice)
       if (info) {
         return { success: true, message: 'Connected to Agent', system_info: info }
@@ -482,24 +469,24 @@ export default class DevicesService {
       ? Number.parseInt(aiIntervalSetting.value || '24')
       : 24
 
-    const nextTrainAt = device.lastTrainedAt
-      ? device.lastTrainedAt.plus({ hours: aiTrainInterval })
+    const nextTrainAt = device.last_trained_at
+      ? device.last_trained_at.plus({ hours: aiTrainInterval })
       : DateTime.now()
 
     // Emit broadcast event
     await this.broadcast.emit('ai_insights', 'ai_insights.updated', {
-      deviceId: device.id,
-      deviceName: device.name,
+      device_id: device.id,
+      device_name: device.name,
       status: device.status,
-      ip_address: device.ipAddress,
+      ip_address: device.ip_address,
       device_group: device.group?.name || 'Unassigned',
       spec: device.spec
         ? {
-            os_name: device.spec.osName,
-            os_version: device.spec.osVersion,
-            cpu_cores: device.spec.cpuCores,
-            ram_total_gb: device.spec.ramTotalGb,
-            storage_total_gb: device.spec.storageTotalGb,
+            os_name: device.spec.os_name,
+            os_version: device.spec.os_version,
+            cpu_cores: device.spec.cpu_cores,
+            ram_total_gb: device.spec.ram_total_gb,
+            storage_total_gb: device.spec.storage_total_gb,
           }
         : null,
       metrics: {
@@ -509,25 +496,25 @@ export default class DevicesService {
           : (0).toFixed(2),
       },
       prediction: prediction,
-      last_trained_at: device.lastTrainedAt?.toISO(),
+      last_trained_at: device.last_trained_at?.toISO(),
       next_train_at: nextTrainAt.toISO(),
     })
 
     // Return the result
     return {
       success: true,
-      deviceId: device.id,
-      deviceName: device.name,
+      device_id: device.id,
+      device_name: device.name,
       status: device.status,
-      ip_address: device.ipAddress,
+      ip_address: device.ip_address,
       device_group: device.group?.name || 'Unassigned',
       spec: device.spec
         ? {
-            os_name: device.spec.osName,
-            os_version: device.spec.osVersion,
-            cpu_cores: device.spec.cpuCores,
-            ram_total_gb: device.spec.ramTotalGb,
-            storage_total_gb: device.spec.storageTotalGb,
+            os_name: device.spec.os_name,
+            os_version: device.spec.os_version,
+            cpu_cores: device.spec.cpu_cores,
+            ram_total_gb: device.spec.ram_total_gb,
+            storage_total_gb: device.spec.storage_total_gb,
           }
         : null,
       metrics: {
@@ -537,7 +524,7 @@ export default class DevicesService {
           : (0).toFixed(2),
       },
       prediction: prediction,
-      last_trained_at: device.lastTrainedAt?.toISO(),
+      last_trained_at: device.last_trained_at?.toISO(),
       next_train_at: nextTrainAt.toISO(),
     }
   }
@@ -569,10 +556,10 @@ export default class DevicesService {
 
     const metrics: Record<string, any[]> = {}
     for (const m of rawMetrics.reverse()) {
-      if (!metrics[m.metricType]) metrics[m.metricType] = []
-      metrics[m.metricType].push({
+      if (!metrics[m.metric_type]) metrics[m.metric_type] = []
+      metrics[m.metric_type].push({
         value: Number(m.value),
-        collected_at: m.collectedAt.toMillis(),
+        collected_at: m.collected_at.toMillis(),
         identifier: m.identifier,
       })
     }
@@ -626,7 +613,27 @@ export default class DevicesService {
     }
 
     const result = await qb.orderBy('collected_at', 'desc').paginate(page, limit)
+    const json = result.serialize()
 
-    return formatPaginatedResponse(result)
+    const data = json.data.map((m: any) => ({
+      ...m,
+      collected_at: m.collected_at,
+      metric_type: m.metric_type,
+    }))
+
+    return {
+      data,
+      meta: {
+        total: json.meta.total,
+        per_page: json.meta.perPage,
+        current_page: json.meta.currentPage,
+        last_page: json.meta.lastPage,
+        first_page: json.meta.firstPage,
+        first_page_url: json.meta.firstPageUrl,
+        last_page_url: json.meta.lastPageUrl,
+        next_page_url: json.meta.nextPageUrl,
+        previous_page_url: json.meta.previousPageUrl,
+      },
+    }
   }
 }

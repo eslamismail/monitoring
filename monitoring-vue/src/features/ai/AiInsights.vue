@@ -111,8 +111,8 @@ const trainModel = async (server: ServerPrediction) => {
           servers.value[index].next_train_at = data.next_train_at;
 
         // Sync other fields if returned
-        if (data.deviceName !== undefined)
-          servers.value[index].name = data.deviceName;
+        if (data.name !== undefined)
+          servers.value[index].name = data.name;
         if (data.status !== undefined)
           servers.value[index].status = data.status;
         if (data.ip_address !== undefined)
@@ -143,8 +143,8 @@ onMounted(() => {
   join("ai_insights");
   on("ai_insights.updated", (event: any) => {
     // If we have rich data, update in-place for a "WoW" effect
-    if (event.deviceId) {
-      const index = servers.value.findIndex((s) => s.id === event.deviceId);
+    if (event.device_id) {
+      const index = servers.value.findIndex((s) => s.id === event.device_id);
       if (index !== -1) {
         // Update prediction data
         if (event.prediction !== undefined)
@@ -155,8 +155,8 @@ onMounted(() => {
           servers.value[index].next_train_at = event.next_train_at;
 
         // Update other server fields if provided
-        if (event.deviceName !== undefined)
-          servers.value[index].name = event.deviceName;
+        if (event.name !== undefined)
+          servers.value[index].name = event.name;
         if (event.status !== undefined)
           servers.value[index].status = event.status;
         if (event.ip_address !== undefined)
@@ -164,21 +164,17 @@ onMounted(() => {
         if (event.device_group !== undefined)
           servers.value[index].device_group = event.device_group;
         if (event.spec !== undefined) servers.value[index].spec = event.spec;
-        if (event.metrics !== undefined)
-          servers.value[index].metrics = event.metrics;
-
         // Trigger highlight animation
-        highlightedServers.value[event.deviceId] = true;
+        highlightedServers.value[event.device_id] = true;
         setTimeout(() => {
-          highlightedServers.value[event.deviceId] = false;
+          highlightedServers.value[event.device_id] = false;
         }, 5000);
 
-        // Show toast for background updates
-        if (!trainingStates.value[event.deviceId]) {
+        if (!trainingStates.value[event.device_id]) {
           notification.value = {
             show: true,
             message: `AI Model for ${
-              event.deviceName || servers.value[index].name || "Device"
+              event.name || servers.value[index].name || "Device"
             } freshly calibrated`,
             color: "primary",
           };

@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon'
 import { BaseModel, column, belongsTo, hasMany } from '@adonisjs/lucid/orm'
 import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
+import { CustomNamingStrategy } from '#start/naming_strategy'
 import Device from '#models/device'
 import Incident from '#models/incident'
 import User from '#models/user'
@@ -8,20 +9,21 @@ import User from '#models/user'
 import { AlertOperator, AlertSeverity } from '../enums/alert_enums.js'
 
 export default class Alert extends BaseModel {
+  static namingStrategy = new CustomNamingStrategy()
   @column({ isPrimary: true })
   declare id: number
 
   @column()
-  declare userId: number | null
+  declare user_id: number | null
 
   @column()
-  declare deviceId: number | null
+  declare device_id: number | null
 
   @column()
   declare name: string
 
   @column()
-  declare metricType: string
+  declare metric_type: string
 
   @column()
   declare identifier: string | null
@@ -39,32 +41,37 @@ export default class Alert extends BaseModel {
   declare duration: number
 
   @column()
-  declare isActive: boolean
+  declare is_active: boolean
 
   @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime
+  declare created_at: DateTime
 
   @column.dateTime({ autoCreate: true, autoUpdate: true })
-  declare updatedAt: DateTime | null
+  declare updated_at: DateTime | null
 
   // @ts-ignore
-  @belongsTo(() => Device)
+  @belongsTo(() => Device, {
+    foreignKey: 'device_id',
+  })
   declare device: BelongsTo<typeof Device>
 
   // @ts-ignore
-  @belongsTo(() => User)
+  @belongsTo(() => User, {
+    foreignKey: 'user_id',
+  })
   declare user: BelongsTo<typeof User>
 
   // @ts-ignore
-  // @ts-ignore
-  @hasMany(() => Incident)
+  @hasMany(() => Incident, {
+    foreignKey: 'alert_id',
+  })
   declare incidents: HasMany<typeof Incident>
 
   /** Evaluate whether a value triggers this alert */
   public evaluate(value: number): boolean {
     let thresholdVal = Number(this.threshold)
     // Uptime thresholds are configured in minutes, but the checked value is in seconds
-    if (this.metricType === 'uptime') {
+    if (this.metric_type === 'uptime') {
       thresholdVal = thresholdVal * 60
     }
 

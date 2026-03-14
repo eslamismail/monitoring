@@ -11,8 +11,10 @@ import CustomOid from '#models/custom_oid'
 import DeviceSpec from '#models/device_spec'
 import IncidentLog from '#models/incident_log'
 import PredictionHistory from '#models/prediction_history'
+import { CustomNamingStrategy } from '#start/naming_strategy'
 
 export default class Device extends BaseModel {
+  static namingStrategy = new CustomNamingStrategy()
   @column({ isPrimary: true })
   declare id: number
 
@@ -20,73 +22,73 @@ export default class Device extends BaseModel {
   declare name: string
 
   @column()
-  declare connectionType: 'snmp' | 'winrm' | 'local_agent'
+  declare connection_type: 'snmp' | 'winrm' | 'local_agent'
 
   @column()
   declare hostname: string | null
 
   @column()
-  declare ipAddress: string | null
+  declare ip_address: string | null
 
   @column()
-  declare snmpVersion: number
+  declare snmp_version: number
 
   @column({ serializeAs: null })
-  declare snmpCommunity: string | null
+  declare snmp_community: string | null
 
   @column()
-  declare snmpUsername: string | null
+  declare snmp_username: string | null
 
   @column()
-  declare snmpAuthProtocol: string | null
+  declare snmp_auth_protocol: string | null
 
   @column({ serializeAs: null })
-  declare snmpAuthPassword: string | null
+  declare snmp_auth_password: string | null
 
   @column()
-  declare snmpPrivProtocol: string | null
+  declare snmp_priv_protocol: string | null
 
   @column({ serializeAs: null })
-  declare snmpPrivPassword: string | null
+  declare snmp_priv_password: string | null
 
   @column()
-  declare snmpSecurityLevel: string | null
+  declare snmp_security_level: string | null
 
   @column()
-  declare snmpPort: number
+  declare snmp_port: number
 
   @column()
-  declare snmpTimeout: number
+  declare snmp_timeout: number
 
   @column()
-  declare snmpRetries: number
+  declare snmp_retries: number
 
   @column()
-  declare winrmPort: number
+  declare winrm_port: number
 
   @column()
-  declare winrmUseHttps: boolean
+  declare winrm_use_https: boolean
 
   @column()
-  declare winrmUsername: string | null
+  declare winrm_username: string | null
 
   @column({ serializeAs: null })
-  declare winrmPassword: string | null
+  declare winrm_password: string | null
 
   @column()
-  declare winrmVerifySsl: boolean
+  declare winrm_verify_ssl: boolean
 
   @column()
-  declare agentPort: number
+  declare agent_port: number
 
   @column({ serializeAs: null })
-  declare agentToken: string | null
+  declare agent_token: string | null
 
   @column()
-  declare agentUseHttps: boolean
+  declare agent_use_https: boolean
 
   @column()
-  declare pollingInterval: number
+  declare polling_interval: number
 
   @column()
   declare status: string
@@ -109,31 +111,31 @@ export default class Device extends BaseModel {
   declare notes: string | null
 
   @column()
-  declare sysName: string | null
+  declare sys_name: string | null
 
   @column()
-  declare sysDescr: string | null
+  declare sys_descr: string | null
 
   @column()
-  declare sysLocation: string | null
+  declare sys_location: string | null
 
   @column()
-  declare sysContact: string | null
+  declare sys_contact: string | null
 
   @column.dateTime()
-  declare lastPolledAt: DateTime | null
+  declare last_polled_at: DateTime | null
 
   @column.dateTime()
-  declare lastSuccessfulPollAt: DateTime | null
+  declare last_successful_poll_at: DateTime | null
 
   @column.dateTime()
-  declare lastTrainedAt: DateTime | null
+  declare last_trained_at: DateTime | null
 
   @column()
-  declare predictionStatus: string | null
+  declare prediction_status: string | null
 
   @column()
-  declare predictionAnomalyScore: number | null
+  declare prediction_anomaly_score: number | null
 
   @column({
     prepare: (value: any) => (value ? JSON.stringify(value) : null),
@@ -146,62 +148,80 @@ export default class Device extends BaseModel {
       }
     },
   })
-  declare latestPrediction: any | null
+  declare latest_prediction: any | null
 
   @column.dateTime()
-  declare lastPredictedAt: DateTime | null
+  declare last_predicted_at: DateTime | null
 
   @column.dateTime()
-  declare lastHeavyLogAt: DateTime | null
+  declare last_heavy_log_at: DateTime | null
 
   @column()
-  declare consecutiveAnomalies: number
+  declare consecutive_anomalies: number
 
   @column()
-  declare userId: number | null
+  declare user_id: number | null
 
   @column()
-  declare deviceGroupId: number | null
+  declare device_group_id: number | null
 
   @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime
+  declare created_at: DateTime
 
   @column.dateTime({ autoCreate: true, autoUpdate: true })
-  declare updatedAt: DateTime | null
+  declare updated_at: DateTime | null
 
   // @ts-ignore
-  @belongsTo(() => User)
+  @belongsTo(() => User, {
+    foreignKey: 'user_id',
+  })
   declare user: BelongsTo<typeof User>
 
   // @ts-ignore
-  @belongsTo(() => DeviceGroup)
+  @belongsTo(() => DeviceGroup, {
+    foreignKey: 'device_group_id',
+  })
   declare group: BelongsTo<typeof DeviceGroup>
 
   // @ts-ignore
-  @hasMany(() => Metric)
+  @hasMany(() => Metric, {
+    foreignKey: 'device_id',
+  })
   declare metrics: HasMany<typeof Metric>
 
   // @ts-ignore
-  @hasMany(() => Alert)
+  @hasMany(() => Alert, {
+    foreignKey: 'device_id',
+  })
   declare alerts: HasMany<typeof Alert>
 
   // @ts-ignore
-  @hasMany(() => Incident)
+  @hasMany(() => Incident, {
+    foreignKey: 'device_id',
+  })
   declare incidents: HasMany<typeof Incident>
 
   // @ts-ignore
-  @hasMany(() => CustomOid)
-  declare customOids: HasMany<typeof CustomOid>
+  @hasMany(() => CustomOid, {
+    foreignKey: 'device_id',
+  })
+  declare custom_oids: HasMany<typeof CustomOid>
 
   // @ts-ignore
-  @hasOne(() => DeviceSpec)
+  @hasOne(() => DeviceSpec, {
+    foreignKey: 'device_id',
+  })
   declare spec: HasOne<typeof DeviceSpec>
 
   // @ts-ignore
-  @hasMany(() => IncidentLog)
-  declare incidentLogs: HasMany<typeof IncidentLog>
+  @hasMany(() => IncidentLog, {
+    foreignKey: 'device_id',
+  })
+  declare incident_logs: HasMany<typeof IncidentLog>
 
   // @ts-ignore
-  @hasMany(() => PredictionHistory)
-  declare predictionHistories: HasMany<typeof PredictionHistory>
+  @hasMany(() => PredictionHistory, {
+    foreignKey: 'device_id',
+  })
+  declare prediction_histories: HasMany<typeof PredictionHistory>
 }

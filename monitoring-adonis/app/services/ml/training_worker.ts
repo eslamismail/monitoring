@@ -13,23 +13,30 @@ import {
 } from './ml_helpers.js'
 
 async function runTraining() {
-  const { deviceId, specs, rawMetrics, modelPath, capacityModelPath, aeModelPath } = workerData as {
-    deviceId: number
+  const {
+    device_id,
+    specs,
+    raw_metrics,
+    model_path,
+    capacity_model_path,
+    ae_model_path,
+  } = workerData as {
+    device_id: number
     specs: MlSpecs
-    rawMetrics: MetricHistory[]
-    modelPath: string
-    capacityModelPath: string
-    aeModelPath: string
+    raw_metrics: MetricHistory[]
+    model_path: string
+    capacity_model_path: string
+    ae_model_path: string
   }
 
   // Use deviceId to avoid lint error and provide context
-  console.log(`[Worker] Starting training for device ${deviceId}`)
+  console.log(`[Worker] Starting training for device ${device_id}`)
 
   try {
     // 1. Force CPU Backend for stability in worker threads (AdonisJS 4-core environment)
     await tf.setBackend('cpu')
 
-    const groupedData = processMetrics(rawMetrics, specs)
+    const groupedData = processMetrics(raw_metrics, specs)
 
     if (groupedData.length < WINDOW_SIZE + 5) {
       parentPort?.postMessage({ success: false, error: 'Insufficient data' })
@@ -104,10 +111,10 @@ async function runTraining() {
     }
 
     // Using custom Node.js IO handler for persistence
-    await model.save(nodeFileSystem(modelPath))
+    await model.save(nodeFileSystem(model_path))
 
     // Save scaler too
-    await writeFile(`${modelPath}/scaler.json`, JSON.stringify(scaler.toJSON()))
+    await writeFile(`${model_path}/scaler.json`, JSON.stringify(scaler.toJSON()))
 
     // --- 4. Capacity Model (2nd Degree Polynomial) ---
     const capX = groupedData.map((d: any) => d.timestamp - groupedData[0].timestamp)
@@ -165,7 +172,7 @@ async function runTraining() {
     }
 
     await writeFile(
-      capacityModelPath,
+      capacity_model_path,
       JSON.stringify({ a, b, c, firstTs: groupedData[0].timestamp })
     )
 
@@ -207,7 +214,7 @@ async function runTraining() {
     }
 
     // Path alignment: Use aeModelPath from main thread
-    await aeModel.save(nodeFileSystem(aeModelPath))
+    await aeModel.save(nodeFileSystem(ae_model_path))
 
     parentPort?.postMessage({ success: true, scaler: scaler.toJSON() })
   } catch (err: any) {

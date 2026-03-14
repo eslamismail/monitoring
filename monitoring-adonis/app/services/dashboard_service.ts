@@ -123,8 +123,8 @@ export default class DashboardService {
 
     const metricsMap: Record<number, any[]> = {}
     for (const m of allLatestMetrics) {
-      if (!metricsMap[m.deviceId]) metricsMap[m.deviceId] = []
-      metricsMap[m.deviceId].push(m)
+      if (!metricsMap[m.device_id]) metricsMap[m.device_id] = []
+      metricsMap[m.device_id].push(m)
     }
 
     return devices.map((device) => ({
@@ -183,9 +183,9 @@ export default class DashboardService {
 
     const uptimeMap: Record<number, { value: number; collected_at: string }> = {}
     for (const m of latestUptimeMetrics) {
-      uptimeMap[m.deviceId] = {
+      uptimeMap[m.device_id] = {
         value: Number(m.value),
-        collected_at: m.collectedAt.toISO()!,
+        collected_at: m.collected_at ? m.collected_at.toISO()! : '',
       }
     }
 
@@ -193,11 +193,11 @@ export default class DashboardService {
       id: d.id,
       name: d.name,
       status: d.status,
-      ip_address: d.ipAddress,
-      sys_name: d.sysName,
-      sys_descr: d.sysDescr,
+      ip_address: d.ip_address,
+      sys_name: d.sys_name,
+      sys_descr: d.sys_descr,
       group_name: d.group?.name ?? null,
-      last_polled_at: d.lastPolledAt?.toISO() ?? null,
+      last_polled_at: d.last_polled_at?.toISO() ?? null,
       uptime: uptimeMap[d.id] || null,
       spec: d.spec ? d.spec.toJSON() : null,
     }))
@@ -216,7 +216,7 @@ export default class DashboardService {
       message: i.message,
       severity: i.severity,
       status: i.status,
-      triggered_at: i.triggeredAt?.toISO() ?? null,
+      triggered_at: i.triggered_at?.toISO() ?? null,
     }))
 
     return { devices: deviceList, incidents: incidentList }

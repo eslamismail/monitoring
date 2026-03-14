@@ -6,13 +6,13 @@ export const WINDOW_SIZE = 24
 export const FEATURE_COUNT = 23
 
 export interface MlSpecs {
-  cpuCores: number
-  ramTotalGb: number
+  cpu_cores: number
+  ram_total_gb: number
 }
 
 export interface MetricHistory {
-  collectedAt: any // Normalized to millis or ISO for worker safety
-  metricType: string
+  collected_at: any // Normalized to millis or ISO for worker safety
+  metric_type: string
   value: number
   metadata: any
 }
@@ -94,12 +94,12 @@ export function sanitizeMetric(m: MetricHistory): boolean {
   if (isNaN(val)) return false
 
   // 1. القواعد الصارمة (Hard Limits)
-  if (['cpu', 'memory', 'disk'].includes(m.metricType)) {
+  if (['cpu', 'memory', 'disk'].includes(m.metric_type)) {
     if (val < 0 || val > 100) return false
   }
 
   // 2. التعامل مع الـ Network Spikes (الأهم في حالتك)
-  if (['network_in', 'network_out'].includes(m.metricType)) {
+  if (['network_in', 'network_out'].includes(m.metric_type)) {
     // تجاهل الكروت المطفية
     if (m.metadata?.status === 'down') return false
 
@@ -109,7 +109,7 @@ export function sanitizeMetric(m: MetricHistory): boolean {
   }
 
   // 3. فحص الـ Metadata (تحسين الـ Quality)
-  if (m.metricType === 'process_stats' && (!m.metadata || val === 0)) {
+  if (m.metric_type === 'process_stats' && (!m.metadata || val === 0)) {
     return false
   }
 
@@ -151,7 +151,9 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
 
   for (const m of rawMetrics) {
     const millis =
-      typeof m.collectedAt === 'number' ? m.collectedAt : DateTime.fromISO(m.collectedAt).toMillis()
+      typeof m.collected_at === 'number'
+        ? m.collected_at
+        : DateTime.fromISO(m.collected_at).toMillis()
     const d = new Date(millis)
     const timeKey = Math.floor(millis / 300000).toString() // 5m intervals
     if (!grouped[timeKey]) {
@@ -167,7 +169,7 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     // Looking at the previous code, it used MetricType.CPU which is an enum.
     // In rawMetrics serialization I should check what m.metricType is.
 
-    const type = m.metricType
+    const type = m.metric_type
     if (type === 'cpu') grouped[timeKey].cpu = val
     else if (type === 'memory') grouped[timeKey].memory = val
     else if (type === 'disk') {
@@ -256,11 +258,11 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
 
     const freeCpu = Math.max(100 - cpu, 0)
     const cpuPerUser = Math.max(
-      mlConfig.capacity.cpuPerUserMultiplier * (mlConfig.capacity.baseCpuCores / specs.cpuCores),
+      mlConfig.capacity.cpuPerUserMultiplier * (mlConfig.capacity.baseCpuCores / specs.cpu_cores),
       mlConfig.capacity.minCpuPerUser
     )
-
-    const freeRamGb = Math.max(specs.ramTotalGb * (1 - memory / 100), 0)
+ 
+    const freeRamGb = Math.max(specs.ram_total_gb * (1 - memory / 100), 0)
     const ramPerUserGb = mlConfig.capacity.ramPerUserGb
 
     const capacityFromCpu = Math.floor(freeCpu / cpuPerUser)
@@ -346,8 +348,8 @@ export function createSequences(data: any[], windowSize: number, specs: MlSpecs)
         d.hourCos,
         d.dayOfWeekSin || 0,
         d.dayOfWeekCos || 0,
-        specs.cpuCores || 4,
-        specs.ramTotalGb || 8,
+        specs.cpu_cores || 4,
+        specs.ram_total_gb || 8,
       ])
     )
     targets.push([data[i + windowSize - 1].hoursToFailure])

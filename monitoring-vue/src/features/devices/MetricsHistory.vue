@@ -18,7 +18,7 @@ import "chartjs-adapter-date-fns";
 import PageHeader from "@common/PageHeader.vue";
 import { deviceService } from "@api";
 import { useChartOptions } from "@composables/useChartOptions";
-import { formatDateTime } from "@utils/format";
+import { formatDateTime, formatUptime } from "@utils/format";
 
 ChartJS.register(
   CategoryScale,
@@ -252,6 +252,29 @@ const refresh = () => {
   fetchTableData();
 };
 
+const formatValue = (value: any, unit: string | null) => {
+  if (value === null || value === undefined) return "—";
+  const numValue = parseFloat(value);
+
+  if (unit === "bytes") {
+    if (numValue === 0) return "0 bytes";
+    const k = 1024;
+    const sizes = ["bytes", "KB", "MB", "GB", "TB"];
+    const i = Math.floor(Math.log(numValue) / Math.log(k));
+    return parseFloat((numValue / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
+  }
+
+  if (unit === "s" || unit === "seconds") {
+    return formatUptime(numValue);
+  }
+
+  if (unit === "%") {
+    return numValue.toFixed(2) + " %";
+  }
+
+  return numValue.toFixed(2) + (unit ? " " + unit : "");
+};
+
 onMounted(() => {
   fetchChartData();
   // table data will be fetched automatically by v-data-table-server on mount
@@ -437,10 +460,10 @@ onMounted(() => {
                   item.metric_type
                 }}</v-chip>
               </template>
-              <template v-slot:item.value="{ item }">
-                <span class="font-weight-bold"
-                  >{{ parseFloat(item.value).toFixed(2) }}{{ item.unit }}</span
-                >
+              <template v-slot:item.value="{ value, item }">
+                <span class="font-weight-bold">
+                  {{ formatValue(value, item?.unit) }}
+                </span>
               </template>
             </v-data-table-server>
           </v-card>

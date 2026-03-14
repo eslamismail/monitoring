@@ -192,11 +192,11 @@ export default class MlPredictionService {
       const processedValue = normalizeMetricValue(row.metric_type, row.value, metadata)
 
       return {
-        collectedAt:
+        collected_at:
           row.collected_at instanceof Date
             ? DateTime.fromJSDate(row.collected_at)
             : row.collected_at,
-        metricType: row.metric_type,
+        metric_type: row.metric_type,
         value: processedValue,
         metadata: metadata || {},
       }
@@ -204,9 +204,9 @@ export default class MlPredictionService {
   }
 
   private shouldRetrain(device: Device, anomalyScore: number): boolean {
-    if (!device.lastTrainedAt) return true
+    if (!device.last_trained_at) return true
 
-    const hoursSinceLastTrain = DateTime.now().diff(device.lastTrainedAt, 'hours').hours
+    const hoursSinceLastTrain = DateTime.now().diff(device.last_trained_at, 'hours').hours
 
     if (anomalyScore > 0.7) return hoursSinceLastTrain >= 1
     if (anomalyScore > 0.4) return hoursSinceLastTrain >= 4
@@ -216,8 +216,8 @@ export default class MlPredictionService {
   async trainForDevice(deviceId: number) {
     const device = await Device.query().where('id', deviceId).preload('spec').firstOrFail()
     const specs: MlSpecs = {
-      cpuCores: Number(device.spec?.cpuCores) || 4,
-      ramTotalGb: Number(device.spec?.ramTotalGb) || 8,
+      cpu_cores: Number(device.spec?.cpu_cores) || 4,
+      ram_total_gb: Number(device.spec?.ram_total_gb) || 8,
     }
 
     const rawMetricsAtMain = await this.getMetrics(deviceId)
@@ -265,7 +265,7 @@ export default class MlPredictionService {
     // Serialize Luxon DateTime to ISO string for worker safety
     const serializableMetrics = sanitizedMetrics.map((m: any) => ({
       ...m,
-      collectedAt: m.collectedAt.toISO(),
+      collected_at: m.collected_at ? m.collected_at.toISO() : null,
     }))
 
     const capacityModelPath = await this.getCapacityModelPath(deviceId)
@@ -290,13 +290,13 @@ export default class MlPredictionService {
 
       const worker = new Worker(new URL('./ml/training_worker.ts', import.meta.url), {
         workerData: {
-          deviceId,
+          device_id: deviceId,
           specs,
-          rawMetrics: serializableMetrics,
-          modelPath,
-          capacityModelPath,
-          aeModelPath,
-          existingScaler, // Pass existing scaler data
+          raw_metrics: serializableMetrics,
+          model_path: modelPath,
+          capacity_model_path: capacityModelPath,
+          ae_model_path: aeModelPath,
+          existing_scaler: existingScaler, // Pass existing scaler data
         },
       })
 
@@ -312,7 +312,7 @@ export default class MlPredictionService {
             this.scalerCache.set(deviceId, scaler)
           }
 
-          device.lastTrainedAt = DateTime.now()
+          device.last_trained_at = DateTime.now()
           await device.save()
 
           // Auto-resolve any open AI incidents after successful training
@@ -350,8 +350,8 @@ export default class MlPredictionService {
   async predictForDevice(device: Device, latestMetrics: Record<string, any>) {
     if (!device.$preloaded.spec) await device.load('spec')
     const specs = {
-      cpuCores: Number(device.spec?.cpuCores) || 4,
-      ramTotalGb: Number(device.spec?.ramTotalGb) || 8,
+      cpu_cores: Number(device.spec?.cpu_cores) || 4,
+      ram_total_gb: Number(device.spec?.ram_total_gb) || 8,
     }
 
     const modelPath = await this.getModelPath(device.id)
@@ -500,7 +500,7 @@ export default class MlPredictionService {
       // Forecast for input
       // We already have 'history' from the parallel Promise.all above
       const cpuHist = history
-        .filter((m: any) => m.metricType === MetricType.CPU)
+        .filter((m: any) => m.metric_type === MetricType.CPU)
         .map((m: any) => Number(m.value))
 
       let forecastCpu = cpu
@@ -514,21 +514,21 @@ export default class MlPredictionService {
         forecastCpu = Math.max(0, Math.min(100, cpuTS.predict(mlConfig.smoothing.forecastSteps)))
 
         const memHist = history
-          .filter((m: any) => m.metricType === MetricType.MEMORY)
+          .filter((m: any) => m.metric_type === MetricType.MEMORY)
           .map((m: any) => Number(m.value))
         const memTS = new DoubleExponentialSmoothing()
         memTS.fit(memHist)
         forecastMem = Math.max(0, Math.min(100, memTS.predict(mlConfig.smoothing.forecastSteps)))
 
         const netInHist = history
-          .filter((m: any) => m.metricType === MetricType.NETWORK_IN)
+          .filter((m: any) => m.metric_type === MetricType.NETWORK_IN)
           .map((m: any) => Number(m.value) / divisor)
         const netInTS = new DoubleExponentialSmoothing()
         netInTS.fit(netInHist)
         forecastNetIn = Math.max(0, netInTS.predict(mlConfig.smoothing.forecastSteps))
 
         const netOutHist = history
-          .filter((m: any) => m.metricType === MetricType.NETWORK_OUT)
+          .filter((m: any) => m.metric_type === MetricType.NETWORK_OUT)
           .map((m: any) => Number(m.value) / divisor)
         const netOutTS = new DoubleExponentialSmoothing()
         netOutTS.fit(netOutHist)
@@ -545,19 +545,19 @@ export default class MlPredictionService {
       // Lag Features (from current session history)
       const sortedHist = history.sort((a, b) => {
         const timeA =
-          typeof a.collectedAt === 'number'
-            ? a.collectedAt
-            : a.collectedAt.toMillis?.() || DateTime.fromISO(a.collectedAt).toMillis()
+          typeof a.collected_at === 'number'
+            ? a.collected_at
+            : a.collected_at.toMillis?.() || DateTime.fromISO(a.collected_at).toMillis()
         const timeB =
-          typeof b.collectedAt === 'number'
-            ? b.collectedAt
-            : b.collectedAt.toMillis?.() || DateTime.fromISO(b.collectedAt).toMillis()
+          typeof b.collected_at === 'number'
+            ? b.collected_at
+            : b.collected_at.toMillis?.() || DateTime.fromISO(b.collected_at).toMillis()
         return timeA - timeB
       })
       const cpuLag1 = sortedHist.length > 0 ? Number(sortedHist[sortedHist.length - 1].value) : cpu
       const cpuLag2 =
         sortedHist.length > 1 ? Number(sortedHist[sortedHist.length - 2].value) : cpuLag1
-      const memHistData = sortedHist.filter((m) => m.metricType === MetricType.MEMORY)
+      const memHistData = sortedHist.filter((m) => m.metric_type === MetricType.MEMORY)
       const memLag1 =
         memHistData.length > 0 ? Number(memHistData[memHistData.length - 1].value) : memory
       const memLag2 =
@@ -598,8 +598,8 @@ export default class MlPredictionService {
           hourCos,
           dayOfWeekSin,
           dayOfWeekCos,
-          cpuCores: specs.cpuCores,
-          ramTotalGb: specs.ramTotalGb,
+          cpu_cores: specs.cpu_cores,
+          ram_total_gb: specs.ram_total_gb,
         }
         while (processedHistory.length < modelWindowSize) processedHistory.unshift(currentData)
       }
@@ -628,8 +628,8 @@ export default class MlPredictionService {
           d.hourCos,
           d.dayOfWeekSin || 0,
           d.dayOfWeekCos || 0,
-          specs.cpuCores,
-          specs.ramTotalGb,
+          specs.cpu_cores,
+          specs.ram_total_gb,
         ])
 
       const scaledSequence = scaler.transform(recentSequence)
@@ -840,9 +840,9 @@ export default class MlPredictionService {
 
       // Consecutive Anomaly Logic
       if (anomalyScore > 0.85) {
-        device.consecutiveAnomalies = (device.consecutiveAnomalies || 0) + 1
+        device.consecutive_anomalies = (device.consecutive_anomalies || 0) + 1
       } else {
-        device.consecutiveAnomalies = 0
+        device.consecutive_anomalies = 0
       }
 
       const result = {
@@ -858,24 +858,24 @@ export default class MlPredictionService {
         solutions: solutions.length > 0 ? solutions : undefined,
         based_on_data_days: basedOnDays,
         confidence_score: Number(confidenceScore.toFixed(1)),
-        consecutive_anomalies: device.consecutiveAnomalies,
+        consecutive_anomalies: device.consecutive_anomalies,
         trigger_heavy_logging:
-          device.consecutiveAnomalies >= 3 || (!isValidated && reconstructionError > 0.5),
+          device.consecutive_anomalies >= 3 || (!isValidated && reconstructionError > 0.5),
         total_rows: history.length,
         is_validated: isValidated,
         reconstruction_error: Number(Math.min(10000, reconstructionError).toFixed(4)),
         sanity_predicted_hours: Number(sanityPredictedHours.toFixed(2)),
         data_start_date:
           history.length > 0
-            ? (history[0].collectedAt as any).toISO
-              ? (history[0].collectedAt as any).toISO()
-              : history[0].collectedAt
+            ? (history[0].collected_at as any)?.toISO
+              ? (history[0].collected_at as any).toISO()
+              : history[0].collected_at
             : null,
         data_end_date:
           history.length > 0
-            ? (history[history.length - 1].collectedAt as any).toISO
-              ? (history[history.length - 1].collectedAt as any).toISO()
-              : history[history.length - 1].collectedAt
+            ? (history[history.length - 1].collected_at as any)?.toISO
+              ? (history[history.length - 1].collected_at as any).toISO()
+              : history[history.length - 1].collected_at
             : null,
       }
 
@@ -901,24 +901,24 @@ export default class MlPredictionService {
       }
 
       // Persist to database
-      device.latestPrediction = result
-      device.lastPredictedAt = DateTime.now()
+      device.latest_prediction = result
+      device.last_predicted_at = DateTime.now()
       await device.save()
 
       // Save to prediction history
       try {
         await PredictionHistory.create({
-          deviceId: device.id,
-          predictedHours: result.predicted_hours,
-          predictedDays: result.predicted_days,
-          predictedDate: DateTime.fromISO(result.predicted_date),
-          predictedUsers: result.predicted_users,
+          device_id: device.id,
+          predicted_hours: result.predicted_hours,
+          predicted_days: result.predicted_days,
+          predicted_date: DateTime.fromISO(result.predicted_date),
+          predicted_users: result.predicted_users,
           status: result.status,
-          qualityLabel: result.quality_label,
-          anomalyScore: result.anomaly_score,
-          confidenceScore: result.confidence_score,
-          reconstructionError: result.reconstruction_error,
-          featureImportance: result.feature_importance,
+          quality_label: result.quality_label,
+          anomaly_score: result.anomaly_score,
+          confidence_score: result.confidence_score,
+          reconstruction_error: result.reconstruction_error,
+          feature_importance: result.feature_importance,
           solutions: result.solutions,
         })
       } catch (err: any) {
@@ -1078,7 +1078,7 @@ export default class MlPredictionService {
           )
           .update({
             status: IncidentStatus.RESOLVED,
-            resolvedAt: DateTime.now(),
+            resolved_at: DateTime.now(),
             notes: notes,
           })
 
@@ -1090,7 +1090,7 @@ export default class MlPredictionService {
         }
 
         // Refresh and broadcast global stats
-        const stats = await this.incidentsService.getStats(device.userId!)
+        const stats = await this.incidentsService.getStats(device.user_id!)
         await this.broadcast.broadcast('dashboard.updated', { stats })
 
         // Broadcast a single incident.updated event for all resolved incidents
@@ -1098,7 +1098,7 @@ export default class MlPredictionService {
           incident_ids: incidents.map((i) => i.id),
           status: IncidentStatus.RESOLVED,
           device_id: deviceId,
-          user_id: device.userId,
+          user_id: device.user_id,
           stats: stats,
         })
       }
