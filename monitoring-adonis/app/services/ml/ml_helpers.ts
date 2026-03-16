@@ -3,11 +3,11 @@ import { DoubleExponentialSmoothing } from './double_exponential_smoothing.js'
 import { MetricType } from '../../enums/metric_type.js'
 
 export const WINDOW_SIZE = 24
-export const FEATURE_COUNT = 23
 
 export interface MlSpecs {
   cpu_cores: number
   ram_total_gb: number
+  storage_total_gb: number
 }
 
 export interface MetricHistory {
@@ -165,10 +165,6 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     }
 
     const val = Number(m.value)
-    // Match MetricType.CPU etc. which are numbers 1, 2, 3... or strings 'cpu', 'memory'...
-    // Looking at the previous code, it used MetricType.CPU which is an enum.
-    // In rawMetrics serialization I should check what m.metricType is.
-
     const type = m.metric_type
     if (type === 'cpu') grouped[timeKey].cpu = val
     else if (type === 'memory') grouped[timeKey].memory = val
@@ -314,6 +310,9 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
       capacity,
       dayOfWeekSin: Math.sin(dayRad),
       dayOfWeekCos: Math.cos(dayRad),
+      cpu_cores: specs.cpu_cores,
+      ram_total_gb: specs.ram_total_gb,
+      storage_total_gb: specs.storage_total_gb,
       hoursToFailure: Math.max(hoursToFailure, 0),
     })
   }
@@ -348,6 +347,7 @@ export function createSequences(data: any[], windowSize: number, specs: MlSpecs)
         d.hourCos,
         d.dayOfWeekSin || 0,
         d.dayOfWeekCos || 0,
+        specs.storage_total_gb || 100,
         specs.cpu_cores || 4,
         specs.ram_total_gb || 8,
       ])
@@ -356,3 +356,23 @@ export function createSequences(data: any[], windowSize: number, specs: MlSpecs)
   }
   return { sequences, targets }
 }
+
+/**
+ * Dynamic Feature Count calculation helper.
+ */
+export function getSequenceFeatureCount(): number {
+  const dummySpecs: MlSpecs = { cpu_cores: 1, ram_total_gb: 1, storage_total_gb: 1 }
+  const dummyData = [
+    {
+      collected_at: new Date().toISOString(),
+      metric_type: 'cpu',
+      value: 0,
+      metadata: {},
+    },
+  ]
+  const processed = processMetrics(dummyData, dummySpecs)
+  const { sequences } = createSequences(processed, 1, dummySpecs)
+  return sequences[0][0].length
+}
+
+export const FEATURE_COUNT = getSequenceFeatureCount()

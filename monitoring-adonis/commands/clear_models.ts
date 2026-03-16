@@ -33,7 +33,7 @@ export default class ClearModels extends BaseCommand {
 
     try {
       this.logger.info('Resetting device training cache in database...')
-      await Device.query().update({ lastTrainedAt: null, consecutiveAnomalies: 0 })
+      await Device.query().update({ last_trained_at: null, consecutive_anomalies: 0 })
       this.logger.success('Device training cache successfully reset in database.')
     } catch (error: any) {
       this.logger.error(`Failed to reset database cache: ${error.message}`)

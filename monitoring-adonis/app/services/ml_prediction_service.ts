@@ -245,6 +245,7 @@ export default class MlPredictionService {
     const specs: MlSpecs = {
       cpu_cores: Number(device.spec?.cpu_cores) || 4,
       ram_total_gb: Number(device.spec?.ram_total_gb) || 8,
+      storage_total_gb: Number(device.spec?.storage_total_gb) || 100,
     }
 
     const rawMetricsAtMain = await this.getMetrics(deviceId)
@@ -379,6 +380,7 @@ export default class MlPredictionService {
     const specs = {
       cpu_cores: Number(device.spec?.cpu_cores) || 4,
       ram_total_gb: Number(device.spec?.ram_total_gb) || 8,
+      storage_total_gb: Number(device.spec?.storage_total_gb) || 100,
     }
 
     const modelPath = await this.getModelPath(device.id)
@@ -625,6 +627,7 @@ export default class MlPredictionService {
           hourCos,
           dayOfWeekSin,
           dayOfWeekCos,
+          storage_total_gb: specs.storage_total_gb,
           cpu_cores: specs.cpu_cores,
           ram_total_gb: specs.ram_total_gb,
         }
@@ -655,6 +658,7 @@ export default class MlPredictionService {
           d.hourCos,
           d.dayOfWeekSin || 0,
           d.dayOfWeekCos || 0,
+          specs.storage_total_gb,
           specs.cpu_cores,
           specs.ram_total_gb,
         ])
@@ -746,7 +750,9 @@ export default class MlPredictionService {
           // Use current features (last point of the sequence) for single-point ONNX model
           const currentFeatures = recentSequence[recentSequence.length - 1]
           const scaledFeatures = scaler.transform([currentFeatures])[0]
-          const inputTensor = new ort.Tensor('float32', new Float32Array(scaledFeatures), [1, 21])
+          // Slice to 22 features to match the ONNX model expectations (Metrics + Storage Spec)
+          const onnxFeatures = scaledFeatures.slice(0, 22)
+          const inputTensor = new ort.Tensor('float32', new Float32Array(onnxFeatures), [1, 22])
           feeds[session.inputNames[0]] = inputTensor
           const results = await session.run(feeds)
           const output = results[session.outputNames[0]]
