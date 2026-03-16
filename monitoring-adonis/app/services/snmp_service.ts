@@ -762,4 +762,69 @@ export default class SnmpService implements DeviceProtocolService {
       os_version: os_version || null,
     }
   }
+
+  /**
+   * Captures forensic diagnostics via SNMP (Processes, Network, Connections)
+   */
+  public async getForensicDiagnostics(device: Device) {
+    try {
+      const [processes, network, tcpStates, localAddrs, localPorts, remAddrs, remPorts] =
+        await Promise.all([
+          this.getProcesses(device),
+          this.getNetworkInterfaces(device),
+          this.walk(device, STANDARD_OIDS.tcpConnState),
+          this.walk(device, STANDARD_OIDS.tcpConnLocalAddress),
+          this.walk(device, STANDARD_OIDS.tcpConnLocalPort),
+          this.walk(device, STANDARD_OIDS.tcpConnRemAddress),
+          this.walk(device, STANDARD_OIDS.tcpConnRemPort),
+        ])
+
+      const stateMap: Record<number, string> = {
+        1: 'CLOSED',
+        2: 'LISTEN',
+        3: 'SYN_SENT',
+        4: 'SYN_RECV',
+        5: 'ESTABLISHED',
+        6: 'FIN_WAIT1',
+        7: 'FIN_WAIT2',
+        8: 'CLOSE_WAIT',
+        9: 'LAST_ACK',
+        10: 'CLOSING',
+        11: 'TIME_WAIT',
+        12: 'DELETE_TCB',
+      }
+
+      const active_connections = tcpStates.map((state, i) => ({
+        local_address: String(localAddrs[i] || '0.0.0.0'),
+        local_port: Number(localPorts[i] || 0),
+        remote_address: String(remAddrs[i] || '0.0.0.0'),
+        remote_port: Number(remPorts[i] || 0),
+        state: stateMap[Number(state)] || 'UNKNOWN',
+      }))
+
+      return {
+        source: 'SNMP_HostResources',
+        processes: processes.map((p) => ({
+          process_id: p.pid,
+          name: p.name,
+          memory_mb: p.memory,
+          status: p.status,
+          command_line: `Type: ${p.type}`,
+        })),
+        active_connections,
+        network,
+        system_logs: [], // SNMP doesn't natively provide event logs
+      }
+    } catch (err: any) {
+      logger.error(`SNMP forensic capture failed for device ${device.id}: ${err.message}`)
+      return {
+        source: 'SNMP_Error',
+        processes: [],
+        active_connections: [],
+        network: [],
+        system_logs: [],
+        error: err.message,
+      }
+    }
+  }
 }

@@ -11,6 +11,7 @@ import Alert from '#models/alert'
 import Incident from '#models/incident'
 import WinrmService from '#services/winrm_service'
 import AgentService from '#services/agent_service'
+import SnmpService from '#services/snmp_service'
 import BroadcastService from '#services/broadcast_service'
 
 import { AlertOperator, AlertSeverity } from '../enums/alert_enums.js'
@@ -21,6 +22,7 @@ export default class HeavyLoggingService {
   constructor(
     private winrm: WinrmService,
     private agent: AgentService,
+    private snmp: SnmpService,
     private broadcast: BroadcastService
   ) {}
 
@@ -57,8 +59,7 @@ export default class HeavyLoggingService {
       } else if (device.connection_type === 'local_agent') {
         forensicData.system_diagnostics = await this.captureAgentForensics(device)
       } else if (device.connection_type === 'snmp') {
-        // Fallback for SNMP or others
-        forensicData.system_diagnostics = await this.captureLocalForensics()
+        forensicData.system_diagnostics = await this.snmp.getForensicDiagnostics(device)
       }
 
       await this.saveIncidentLog(device, forensicData)
@@ -110,11 +111,11 @@ export default class HeavyLoggingService {
     // Normalize agent data to match the standard forensic structure
     // AgentService.getProcesses already returns an array of {pid, name, cpu_percent, memory, status, user}
     const normalizedProcesses = data.map((p: any) => ({
-      ProcessId: p.pid,
-      Name: p.name,
-      MemoryMB: p.memory || 0,
-      CommandLine: p.user || 'N/A',
-      Status: p.status,
+      process_id: p.pid,
+      name: p.name,
+      memory_mb: p.memory || 0,
+      command_line: p.user || 'N/A',
+      status: p.status,
     }))
 
     return {
@@ -128,33 +129,6 @@ export default class HeavyLoggingService {
   /**
    * Captures local forensics (Fallback for local server)
    */
-  private async captureLocalForensics() {
-    const { exec } = await import('node:child_process')
-    const util = await import('node:util')
-    const execPromise = util.promisify(exec)
-
-    const isWindows = process.platform === 'win32'
-    const forensics: any = {
-      source: `Local_${process.platform}`,
-      timestamp: new Date().toISOString(),
-    }
-
-    try {
-      if (isWindows) {
-        const proc = await execPromise('tasklist /v /fo csv')
-        forensics.processes = proc.stdout
-      } else {
-        const proc = await execPromise('ps aux --sort=-%cpu | head -n 10')
-        const net = await execPromise('ss -tunlp | head -n 20')
-        forensics.processes = proc.stdout
-        forensics.network = net.stdout
-      }
-    } catch (e) {
-      forensics.error = e.message
-    }
-
-    return forensics
-  }
 
   private async saveIncidentLog(device: Device, data: any) {
     const dir = app.makePath('storage/logs/incidents')

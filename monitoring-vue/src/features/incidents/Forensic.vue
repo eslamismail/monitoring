@@ -96,12 +96,31 @@ const parsedProcesses = computed((): any[] => {
     });
   }
 
+  // 4. Robust normalization for mixed-case objects
+  if (typeof source === "object") {
+    const list = Array.isArray(source) ? source : [source];
+    return list.map((p) => ({
+      process_id: p.process_id || p.ProcessId || p.pid || p.PID || "0",
+      name: p.name || p.Name || p.ImageName || "Unknown",
+      memory_mb: p.memory_mb || p.MemoryMB || p.memory || 0,
+      command_line: p.command_line || p.CommandLine || p.WindowTitle || p.UserName || "N/A",
+      status: p.status || p.Status || "running"
+    }));
+  }
+
   return [];
 });
 
 const parsedLogs = computed(() => {
-  const logs = rawData.value?.system_diagnostics?.system_logs || [];
-  if (Array.isArray(logs)) return logs;
+  const logs = rawData.value?.system_diagnostics?.system_logs || rawData.value?.system_diagnostics?.logs || [];
+  if (Array.isArray(logs)) {
+    return logs.map(log => ({
+      message: log.message || log.Message || "",
+      level_display_name: log.level_display_name || log.LevelDisplayName || "Info",
+      time_created: log.time_created || log.TimeCreated || moment().toDate(),
+      id: log.id || log.Id || 0
+    }));
+  }
 
   if (typeof logs === "string") {
     return logs.split("\n").map((line) => ({
@@ -145,7 +164,15 @@ const connections = computed(() => {
     rawData.value?.system_diagnostics?.active_connections ||
     rawData.value?.system_diagnostics?.network ||
     [];
-  if (Array.isArray(conn)) return conn;
+  if (Array.isArray(conn)) {
+    return conn.map(c => ({
+      local_address: c.local_address || c.LocalAddress || "",
+      local_port: c.local_port || c.LocalPort || 0,
+      remote_address: c.remote_address || c.RemoteAddress || "",
+      remote_port: c.remote_port || c.RemotePort || 0,
+      state: c.state || c.State || "ESTABLISHED"
+    }));
+  }
   return [];
 });
 

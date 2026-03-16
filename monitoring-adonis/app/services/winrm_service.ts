@@ -500,11 +500,11 @@ export default class WinrmService implements DeviceProtocolService {
     const cmd = `
       $ErrorActionPreference = 'SilentlyContinue';
       $processes = Get-CimInstance Win32_Process | Sort-Object -Descending @{Expression={$_.WorkingSetSize + $_.KernelModeTime + $_.UserModeTime}} | 
-                   Select-Object -First 10 ProcessId, Name, @{N='CommandLine';E={$_.CommandLine}}, @{N='MemoryMB';E={[Math]::Round($_.WorkingSetSize / 1MB, 2)}};
+                   Select-Object -First 10 @{N='process_id';E={$_.ProcessId}}, @{N='name';E={$_.Name}}, @{N='command_line';E={$_.CommandLine}}, @{N='memory_mb';E={[Math]::Round($_.WorkingSetSize / 1MB, 2)}};
       $logs = Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -MaxEvents 100 | 
-              Select-Object TimeCreated, Id, LevelDisplayName, Message;
+              Select-Object @{N='time_created';E={$_.TimeCreated}}, @{N='id';E={$_.Id}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}};
       $network = Get-NetTCPConnection -State Established | 
-                 Select-Object LocalAddress, LocalPort, RemoteAddress, RemotePort, State | 
+                 Select-Object @{N='local_address';E={$_.LocalAddress}}, @{N='local_port';E={$_.LocalPort}}, @{N='remote_address';E={$_.RemoteAddress}}, @{N='remote_port';E={$_.RemotePort}}, @{N='state';E={$_.State}} | 
                  Select-Object -First 50;
 
       @{
