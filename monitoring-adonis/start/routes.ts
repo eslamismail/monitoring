@@ -8,14 +8,7 @@
 */
 
 import router from '@adonisjs/core/services/router'
-import db from '@adonisjs/lucid/services/db'
-import SnmpService from '#services/snmp_service'
 
-router.get('test', async () => {
-  const device = await db.from('devices').select('*').whereIn('connection_type', ['snmp']).first()
-
-  return new SnmpService().getProcesses(device)
-})
 router.get('/', async () => {
   return {
     name: 'SNMP Monitoring API',
