@@ -9,15 +9,18 @@ import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 
+import Alert from '#models/alert'
 import Device from '#models/device'
 import Incident from '#models/incident'
 import BroadcastService from '#services/broadcast_service'
 import HeavyLoggingService from '#services/heavy_logging_service'
 import IncidentsService from '#services/incidents_service'
+import AlertEngineService from '#services/alert_engine_service'
 import PredictionHistory from '#models/prediction_history'
 
 import { MetricType } from '../enums/metric_type.js'
 import { IncidentStatus } from '../enums/incident_status.js'
+import { AlertOperator, AlertSeverity } from '../enums/alert_enums.js'
 import { DataScaler } from './ml/data_scaler.js'
 import { nodeFileSystem } from './ml/node_fs_handler.js'
 import { DoubleExponentialSmoothing } from './ml/double_exponential_smoothing.js'
@@ -46,7 +49,8 @@ export default class MlPredictionService {
   constructor(
     private heavyLogging: HeavyLoggingService,
     private broadcast: BroadcastService,
-    private incidentsService: IncidentsService
+    private incidentsService: IncidentsService,
+    private alertEngine: AlertEngineService
   ) {}
 
   private async fileExists(path: string) {
@@ -164,6 +168,29 @@ export default class MlPredictionService {
     if (await this.fileExists(profilePath)) {
       await unlink(profilePath)
     }
+  }
+
+  /**
+   * Ensures a generic AI Anomaly alert exists for a device.
+   */
+  private async getOrCreateAiAlert(device: Device): Promise<Alert> {
+    const existing = await Alert.query()
+      .where('device_id', device.id)
+      .where('metric_type', MetricType.AI_ANOMALY)
+      .first()
+
+    if (existing) return existing
+
+    return await Alert.create({
+      name: 'AI Anomaly Detector',
+      device_id: device.id,
+      user_id: device.user_id,
+      metric_type: MetricType.AI_ANOMALY,
+      operator: AlertOperator.GT,
+      threshold: 0.8, // Default threshold for the alert record
+      severity: AlertSeverity.WARNING,
+      is_active: true,
+    })
   }
 
   private async getMetrics(deviceId: number): Promise<MetricHistory[]> {
@@ -881,12 +908,21 @@ export default class MlPredictionService {
 
       // Trigger Heavy Logging if needed (One-shot per incident)
       if (result.trigger_heavy_logging) {
+        // Trigger forensic data collection
         this.heavyLogging
           .trigger(device, {
             reconstruction_error: reconstructionError,
             anomaly_score: anomalyScore,
           })
           .catch((err) => logger.error(`HeavyLogging trigger background error: ${err.message}`))
+
+        // Create/Trigger formal Incident via AlertEngine
+        this.getOrCreateAiAlert(device)
+          .then((alert) => {
+            const triggerValue = Math.max(anomalyScore, reconstructionError)
+            return this.alertEngine.triggerAlert(alert, triggerValue, device)
+          })
+          .catch((err) => logger.error(`AI Alert trigger failed for device ${device.id}: ${err.message}`))
       } else if (
         anomalyScore < 0.1 &&
         reconstructionError < (mlConfig.validation?.threshold || 0.1)

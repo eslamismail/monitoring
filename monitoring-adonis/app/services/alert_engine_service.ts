@@ -57,36 +57,7 @@ export default class AlertEngineService {
    */
   private async checkAlert(alert: Alert, value: number, device: Device): Promise<void> {
     if (alert.evaluate(value)) {
-      const existing = await Incident.query()
-        .where('alert_id', alert.id)
-        .where('device_id', device.id)
-        .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
-        .first()
-
-      if (!existing) {
-        const incident = await this.createIncident(alert, value, device)
-
-        const alertPayload = {
-          incident_id: incident.id,
-          device_id: incident.device_id,
-          device_name: device.name,
-          severity: incident.severity,
-          message: incident.message,
-          status: incident.status,
-          metric_type: alert.metric_type,
-          triggered_at: incident.triggered_at.toISO(),
-        }
-
-        // Emit to 'alerts' room so all authenticated clients receive the notification
-        this.broadcastService.emit('alerts', 'alert.triggered', alertPayload)
-        // Also emit to 'dashboard' room so the dashboard incident list updates in realtime
-        this.broadcastService.emit('dashboard', 'alert.triggered', alertPayload)
-
-        // Fire email notification asynchronously
-        this.mailService
-          .sendAlertNotification(incident, device)
-          .catch((err) => logger.error(`Failed to trigger email notification: ${err.message}`))
-      }
+      await this.triggerAlert(alert, value, device)
     } else {
       // Auto-resolve open incidents for this alert+device when condition clears
       const openIncidents = await Incident.query()
@@ -112,6 +83,44 @@ export default class AlertEngineService {
         logger.info(`Auto-resolved incident ${inc.id} for alert=${alert.id} device=${device.id}`)
       }
     }
+  }
+
+  /**
+   * Manually trigger an alert incident if one isn't already open.
+   */
+  public async triggerAlert(alert: Alert, value: number, device: Device): Promise<Incident | null> {
+    const existing = await Incident.query()
+      .where('alert_id', alert.id)
+      .where('device_id', device.id)
+      .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
+      .first()
+
+    if (existing) return null
+
+    const incident = await this.createIncident(alert, value, device)
+
+    const alertPayload = {
+      incident_id: incident.id,
+      device_id: incident.device_id,
+      device_name: device.name,
+      severity: incident.severity,
+      message: incident.message,
+      status: incident.status,
+      metric_type: alert.metric_type,
+      triggered_at: incident.triggered_at.toISO(),
+    }
+
+    // Emit to 'alerts' room so all authenticated clients receive the notification
+    this.broadcastService.emit('alerts', 'alert.triggered', alertPayload)
+    // Also emit to 'dashboard' room so the dashboard incident list updates in realtime
+    this.broadcastService.emit('dashboard', 'alert.triggered', alertPayload)
+
+    // Fire email notification asynchronously
+    this.mailService
+      .sendAlertNotification(incident, device)
+      .catch((err) => logger.error(`Failed to trigger email notification: ${err.message}`))
+
+    return incident
   }
 
   /**
@@ -177,14 +186,20 @@ export default class AlertEngineService {
       return value === 1 ? 'Device went offline' : 'Device connectivity restored'
     }
 
+    if (alert.metric_type === 'ai_anomaly') {
+      return alert.name || `AI Anomaly detected: pattern shift ${Math.round(value * 100)}%`
+    }
+
     const opText: Record<string, string> = {
       gt: 'exceeded',
-      gte: 'reached or exceeded',
       lt: 'dropped below',
+      gte: 'reached or exceeded',
       lte: 'is at or below',
       eq: 'equals',
     }
-    const metricName = alert.metric_type.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase())
+    const metricName = alert.metric_type
+      .replace(/_/g, ' ')
+      .replace(/\b\w/g, (c: string) => c.toUpperCase())
     const identifierPart = alert.identifier ? ` (${alert.identifier})` : ''
 
     let thresholdStr = Number(alert.threshold).toFixed(2) + '%'
