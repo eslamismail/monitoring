@@ -458,13 +458,13 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     class="text-h5 font-weight-black mb-1 tracking-tight text-truncate"
                     :title="server.name"
                   >
-                    {{ server.name }}
+                    {{ server.ip_address }}
                     <v-tooltip
                       activator="parent"
                       location="top"
-                      v-if="server.name.length > 20"
+                      v-if="server.ip_address.length > 20"
                     >
-                      {{ server.name }}
+                      {{ server.ip_address }}
                     </v-tooltip>
                   </h2>
                   <div
@@ -476,7 +476,14 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     class="text-caption font-mono opacity-40 d-flex align-center mt-1"
                   >
                     <v-icon size="12" class="mr-1">mdi-nas</v-icon>
-                    {{ server.ip_address }}
+                    {{ server.name }}
+                    <v-tooltip
+                      activator="parent"
+                      location="top"
+                      v-if="server.name.length > 20"
+                    >
+                      {{ server.name }}
+                    </v-tooltip>
                   </div>
                   <div
                     v-if="server.last_trained_at"
