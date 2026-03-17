@@ -104,7 +104,7 @@ export class DataScaler {
    * Transform data using the fitted parameters.
    */
   transform(data: number[][]): number[][] {
-    return data.map((row) => row.map((val, j) => (val - this.means[j]) / this.stds[j]))
+    return data.map((row) => row.map((val, j) => (val - this.means[j]) / (this.stds[j] + 1e-8)))
   }
 
   /**

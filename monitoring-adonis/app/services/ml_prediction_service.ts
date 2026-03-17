@@ -750,9 +750,7 @@ export default class MlPredictionService {
           // Use current features (last point of the sequence) for single-point ONNX model
           const currentFeatures = recentSequence[recentSequence.length - 1]
           const scaledFeatures = scaler.transform([currentFeatures])[0]
-          // Slice to 22 features to match the ONNX model expectations (Metrics + Storage Spec)
-          const onnxFeatures = scaledFeatures.slice(0, 22)
-          const inputTensor = new ort.Tensor('float32', new Float32Array(onnxFeatures), [1, 22])
+          const inputTensor = new ort.Tensor('float32', new Float32Array(scaledFeatures), [1, 24])
           feeds[session.inputNames[0]] = inputTensor
           const results = await session.run(feeds)
           const output = results[session.outputNames[0]]
