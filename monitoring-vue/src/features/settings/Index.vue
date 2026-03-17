@@ -239,8 +239,9 @@ const resetDefaults = () => {
                           label="AI Training Interval"
                           type="number"
                           suffix="hours"
-                          min="1"
+                          min="0.25"
                           max="168"
+                          step="0.1"
                           hint="How often AI models are retrained (in hours)"
                           persistent-hint
                           variant="outlined"

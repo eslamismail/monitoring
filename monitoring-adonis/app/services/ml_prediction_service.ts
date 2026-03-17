@@ -747,7 +747,6 @@ export default class MlPredictionService {
         (procCount || 0) * (mlConfig.longevity.stressProcsWeight || 0.005) +
         (netIn + netOut) * (mlConfig.longevity.stressNetWeight || 0.02)
 
-
       const safeBaseLife = (mlConfig.longevity.baseLifeDays || 365 * 3) * 24
       const sanityPredictedHours = safeBaseLife / Math.max(0.1, stress) / (penaltyMultiplier || 1)
 
@@ -855,7 +854,8 @@ export default class MlPredictionService {
         let topCategory = 'Internal Pattern Shift'
 
         for (const [name, indices] of Object.entries(categories)) {
-          const avgError = indices.reduce((sum, idx) => sum + featureErrors[idx], 0) / indices.length
+          const avgError =
+            indices.reduce((sum, idx) => sum + featureErrors[idx], 0) / indices.length
           categoryErrors[name] = avgError
           if (avgError > maxError) {
             maxError = avgError
@@ -1010,7 +1010,9 @@ export default class MlPredictionService {
             const triggerValue = Math.max(anomalyScore, reconstructionError)
             return this.alertEngine.triggerAlert(alert, triggerValue, device)
           })
-          .catch((err) => logger.error(`AI Alert trigger failed for device ${device.id}: ${err.message}`))
+          .catch((err) =>
+            logger.error(`AI Alert trigger failed for device ${device.id}: ${err.message}`)
+          )
       } else if (
         anomalyScore < 0.1 &&
         reconstructionError < (mlConfig.validation?.threshold || 0.1)

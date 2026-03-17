@@ -122,7 +122,7 @@ export default class DevicesService {
     // Fetch AI train interval from settings
     const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
     const aiTrainInterval = aiIntervalSetting
-      ? Number.parseInt(aiIntervalSetting.value || '24')
+      ? Number(aiIntervalSetting.value || '24')
       : 24
 
     for (const device of devices) {
@@ -469,7 +469,7 @@ export default class DevicesService {
     // Fetch AI train interval from settings
     const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
     const aiTrainInterval = aiIntervalSetting
-      ? Number.parseInt(aiIntervalSetting.value || '24')
+      ? Number(aiIntervalSetting.value || '24')
       : 24
 
     const nextTrainAt = device.last_trained_at
