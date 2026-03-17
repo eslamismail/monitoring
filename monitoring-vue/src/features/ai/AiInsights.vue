@@ -49,6 +49,7 @@ interface ServerPrediction {
   id: number;
   name: string;
   ip_address: string;
+  connection_type: string;
   status: string;
   device_group: string;
   spec: DeviceSpec | null;
@@ -458,7 +459,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     class="text-h5 font-weight-black mb-1 tracking-tight text-truncate"
                     :title="server.name"
                   >
-                    {{ server.ip_address }}
+                    {{ server.ip_address }} ({{ server.connection_type }})
                     <v-tooltip
                       activator="parent"
                       location="top"

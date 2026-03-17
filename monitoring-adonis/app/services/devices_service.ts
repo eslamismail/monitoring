@@ -162,6 +162,7 @@ export default class DevicesService {
         name: device.name,
         ip_address: device.ip_address,
         status: device.status,
+        connection_type: device.connection_type,
         device_group: device.group?.name || 'Unassigned',
         spec: device.spec
           ? {
@@ -481,6 +482,7 @@ export default class DevicesService {
       device_name: device.name,
       status: device.status,
       ip_address: device.ip_address,
+      connection_type: device.connection_type,
       device_group: device.group?.name || 'Unassigned',
       spec: device.spec
         ? {
