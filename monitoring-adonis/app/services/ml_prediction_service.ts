@@ -16,6 +16,7 @@ import BroadcastService from '#services/broadcast_service'
 import HeavyLoggingService from '#services/heavy_logging_service'
 import IncidentsService from '#services/incidents_service'
 import AlertEngineService from '#services/alert_engine_service'
+import SettingsService from '#services/settings_service'
 import PredictionHistory from '#models/prediction_history'
 
 import { MetricType } from '../enums/metric_type.js'
@@ -50,7 +51,8 @@ export default class MlPredictionService {
     private heavyLogging: HeavyLoggingService,
     private broadcast: BroadcastService,
     private incidentsService: IncidentsService,
-    private alertEngine: AlertEngineService
+    private alertEngine: AlertEngineService,
+    private settingsService: SettingsService
   ) {}
 
   private async fileExists(path: string) {
@@ -194,7 +196,10 @@ export default class MlPredictionService {
   }
 
   private async getMetrics(deviceId: number): Promise<MetricHistory[]> {
-    const historyDays = mlConfig.data.historyDays
+    const historyDays = await this.settingsService.get<number>(
+      'data_retention_days',
+      mlConfig.data.historyDays
+    )
     const thirtyDaysAgo = DateTime.now().minus({ days: historyDays }).toSQL()
 
     // Using Raw Database Query for performance and lower memory overhead

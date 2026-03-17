@@ -1,3 +1,5 @@
+import env from '#start/env'
+
 /**
  * Machine Learning Configuration Interface
  */
@@ -87,7 +89,7 @@ export const mlConfig: MlConfig = Object.freeze({
    * Data collection defaults
    */
   data: {
-    historyDays: 30,
+    historyDays: env.get('DATA_RETENTION_DAYS') || 30,
     minHistoryForForecast: 5,
     minHistoryForTraining: 120,
     rollingAvgWindow: 5,
