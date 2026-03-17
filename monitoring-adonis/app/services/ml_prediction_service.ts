@@ -43,7 +43,7 @@ export default class MlPredictionService {
   private scalerCache: Map<number, DataScaler> = new Map()
   private readonly MAX_CACHED_DEVICES = 20
   private activeTrainingWorkers = 0
-  private readonly MAX_CONCURRENT_TRAININGS = 2
+  private readonly MAX_CONCURRENT_TRAININGS = 1
   private trainingQueue: (() => void)[] = []
 
   constructor(
