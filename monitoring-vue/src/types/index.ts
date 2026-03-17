@@ -98,6 +98,36 @@ export interface Metric {
   collected_at: string;
 }
 
+export interface Prediction {
+  predicted_hours: number;
+  predicted_days: number;
+  predicted_date?: string;
+  predicted_users: number;
+  status: "critical" | "warning" | "healthy" | "insufficient_data";
+  solutions?: string[];
+  based_on_data_days?: number;
+  total_rows?: number;
+  feature_importance?: {
+    cpu: number;
+    memory: number;
+    disk: number;
+    network: number;
+    top_cause?: string;
+    cause_confidence?: number;
+  };
+  confidence_score?: number;
+  consecutive_anomalies?: number;
+  data_start_date?: string;
+  data_end_date?: string;
+  is_validated?: boolean;
+  reconstruction_error?: number;
+  quality_label?: string;
+  quality_message?: string;
+  sanity_predicted_hours?: number;
+  trigger_heavy_logging?: boolean;
+  anomaly_score?: number;
+}
+
 export interface Incident {
   id: number;
   device_id?: number;

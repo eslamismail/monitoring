@@ -785,9 +785,72 @@ export default class MlPredictionService {
 
       const totalImpact = cpuImpact + memImpact + diskImpact + netImpact
 
-      let featureImportance: { cpu: number; memory: number; disk: number; network: number }
+      let featureImportance: {
+        cpu: number
+        memory: number
+        disk: number
+        network: number
+        top_cause?: string
+        cause_confidence?: number
+      }
 
-      if (totalImpact > 0) {
+      // Feature index mapping based on ml_helpers.ts createSequences
+      // 0: cpu, 1: memory, 2: disk, 3: procs, 4: maxCP, 5: maxMP, 6: netIn, 7: netOut,
+      // 8: forecastCpu, 9: forecastMem, 10: forecastNetIn, 11: forecastNetOut,
+      // 12: cpuLag1, 13: cpuLag2, 14: memLag1, 15: memLag2, 16: cpuDiff,
+      // 17: hourSin, 18: hourCos, 19: dayOfWeekSin, 20: dayOfWeekCos,
+      // 21: storage, 22: cores, 23: ram
+
+      if (!isValidated || anomalyScore > 0.5) {
+        // Calculate per-feature reconstruction error to identify cause
+        const featureErrors = new Float32Array(24)
+        tf.tidy(() => {
+          const inputTensor = tf.tensor3d([scaledSequence])
+          const decoded = (aeModel as tf.LayersModel).predict(inputTensor) as tf.Tensor
+          const originalArr = inputTensor.dataSync()
+          const decodedArr = decoded.dataSync()
+
+          // WINDOW_SIZE is 24, so we sum errors across the window for each feature
+          for (let w = 0; w < 24; w++) {
+            for (let f = 0; f < 24; f++) {
+              const idx = w * 24 + f
+              featureErrors[f] += Math.pow(originalArr[idx] - decodedArr[idx], 2)
+            }
+          }
+        })
+
+        // Grouping features into categories
+        const categories = {
+          'CPU Activity': [0, 4, 8, 12, 13, 16],
+          'Memory Usage': [1, 5, 9, 14, 15],
+          'Disk Usage': [2, 21],
+          'Network Traffic': [6, 7, 10, 11],
+          'System Load': [3],
+          'Time Patterns': [17, 18, 19, 20],
+        }
+
+        const categoryErrors: Record<string, number> = {}
+        let maxError = 0
+        let topCategory = 'Internal Pattern Shift'
+
+        for (const [name, indices] of Object.entries(categories)) {
+          const avgError = indices.reduce((sum, idx) => sum + featureErrors[idx], 0) / indices.length
+          categoryErrors[name] = avgError
+          if (avgError > maxError) {
+            maxError = avgError
+            topCategory = name
+          }
+        }
+
+        featureImportance = {
+          cpu: Number(((categoryErrors['CPU Activity'] / maxError) * 100).toFixed(1)),
+          memory: Number(((categoryErrors['Memory Usage'] / maxError) * 100).toFixed(1)),
+          disk: Number(((categoryErrors['Disk Usage'] / maxError) * 100).toFixed(1)),
+          network: Number(((categoryErrors['Network Traffic'] / maxError) * 100).toFixed(1)),
+          top_cause: topCategory,
+          cause_confidence: Number(Math.min(maxError * 10, 100).toFixed(1)),
+        }
+      } else if (totalImpact > 0) {
         // Proportional to stress contribution
         featureImportance = {
           cpu: Number(((cpuImpact / totalImpact) * 100).toFixed(1)),
@@ -797,7 +860,7 @@ export default class MlPredictionService {
         }
       } else {
         // Fallback: show actual usage as relative importance so the HUD feels "alive"
-        const netRawVal = netIn || 0 + netOut || 0
+        const netRawVal = (netIn || 0) + (netOut || 0)
         const totalUsage = (forecastCpu || 1) + (forecastMem || 1) + (disk || 1) + netRawVal
         const safeTotal = totalUsage > 0 ? totalUsage : 4
         featureImportance = {
@@ -1026,7 +1089,14 @@ export default class MlPredictionService {
     predictedHours: number,
     procStats: any,
     anomalyScore: number,
-    featureImportance: Record<string, number>
+    featureImportance: {
+      cpu: number
+      memory: number
+      disk: number
+      network: number
+      top_cause?: string
+      cause_confidence?: number
+    }
   ) {
     const solutions: string[] = []
     const cpu = latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value) : 10
@@ -1060,8 +1130,14 @@ export default class MlPredictionService {
 
     // 3. AI Anomaly-based solutions
     if (anomalyScore > 0.8) {
-      // Find the top contributing feature to the risk
-      const topFeature = Object.entries(featureImportance).sort((a, b) => b[1] - a[1])[0]
+      // Find the top contributing feature to the risk (only use numeric metrics)
+      const numericImportance = {
+        cpu: featureImportance.cpu,
+        memory: featureImportance.memory,
+        disk: featureImportance.disk,
+        network: featureImportance.network,
+      }
+      const topFeature = Object.entries(numericImportance).sort((a, b) => b[1] - a[1])[0]
 
       let anomalyNote = `AI Anomaly Detector flagged a ${Math.round(anomalyScore * 100)}% pattern shift.`
 

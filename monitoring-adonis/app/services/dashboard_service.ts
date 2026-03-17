@@ -200,6 +200,7 @@ export default class DashboardService {
       last_polled_at: d.last_polled_at?.toISO() ?? null,
       uptime: uptimeMap[d.id] || null,
       spec: d.spec ? d.spec.toJSON() : null,
+      latest_prediction: d.latest_prediction,
     }))
 
     // Recent open incidents (top 10)

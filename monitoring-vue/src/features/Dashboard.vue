@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted, computed } from "vue";
 import moment from "moment";
 import { useRouter } from "vue-router";
 import StatCard from "@common/StatCard.vue";
+import AnomalyCauseWidget from "./ai/AnomalyCauseWidget.vue";
 import { dashboardService } from "@api";
 import { formatRelativeTime, formatTimeOnly, formatShortDate } from "@utils/format";
 import { useSocket } from "@composables/useSocket";
@@ -361,6 +362,7 @@ onUnmounted(() => {
 
         <!-- ═══════════════ Right Panel: Incidents & Alerts ═══════════════ -->
         <v-col cols="12" lg="4">
+          <AnomalyCauseWidget :devices="liveDevices" class="mb-6" />
           <div class="section-block h-100">
             <div class="section-header">
               <h2 class="section-title">Active Thresholds</h2>
