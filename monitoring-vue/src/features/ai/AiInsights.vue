@@ -9,59 +9,7 @@ import {
 import { useSocket } from "@composables/useSocket";
 import moment from "moment";
 
-interface Prediction {
-  predicted_hours: number;
-  predicted_days: number;
-  predicted_date?: string;
-  predicted_users: number;
-  status: "critical" | "warning" | "healthy" | "insufficient_data";
-  solutions?: string[];
-  based_on_data_days?: number;
-  total_rows?: number;
-  feature_importance?: {
-    cpu: number;
-    memory: number;
-    disk: number;
-    network: number;
-  };
-  confidence_score?: number;
-  consecutive_anomalies?: number;
-  data_start_date?: string;
-  data_end_date?: string;
-  is_validated?: boolean;
-  reconstruction_error?: number;
-  quality_label?: string;
-  quality_message?: string;
-  sanity_predicted_hours?: number;
-  trigger_heavy_logging?: boolean;
-  anomaly_score?: number;
-}
-
-interface DeviceSpec {
-  os_name: string | null;
-  os_version: string | null;
-  cpu_cores: number | null;
-  ram_total_gb: number | null;
-  storage_total_gb: number | null;
-}
-
-interface ServerPrediction {
-  id: number;
-  name: string;
-  ip_address: string;
-  connection_type: string;
-  status: string;
-  device_group: string;
-  spec: DeviceSpec | null;
-  metrics: {
-    cpu: string | number;
-    memory: string | number;
-  };
-  prediction: Prediction | null;
-  last_trained_at: string | null;
-  next_train_at: string | null;
-  created_at: string | null;
-}
+import type { ServerPrediction, Prediction } from "@types";
 
 const loading = ref(true);
 const isRefreshing = ref(false);
@@ -942,12 +890,12 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     >
                   </div>
                   <v-row dense>
-                    <v-col
-                      v-for="(val, key) in server.prediction.feature_importance"
-                      :key="key"
-                      cols="6"
-                      sm="3"
-                    >
+                    <template v-for="(val, key) in server.prediction.feature_importance" :key="key">
+                      <v-col
+                        v-if="typeof val === 'number'"
+                        cols="6"
+                        sm="3"
+                      >
                       <div
                         class="neural-progress-container h-100 pa-2 rounded-lg text-center"
                       >
@@ -966,7 +914,8 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                         </div>
                       </div>
                     </v-col>
-                  </v-row>
+                  </template>
+                </v-row>
                 </div>
 
                 <!-- RECOMMENDATIONS CHIP LIST -->

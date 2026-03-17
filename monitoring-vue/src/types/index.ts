@@ -159,3 +159,21 @@ export interface DashboardUpdateEvent {
   incidents?: Incident[];
   updated_at?: string;
 }
+
+export interface ServerPrediction {
+  id: number;
+  name: string;
+  ip_address: string;
+  connection_type: string;
+  status: string;
+  device_group: string;
+  spec: DeviceSpec | null;
+  metrics: {
+    cpu: string | number;
+    memory: string | number;
+  };
+  prediction: Prediction | null;
+  last_trained_at: string | null;
+  next_train_at: string | null;
+  created_at: string | null;
+}
