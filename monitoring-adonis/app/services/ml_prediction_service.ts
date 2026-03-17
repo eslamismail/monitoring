@@ -707,15 +707,36 @@ export default class MlPredictionService {
 
       // 3. Manual Stress Validation (Output Validation)
       let penaltyMultiplier = 1.0
-      if (
-        forecastCpu > mlConfig.longevity.criticalCpuThreshold ||
-        forecastMem > mlConfig.longevity.criticalMemThreshold ||
-        disk > mlConfig.longevity.criticalDiskThreshold
-      ) {
-        const excessCpu = Math.max(0, forecastCpu - mlConfig.longevity.criticalCpuThreshold)
-        const excessMem = Math.max(0, forecastMem - mlConfig.longevity.criticalMemThreshold)
+      const criticalCpu = mlConfig.longevity.criticalCpuThreshold || 85
+      const criticalMem = mlConfig.longevity.criticalMemThreshold || 85
+      const criticalDisk = mlConfig.longevity.criticalDiskThreshold || 95
+
+      if (forecastCpu > criticalCpu || forecastMem > criticalMem || disk > criticalDisk) {
+        const excessCpu = Math.max(0, forecastCpu - criticalCpu)
+        const excessMem = Math.max(0, forecastMem - criticalMem)
+
         // Logarithmic dampening instead of raw exponential to avoid crushing predictions
-        penaltyMultiplier = 1 + Math.log1p(Math.max(excessCpu, excessMem)) * 0.5
+        const rawPenalty = Math.log1p(Math.max(excessCpu, excessMem)) * 0.5
+
+        // Dampen penalty in the first 12 hours after hardware change
+        // DeviceSpec has autoUpdate: true on updated_at
+        const hardwareChangeHours = device.spec?.updated_at
+          ? DateTime.now().diff(device.spec.updated_at, 'hours').hours
+          : 24 // Assume stable if no spec or old spec
+
+        if (hardwareChangeHours < 12) {
+          const dampening = Math.max(0, hardwareChangeHours) / 12.0
+          penaltyMultiplier = 1 + rawPenalty * dampening
+          logger.debug(
+            `[MlPredictionService] Dampening penalty for device ${
+              device.id
+            } due to recent hardware change (${hardwareChangeHours.toFixed(
+              1
+            )}h ago). Dampening: ${dampening.toFixed(2)}`
+          )
+        } else {
+          penaltyMultiplier = 1 + rawPenalty
+        }
       }
 
       const stress =
