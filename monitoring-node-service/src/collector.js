@@ -259,4 +259,53 @@ export class SystemCollector {
       }
     });
   }
+
+  // ---------------- LOGS ----------------
+
+  async getSystemLogs(limit = 50) {
+    return this.trace("getSystemLogs", async () => {
+      try {
+        if (this.isWindows) {
+          // Fetch Windows System logs (Error, Warning, Critical)
+          const cmd = `powershell "Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -MaxEvents ${limit} | Select-Object @{N='time_created';E={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}} | ConvertTo-Json"`;
+          const result = await this.executeCommand(cmd);
+          if (result) {
+            try {
+              return JSON.parse(result);
+            } catch (e) {
+              console.error("Failed to parse Windows logs JSON:", e);
+              return [];
+            }
+          }
+        } else {
+          // Fetch Linux Journald logs (Error or worse)
+          const cmd = `journalctl -p 3 -n ${limit} --no-pager -o json`;
+          const result = await this.executeCommand(cmd);
+          if (result) {
+            return result
+              .trim()
+              .split("\n")
+              .map((line) => {
+                try {
+                  const log = JSON.parse(line);
+                  return {
+                    time_created: new Date(
+                      parseInt(log.__REALTIME_TIMESTAMP) / 1000,
+                    ).toISOString(),
+                    level_display_name: "Error",
+                    message: log.MESSAGE,
+                  };
+                } catch {
+                  return null;
+                }
+              })
+              .filter(Boolean);
+          }
+        }
+      } catch (error) {
+        console.error("Log collection failed:", error.message);
+      }
+      return [];
+    });
+  }
 }

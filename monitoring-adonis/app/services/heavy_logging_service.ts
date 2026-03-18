@@ -122,6 +122,7 @@ export default class HeavyLoggingService {
       source: 'Remote_Agent',
       processes: normalizedProcesses,
       system_info: await this.agent.getSystemInfo(device),
+      system_logs: await this.agent.getLogs(device),
       network: await this.agent.getNetworkInterfaces(device),
     }
   }

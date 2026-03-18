@@ -97,6 +97,16 @@ app.get("/processes", async (req, res) => {
   }
 });
 
+app.get("/logs", async (req, res) => {
+  try {
+    const data = await collector.getSystemLogs();
+    res.json(data);
+  } catch (error) {
+    console.error("Logs error:", error);
+    res.status(500).json({ error: "Failed to collect system logs" });
+  }
+});
+
 app.post("/execute", async (req, res) => {
   try {
     const { command } = req.body;
@@ -137,13 +147,14 @@ app.get("/all", async (req, res) => {
       timestamp: new Date().toISOString(),
     };
 
-    const keys = ["system", "cpu", "memory", "disk", "network"];
+    const keys = ["system", "cpu", "memory", "disk", "network", "logs"];
     const fetchers = [
       () => collector.getSystemInfo(),
       () => collector.getCpuMetrics(),
       () => collector.getMemoryMetrics(),
       () => collector.getDiskMetrics(),
       () => collector.getNetworkMetrics(),
+      () => collector.getSystemLogs(20), // Smaller limit for aggregate view
     ];
 
     for (let i = 0; i < fetchers.length; i++) {

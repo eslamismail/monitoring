@@ -235,6 +235,18 @@ export default class AgentService implements DeviceProtocolService {
     }))
   }
 
+  async getLogs(device: Device): Promise<any[]> {
+    const data = await this.request(device, '/logs')
+
+    if (!Array.isArray(data)) return []
+
+    return data.map((log: any) => ({
+      message: log.message || '',
+      level_display_name: log.level_display_name || 'Info',
+      time_created: log.time_created || new Date().toISOString(),
+    }))
+  }
+
   async getDeviceSpecs(device: Device) {
     const data = await this.getAllMetrics(device)
     if (!data) return null
