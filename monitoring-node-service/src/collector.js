@@ -220,6 +220,26 @@ export class SystemCollector {
     });
   }
 
+  async getNetworkConnections() {
+    return this.trace("getNetworkConnections", async () => {
+      try {
+        const connections = await this.withTimeout(si.networkConnections(), 5000);
+        return connections.map((c) => ({
+          local_address: c.localAddress,
+          local_port: c.localPort,
+          remote_address: c.peerAddress,
+          remote_port: c.peerPort,
+          state: c.state,
+          protocol: c.protocol,
+          process: c.process,
+        }));
+      } catch (err) {
+        console.error("Failed to collect network connections:", err);
+        return [];
+      }
+    });
+  }
+
   // ---------------- PROCESSES ----------------
 
   async getProcesses() {

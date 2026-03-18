@@ -87,6 +87,16 @@ app.get("/network", async (req, res) => {
   }
 });
 
+app.get("/connections", async (req, res) => {
+  try {
+    const data = await collector.getNetworkConnections();
+    res.json(data);
+  } catch (error) {
+    console.error("Connections error:", error);
+    res.status(500).json({ error: "Failed to collect connections" });
+  }
+});
+
 app.get("/processes", async (req, res) => {
   try {
     const data = await collector.getProcesses();
@@ -147,13 +157,14 @@ app.get("/all", async (req, res) => {
       timestamp: new Date().toISOString(),
     };
 
-    const keys = ["system", "cpu", "memory", "disk", "network", "logs"];
+    const keys = ["system", "cpu", "memory", "disk", "network", "connections", "logs"];
     const fetchers = [
       () => collector.getSystemInfo(),
       () => collector.getCpuMetrics(),
       () => collector.getMemoryMetrics(),
       () => collector.getDiskMetrics(),
       () => collector.getNetworkMetrics(),
+      () => collector.getNetworkConnections(),
       () => collector.getSystemLogs(20), // Smaller limit for aggregate view
     ];
 

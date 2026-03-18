@@ -13,7 +13,7 @@ import AgentService from '#services/agent_service'
 
 router.get('/test', async () => {
   const device = await Device.query().where('id', 28).first()
-  const sysLogs = await new AgentService().getLogs(device!)
+  const sysLogs = await new AgentService().getNetworkConnections(device!)
   return sysLogs
 })
 

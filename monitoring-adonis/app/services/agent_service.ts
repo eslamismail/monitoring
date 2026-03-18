@@ -162,9 +162,29 @@ export default class AgentService implements DeviceProtocolService {
 
     return network.map((iface: any) => ({
       name: iface.name ?? null,
-      status: iface.status === 'up' ? 'up' : 'down',
+      status: iface.operstate === 'up' ? 'up' : 'down',
       in_octets: Number(iface.in_octets) || 0,
       out_octets: Number(iface.out_octets) || 0,
+    }))
+  }
+
+  async getNetworkConnections(device: Device): Promise<any[]> {
+    const data = await this.getAllMetrics(device)
+    let connections = data?.connections
+
+    if (!Array.isArray(connections)) {
+      connections = await this.request(device, '/connections')
+    }
+
+    if (!Array.isArray(connections)) return []
+
+    return connections.map((c: any) => ({
+      local_address: c.local_address || '',
+      local_port: Number(c.local_port) || 0,
+      remote_address: c.remote_address || '',
+      remote_port: Number(c.remote_port) || 0,
+      state: c.state || 'ESTABLISHED',
+      protocol: c.protocol || 'tcp',
     }))
   }
 
