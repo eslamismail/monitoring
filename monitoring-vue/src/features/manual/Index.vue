@@ -131,9 +131,7 @@ const tabs = [
                   occur.
                 </v-list-item>
                 <v-list-item prepend-icon="mdi-check-circle" class="px-0">
-                  <strong>Artificial Intelligence (AI):</strong> Analyze
-                  historical data to predict future resource consumption and
-                  prevent bottlenecks.
+                  <strong>Artificial Intelligence (AI):</strong> Analyze historical data across <strong>24 core metrics</strong> to predict resource exhaustion and <strong>automatically trigger incidents</strong> for pattern shifts.
                 </v-list-item>
               </v-list>
             </v-window-item>
@@ -205,10 +203,10 @@ const tabs = [
                       Shift from reactive troubleshooting to predictive
                       maintenance. Our hybrid <strong>TensorFlow.js</strong> and
                       <strong>ONNX Runtime</strong> models analyze
-                      <strong>21 core performance features</strong>—including
+                      <strong>24 core performance features</strong>—including
                       network I/O, hardware specs, and historical lags—to
                       forecast resource exhaustion with up to 95% confidence,
-                      providing explainable insights before system degradation
+                      providing explainable insights and <strong>automated anomaly attribution</strong> before system degradation
                       occurs.
                     </p>
                   </v-card>
@@ -387,12 +385,11 @@ const tabs = [
                     </h3>
                     <p class="text-body-2">
                       A Deep Neural Network trained on
-                      <strong>21 core features</strong>: CPU/RAM/Disk,
+                      <strong>24 core features</strong>: CPU/RAM/Disk,
                       <strong>Network I/O</strong>, Process spikes,
                       <strong>Lag Features</strong> (historical context), and
                       <strong>Cyclical Time Encoding</strong>. It determines the
-                      exact "Hours to Failure" by recognizing complex non-linear
-                      patterns.
+                      exact "Hours to Failure" using <strong>non-blocking worker threads</strong> to ensure dashboard performance.
                     </p>
                   </v-card>
                 </v-col>
@@ -411,9 +408,8 @@ const tabs = [
                       Leverages the high-performance
                       <strong>ONNX Runtime</strong> for efficient baseline
                       monitoring. It flags <strong>Pattern Shifts</strong> and
-                      provides <strong>Network Impact Analysis</strong>,
-                      explaining how traffic spikes or resource leaks are
-                      contributing to your risk profile.
+                      provides <strong>AI Anomaly Attribution</strong>,
+                      explaining exactly which feature (e.g., Memory leak or CPU spike) is contributing most to the risk profile.
                     </p>
                   </v-card>
                 </v-col>
@@ -526,9 +522,20 @@ const tabs = [
                 Alerts & Incident Management
               </h2>
               <p class="text-body-1 mb-6">
-                The platform monitors system metrics against custom boundaries
-                to proactively warn you of issues before causing system outages.
+                The platform monitors system metrics against custom boundaries and <strong>AI-detected anomalies</strong> to proactively warn you of issues before causing system outages.
               </p>
+
+              <v-card variant="tonal" color="error" class="mb-6 rounded-lg">
+                <v-card-text>
+                  <h3 class="text-h6 mb-2 d-flex align-center">
+                    <v-icon start class="mr-2">mdi-robot-alert</v-icon>
+                    Automated AI Incidents
+                  </h3>
+                  <p class="mb-0">
+                    The AI engine automatically creates "AI Anomaly" incidents when it detects significant pattern shifts, even if traditional thresholds haven't been breached.
+                  </p>
+                </v-card-text>
+              </v-card>
 
               <v-row class="mb-6">
                 <v-col cols="12" md="6">

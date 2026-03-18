@@ -13,7 +13,9 @@ A high-performance, enterprise-grade monitoring solution featuring real-time dat
 ## 🚀 Key Features
 
 - **Hybrid Reliability Forecasting**: Combines **TensorFlow.js** Deep Neural Networks (DNN) with high-performance **ONNX Runtime** for real-time "Hours to Failure" predictions.
-- **Explainable AI (XAI)**: Provides feature importance analysis across 8 core metrics (CPU, Memory, Disk, Process count, etc.) to explain prediction drivers.
+- **Explainable AI (XAI)**: Provides detailed feature importance analysis across **24 core metrics** (CPU, Memory, Disk, Network, Process stats, etc.) to reveal precise anomaly drivers.
+- **AI Anomaly Attribution**: Automatically identifies the specific system feature contributing most to a detected anomaly.
+- **Automated Incident Management**: Integrated alerting engine that automatically creates and manages incidents based on AI-detected pattern shifts.
 - **Intelligent Capacity Planning**: Forecasts user capacity 24 hours ahead using a dual-constraint model (CPU Cores + RAM availability).
 - **Proactive Trend Detection**: Utilizes **Double Exponential Smoothing** for rapid response to metric spikes.
 
@@ -37,7 +39,7 @@ The project is organized as a monorepo-style architecture:
 
 | Component                                              | Technology                 | Description                                            |
 | :----------------------------------------------------- | :------------------------- | :----------------------------------------------------- |
-| [`monitoring-adonis`](./monitoring-adonis)             | AdonisJS 6, Lucid, MySQL   | Core API, ML Processing, and Metadata Management.      |
+| [`monitoring-adonis`](./monitoring-adonis)             | AdonisJS 6, Lucid, MySQL   | Core API, Multi-threaded ML Training, and Metadata.    |
 | [`monitoring-vue`](./monitoring-vue)                   | Vue 3, Pinia, Vuetify 3    | Modern, responsive frontend dashboard.                 |
 | [`monitoring-node-service`](./monitoring-node-service) | Node.js, SystemInformation | Remote agent for granular OS-level monitoring.         |
 | [`stress-test`](./stress-test)                         | JavaScript                 | Simulation scripts for load testing and ML validation. |
