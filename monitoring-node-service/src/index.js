@@ -155,42 +155,10 @@ app.post("/execute", async (req, res) => {
 // Aggregate endpoint for full snapshot
 app.get("/all", async (req, res) => {
   try {
-    // Execute sequentially to dramatically reduce peak CPU spikes from concurrent processes
-    const response = {
+    res.json({
       timestamp: new Date().toISOString(),
-    };
-
-    const keys = [
-      "system",
-      "cpu",
-      "memory",
-      "disk",
-      "network",
-      "connections",
-      "logs",
-    ];
-    const fetchers = [
-      () => collector.getSystemInfo(),
-      () => collector.getCpuMetrics(),
-      () => collector.getMemoryMetrics(),
-      () => collector.getDiskMetrics(),
-      () => collector.getNetworkMetrics(),
-      () => collector.getNetworkConnections(),
-      () => collector.getSystemLogs(20), // Smaller limit for aggregate view
-    ];
-
-    for (let i = 0; i < fetchers.length; i++) {
-      try {
-        response[keys[i]] = await fetchers[i]();
-      } catch (error) {
-        response[keys[i]] = {
-          error: `Failed to fetch ${keys[i]} metrics`,
-        };
-        console.error(`Error fetching ${keys[i]}:`, error);
-      }
-    }
-
-    res.json(response);
+      ...collector.state,
+    });
   } catch (error) {
     console.error("All metrics error:", error);
     res.status(500).json({ error: "Failed to collect all metrics" });
@@ -211,6 +179,8 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Internal server error" });
 });
 
-app.listen(port, "0.0.0.0", () => {
-  console.log(`Monitoring service running on http://0.0.0.0:${port}`);
+collector.startPolling().then(() => {
+  app.listen(port, "0.0.0.0", () => {
+    console.log(`Monitoring service running on http://0.0.0.0:${port}`);
+  });
 });
