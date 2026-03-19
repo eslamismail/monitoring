@@ -1,5 +1,13 @@
 <script setup>
-import { computed, ref, reactive, onMounted, onUnmounted, watch, provide } from "vue";
+import {
+  computed,
+  ref,
+  reactive,
+  onMounted,
+  onUnmounted,
+  watch,
+  provide,
+} from "vue";
 import moment from "moment";
 import { useRoute, useRouter } from "vue-router";
 import { Line } from "vue-chartjs";
@@ -404,7 +412,8 @@ provide("deviceContext", {
             <span v-if="liveLatestMetrics.last_polled_at" class="ml-2">
               <v-icon size="14">mdi-clock-outline</v-icon>
               Last Polled:
-              {{ formatTimeOnly(liveLatestMetrics.last_polled_at) }}</span>
+              {{ formatTimeOnly(liveLatestMetrics.last_polled_at) }}</span
+            >
           </div>
         </div>
         <div class="d-flex flex-wrap align-center justify-end ga-2">
@@ -517,6 +526,10 @@ provide("deviceContext", {
               >System Information</v-card-title
             >
             <v-list density="compact">
+              <v-list-item
+                title="IP Address"
+                :subtitle="device.ip_address || '—'"
+              />
               <v-list-item
                 title="System Name"
                 :subtitle="device.sys_name || '—'"
