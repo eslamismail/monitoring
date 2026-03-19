@@ -278,6 +278,9 @@ export default class AgentService implements DeviceProtocolService {
             ...form.getHeaders(),
           },
           body: form,
+          https: {
+            rejectUnauthorized: false,
+          },
         })
         .json<any>()
 
