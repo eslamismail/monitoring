@@ -5,11 +5,13 @@ import { useRouter, useRoute } from "vue-router";
 import { useTheme } from "vuetify";
 import { useAuthStore } from "@stores/auth";
 import { useSettingsStore } from "@stores/settings";
+import { useMonitoringStore } from "@stores/monitoring";
 import { useSocket } from "@composables/useSocket";
 import axios from "@utils/axios";
 
 const auth = useAuthStore();
 const settingsStore = useSettingsStore();
+const monitoringStore = useMonitoringStore();
 const { on, emit, connect, disconnect, isConnected: checkConnection, socket: rawSocket } = useSocket();
 
 // Watch for authentication changes
@@ -32,14 +34,7 @@ const rail = ref(false);
 const currentTime = ref("");
 const soundEnabled = ref(true);
 
-const alertSnackbar = ref({
-  show: false,
-  message: "",
-  color: "error",
-  timeout: 6000,
-  severity: "info",
-  device: "",
-});
+const alertSnackbar = computed(() => monitoringStore.snackbar);
 
 const notificationCount = ref(0);
 
@@ -127,27 +122,25 @@ onMounted(async () => {
 });
 
 const showGlobalAlert = (event) => {
-  alertSnackbar.value = {
-    show: true,
-    message: event.message,
-    color: event.severity === "critical" ? "error" : "warning",
-    severity: event.severity,
-    device: event.device_name,
-    timeout: 8000,
-  };
+  monitoringStore.showSnackbar(
+    event.message,
+    event.severity === "critical" ? "error" : "warning",
+    8000,
+    event.severity,
+    event.device_name,
+  );
   notificationCount.value++;
   playNotificationSound();
 };
 
 const showGlobalStatusAlert = (event) => {
-  alertSnackbar.value = {
-    show: true,
-    message: `Device ${event.device_name} is now ${event.status}`,
-    color: "grey-darken-3",
-    severity: "offline",
-    device: event.device_name,
-    timeout: 6000,
-  };
+  monitoringStore.showSnackbar(
+    `Device ${event.device_name} is now ${event.status}`,
+    "grey-darken-3",
+    6000,
+    "offline",
+    event.device_name,
+  );
 };
 
 const updateTime = () => {
@@ -423,32 +416,32 @@ const routerViewKey = computed(() => {
     <v-main class="bg-background">
       <v-container fluid class="pa-4 pa-md-6">
         <v-snackbar
-          v-model="alertSnackbar.show"
-          :color="alertSnackbar.color"
-          :timeout="alertSnackbar.timeout"
+          v-model="monitoringStore.snackbar.show"
+          :color="monitoringStore.snackbar.color"
+          :timeout="monitoringStore.snackbar.timeout"
           location="top"
           multi-line
         >
-          <div class="d-flex align-center mb-2">
+          <div class="d-flex align-center mb-2" v-if="monitoringStore.snackbar.device">
             <v-icon class="mr-2">{{
-              alertSnackbar.severity === "critical"
+              monitoringStore.snackbar.severity === "critical"
                 ? "mdi-alert-octagon"
                 : "mdi-alert"
             }}</v-icon>
-            <span class="font-weight-bold">{{ alertSnackbar.device }}</span>
+            <span class="font-weight-bold">{{ monitoringStore.snackbar.device }}</span>
             <v-spacer />
             <v-chip size="x-small" variant="tonal" class="ml-2"
               >REAL-TIME</v-chip
             >
           </div>
-          <div class="text-body-2">{{ alertSnackbar.message }}</div>
+          <div class="text-body-2">{{ monitoringStore.snackbar.message }}</div>
           <v-btn
             block
             variant="tonal"
             size="small"
             class="mt-3"
             @click="
-              alertSnackbar.show = false;
+              monitoringStore.snackbar.show = false;
               router.push({ name: 'incidents.index' });
             "
           >

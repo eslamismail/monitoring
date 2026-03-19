@@ -1,12 +1,15 @@
 import express from "express";
 import dotenv from "dotenv";
 import { SystemCollector } from "./collector.js";
+import multer from "multer";
+import { handleUpdate } from "./updater.js";
 
 dotenv.config({ override: true });
 
 const app = express();
 const port = process.env.PORT || 3001;
 const collector = new SystemCollector();
+const upload = multer({ dest: "temp/" }); // Multer configuration for file uploads
 app.use(express.json());
 
 // Basic Auth & Logging Middleware
@@ -157,7 +160,15 @@ app.get("/all", async (req, res) => {
       timestamp: new Date().toISOString(),
     };
 
-    const keys = ["system", "cpu", "memory", "disk", "network", "connections", "logs"];
+    const keys = [
+      "system",
+      "cpu",
+      "memory",
+      "disk",
+      "network",
+      "connections",
+      "logs",
+    ];
     const fetchers = [
       () => collector.getSystemInfo(),
       () => collector.getCpuMetrics(),
@@ -185,6 +196,9 @@ app.get("/all", async (req, res) => {
     res.status(500).json({ error: "Failed to collect all metrics" });
   }
 });
+
+// Update endpoint for receiving ZIP updates
+app.post("/update", upload.single("update"), handleUpdate);
 
 // Add 404 handler for undefined routes
 app.use((req, res) => {

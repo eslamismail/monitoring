@@ -1,5 +1,6 @@
 import Device from '#models/device'
 import got from 'got'
+import FormData from 'form-data'
 import logger from '@adonisjs/core/services/logger'
 import { DeviceProtocolService } from '#services/collectors/collector_interface'
 
@@ -253,6 +254,38 @@ export default class AgentService implements DeviceProtocolService {
       status: p.status ?? null,
       user: p.user ?? null,
     }))
+  }
+
+  public async updateAgent(device: Device, zipBuffer: Buffer): Promise<any> {
+    if (!device.agent_token) {
+      logger.warn(`Device ${device.id} has no agent token configured`)
+      throw new Error('Agent token not configured')
+    }
+
+    const url = `${this.getBaseUrl(device)}/update`
+
+    try {
+      const form = new FormData()
+      form.append('update', zipBuffer, {
+        filename: 'update.zip',
+        contentType: 'application/zip',
+      })
+
+      const response = await got
+        .post(url, {
+          headers: {
+            'x-auth-token': device.agent_token,
+            ...form.getHeaders(),
+          },
+          body: form,
+        })
+        .json<any>()
+
+      return response
+    } catch (error: any) {
+      logger.error(`Agent update failed for device ${device.id}: ${error.message}`)
+      throw error
+    }
   }
 
   async getLogs(device: Device): Promise<any[]> {

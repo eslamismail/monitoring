@@ -18,6 +18,14 @@ export const useMonitoringStore = defineStore("monitoring", {
       disk: 0,
     } as Record<string, number>,
     isConnected: false,
+    snackbar: {
+      show: false,
+      message: "",
+      color: "success",
+      timeout: 5000,
+      severity: "info",
+      device: "",
+    },
   }),
   actions: {
     /**
@@ -56,6 +64,20 @@ export const useMonitoringStore = defineStore("monitoring", {
 
     setConnected(val: boolean) {
       this.isConnected = val;
+    },
+    showSnackbar(
+      message: string,
+      color: string = "success",
+      timeout: number = 5000,
+      severity: string = "info",
+      device: string = "",
+    ) {
+      this.snackbar.message = message;
+      this.snackbar.color = color;
+      this.snackbar.timeout = timeout;
+      this.snackbar.severity = severity;
+      this.snackbar.device = device;
+      this.snackbar.show = true;
     },
   },
 });

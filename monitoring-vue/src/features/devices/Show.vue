@@ -22,6 +22,7 @@ import { useChartOptions } from "@composables/useChartOptions";
 import { deviceService } from "@api";
 import axios from "@utils/axios";
 import { useSocket } from "@composables/useSocket";
+import { useMonitoringStore } from "@stores/monitoring";
 import {
   formatTimeOnly,
   formatRelativeTime,
@@ -51,6 +52,8 @@ const device = ref(null);
 const loading = ref(true);
 const isConnected = ref(false);
 const isPolling = ref(false);
+const updatingAgent = ref(false);
+const updateConfirmDialog = ref(false);
 
 const currentTime = ref(moment());
 let timer = null;
@@ -71,6 +74,8 @@ const liveNetworkStats = reactive({});
 const history = reactive({ cpu: [], memory: [], disk: {} });
 const predictionHistory = ref([]);
 const metricsLog = ref([]);
+
+const monitoringStore = useMonitoringStore();
 
 const deviceChartOptions = computed(() => ({
   ...baseLineOptions.value,
@@ -321,6 +326,26 @@ const pollNow = async () => {
   }
 };
 
+const updateAgent = async () => {
+  updateConfirmDialog.value = false;
+  updatingAgent.value = true;
+  try {
+    const res = await axios.post(`/devices/${device.value.id}/agent-update`);
+    monitoringStore.showSnackbar(
+      res.message || "Agent update triggered successfully",
+      "success",
+    );
+  } catch (err) {
+    console.error("Update failed:", err);
+    monitoringStore.showSnackbar(
+      err.message || "Failed to update agent",
+      "error",
+    );
+  } finally {
+    updatingAgent.value = false;
+  }
+};
+
 const deleteDevice = async () => {
   try {
     await deviceService.delete(device.value.id);
@@ -440,6 +465,15 @@ provide("deviceContext", {
             "
             ><v-icon start>mdi-chart-line</v-icon>History</v-btn
           >
+          <v-btn
+            v-if="device.connection_type === 'local_agent'"
+            variant="flat"
+            color="warning"
+            :loading="updatingAgent"
+            @click="updateConfirmDialog = true"
+          >
+            <v-icon start>mdi-update</v-icon>Update Agent
+          </v-btn>
           <v-btn variant="tonal" color="error" @click="deleteDialog = true"
             ><v-icon start>mdi-delete</v-icon>Delete</v-btn
           >
@@ -617,6 +651,15 @@ provide("deviceContext", {
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <ConfirmDialog
+      v-model="updateConfirmDialog"
+      title="Update Agent?"
+      message="Are you sure you want to update the agent? The service will restart and may be temporarily unavailable."
+      confirm-text="Update Now"
+      confirm-color="warning"
+      @confirm="updateAgent"
+    />
   </div>
 </template>
 
