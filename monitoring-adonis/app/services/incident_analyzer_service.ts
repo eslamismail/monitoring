@@ -159,11 +159,14 @@ export default class IncidentAnalyzerService {
         }
       }
     } else if (Array.isArray(processesRaw)) {
-      // Handle JSON output (WinRM)
+      // Handle JSON output (WinRM or Remote Agent)
       for (const proc of processesRaw) {
-        const name = proc.Name || ''
-        const pid = proc.ProcessId?.toString() || 'N/A'
-        const memMb = Math.round(proc.MemoryMB || 0)
+        // Robust property mapping for PascalCase (WinRM) and snake_case (Agent)
+        const name = proc.Name || proc.name || 'unknown'
+        const pid = (proc.ProcessId || proc.process_id || proc.pid || 'N/A').toString()
+        const memMb = Math.round(proc.MemoryMB || proc.memory_mb || proc.memory || 0)
+        const cpuPct = proc.CPU || proc.cpu_percent || proc.cpu || 0
+        const status = proc.Status || proc.status || 'running'
 
         result.resource_summary.total_ram_usage_mb += memMb
         procMap.set(name, (procMap.get(name) || 0) + 1)
@@ -175,6 +178,13 @@ export default class IncidentAnalyzerService {
         if (memMb > maxMemVal) {
           maxMemVal = memMb
           maxMemProcName = name
+        }
+
+        // Heavy CPU detection for JSON data
+        if (cpuPct > 80 || (status.includes('Not Responding') && cpuPct > 10)) {
+          result.process_correlations.unresponsive_heavy_cpu.push(
+            `${name} (PID: ${pid}, CPU: ${cpuPct}%)`
+          )
         }
       }
     }

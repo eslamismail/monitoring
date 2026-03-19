@@ -114,6 +114,7 @@ export default class HeavyLoggingService {
       process_id: p.pid,
       name: p.name,
       memory_mb: p.memory || 0,
+      cpu_percent: p.cpu_percent || 0, // New field for the analyzer
       command_line: p.user || 'N/A',
       status: p.status,
     }))
