@@ -32,59 +32,44 @@ export async function handleUpdate(req, res) {
     console.log("[Updater] Extraction complete. Cleaning up ZIP file...");
     fs.unlinkSync(zipPath);
 
-    // Send success response BEFORE exiting
+    // Send success response BEFORE update starts
     res.json({
       message:
-        "Update successful. Cleaning environment, reinstalling dependencies, and restarting server...",
+        "Update successful. Finalizing environment and installing dependencies in the background...",
       timestamp: new Date().toISOString(),
     });
 
     const isWindows = process.platform === "win32";
 
-    if (isWindows) {
-      console.log("[Updater] Restarting server in 2 seconds...");
+    console.log("[Updater] Finalizing environment and installing dependencies...");
 
-      const restartArgs = [
-        "/c",
-        "timeout /t 2 /nobreak && (if exist node_modules rmdir /s /q node_modules) && (if exist package-lock.json del /f /q package-lock.json) && npm install --omit=dev && npm start",
-      ];
+    const updateCmd = isWindows
+      ? "(if exist node_modules rmdir /s /q node_modules) && (if exist package-lock.json del /f /q package-lock.json) && npm install --omit=dev"
+      : "rm -rf node_modules package-lock.json && npm install --omit=dev";
 
-      // Spawn a detached process to handle the restart
-      const child = spawn("cmd.exe", restartArgs, {
-        detached: true,
-        stdio: "ignore", // Important for Windows to let the current process exit
-        cwd: targetDir,
-      });
+    const shell = isWindows ? "cmd.exe" : "sh";
+    const args = isWindows ? ["/c", updateCmd] : ["-c", updateCmd];
 
-      child.unref(); // Allow the parent process to exit independently
+    const child = spawn(shell, args, {
+      cwd: targetDir,
+      stdio: "inherit", // Pipe output directly for logging
+    });
 
-      // Exit current process after a short delay to allow response to be sent
-      setTimeout(() => {
-        console.log("[Updater] Exiting current process for restart.");
-        process.exit(0);
-      }, 1000);
-    } else {
-      console.log("[Updater] Starting sequential update for Linux...");
+    child.on("close", (code) => {
+      if (code === 0) {
+        console.log(
+          "[Updater] Update completed successfully. No automatic restart triggered.",
+        );
+      } else {
+        console.error(
+          `[Updater] Update process failed with code ${code}. Manual intervention may be required.`,
+        );
+      }
+    });
 
-      const updateCmd =
-        "sleep 1 && rm -rf node_modules package-lock.json && npm install --omit=dev";
-
-      const child = spawn("sh", ["-c", updateCmd], { cwd: targetDir });
-
-      child.stdout.on("data", (data) => console.log(`[Updater] ${data}`));
-      child.stderr.on("data", (data) => console.error(`[Updater] ${data}`));
-
-      child.on("close", (code) => {
-        console.log(`[Updater] Update process exited with code ${code}`);
-        console.log("[Updater] Exiting current process for systemd restart.");
-        process.exit(0);
-      });
-
-      child.on("error", (err) => {
-        console.error("[Updater] Failed to start update process:", err);
-        process.exit(1);
-      });
-    }
+    child.on("error", (err) => {
+      console.error("[Updater] Failed to start update process:", err);
+    });
   } catch (error) {
     console.error("[Updater] Error during update process:", error);
 
