@@ -12,12 +12,13 @@ A high-performance, enterprise-grade monitoring solution featuring real-time dat
 
 ## 🚀 Key Features
 
-- **Hybrid Reliability Forecasting**: Combines **TensorFlow.js** Deep Neural Networks (DNN) with high-performance **ONNX Runtime** for real-time "Hours to Failure" predictions.
-- **Explainable AI (XAI)**: Provides detailed feature importance analysis across **24 core metrics** (CPU, Memory, Disk, Network, Process stats, etc.) to reveal precise anomaly drivers.
-- **AI Anomaly Attribution**: Automatically identifies the specific system feature contributing most to a detected anomaly.
-- **Automated Incident Management**: Integrated alerting engine that automatically creates and manages incidents based on AI-detected pattern shifts.
+- **Hybrid Reliability Forecasting**: Combines **TensorFlow.js** DNNs with high-performance **ONNX Runtime** for real-time "Hours to Failure" predictions.
+- **Non-Blocking AI Training**: High-resolution training is isolated in dedicated **Node.js Worker Threads**, ensuring dashboard stability.
+- **Explainable AI (XAI)**: Detailed feature importance analysis across **24 core metrics** (CPU, Memory, Disk, Network, etc.) to reveal precise anomaly drivers.
+- **AI Anomaly Attribution**: A dedicated widget identifies the specific system feature (e.g., Memory Leak) contributing most to a detected risk.
+- **Forensic Data Analysis**: High-resolution incident diagnostics featuring a **Process Consumption Matrix** and a deep **JSON Preview** for root cause isolation.
 - **Intelligent Capacity Planning**: Forecasts user capacity 24 hours ahead using a dual-constraint model (CPU Cores + RAM availability).
-- **Proactive Trend Detection**: Utilizes **Double Exponential Smoothing** for rapid response to metric spikes.
+- **Proactive Trend Detection**: Micro-scale anomaly detection with support for **Decimal Training Intervals** (e.g., 1.5 hours) for granular control.
 
 ### 🔌 Multi-Protocol Monitoring
 

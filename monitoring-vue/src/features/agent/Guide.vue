@@ -110,11 +110,16 @@ const copyCommand = (command: string) => {
                   >
                 </div>
                 <div class="d-flex align-center">
+                  <span class="text-body-2 font-weight-bold"
+                    >Anomaly Detection</span
+                  >
+                </div>
+                <div class="d-flex align-center">
                   <v-icon color="success" class="mr-2"
                     >mdi-check-decagram-outline</v-icon
                   >
                   <span class="text-body-2 font-weight-bold"
-                    >Anomaly Detection</span
+                    >Forensic Telemetry</span
                   >
                 </div>
               </v-col>
@@ -375,7 +380,7 @@ AUTH_TOKEN=your_secure_token_here</code></pre>
                 </v-expansion-panel-title>
                 <v-expansion-panel-text class="pa-4">
                   <p class="text-body-2 mb-3">
-                    Deploy as a native Linux service at
+                    Deploy as a native Linux service for **Zero-Downtime Updates** at
                     <code>/etc/systemd/system/monitoring-agent.service</code>:
                   </p>
                   <v-card
@@ -389,7 +394,6 @@ After=network.target
 
 [Service]
 Type=simple
-User=monitoring
 WorkingDirectory=/opt/monitoring-agent
 ExecStart=/usr/bin/node src/index.js
 Restart=always
@@ -443,6 +447,32 @@ WantedBy=multi-user.target</pre
                   </v-card>
                 </v-expansion-panel-text>
               </v-expansion-panel>
+
+              <v-expansion-panel elevation="0" class="bg-transparent border-t">
+                <v-expansion-panel-title class="font-weight-bold py-4">
+                  <v-icon color="warning" class="mr-3">mdi-refresh-circle</v-icon>
+                  Automated Update Cycle
+                </v-expansion-panel-title>
+                <v-expansion-panel-text class="pa-4">
+                  <div class="text-body-2 mb-4">
+                    The Agent supports remote updates through a hardened 3-phase automated lifecycle:
+                  </div>
+                  <v-timeline density="compact" align="start" class="mb-2">
+                    <v-timeline-item dot-color="primary" size="x-small">
+                      <div class="text-caption font-weight-bold">1. Multi-part Reception</div>
+                      <div class="text-[10px]">Dashboard pushes an <code>update.zip</code>. The Agent's <code>multer</code> service buffers the file in a <code>temp/</code> quarantine.</div>
+                    </v-timeline-item>
+                    <v-timeline-item dot-color="primary" size="x-small">
+                      <div class="text-caption font-weight-bold">2. Atomic Extraction</div>
+                      <div class="text-[10px]">Using <code>adm-zip</code>, the agent extracts all assets recursively into <code>process.cwd()</code>, overwriting the runtime.</div>
+                    </v-timeline-item>
+                    <v-timeline-item dot-color="primary" size="x-small">
+                      <div class="text-caption font-weight-bold">3. Service Rotation</div>
+                      <div class="text-[10px]">The external manager (Systemd/PM2) restores the service, which then unlinks the zip and resumes monitoring.</div>
+                    </v-timeline-item>
+                  </v-timeline>
+                </v-expansion-panel-text>
+              </v-expansion-panel>
             </v-expansion-panels>
           </v-card-text>
         </v-card>
@@ -493,9 +523,9 @@ WantedBy=multi-user.target</pre
             <div class="metric-item d-flex align-center mb-3">
               <v-icon size="18" color="primary" class="mr-3">mdi-lan</v-icon>
               <div class="flex-grow-1">
-                <div class="text-body-2 font-weight-bold">Network I/O</div>
+                <div class="text-body-2 font-weight-bold">Network Core</div>
                 <div class="text-[10px] opacity-60">
-                  Throughput & Packet Signature
+                  Throughput & Active Socket Matrix
                 </div>
               </div>
             </div>
@@ -505,9 +535,9 @@ WantedBy=multi-user.target</pre
                 >mdi-list-status</v-icon
               >
               <div class="flex-grow-1">
-                <div class="text-body-2 font-weight-bold">Process Tree</div>
+                <div class="text-body-2 font-weight-bold">Process Matrix</div>
                 <div class="text-[10px] opacity-60">
-                  Top 50 resource consumers
+                  PID Forensic Telemetry & Resource Map
                 </div>
               </div>
             </div>
@@ -575,10 +605,10 @@ WantedBy=multi-user.target</pre
                 </div>
               </div>
               <div class="diagnostic-case">
-                <div class="font-weight-bold mb-1">Auth Sequence Error?</div>
+                <div class="font-weight-bold mb-1">Update Interruption?</div>
                 <div class="text-caption">
-                  Regenerate and sync the secret token from the dashboard device
-                  settings.
+                  Systemd ensures the agent resumes automatically if an update
+                  restart or OS reboot occurs during deployment.
                 </div>
               </div>
             </div>

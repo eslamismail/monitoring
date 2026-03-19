@@ -381,15 +381,13 @@ const tabs = [
                     <h3
                       class="text-subtitle-1 font-weight-bold text-primary mb-2"
                     >
-                      Neural Crash Predictor (TF.js)
+                      AI Neural Baseline (Worker Threads)
                     </h3>
                     <p class="text-body-2">
-                      A Deep Neural Network trained on
+                      Deep Neural Network (TensorFlow.js) trained on
                       <strong>24 core features</strong>: CPU/RAM/Disk,
-                      <strong>Network I/O</strong>, Process spikes,
-                      <strong>Lag Features</strong> (historical context), and
-                      <strong>Cyclical Time Encoding</strong>. It determines the
-                      exact "Hours to Failure" using <strong>non-blocking worker threads</strong> to ensure dashboard performance.
+                      <strong>Network I/O</strong>, Process spikes, and
+                      <strong>Historical Lag</strong>. To maintain UI responsiveness, training is isolated in high-priority <strong>Node.js Worker Threads</strong>, providing non-blocking analytical power.
                     </p>
                   </v-card>
                 </v-col>
@@ -402,14 +400,12 @@ const tabs = [
                     <h3
                       class="text-subtitle-1 font-weight-bold text-secondary mb-2"
                     >
-                      Real-time Anomaly (ONNX)
+                      XAI Anomaly Engine (ONNX)
                     </h3>
                     <p class="text-body-2">
                       Leverages the high-performance
-                      <strong>ONNX Runtime</strong> for efficient baseline
-                      monitoring. It flags <strong>Pattern Shifts</strong> and
-                      provides <strong>AI Anomaly Attribution</strong>,
-                      explaining exactly which feature (e.g., Memory leak or CPU spike) is contributing most to the risk profile.
+                      <strong>ONNX Runtime</strong> for real-time baseline
+                      monitoring. It provides <strong>Explainable AI (XAI)</strong> via the <strong>Anomaly Cause Widget</strong>, which identifies the exact system feature (e.g., a specific memory leak or CPU spike) contributing most to the risk profile.
                     </p>
                   </v-card>
                 </v-col>
@@ -503,9 +499,22 @@ const tabs = [
                   <code>pm2 start server.js --name monitoring-agent</code>
                 </li>
                 <li class="mb-2">
-                  <strong>Using Systemd (Linux):</strong> You can create an OS
-                  service making Linux manage the Agent natively as a system
-                  component.
+                  <strong>Using Systemd (Linux):</strong> Deploy the Agent as a native OS service for enterprise-grade stability. This allows the OS to manage the Agent lifecycle, including auto-start on boot and automatic restarts on service updates.
+                  <v-card variant="outlined" class="pa-4 mt-2 rounded-lg bg-grey-darken-4 font-monospace text-caption">
+                    <pre>
+[Unit]
+Description=Monitoring AI Agent
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/monitoring-agent
+ExecStart=/usr/bin/node src/index.js
+Restart=always
+
+[Install]
+WantedBy=multi-user.target</pre>
+                  </v-card>
                 </li>
                 <li class="mb-2">
                   <strong>Security & Auth:</strong> Every request from main
@@ -635,7 +644,7 @@ const tabs = [
                     <div>
                       <strong>Triggered</strong>
                       <p class="text-caption">
-                        System has just logged the breach.
+                        System has logged the breach or AI pattern shift.
                       </p>
                     </div>
                   </div>
@@ -645,7 +654,7 @@ const tabs = [
                     <div>
                       <strong>Acknowledged</strong>
                       <p class="text-caption">
-                        A technician noticed the incident and is investigating.
+                        A technician is investigating the root cause.
                       </p>
                     </div>
                   </div>
@@ -655,12 +664,34 @@ const tabs = [
                     <div>
                       <strong>Resolved</strong>
                       <p class="text-caption">
-                        Loophole patched and optimal resource levels restored.
+                        Issue addressed and resource levels restored.
                       </p>
                     </div>
                   </div>
                 </v-timeline-item>
               </v-timeline>
+
+              <h3 class="text-h6 font-weight-bold mb-3 d-flex align-center">
+                <v-icon start color="primary">mdi-database-search</v-icon>
+                Forensic Diagnostics
+              </h3>
+              <p class="text-body-1 mb-4">
+                When an incident occurs, the platform captures a high-resolution <strong>Forensic Snapshot</strong> of the target system. This includes:
+              </p>
+              <v-row class="mb-4">
+                <v-col cols="12" md="4">
+                  <div class="text-subtitle-2 font-weight-bold mb-1">Process Matrix</div>
+                  <div class="text-caption">Real-time PID consumption matrix identifying resource-heavy processes at the moment of failure.</div>
+                </v-col>
+                <v-col cols="12" md="4">
+                  <div class="text-subtitle-2 font-weight-bold mb-1">Explainer Engine</div>
+                  <div class="text-caption">AI-driven root cause analysis identifying the most probable reason for the anomaly.</div>
+                </v-col>
+                <v-col cols="12" md="4">
+                  <div class="text-subtitle-2 font-weight-bold mb-1">JSON Deep Preview</div>
+                  <div class="text-caption">Interactive, searchable JSON tree for low-level inspection of raw metric signatures.</div>
+                </v-col>
+              </v-row>
             </v-window-item>
 
             <!-- 8. Server Requirements -->
@@ -961,8 +992,7 @@ const tabs = [
                   <v-list-item-subtitle class="text-wrap">
                     Reach user dropdown configuration panel toward top
                     boundaries to alter mail entries, assign username
-                    pseudonyms, or generate secured new credential passwords
-                    simply.
+                    pseudonyms, or generate secured new credential passwords. <strong>AI Training Intervals</strong> now support decimal values (e.g., 1.5 hours) for granular collection control.
                   </v-list-item-subtitle>
                 </v-list-item>
               </v-list>
