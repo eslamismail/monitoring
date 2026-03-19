@@ -41,11 +41,13 @@ export async function handleUpdate(req, res) {
 
     const isWindows = process.platform === "win32";
 
-    console.log("[Updater] Finalizing environment and installing dependencies...");
+    console.log(
+      "[Updater] Finalizing environment and installing dependencies...",
+    );
 
     const updateCmd = isWindows
-      ? "(if exist node_modules rmdir /s /q node_modules) && (if exist package-lock.json del /f /q package-lock.json) && npm install --omit=dev"
-      : "rm -rf node_modules package-lock.json && npm install --omit=dev";
+      ? "(if exist node_modules rmdir /s /q node_modules) && (if exist package-lock.json del /f /q package-lock.json)"
+      : "rm -rf node_modules package-lock.json";
 
     const shell = isWindows ? "cmd.exe" : "sh";
     const args = isWindows ? ["/c", updateCmd] : ["-c", updateCmd];
