@@ -34,7 +34,8 @@ export async function handleUpdate(req, res) {
 
     // Send success response BEFORE exiting
     res.json({
-      message: "Update successful. Installing dependencies and restarting server...",
+      message:
+        "Update successful. Cleaning environment, reinstalling dependencies, and restarting server...",
       timestamp: new Date().toISOString(),
     });
 
@@ -43,8 +44,14 @@ export async function handleUpdate(req, res) {
     const isWindows = process.platform === "win32";
     const restartCmd = isWindows ? "cmd.exe" : "sh";
     const restartArgs = isWindows
-      ? ["/c", "timeout /t 2 /nobreak && npm install --omit=dev && npm start"]
-      : ["-c", "sleep 2 && npm install --omit=dev && npm start"];
+      ? [
+          "/c",
+          "timeout /t 2 /nobreak && (if exist node_modules rmdir /s /q node_modules) && (if exist package-lock.json del /f /q package-lock.json) && npm install --omit=dev && npm start",
+        ]
+      : [
+          "-c",
+          "sleep 2 && rm -rf node_modules package-lock.json && npm install --omit=dev && npm start",
+        ];
 
     // Spawn a detached process to handle the restart
     const child = spawn(restartCmd, restartArgs, {
