@@ -52,15 +52,6 @@ const loading = ref(true);
 const isConnected = ref(false);
 const isPolling = ref(false);
 
-const activeTab = computed(() => {
-  const path = route.path;
-  if (path.endsWith("/network")) return "network";
-  if (path.endsWith("/processes")) return "processes";
-  if (path.endsWith("/ai-history")) return "ai_history";
-  if (path.endsWith("/logs")) return "logs";
-  return "overview";
-});
-
 const currentTime = ref(moment());
 let timer = null;
 
@@ -457,13 +448,13 @@ provide("deviceContext", {
 
       <v-row>
         <v-col cols="12" lg="8">
-          <v-tabs :model-value="activeTab" class="mb-4" color="primary">
+          <v-tabs class="mb-4" color="primary">
             <v-tab
               :to="{
                 name: 'devices.show.overview',
                 params: { id: route.params.id },
               }"
-              value="overview"
+              exact
               >Overview</v-tab
             >
             <v-tab
@@ -471,7 +462,7 @@ provide("deviceContext", {
                 name: 'devices.show.network',
                 params: { id: route.params.id },
               }"
-              value="network"
+              exact
               >Network</v-tab
             >
             <v-tab
@@ -479,7 +470,7 @@ provide("deviceContext", {
                 name: 'devices.show.processes',
                 params: { id: route.params.id },
               }"
-              value="processes"
+              exact
               >Processes</v-tab
             >
             <v-tab
@@ -487,7 +478,7 @@ provide("deviceContext", {
                 name: 'devices.show.ai-history',
                 params: { id: route.params.id },
               }"
-              value="ai_history"
+              exact
               >AI History</v-tab
             >
             <v-tab
@@ -495,7 +486,7 @@ provide("deviceContext", {
                 name: 'devices.show.logs',
                 params: { id: route.params.id },
               }"
-              value="logs"
+              exact
               >Live Logs</v-tab
             >
           </v-tabs>
