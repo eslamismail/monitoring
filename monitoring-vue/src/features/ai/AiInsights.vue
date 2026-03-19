@@ -260,7 +260,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
             class="text-h4 font-weight-black tracking-tighter text-gradient-primary mb-1"
           >
             NEURAL INSIGHTS
-            <span class="text-h6 font-weight-light opacity-50">v2.0</span>
+            <span class="text-h6 font-weight-light">v2.0</span>
           </h1>
           <div class="d-flex align-center gap-2">
             <div class="live-pulse"></div>
@@ -890,32 +890,31 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     >
                   </div>
                   <v-row dense>
-                    <template v-for="(val, key) in server.prediction.feature_importance" :key="key">
-                      <v-col
-                        v-if="typeof val === 'number'"
-                        cols="6"
-                        sm="3"
-                      >
-                      <div
-                        class="neural-progress-container h-100 pa-2 rounded-lg text-center"
-                      >
-                        <div class="text-[8px] font-black opacity-40 mb-2">
-                          {{ key.toUpperCase() }}
+                    <template
+                      v-for="(val, key) in server.prediction.feature_importance"
+                      :key="key"
+                    >
+                      <v-col v-if="typeof val === 'number'" cols="6" sm="3">
+                        <div
+                          class="neural-progress-container h-100 pa-2 rounded-lg text-center"
+                        >
+                          <div class="text-[8px] font-black opacity-40 mb-2">
+                            {{ key.toUpperCase() }}
+                          </div>
+                          <v-progress-linear
+                            :model-value="val"
+                            height="4"
+                            rounded
+                            :color="getStatusColor(server.prediction.status)"
+                            class="mb-2"
+                          ></v-progress-linear>
+                          <div class="text-[10px] font-mono font-bold">
+                            {{ Math.round(val) }}%
+                          </div>
                         </div>
-                        <v-progress-linear
-                          :model-value="val"
-                          height="4"
-                          rounded
-                          :color="getStatusColor(server.prediction.status)"
-                          class="mb-2"
-                        ></v-progress-linear>
-                        <div class="text-[10px] font-mono font-bold">
-                          {{ Math.round(val) }}%
-                        </div>
-                      </div>
-                    </v-col>
-                  </template>
-                </v-row>
+                      </v-col>
+                    </template>
+                  </v-row>
                 </div>
 
                 <!-- RECOMMENDATIONS CHIP LIST -->
