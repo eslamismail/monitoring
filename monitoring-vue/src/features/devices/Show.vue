@@ -73,7 +73,6 @@ const liveIncidents = ref([]);
 const liveNetworkStats = reactive({});
 const history = reactive({ cpu: [], memory: [], disk: {} });
 const predictionHistory = ref([]);
-const metricsLog = ref([]);
 
 const monitoringStore = useMonitoringStore();
 
@@ -187,7 +186,6 @@ watch(
 );
 
 onMounted(() => {
-
   timer = setInterval(() => {
     currentTime.value = moment();
   }, 1000);
@@ -203,28 +201,11 @@ onMounted(() => {
   join(`device.${deviceId}`);
 
   on(`device.${deviceId}.updated`, (event) => {
-    const timeStr = formatTimeOnly(moment());
-    const newLog = {
-      id: moment().valueOf(),
-      time: timeStr,
-      cpu: null,
-      memory: null,
-      disk: {},
-    };
-
     const metricsArray = event.raw_metrics || event.metrics || [];
     if (Array.isArray(metricsArray)) {
-      metricsArray.forEach((m) => {
-        if (m.metric_type === "cpu") newLog.cpu = m.value;
-        if (m.metric_type === "memory") newLog.memory = m.value;
-        if (m.metric_type === "disk" && m.identifier) {
-          newLog.disk[m.identifier] = m;
-        }
-      });
+      // Logic for processing metrics remains but metricsLog removal handled here
     }
 
-    metricsLog.value.unshift(newLog);
-    if (metricsLog.value.length > 10) metricsLog.value.pop();
     isConnected.value = true;
     if (event.status && device.value) device.value.status = event.status;
     if (event.device_data && device.value) {
@@ -367,7 +348,6 @@ provide("deviceContext", {
   isPolling,
   liveNetworkStats,
   predictionHistory,
-  metricsLog,
   pollNow: () => pollNow(),
 });
 </script>
@@ -424,11 +404,10 @@ provide("deviceContext", {
             <span v-if="liveLatestMetrics.last_polled_at" class="ml-2">
               <v-icon size="14">mdi-clock-outline</v-icon>
               Last Polled:
-              {{ formatTimeOnly(liveLatestMetrics.last_polled_at) }}
-            </span>
+              {{ formatTimeOnly(liveLatestMetrics.last_polled_at) }}</span>
           </div>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap align-center justify-end ga-2">
           <v-btn
             v-if="latest_forensic_id"
             variant="flat"
@@ -454,17 +433,7 @@ provide("deviceContext", {
             "
             ><v-icon start>mdi-pencil</v-icon>Edit</v-btn
           >
-          <v-btn
-            variant="tonal"
-            color="info"
-            @click="
-              router.push({
-                name: 'devices.metricsHistory',
-                params: { id: device.id },
-              })
-            "
-            ><v-icon start>mdi-chart-line</v-icon>History</v-btn
-          >
+
           <v-btn
             v-if="device.connection_type === 'local_agent'"
             variant="flat"
@@ -489,40 +458,50 @@ provide("deviceContext", {
                 params: { id: route.params.id },
               }"
               exact
-              >Overview</v-tab
             >
+              <v-icon start>mdi-view-dashboard-outline</v-icon>
+              Overview
+            </v-tab>
             <v-tab
               :to="{
                 name: 'devices.show.network',
                 params: { id: route.params.id },
               }"
               exact
-              >Network</v-tab
             >
+              <v-icon start>mdi-lan</v-icon>
+              Network
+            </v-tab>
             <v-tab
               :to="{
                 name: 'devices.show.processes',
                 params: { id: route.params.id },
               }"
               exact
-              >Processes</v-tab
             >
+              <v-icon start>mdi-application-cog-outline</v-icon>
+              Processes
+            </v-tab>
             <v-tab
               :to="{
                 name: 'devices.show.ai-history',
                 params: { id: route.params.id },
               }"
               exact
-              >AI History</v-tab
             >
+              <v-icon start>mdi-robot</v-icon>
+              AI History
+            </v-tab>
             <v-tab
               :to="{
-                name: 'devices.show.logs',
+                name: 'devices.show.history',
                 params: { id: route.params.id },
               }"
               exact
-              >Live Logs</v-tab
             >
+              <v-icon start>mdi-chart-timeline-variant</v-icon>
+              History
+            </v-tab>
           </v-tabs>
 
           <v-row v-if="device">

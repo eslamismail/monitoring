@@ -25,12 +25,7 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import("@features/devices/Edit.vue"),
     meta: { requiresAuth: true },
   },
-  {
-    path: "/devices/:id/metrics-history",
-    name: "devices.metricsHistory",
-    component: () => import("@features/devices/MetricsHistory.vue"),
-    meta: { requiresAuth: true },
-  },
+
   {
     path: "/devices/:id",
     name: "devices.show",
@@ -66,9 +61,9 @@ const routes: Array<RouteRecordRaw> = [
         meta: { feature: "device-details" },
       },
       {
-        path: "logs",
-        name: "devices.show.logs",
-        component: () => import("@features/devices/tabs/Logs.vue"),
+        path: "history",
+        name: "devices.show.history",
+        component: () => import("@features/devices/tabs/History.vue"),
         meta: { feature: "device-details" },
       },
     ],

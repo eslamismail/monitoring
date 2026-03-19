@@ -36,7 +36,9 @@ const { getStatusColor } = useDeviceStatus();
 
       <v-col cols="12">
         <v-card class="pa-4 border h-100" variant="flat">
-          <h2 class="text-h6 font-weight-bold mb-4">Trace (Reconstruction Error)</h2>
+          <h2 class="text-h6 font-weight-bold mb-4">
+            Trace (Reconstruction Error)
+          </h2>
           <PredictionTraceChart :history="predictionHistory" />
         </v-card>
       </v-col>
@@ -66,10 +68,15 @@ const { getStatusColor } = useDeviceStatus();
         class="text-body-2"
       >
         <template v-slot:item.created_at="{ item }">
-          {{ moment(item.created_at).format('YYYY-MM-DD HH:mm') }}
+          {{ moment(item.created_at).format("YYYY-MM-DD HH:mm") }}
         </template>
         <template v-slot:item.predicted_hours="{ item }">
-          <template v-if="item.predicted_hours !== null && item.predicted_hours !== undefined">
+          <template
+            v-if="
+              item.predicted_hours !== null &&
+              item.predicted_hours !== undefined
+            "
+          >
             {{ Number(item.predicted_hours).toFixed(1) }}h ({{
               (Number(item.predicted_hours) / 24).toFixed(1)
             }}d)
@@ -86,7 +93,11 @@ const { getStatusColor } = useDeviceStatus();
           </v-chip>
         </template>
         <template v-slot:item.confidence_score="{ item }">
-          {{ item.confidence_score ? Number(item.confidence_score).toFixed(1) : '0.0' }}%
+          {{
+            item.confidence_score
+              ? Number(item.confidence_score).toFixed(1)
+              : "0.0"
+          }}%
         </template>
         <template v-slot:item.status="{ item }">
           <v-chip
