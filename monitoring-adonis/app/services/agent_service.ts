@@ -33,7 +33,7 @@ export default class AgentService implements DeviceProtocolService {
           'x-auth-token': device.agent_token,
         },
         timeout: {
-          request: 5000,
+          request: 10000,
         },
         https: {
           rejectUnauthorized: false,
