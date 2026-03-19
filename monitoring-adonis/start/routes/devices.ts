@@ -20,5 +20,6 @@ router
     router.get('/devices/:id/metrics', [DevicesController, 'metrics'])
     router.get('/devices/:id/processes', [DevicesController, 'processes'])
     router.get('/devices/:id/metrics-history', [DevicesController, 'metricsHistory'])
+    router.get('/devices/:id/prediction-history', [DevicesController, 'predictionHistory'])
   })
   .use([middleware.auth()])

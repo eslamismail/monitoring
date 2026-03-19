@@ -144,4 +144,14 @@ export default class DevicesController extends BaseController {
     const data = await this.devicesService.getMetricsHistory(ctx.params.id, query, user.id)
     return this.paginate(ctx, data)
   }
+
+  /**
+   * Get prediction history for a device.
+   */
+  async predictionHistory(ctx: HttpContext) {
+    const user = ctx.auth.getUserOrFail() as User
+    const limit = ctx.request.input('limit') ? Number(ctx.request.input('limit')) : 50
+    const data = await this.devicesService.getPredictionHistory(ctx.params.id, user.id, limit)
+    return this.success(ctx, data)
+  }
 }

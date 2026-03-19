@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, reactive, onMounted, onUnmounted } from "vue";
+import { computed, ref, reactive, onMounted, onUnmounted, watch, provide } from "vue";
 import moment from "moment";
 import { useRoute, useRouter } from "vue-router";
 import { Line } from "vue-chartjs";
@@ -16,8 +16,6 @@ import {
 } from "chart.js";
 import "chartjs-adapter-date-fns";
 
-import DeviceProcesses from "./partials/DeviceProcesses.vue";
-import DeviceNetwork from "./partials/DeviceNetwork.vue";
 import ConfirmDialog from "@base/ConfirmDialog.vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { useChartOptions } from "@composables/useChartOptions";
@@ -28,6 +26,8 @@ import {
   formatTimeOnly,
   formatRelativeTime,
   getCountdownParts,
+  formatValue,
+  formatDiskSpace,
 } from "@utils/format";
 
 ChartJS.register(
@@ -49,9 +49,17 @@ const { on, emit, join, isConnected: checkConnection } = useSocket();
 
 const device = ref(null);
 const loading = ref(true);
-const activeTab = ref("overview");
 const isConnected = ref(false);
 const isPolling = ref(false);
+
+const activeTab = computed(() => {
+  const path = route.path;
+  if (path.endsWith("/network")) return "network";
+  if (path.endsWith("/processes")) return "processes";
+  if (path.endsWith("/ai-history")) return "ai_history";
+  if (path.endsWith("/logs")) return "logs";
+  return "overview";
+});
 
 const currentTime = ref(moment());
 let timer = null;
@@ -70,6 +78,7 @@ const latest_forensic_id = ref(null);
 const liveIncidents = ref([]);
 const liveNetworkStats = reactive({});
 const history = reactive({ cpu: [], memory: [], disk: {} });
+const predictionHistory = ref([]);
 const metricsLog = ref([]);
 
 const deviceChartOptions = computed(() => ({
@@ -105,16 +114,20 @@ const memoryChartData = computed(() => ({
 }));
 
 const fetchData = async () => {
+  loading.value = true;
+  device.value = null;
   try {
     const id = route.params.id;
-    const [devRes, metricsRes, incidentsRes] = await Promise.all([
+    const [devRes, metricsRes, incidentsRes, predHistRes] = await Promise.all([
       deviceService.getById(id),
       axios.get(`/devices/${id}/metrics?minutes=60`),
       axios.get(`/incidents?device=${id}&status=open`),
+      deviceService.getPredictionHistory(id),
     ]);
 
     device.value = devRes.device;
     liveIncidents.value = devRes.incidents || incidentsRes.data;
+    predictionHistory.value = predHistRes;
 
     // Process initial metrics for charts
     if (metricsRes.data) {
@@ -167,8 +180,17 @@ const fetchData = async () => {
   }
 };
 
+watch(
+  () => route.params.id,
+  (newId) => {
+    if (newId) {
+      fetchData();
+    }
+  },
+  { immediate: true },
+);
+
 onMounted(() => {
-  fetchData();
 
   timer = setInterval(() => {
     currentTime.value = moment();
@@ -318,87 +340,20 @@ const deleteDevice = async () => {
   }
 };
 
-const formatValue = (type, value) => {
-  if (type === "uptime") {
-    const uptimeData = liveLatestMetrics.uptime;
-    if (
-      !uptimeData ||
-      uptimeData.value === null ||
-      uptimeData.value === undefined
-    )
-      return "—";
-
-    const baseValue = Number(uptimeData.value);
-    if (isNaN(baseValue)) return "—";
-
-    const collectedAt = moment(
-      uptimeData.collected_at || uptimeData.timestamp,
-    ).valueOf();
-
-    if (isNaN(collectedAt)) return "—";
-
-    const elapsed = Math.floor(
-      (currentTime.value.valueOf() - collectedAt) / 1000,
-    );
-    const currentUptime = Math.max(0, baseValue + elapsed);
-
-    const months = Math.floor(currentUptime / 2592000); // 30 days
-    const days = Math.floor((currentUptime % 2592000) / 86400);
-    const hours = Math.floor((currentUptime % 86400) / 3600);
-    const minutes = Math.floor((currentUptime % 3600) / 60);
-
-    const parts = [];
-    if (months > 0) parts.push(`${months}mo`);
-    if (days > 0) parts.push(`${days}d`);
-    if (hours > 0 || parts.length > 0) parts.push(`${hours}h`);
-    parts.push(`${minutes}m`);
-
-    return parts.join(" ");
-  }
-  if (value === null || value === undefined) return "—";
-  return `${parseFloat(value).toFixed(1)}%`;
-};
-
-const formatBytes = (bytes) => {
-  if (bytes === 0) return "0 B";
-  const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB", "TB", "PB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
-};
-
-const formatDiskSpace = (metadataStr) => {
-  if (!metadataStr) return "";
-  let meta = metadataStr;
-  if (typeof meta === "string") {
-    try {
-      meta = JSON.parse(meta);
-    } catch (e) {
-      return "";
-    }
-  }
-
-  if (meta.total_kb !== undefined) {
-    const usedBytes = (Number(meta.used_kb) || 0) * 1024;
-    const totalBytes = (Number(meta.total_kb) || 0) * 1024;
-    return `${formatBytes(usedBytes)} / ${formatBytes(totalBytes)}`;
-  }
-
-  if (meta.total_blocks !== undefined) {
-    const blockSize = Number(meta.allocation_units) || 4096;
-    const usedBytes = (Number(meta.used_blocks) || 0) * blockSize;
-    const totalBytes = (Number(meta.total_blocks) || 0) * blockSize;
-    return `${formatBytes(usedBytes)} / ${formatBytes(totalBytes)}`;
-  }
-
-  if (meta.total !== undefined && meta.used !== undefined) {
-    const total = Number(meta.total);
-    const used = Number(meta.used);
-    return `${formatBytes(used)} / ${formatBytes(total)}`;
-  }
-
-  return "";
-};
+// Provide data to child components (tabs)
+provide("deviceContext", {
+  device,
+  liveLatestMetrics,
+  cpuChartData,
+  memoryChartData,
+  deviceChartOptions,
+  liveIncidents,
+  isPolling,
+  liveNetworkStats,
+  predictionHistory,
+  metricsLog,
+  pollNow: () => pollNow(),
+});
 </script>
 
 <template>
@@ -502,255 +457,54 @@ const formatDiskSpace = (metadataStr) => {
 
       <v-row>
         <v-col cols="12" lg="8">
-          <v-tabs v-model="activeTab" class="mb-4" color="primary">
-            <v-tab value="overview">Overview</v-tab>
-            <v-tab value="network">Network</v-tab>
-            <v-tab value="processes">Processes</v-tab>
-            <v-tab value="logs">Live Logs</v-tab>
+          <v-tabs :model-value="activeTab" class="mb-4" color="primary">
+            <v-tab
+              :to="{
+                name: 'devices.show.overview',
+                params: { id: route.params.id },
+              }"
+              value="overview"
+              >Overview</v-tab
+            >
+            <v-tab
+              :to="{
+                name: 'devices.show.network',
+                params: { id: route.params.id },
+              }"
+              value="network"
+              >Network</v-tab
+            >
+            <v-tab
+              :to="{
+                name: 'devices.show.processes',
+                params: { id: route.params.id },
+              }"
+              value="processes"
+              >Processes</v-tab
+            >
+            <v-tab
+              :to="{
+                name: 'devices.show.ai-history',
+                params: { id: route.params.id },
+              }"
+              value="ai_history"
+              >AI History</v-tab
+            >
+            <v-tab
+              :to="{
+                name: 'devices.show.logs',
+                params: { id: route.params.id },
+              }"
+              value="logs"
+              >Live Logs</v-tab
+            >
           </v-tabs>
 
-          <v-window v-model="activeTab">
-            <v-window-item value="overview">
-              <div class="d-flex align-center justify-space-between mb-4">
-                <h2 class="text-h6 font-weight-bold">Metrics</h2>
-                <v-btn
-                  variant="tonal"
-                  size="small"
-                  @click="pollNow"
-                  :loading="isPolling"
-                  >Poll Now</v-btn
-                >
-              </div>
-              <v-row>
-                <v-col cols="12" md="12">
-                  <v-card class="pa-4 border" variant="flat">
-                    <div class="text-subtitle-2 mb-1">CPU Load</div>
-                    <div class="text-h6 mb-4">
-                      {{ formatValue("cpu", liveLatestMetrics.cpu?.value) }}
-                    </div>
-                    <div style="height: 250px">
-                      <Line
-                        :data="cpuChartData"
-                        :options="deviceChartOptions"
-                      />
-                    </div>
-                  </v-card>
-                </v-col>
-                <v-col cols="12" md="12">
-                  <v-card class="pa-4 border" variant="flat">
-                    <div class="text-subtitle-2 mb-1">Memory Usage</div>
-                    <div class="text-h6 mb-4">
-                      {{
-                        formatValue("memory", liveLatestMetrics.memory?.value)
-                      }}
-                    </div>
-                    <div style="height: 250px">
-                      <Line
-                        :data="memoryChartData"
-                        :options="deviceChartOptions"
-                      />
-                    </div>
-                  </v-card>
-                </v-col>
-              </v-row>
-
-              <v-row
-                class="mt-4"
-                v-if="Object.keys(liveLatestMetrics.custom).length > 0"
-              >
-                <v-col cols="12">
-                  <v-card class="pa-4 border" variant="flat">
-                    <div class="text-subtitle-2 mb-4">Custom Metrics</div>
-                    <v-row>
-                      <v-col
-                        v-for="(
-                          customData, identifier
-                        ) in liveLatestMetrics.custom"
-                        :key="identifier"
-                        cols="12"
-                        md="4"
-                        lg="3"
-                      >
-                        <v-card variant="outlined" class="pa-3 text-center">
-                          <div class="text-caption text-medium-emphasis mb-1">
-                            {{ identifier }}
-                          </div>
-                          <div class="text-h6 font-weight-bold">
-                            {{ customData.value }}
-                            <span class="text-caption font-weight-medium">{{
-                              customData.unit
-                            }}</span>
-                          </div>
-                        </v-card>
-                      </v-col>
-                    </v-row>
-                  </v-card>
-                </v-col>
-              </v-row>
-
-              <v-row class="mt-4">
-                <v-col cols="12">
-                  <v-card class="pa-4 border" variant="flat">
-                    <div class="text-subtitle-2 mb-4">Disk Partitions</div>
-                    <v-row
-                      v-if="Object.keys(liveLatestMetrics.disk).length > 0"
-                    >
-                      <v-col
-                        v-for="(diskData, diskName) in liveLatestMetrics.disk"
-                        :key="diskName"
-                        cols="12"
-                        md="6"
-                        lg="4"
-                      >
-                        <div
-                          class="d-flex justify-space-between align-center mb-1"
-                        >
-                          <span
-                            class="text-body-2 font-weight-medium text-truncate mr-2"
-                            :title="diskName"
-                          >
-                            <v-icon size="small" class="mr-1"
-                              >mdi-harddisk</v-icon
-                            >
-                            {{ diskName }}
-                          </span>
-                          <span class="text-body-2 font-weight-bold">{{
-                            formatValue("disk", diskData.value)
-                          }}</span>
-                        </div>
-                        <v-progress-linear
-                          :model-value="diskData.value"
-                          :color="getMetricColor(diskData.value)"
-                          height="8"
-                          rounded
-                        ></v-progress-linear>
-                        <div
-                          class="text-caption text-medium-emphasis mt-1 text-right"
-                          v-if="formatDiskSpace(diskData.metadata)"
-                        >
-                          {{ formatDiskSpace(diskData.metadata) }}
-                        </div>
-                      </v-col>
-                    </v-row>
-                    <div
-                      v-else
-                      class="text-body-2 text-medium-emphasis text-center pa-4"
-                    >
-                      No disk data available
-                    </div>
-                  </v-card>
-                </v-col>
-              </v-row>
-
-              <v-card class="mt-6">
-                <v-card-title class="pa-4 pb-0 text-body-1 font-weight-bold">
-                  Recent Incidents
-                </v-card-title>
-                <v-list v-if="liveIncidents.length > 0">
-                  <v-list-item
-                    v-for="inc in liveIncidents.slice(0, 5)"
-                    :key="inc.id"
-                  >
-                    <template v-slot:prepend>
-                      <v-avatar
-                        :color="getSeverityColor(inc.severity)"
-                        variant="tonal"
-                        size="32"
-                      >
-                        <v-icon size="16">mdi-alert</v-icon>
-                      </v-avatar>
-                    </template>
-                    <v-list-item-title class="text-body-2">
-                      {{ inc.message }}
-                    </v-list-item-title>
-                    <v-list-item-subtitle class="text-caption">
-                      {{ formatRelativeTime(inc.triggered_at) }}
-                    </v-list-item-subtitle>
-                  </v-list-item>
-                </v-list>
-                <div v-else class="pa-8 text-center text-medium-emphasis">
-                  No active incidents
-                </div>
-              </v-card>
-            </v-window-item>
-            <v-window-item value="network"
-              ><DeviceNetwork :network-metrics="liveNetworkStats"
-            /></v-window-item>
-            <v-window-item value="processes"
-              ><DeviceProcesses :device="device"
-            /></v-window-item>
-            <v-window-item value="logs">
-              <v-card class="border" variant="flat">
-                <v-card-title class="pa-4 text-h6 font-weight-bold"
-                  >Live Metrics Stream</v-card-title
-                >
-                <v-data-table
-                  :headers="[
-                    { title: 'CPU Utilization', key: 'cpu', sortable: false },
-                    { title: 'Memory Usage', key: 'memory', sortable: false },
-                    { title: 'Time', key: 'time', sortable: false },
-                    { title: 'Disk Usage', key: 'disk', sortable: false },
-                  ]"
-                  :items="metricsLog"
-                  :items-per-page="50"
-                  density="compact"
-                  class="text-body-2"
-                >
-                  <template v-slot:item.cpu="{ item }">
-                    <span
-                      :class="
-                        item.cpu > 90 ? 'text-error font-weight-bold' : ''
-                      "
-                    >
-                      {{
-                        item.cpu !== null
-                          ? parseFloat(item.cpu).toFixed(1) + "%"
-                          : "—"
-                      }}
-                    </span>
-                  </template>
-                  <template v-slot:item.memory="{ item }">
-                    <span
-                      :class="
-                        item.memory > 90 ? 'text-error font-weight-bold' : ''
-                      "
-                    >
-                      {{
-                        item.memory !== null
-                          ? parseFloat(item.memory).toFixed(1) + "%"
-                          : "—"
-                      }}
-                    </span>
-                  </template>
-                  <template v-slot:item.disk="{ item }">
-                    <div v-if="Object.keys(item.disk).length > 0">
-                      <div
-                        v-for="(diskObj, key) in item.disk"
-                        :key="key"
-                        :class="
-                          diskObj.value > 90
-                            ? 'text-error font-weight-bold'
-                            : ''
-                        "
-                        class="mb-1"
-                      >
-                        <span class="font-weight-medium mr-1">{{ key }}:</span>
-                        <span>{{ parseFloat(diskObj.value).toFixed(1) }}%</span>
-                        <span
-                          v-if="formatDiskSpace(diskObj.metadata)"
-                          class="text-caption text-medium-emphasis ml-1"
-                        >
-                          ({{ formatDiskSpace(diskObj.metadata) }})
-                        </span>
-                      </div>
-                    </div>
-                    <span v-else>—</span>
-                  </template>
-                  <template #bottom></template>
-                </v-data-table>
-              </v-card>
-            </v-window-item>
-          </v-window>
+          <v-row v-if="device">
+            <v-col cols="12">
+              <router-view />
+            </v-col>
+          </v-row>
         </v-col>
 
         <v-col cols="12" lg="4">
@@ -770,7 +524,12 @@ const formatDiskSpace = (metadataStr) => {
               <v-list-item
                 title="Uptime"
                 :subtitle="
-                  formatValue('uptime', liveLatestMetrics.uptime?.value)
+                  formatValue(
+                    'uptime',
+                    null,
+                    liveLatestMetrics.uptime,
+                    currentTime,
+                  )
                 "
               />
               <v-list-item

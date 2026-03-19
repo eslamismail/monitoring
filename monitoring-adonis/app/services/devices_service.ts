@@ -11,6 +11,7 @@ import Metric from '#models/metric'
 import Incident from '#models/incident'
 import Setting from '#models/setting'
 import DeviceGroup from '#models/device_group'
+import PredictionHistory from '#models/prediction_history'
 import HeavyLoggingService from '#services/heavy_logging_service'
 
 @inject()
@@ -639,5 +640,18 @@ export default class DevicesService {
         previous_page_url: json.meta.previousPageUrl,
       },
     }
+  }
+
+  /**
+   * Get prediction history for a device.
+   */
+  async getPredictionHistory(id: number, userId: number, limit: number = 50) {
+    // Verify device belongs to user
+    await this.show(id, userId)
+
+    return await PredictionHistory.query()
+      .where('device_id', id)
+      .orderBy('created_at', 'desc')
+      .limit(limit)
   }
 }

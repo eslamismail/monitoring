@@ -234,6 +234,14 @@ const logout = () => {
   router.push({ name: "login" });
   disconnect();
 };
+
+const routerViewKey = computed(() => {
+  // Stabilize the key for features with nested routes to prevent parent remounting
+  if (route.meta.feature === "device-details" && route.params.id) {
+    return `device-details-${route.params.id}`;
+  }
+  return route.fullPath;
+});
 </script>
 
 <template>
@@ -450,7 +458,7 @@ const logout = () => {
 
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
-            <component :is="Component" :key="route.fullPath" />
+            <component :is="Component" :key="routerViewKey" />
           </transition>
         </router-view>
       </v-container>

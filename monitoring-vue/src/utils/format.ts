@@ -107,3 +107,78 @@ export const formatPreciseDateTime = (date: any): string => {
   if (!date) return "—";
   return moment(date).format("YYYY-MM-DD HH:mm:ss.SSS");
 };
+
+export const formatBytes = (bytes: number): string => {
+  if (bytes === 0) return "0 B";
+  const k = 1024;
+  const sizes = ["B", "KB", "MB", "GB", "TB", "PB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
+};
+
+export const formatDiskSpace = (metadataStr: any): string => {
+  if (!metadataStr) return "";
+  let meta = metadataStr;
+  if (typeof meta === "string") {
+    try {
+      meta = JSON.parse(meta);
+    } catch (e) {
+      return "";
+    }
+  }
+
+  if (meta.total_kb !== undefined) {
+    const usedBytes = (Number(meta.used_kb) || 0) * 1024;
+    const totalBytes = (Number(meta.total_kb) || 0) * 1024;
+    return `${formatBytes(usedBytes)} / ${formatBytes(totalBytes)}`;
+  }
+
+  if (meta.total_blocks !== undefined) {
+    const blockSize = Number(meta.allocation_units) || 4096;
+    const usedBytes = (Number(meta.used_blocks) || 0) * blockSize;
+    const totalBytes = (Number(meta.total_blocks) || 0) * blockSize;
+    return `${formatBytes(usedBytes)} / ${formatBytes(totalBytes)}`;
+  }
+
+  if (meta.total !== undefined && meta.used !== undefined) {
+    const total = Number(meta.total);
+    const used = Number(meta.used);
+    return `${formatBytes(used)} / ${formatBytes(total)}`;
+  }
+
+  return "";
+};
+
+export const formatValue = (
+  type: string,
+  value: any,
+  uptimeData?: any,
+  currentTime?: any,
+): string => {
+  if (type === "uptime") {
+    if (
+      !uptimeData ||
+      uptimeData.value === null ||
+      uptimeData.value === undefined
+    )
+      return "—";
+
+    const baseValue = Number(uptimeData.value);
+    if (isNaN(baseValue)) return "—";
+
+    const collectedAt = moment(
+      uptimeData.collected_at || uptimeData.timestamp,
+    ).valueOf();
+
+    if (isNaN(collectedAt)) return "—";
+
+    const elapsed = currentTime
+      ? Math.floor((currentTime.valueOf() - collectedAt) / 1000)
+      : 0;
+    const currentUptime = Math.max(0, baseValue + elapsed);
+
+    return formatUptime(currentUptime);
+  }
+  if (value === null || value === undefined) return "—";
+  return `${parseFloat(value).toFixed(1)}%`;
+};

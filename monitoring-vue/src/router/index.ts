@@ -35,7 +35,43 @@ const routes: Array<RouteRecordRaw> = [
     path: "/devices/:id",
     name: "devices.show",
     component: () => import("@features/devices/Show.vue"),
-    meta: { requiresAuth: true },
+    redirect: (to: any) => ({
+      name: "devices.show.overview",
+      params: { id: to.params.id },
+    }),
+    meta: { requiresAuth: true, feature: "device-details" },
+    children: [
+      {
+        path: "",
+        name: "devices.show.overview",
+        component: () => import("@features/devices/tabs/Overview.vue"),
+        meta: { feature: "device-details" },
+      },
+      {
+        path: "network",
+        name: "devices.show.network",
+        component: () => import("@features/devices/tabs/Network.vue"),
+        meta: { feature: "device-details" },
+      },
+      {
+        path: "processes",
+        name: "devices.show.processes",
+        component: () => import("@features/devices/tabs/Processes.vue"),
+        meta: { feature: "device-details" },
+      },
+      {
+        path: "ai-history",
+        name: "devices.show.ai-history",
+        component: () => import("@features/devices/tabs/AiHistory.vue"),
+        meta: { feature: "device-details" },
+      },
+      {
+        path: "logs",
+        name: "devices.show.logs",
+        component: () => import("@features/devices/tabs/Logs.vue"),
+        meta: { feature: "device-details" },
+      },
+    ],
   },
   {
     path: "/ai-insights",
