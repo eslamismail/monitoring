@@ -2,27 +2,23 @@
  * Helper to ensure paginated results have a snake_case meta object.
  */
 export function formatPaginatedResponse(paginator: any) {
-  if (!paginator || typeof paginator.toJSON !== 'function') {
-    return { data: paginator?.data || paginator || [], meta: paginator?.meta || null }
-  }
-  const json = paginator.toJSON()
+  const json = paginator.toJSON ? paginator.toJSON() : paginator
+  const rawMeta = json.meta || paginator.meta || {}
 
-  const meta = json.meta
-    ? {
-        total: json.meta.total,
-        per_page: json.meta.perPage,
-        current_page: json.meta.currentPage,
-        last_page: json.meta.lastPage,
-        first_page: json.meta.firstPage,
-        first_page_url: json.meta.firstPageUrl,
-        last_page_url: json.meta.lastPageUrl,
-        next_page_url: json.meta.nextPageUrl,
-        previous_page_url: json.meta.previousPageUrl,
-      }
-    : null
+  const meta = {
+    total: rawMeta.total ?? rawMeta.total_count ?? 0,
+    per_page: rawMeta.perPage ?? rawMeta.per_page ?? 15,
+    current_page: rawMeta.currentPage ?? rawMeta.current_page ?? 1,
+    last_page: rawMeta.lastPage ?? rawMeta.last_page ?? 1,
+    first_page: rawMeta.firstPage ?? rawMeta.first_page ?? 1,
+    first_page_url: rawMeta.firstPageUrl ?? rawMeta.first_page_url ?? "",
+    last_page_url: rawMeta.lastPageUrl ?? rawMeta.last_page_url ?? "",
+    next_page_url: rawMeta.nextPageUrl ?? rawMeta.next_page_url ?? null,
+    previous_page_url: rawMeta.previousPageUrl ?? rawMeta.previous_page_url ?? null,
+  }
 
   return {
-    data: json.data || json,
+    data: json.data || json || [],
     meta,
   }
 }

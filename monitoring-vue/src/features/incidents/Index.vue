@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch, onUnmounted } from "vue";
 import moment from "moment";
-import { useRouter } from "vue-router";
+import { useRouter, useRoute } from "vue-router";
 import PageHeader from "@common/PageHeader.vue";
 import StatCard from "@common/StatCard.vue";
 import EmptyState from "@base/EmptyState.vue";
@@ -14,6 +14,7 @@ import type { Incident, PaginatedResponse } from "@types";
 // IncidentAnalysisModal import removed
 
 const router = useRouter();
+const route = useRoute();
 const {
   getSeverityColor,
   getSeverityIcon,
@@ -54,8 +55,12 @@ const fetchData = async (page = 1) => {
       status: filterStatus.value || undefined,
       severity: filterSeverity.value || undefined,
       device_id: filterDevice.value || undefined,
-      metric_type: filterSource.value === 'ai' ? 'ai_anomaly' : filterMetricType.value || undefined,
-      exclude_metric_type: filterSource.value === 'system' ? 'ai_anomaly' : undefined,
+      metric_type:
+        filterSource.value === "ai"
+          ? "ai_anomaly"
+          : filterMetricType.value || undefined,
+      exclude_metric_type:
+        filterSource.value === "system" ? "ai_anomaly" : undefined,
     };
     const [incRes, statsRes, devicesRes] = await Promise.all([
       incidentService.getAll(params),
@@ -65,7 +70,8 @@ const fetchData = async (page = 1) => {
         : Promise.resolve(null),
     ]);
 
-    incidents.value = incRes;
+    if (incRes.data) incidents.value.data = incRes.data;
+    if (incRes.meta) incidents.value.meta = incRes.meta;
     stats.value = {
       open: statsRes.open,
       acknowledged: statsRes.acknowledged,
@@ -86,7 +92,8 @@ const fetchData = async (page = 1) => {
 
 const onAlertTriggered = (event: any) => {
   // Respect current source filter
-  if (filterSource.value === "system" && event.metric_type === "ai_anomaly") return;
+  if (filterSource.value === "system" && event.metric_type === "ai_anomaly")
+    return;
   if (filterSource.value === "ai" && event.metric_type !== "ai_anomaly") return;
 
   // Only add to the list if we are viewing page 1 and (looking at open incidents or all incidents)
@@ -135,17 +142,34 @@ const onIncidentUpdated = (event: any) => {
 };
 
 onMounted(() => {
-  fetchData();
+  const initialPage = parseInt(route.query.page as string) || 1;
+  fetchData(initialPage);
 
   on("alert.triggered", onAlertTriggered);
   on("incident.updated", onIncidentUpdated);
 });
 
-onUnmounted(() => {
-});
+onUnmounted(() => {});
 
-watch([filterStatus, filterSeverity, filterDevice, filterMetricType, filterSource], () =>
-  fetchData(1),
+watch(
+  [filterStatus, filterSeverity, filterDevice, filterMetricType, filterSource],
+  () => {
+    // Reset page to 1 in URL when filters change
+    router.push({
+      query: { ...route.query, page: "1" },
+    });
+    fetchData(1);
+  },
+);
+
+watch(
+  () => route.query.page,
+  (newPage) => {
+    const page = parseInt(newPage as string) || 1;
+    if (page !== incidents.value.meta?.current_page) {
+      fetchData(page);
+    }
+  },
 );
 
 const acknowledgeIncident = async (id: number | string) => {
@@ -164,7 +188,11 @@ const resolveIncident = async (id: number | string) => {
   }
 };
 
-const onPageChange = (page: number) => fetchData(page);
+const onPageChange = (page: number) => {
+  router.push({
+    query: { ...route.query, page: page.toString() },
+  });
+};
 
 const isForensicAvailable = (item: Incident) => {
   const msg = item.message?.toLowerCase() || "";
@@ -314,12 +342,20 @@ const tableHeaders = [
       >
         <template v-slot:item.source="{ item }">
           <v-chip
-            :color="item.alert?.metric_type === 'ai_anomaly' ? 'purple-darken-1' : 'blue-grey-darken-1'"
+            :color="
+              item.alert?.metric_type === 'ai_anomaly'
+                ? 'purple-darken-1'
+                : 'blue-grey-darken-1'
+            "
             size="small"
             variant="flat"
           >
             <v-icon start size="14">
-              {{ item.alert?.metric_type === "ai_anomaly" ? "mdi-brain" : "mdi-lightning-bolt" }}
+              {{
+                item.alert?.metric_type === "ai_anomaly"
+                  ? "mdi-brain"
+                  : "mdi-lightning-bolt"
+              }}
             </v-icon>
             {{ item.alert?.metric_type === "ai_anomaly" ? "AI" : "System" }}
           </v-chip>
@@ -391,18 +427,19 @@ const tableHeaders = [
 
         <template #bottom></template>
       </v-data-table>
-      <v-divider
-        v-if="incidents.meta?.last_page && incidents.meta.last_page > 1"
-      />
+      <v-divider v-if="incidents.meta?.total > incidents.meta?.per_page" />
       <div
-        v-if="incidents.meta?.last_page && incidents.meta.last_page > 1"
+        v-if="incidents.meta?.total > incidents.meta?.per_page"
         class="pa-4 d-flex justify-center"
       >
         <v-pagination
-          v-model="incidents.meta.current_page"
+          :model-value="incidents.meta.current_page"
           :length="incidents.meta.last_page"
           @update:model-value="onPageChange"
           total-visible="7"
+          rounded="lg"
+          variant="flat"
+          density="comfortable"
         />
       </div>
     </v-card>
