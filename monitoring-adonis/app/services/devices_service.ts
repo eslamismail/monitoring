@@ -460,7 +460,7 @@ export default class DevicesService {
 
     const nextTrainAt = DateTime.now()
 
-    this.broadcast.emit('ai_insights', 'ai_insights.updated', {
+    const payload = {
       device_id: device.id,
       device_name: device.name,
       status: device.status,
@@ -485,7 +485,11 @@ export default class DevicesService {
       prediction: device.latest_prediction,
       last_trained_at: null,
       next_train_at: nextTrainAt.toISO(),
-    })
+    }
+
+    this.broadcast.emit('ai_insights', 'ai_insights.updated', payload)
+
+    return { success: true, ...payload }
   }
 
   async getMetrics(
