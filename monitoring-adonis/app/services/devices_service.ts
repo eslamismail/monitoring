@@ -122,9 +122,7 @@ export default class DevicesService {
 
     // Fetch AI train interval from settings
     const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
-    const aiTrainInterval = aiIntervalSetting
-      ? Number(aiIntervalSetting.value || '24')
-      : 24
+    const aiTrainInterval = aiIntervalSetting ? Number(aiIntervalSetting.value || '24') : 24
 
     for (const device of devices) {
       const latestMetrics = await this.getLatestMetrics(device)
@@ -451,34 +449,18 @@ export default class DevicesService {
   }
 
   async trainModel(id: number, userId: number) {
-    const device = await this.show(id, userId) // Pass userId to show
-    const trainResult = (await this.mlPredictionService.trainForDevice(device.id)) as {
-      success: boolean
-      error?: string
-    }
+    const device = await this.show(id, userId)
+    await device.load('group')
+    await device.load('spec')
 
-    if (!trainResult.success) {
-      return { success: false, error: trainResult.error || 'Training failed' }
-    }
-
-    await device.refresh()
-
-    // Return fresh prediction after training
     const latestMetrics = await this.getLatestMetrics(device)
-    const prediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
 
-    // Fetch AI train interval from settings
-    const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
-    const aiTrainInterval = aiIntervalSetting
-      ? Number(aiIntervalSetting.value || '24')
-      : 24
+    device.last_trained_at = null
+    await device.save()
 
-    const nextTrainAt = device.last_trained_at
-      ? device.last_trained_at.plus({ hours: aiTrainInterval })
-      : DateTime.now()
+    const nextTrainAt = DateTime.now()
 
-    // Emit broadcast event
-    await this.broadcast.emit('ai_insights', 'ai_insights.updated', {
+    this.broadcast.emit('ai_insights', 'ai_insights.updated', {
       device_id: device.id,
       device_name: device.name,
       status: device.status,
@@ -500,38 +482,10 @@ export default class DevicesService {
           ? Number(latestMetrics.memory.value).toFixed(2)
           : (0).toFixed(2),
       },
-      prediction: prediction,
-      last_trained_at: device.last_trained_at?.toISO(),
+      prediction: device.latest_prediction,
+      last_trained_at: null,
       next_train_at: nextTrainAt.toISO(),
     })
-
-    // Return the result
-    return {
-      success: true,
-      device_id: device.id,
-      device_name: device.name,
-      status: device.status,
-      ip_address: device.ip_address,
-      device_group: device.group?.name || 'Unassigned',
-      spec: device.spec
-        ? {
-            os_name: device.spec.os_name,
-            os_version: device.spec.os_version,
-            cpu_cores: device.spec.cpu_cores,
-            ram_total_gb: device.spec.ram_total_gb,
-            storage_total_gb: device.spec.storage_total_gb,
-          }
-        : null,
-      metrics: {
-        cpu: latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value).toFixed(2) : (0).toFixed(2),
-        memory: latestMetrics.memory?.value
-          ? Number(latestMetrics.memory.value).toFixed(2)
-          : (0).toFixed(2),
-      },
-      prediction: prediction,
-      last_trained_at: device.last_trained_at?.toISO(),
-      next_train_at: nextTrainAt.toISO(),
-    }
   }
 
   async getMetrics(
