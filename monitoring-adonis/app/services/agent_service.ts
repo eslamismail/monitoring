@@ -79,7 +79,7 @@ export default class AgentService implements DeviceProtocolService {
 
   async getSystemInfo(device: Device): Promise<Record<string, any>> {
     const data = await this.getAllMetrics(device)
-    let system = data?.system
+    let system = data?.systemInfo || data?.system
 
     if (!system) {
       system = await this.request(device, '/system')
@@ -93,6 +93,10 @@ export default class AgentService implements DeviceProtocolService {
       sys_location: system.sysLocation ?? system.syslocation ?? null,
       sys_contact: system.sysContact ?? system.syscontact ?? null,
       sys_up_time: system.sysUpTime ?? system.sysuptime ?? null,
+      distro: system.distro ?? null,
+      kernel: system.kernel ?? null,
+      platform: system.platform ?? null,
+      arch: system.arch ?? null,
     }
   }
 
@@ -191,7 +195,7 @@ export default class AgentService implements DeviceProtocolService {
 
   async getUptime(device: Device): Promise<number | null> {
     const data = await this.getAllMetrics(device)
-    let system = data?.system
+    let system = data?.systemInfo || data?.system
 
     if (!system) {
       system = await this.request(device, '/system')
@@ -256,6 +260,32 @@ export default class AgentService implements DeviceProtocolService {
     }))
   }
 
+  private identifyOs(
+    distro: string | null,
+    kernel: string | null
+  ): { os_name: string | null; os_version: string | null } {
+    if (!distro) return { os_name: null, os_version: null }
+
+    const desc = distro.toLowerCase()
+    let os_name: string | null = null
+    let os_version: string | null = kernel
+
+    if (desc.includes('windows')) {
+      os_name = 'Windows'
+      if (desc.includes('10')) os_version = '10'
+      else if (desc.includes('11')) os_version = '11'
+      else if (desc.includes('server')) os_name = 'Windows Server'
+    } else if (desc.includes('linux') || desc.includes('ubuntu') || desc.includes('debian')) {
+      os_name = 'Linux'
+      if (desc.includes('ubuntu')) os_name = 'Ubuntu'
+      else if (desc.includes('debian')) os_name = 'Debian'
+      else if (desc.includes('centos')) os_name = 'CentOS'
+      else if (desc.includes('red hat')) os_name = 'Red Hat'
+    }
+
+    return { os_name, os_version }
+  }
+
   public async updateAgent(device: Device, zipBuffer: Buffer): Promise<any> {
     if (!device.agent_token) {
       logger.warn(`Device ${device.id} has no agent token configured`)
@@ -310,7 +340,7 @@ export default class AgentService implements DeviceProtocolService {
     const cpu = data.cpu
     const memory = data.memory
     const disks = data.disk
-    const system = data.system
+    const system = data.systemInfo || data.system
 
     let storageTotalGb = 0
     if (Array.isArray(disks)) {
@@ -318,14 +348,23 @@ export default class AgentService implements DeviceProtocolService {
       storageTotalGb = Math.round((totalKb / 1024 / 1024) * 100) / 100
     }
 
+    const { os_name, os_version } = this.identifyOs(system?.distro || null, system?.kernel || null)
+
     return {
       cpu_cores: cpu?.cores || null,
+      cpucores: cpu?.cores || null,
       ram_total_gb: memory?.metadata?.total_kb
         ? Math.round((memory.metadata.total_kb / 1024 / 1024) * 100) / 100
         : null,
+      ramtotalgb: memory?.metadata?.total_kb
+        ? Math.round((memory.metadata.total_kb / 1024 / 1024) * 100) / 100
+        : null,
       storage_total_gb: storageTotalGb || null,
-      os_name: system?.distro || null,
-      os_version: system?.kernel || null,
+      storagetotalgb: storageTotalGb || null,
+      os_name: os_name || system?.distro || null,
+      osname: os_name || system?.distro || null,
+      os_version: os_version || system?.kernel || null,
+      osversion: os_version || system?.kernel || null,
     }
   }
 }

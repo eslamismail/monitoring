@@ -112,18 +112,18 @@ export class SystemCollector {
 
   async fetchSystemInfo() {
     try {
-      if (!this.state.systemInfo.osInfo || !this.state.systemInfo.system) {
+      if (!this._siOsInfo || !this._siSystem) {
         const [osInfo, system] = await this.withTimeout(
           Promise.all([si.osInfo(), si.system()]),
           5000,
         );
 
-        this.state.systemInfo.osInfo = osInfo;
-        this.state.systemInfo.system = system;
+        this._siOsInfo = osInfo;
+        this._siSystem = system;
       }
 
-      const osInfo = this.state.systemInfo.osInfo;
-      const system = this.state.systemInfo.system;
+      const osInfo = this._siOsInfo;
+      const system = this._siSystem;
 
       return {
         sysName: os.hostname(),
@@ -134,6 +134,7 @@ export class SystemCollector {
         distro: osInfo.distro || os.type(),
         kernel: osInfo.kernel || os.release(),
         sysContact: system.manufacturer || system.model || "",
+        sysLocation: "Local Agent",
       };
     } catch (err) {
       return {
@@ -145,6 +146,7 @@ export class SystemCollector {
         distro: os.type(),
         kernel: os.release(),
         sysContact: "",
+        sysLocation: "Local Agent",
       };
     }
   }
