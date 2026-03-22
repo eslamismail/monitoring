@@ -7,7 +7,21 @@
 |
 */
 
+import app from '@adonisjs/core/services/app'
 import router from '@adonisjs/core/services/router'
+import Device from '#models/device'
+import ProtocolResolver from '#services/protocol_resolver'
+
+router.get('/test', async () => {
+  const device = await Device.query().where('id', 28).first()
+  if (!device) {
+    return { error: 'Device not found' }
+  }
+
+  const resolver = await app.container.make(ProtocolResolver)
+  const info = await resolver.resolve(device).getSystemInfo(device)
+  return info
+})
 
 router.get('/', async () => {
   return {
