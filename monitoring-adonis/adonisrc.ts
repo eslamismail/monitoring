@@ -94,4 +94,23 @@ export default defineConfig({
     ],
     forceExit: false,
   },
+
+  /*
+  |--------------------------------------------------------------------------
+  | Meta files
+  |--------------------------------------------------------------------------
+  |
+  | List of files that should be copied to the build directory.
+  |
+  */
+  metaFiles: [
+    {
+      pattern: '.env',
+      reloadServer: false,
+    },
+    {
+      pattern: 'storage/**',
+      reloadServer: false,
+    },
+  ],
 })

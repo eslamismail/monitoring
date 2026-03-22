@@ -316,7 +316,7 @@ export default class MlPredictionService {
         resolve({ success: false, error: 'Training timed out' })
       }, timeoutMillis)
 
-      const worker = new Worker(new URL('./ml/training_worker.ts', import.meta.url), {
+      const worker = new Worker(new URL('./ml/training_worker.js', import.meta.url), {
         workerData: {
           device_id: deviceId,
           specs,

@@ -116,20 +116,25 @@ export default class DevicesService {
    * Get batch AI predictions for all active devices of a user.
    */
   async getAllAiPredictions(userId: number) {
-    const devices = await Device.query().where('user_id', userId).preload('group').preload('spec')
+    // Fetch devices for the user with necessary relations
+    const devices = await Device.query()
+      .where('user_id', userId)
+      .preload('group')
+      .preload('spec')
 
-    const results = []
-
-    // Fetch AI train interval from settings
+    // Retrieve AI training interval once
     const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
     const aiTrainInterval = aiIntervalSetting ? Number(aiIntervalSetting.value || '24') : 24
 
-    for (const device of devices) {
+    // Process each device in parallel to reduce overall latency
+    const devicePromises = devices.map(async (device) => {
+      // Get latest metrics for this device
       const latestMetrics = await this.getLatestMetrics(device)
 
-      // Prevent running prediction purely if no metrics ever collected
-      if (Object.keys(latestMetrics).length === 0) continue
+      // Skip devices without any metrics
+      if (Object.keys(latestMetrics).length === 0) return null
 
+      // Determine whether we can reuse a recent prediction
       let aiPrediction = null
       try {
         const fifteenMinutesAgo = DateTime.now().minus({ minutes: 15 })
@@ -145,18 +150,19 @@ export default class DevicesService {
         if (isFresh && device.latest_prediction) {
           aiPrediction = device.latest_prediction
         } else {
+          // Run a fresh prediction using the ML service
           aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
         }
       } catch (err) {
         console.error(`Failed to get AI prediction for device ${device.id}`, err)
       }
 
-      // Calculate next training time
+      // Compute next training timestamp based on interval
       const nextTrainAt = device.last_trained_at
         ? device.last_trained_at.plus({ hours: aiTrainInterval })
         : DateTime.now()
 
-      results.push({
+      return {
         id: device.id,
         name: device.name,
         ip_address: device.ip_address,
@@ -180,14 +186,18 @@ export default class DevicesService {
         last_trained_at: device.last_trained_at,
         next_train_at: nextTrainAt.toISO(),
         created_at: device.created_at,
-      })
-    }
+      }
+    })
 
-    // Sort so most critical servers appear at the top
+    // Resolve all promises and filter out any null entries (devices without metrics)
+    const results = (await Promise.all(devicePromises)).filter(Boolean)
+
+    // Sort results so the most critical servers (lowest predicted hours) appear first
+    // Sort results so the most critical servers (lowest predicted hours) appear first
     return results.sort((a, b) => {
-      const aHours = a.prediction?.predicted_hours ?? Number.MAX_SAFE_INTEGER
-      const bHours = b.prediction?.predicted_hours ?? Number.MAX_SAFE_INTEGER
-      return aHours - bHours
+      const aHours = a?.prediction?.predicted_hours ?? Number.MAX_SAFE_INTEGER;
+      const bHours = b?.prediction?.predicted_hours ?? Number.MAX_SAFE_INTEGER;
+      return aHours - bHours;
     })
   }
 
@@ -204,15 +214,40 @@ export default class DevicesService {
   }
 
   async getShowData(id: number, userId: number) {
-    const device = await this.show(id, userId) // Pass userId to show
-    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000)
+    // Fetch device ensuring it belongs to the user
+    const device = await this.show(id, userId)
 
-    const rawMetrics = await Metric.query()
-      .where('device_id', id)
-      .where('collected_at', '>=', oneDayAgo)
-      .orderBy('collected_at', 'asc')
+    // Limit metric history to the last hour for dashboard performance
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
 
-    // Group by metric_type
+    // Trigger background metric collection (non-blocking)
+    this.collectorService.collectForDevice(device).catch(() => {})
+
+    // Fetch independent data in parallel
+    const [rawMetrics, incidents, forensicIncident] = await Promise.all([
+      Metric.query()
+        .where('device_id', device.id)
+        .where('collected_at', '>=', oneHourAgo)
+        .orderBy('collected_at', 'asc'),
+      Incident.query()
+        .where('device_id', device.id)
+        .preload('alert')
+        .orderBy('triggered_at', 'desc')
+        .limit(10),
+      Incident.query()
+        .where('device_id', device.id)
+        .andWhere((q) => {
+          q.where('message', 'like', '%validation failed%').orWhere(
+            'message',
+            'like',
+            '%anomaly detected%'
+          )
+        })
+        .orderBy('triggered_at', 'desc')
+        .first(),
+    ])
+
+    // Group raw metrics by type
     const metrics: Record<string, any[]> = {}
     for (const m of rawMetrics) {
       if (!metrics[m.metric_type]) metrics[m.metric_type] = []
@@ -223,17 +258,10 @@ export default class DevicesService {
       })
     }
 
+    // Get the latest metrics for AI prediction
     const latestMetrics = await this.getLatestMetrics(device)
-    const incidents = await Incident.query()
-      .where('device_id', id)
-      .preload('alert')
-      .orderBy('triggered_at', 'desc')
-      .limit(10)
 
-    // Trigger background collection
-    this.collectorService.collectForDevice(device).catch(() => {})
-
-    // Fetch AI Prediction for this device
+    // Determine AI prediction (reuse recent prediction if still fresh)
     let aiPrediction = null
     try {
       const fifteenMinutesAgo = DateTime.now().minus({ minutes: 15 })
@@ -254,19 +282,6 @@ export default class DevicesService {
     } catch (err) {
       console.error('Failed to get AI prediction:', err)
     }
-
-    // Fetch latest forensic incident ID
-    const forensicIncident = await Incident.query()
-      .where('device_id', id)
-      .andWhere((q) => {
-        q.where('message', 'like', '%validation failed%').orWhere(
-          'message',
-          'like',
-          '%anomaly detected%'
-        )
-      })
-      .orderBy('triggered_at', 'desc')
-      .first()
 
     const latestForensicId = forensicIncident ? forensicIncident.id : null
 
