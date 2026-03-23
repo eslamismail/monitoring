@@ -102,16 +102,24 @@ async function runTraining() {
             monitor: 'val_loss',
             patience: 10,
           }),
+          new tf.CustomCallback({
+            onEpochEnd: async (epoch: number) => {
+              if ((epoch + 1) % 25 === 0) {
+                await model.save(nodeFileSystem(model_path))
+              }
+            },
+          }),
         ],
         yieldEvery: 'epoch',
       })
     } finally {
-      // Keep xs for later use if needed, but ys is done
+      // ys is only used for model training
       ys.dispose()
     }
 
-    // Using custom Node.js IO handler for persistence
+    // Final save
     await model.save(nodeFileSystem(model_path))
+    model.dispose()
 
     // Save scaler too
     await writeFile(`${model_path}/scaler.json`, JSON.stringify(scaler.toJSON()))
@@ -167,8 +175,14 @@ async function runTraining() {
           sumX2 * (sumX3 * sumXY - sumX2 * sumX2Y)) /
         det
     } else {
-      b = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX)
-      c = (sumY - b * sumX) / n
+      const denom = n * sumX2 - sumX * sumX
+      if (Math.abs(denom) > 1e-12) {
+        b = (n * sumXY - sumX * sumY) / denom
+        c = (sumY - b * sumX) / n
+      } else {
+        b = 0
+        c = n > 0 ? sumY / n : 0
+      }
     }
 
     await writeFile(
@@ -208,6 +222,15 @@ async function runTraining() {
         batchSize: 128,
         verbose: 0,
         yieldEvery: 'epoch',
+        callbacks: [
+          new tf.CustomCallback({
+            onEpochEnd: async (epoch: number) => {
+              if ((epoch + 1) % 25 === 0) {
+                await aeModel.save(nodeFileSystem(ae_model_path))
+              }
+            },
+          }),
+        ],
       })
     } finally {
       xs.dispose()
@@ -215,6 +238,7 @@ async function runTraining() {
 
     // Path alignment: Use aeModelPath from main thread
     await aeModel.save(nodeFileSystem(ae_model_path))
+    aeModel.dispose()
 
     parentPort?.postMessage({ success: true, scaler: scaler.toJSON() })
   } catch (err: any) {

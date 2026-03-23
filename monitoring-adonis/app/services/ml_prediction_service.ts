@@ -45,6 +45,7 @@ export default class MlPredictionService {
   private activeTrainingWorkers = 0
   private readonly MAX_CONCURRENT_TRAININGS = 1
   private trainingQueue: (() => void)[] = []
+  private loadingPromises: Map<string, Promise<any>> = new Map()
 
   constructor(
     private heavyLogging: HeavyLoggingService,
@@ -102,8 +103,12 @@ export default class MlPredictionService {
   private async updateProfile(deviceId: number, hour: number, error: number) {
     const profile = await this.getProfile(deviceId)
     const currentAvg = profile[hour] ?? error
+
+    // Cap the error to prevent single outliers from ruining the profile
+    const cappedError = Math.min(error, (mlConfig.validation?.threshold || 0.15) * 5)
+
     // Slow EMA update for the baseline profile
-    profile[hour] = currentAvg * 0.99 + error * 0.01
+    profile[hour] = currentAvg * 0.99 + cappedError * 0.01
     await writeFile(await this.getProfilePath(deviceId), JSON.stringify(profile))
   }
 
@@ -303,74 +308,71 @@ export default class MlPredictionService {
 
     await this.acquireTrainingSlot()
 
-    return new Promise((resolve) => {
-      const timeoutMillis = 120 * 60 * 1000 // 120 minutes (2 hours)
-      const timeout = setTimeout(() => {
-        worker.terminate()
-        logger.error(
-          `[MlPredictionService] Training worker for device ${deviceId} timed out after 120m. terminating.`
-        )
-        this.releaseTrainingSlot()
-        resolve({ success: false, error: 'Training timed out' })
-      }, timeoutMillis)
-
-      const worker = new Worker(new URL('./ml/training_worker.js', import.meta.url), {
-        workerData: {
-          device_id: deviceId,
-          specs,
-          raw_metrics: serializableMetrics,
-          model_path: modelPath,
-          capacity_model_path: capacityModelPath,
-          ae_model_path: aeModelPath,
-          existing_scaler: existingScaler, // Pass existing scaler data
-        },
-      })
-
-      worker.on('message', async (result) => {
-        clearTimeout(timeout)
-        this.releaseTrainingSlot()
-        if (result.success) {
-          logger.debug(`[MlPredictionService] Worker completed training for device ${deviceId}`)
-
-          // Update Cache with new scaler from worker
-          if (result.scaler) {
-            const scaler = DataScaler.fromJSON(result.scaler)
-            this.scalerCache.set(deviceId, scaler)
-          }
-
-          device.last_trained_at = DateTime.now()
-          await device.save()
-
-          // Auto-resolve any open AI incidents after successful training
-          await this.resolveAiIncidents(device.id, 'Auto-resolved after successful model training')
-
-          resolve({ success: true })
-        } else {
-          logger.warn(
-            `[MlPredictionService] Worker training skipped for device ${deviceId}: ${result.error}`
+    try {
+      return await new Promise((resolve) => {
+        const timeoutMillis = 20 * 60 * 1000 // Reduced to 20 minutes
+        const timeout = setTimeout(() => {
+          worker.terminate()
+          logger.error(
+            `[MlPredictionService] Training worker for device ${deviceId} timed out after 20m. terminating.`
           )
-          resolve({ success: false, error: result.error })
-        }
-      })
+          resolve({ success: false, error: 'Training timed out' })
+        }, timeoutMillis)
 
-      worker.on('error', (err) => {
-        clearTimeout(timeout)
-        this.releaseTrainingSlot()
-        logger.error(
-          `[MlPredictionService] Worker Thread Error for device ${deviceId}: ${err.message}`
-        )
-        resolve({ success: false, error: err.message })
-      })
+        const worker = new Worker(new URL('./ml/training_worker.js', import.meta.url), {
+          workerData: {
+            device_id: deviceId,
+            specs,
+            raw_metrics: serializableMetrics,
+            model_path: modelPath,
+            capacity_model_path: capacityModelPath,
+            ae_model_path: aeModelPath,
+            existing_scaler: existingScaler,
+          },
+        })
 
-      worker.on('exit', (code) => {
-        clearTimeout(timeout)
-        if (code !== 0) {
-          this.releaseTrainingSlot()
-          logger.error(`[MlPredictionService] Worker Thread exited with code ${code}`)
-          resolve({ success: false, error: `Worker exited with code ${code}` })
-        }
+        worker.on('message', async (result) => {
+          clearTimeout(timeout)
+          if (result.success) {
+            logger.debug(`[MlPredictionService] Worker completed training for device ${deviceId}`)
+            if (result.scaler) {
+              const scaler = DataScaler.fromJSON(result.scaler)
+              this.scalerCache.set(deviceId, scaler)
+            }
+            device.last_trained_at = DateTime.now()
+            await device.save()
+            await this.resolveAiIncidents(
+              device.id,
+              'Auto-resolved after successful model training'
+            )
+            resolve({ success: true })
+          } else {
+            logger.warn(
+              `[MlPredictionService] Worker training skipped for device ${deviceId}: ${result.error}`
+            )
+            resolve({ success: false, error: result.error })
+          }
+        })
+
+        worker.on('error', (err) => {
+          clearTimeout(timeout)
+          logger.error(
+            `[MlPredictionService] Worker Thread Error for device ${deviceId}: ${err.message}`
+          )
+          resolve({ success: false, error: err.message })
+        })
+
+        worker.on('exit', (code) => {
+          clearTimeout(timeout)
+          if (code !== 0) {
+            logger.error(`[MlPredictionService] Worker Thread exited with code ${code}`)
+            resolve({ success: false, error: `Worker exited with code ${code}` })
+          }
+        })
       })
-    })
+    } finally {
+      this.releaseTrainingSlot()
+    }
   }
 
   async predictForDevice(device: Device, latestMetrics: Record<string, any>) {
@@ -415,60 +417,72 @@ export default class MlPredictionService {
       }
 
       if (!crashModel || !aeModel || !scaler) {
-        try {
-          // If model doesn't exist, try to train
-          if (!(await this.fileExists(path.join(modelPath, 'model.json')))) {
-            logger.info(
-              `[MlPredictionService] Triggering first-time training for device ${device.id}...`
-            )
+        const cacheKey = device.id.toString()
+        if (this.loadingPromises.has(cacheKey)) {
+          await this.loadingPromises.get(cacheKey)
+          crashModel = this.modelCache.get(`${device.id}_crash`) || null
+          aeModel = this.modelCache.get(`${device.id}_ae`) || null
+          scaler = this.scalerCache.get(device.id) || null
+        }
+
+        if (!crashModel || !aeModel || !scaler) {
+          const loadTask = (async () => {
             try {
-              await this.trainForDevice(device.id)
-            } catch (trainErr: any) {
-              logger.warn(
-                `[MlPredictionService] Initial training skipped or failed for device ${device.id}: ${trainErr.message}`
+              // If model doesn't exist, try to train
+              if (!(await this.fileExists(path.join(modelPath, 'model.json')))) {
+                logger.info(
+                  `[MlPredictionService] Triggering first-time training for device ${device.id}...`
+                )
+                await this.trainForDevice(device.id)
+              }
+
+              // Double check file existence
+              const modelJsonPath = path.join(modelPath, 'model.json')
+              const aeJsonPath = path.join(aeModelPath, 'model.json')
+              const scalerJsonPath = path.join(modelPath, 'scaler.json')
+
+              if (
+                !(await this.fileExists(modelJsonPath)) ||
+                !(await this.fileExists(aeJsonPath)) ||
+                !(await this.fileExists(scalerJsonPath))
+              ) {
+                return
+              }
+
+              // Reload from disk
+              const [loadedCrashModel, loadedAe, loadedScalerData, loadedCapData] =
+                await Promise.all([
+                  tf.loadLayersModel(nodeFileSystem(modelPath)),
+                  tf.loadLayersModel(nodeFileSystem(aeModelPath)),
+                  readFile(scalerJsonPath, 'utf-8'),
+                  this.fileExists(capModelPath).then(async (exists) =>
+                    exists ? JSON.parse(await readFile(capModelPath, 'utf8')) : null
+                  ),
+                ])
+
+              crashModel = loadedCrashModel
+              aeModel = loadedAe
+              scaler = DataScaler.fromJSON(loadedScalerData)
+              capData = loadedCapData
+
+              // Update Cache (use composite keys to avoid collision)
+              this.modelCache.set(`${device.id}_crash`, crashModel)
+              this.modelCache.set(`${device.id}_ae`, aeModel)
+              this.scalerCache.set(device.id, scaler)
+              this.manageCacheLimit()
+            } catch (e: any) {
+              logger.error(
+                `[MlPredictionService] Failed to load/train models for device ${device.id}: ${e.message}`
               )
-              return null // Cannot predict without model
             }
+          })()
+
+          this.loadingPromises.set(cacheKey, loadTask)
+          try {
+            await loadTask
+          } finally {
+            this.loadingPromises.delete(cacheKey)
           }
-
-          // Double check file existence before loading to avoid ENOENT
-          const modelJsonPath = path.join(modelPath, 'model.json')
-          const aeJsonPath = path.join(aeModelPath, 'model.json')
-          const scalerJsonPath = path.join(modelPath, 'scaler.json')
-
-          if (
-            !(await this.fileExists(modelJsonPath)) ||
-            !(await this.fileExists(aeJsonPath)) ||
-            !(await this.fileExists(scalerJsonPath))
-          ) {
-            return null
-          }
-
-          // Reload from disk
-          const [loadedCrashModel, loadedAe, loadedScalerData, loadedCapData] = await Promise.all([
-            tf.loadLayersModel(nodeFileSystem(modelPath)),
-            tf.loadLayersModel(nodeFileSystem(aeModelPath)),
-            readFile(scalerJsonPath, 'utf-8'),
-            this.fileExists(capModelPath).then(async (exists) =>
-              exists ? JSON.parse(await readFile(capModelPath, 'utf8')) : null
-            ),
-          ])
-
-          crashModel = loadedCrashModel
-          aeModel = loadedAe
-          scaler = DataScaler.fromJSON(loadedScalerData)
-          capData = loadedCapData
-
-          // Update Cache (use composite keys to avoid collision)
-          this.modelCache.set(`${device.id}_crash`, crashModel)
-          this.modelCache.set(`${device.id}_ae`, aeModel)
-          this.scalerCache.set(device.id, scaler)
-          this.manageCacheLimit()
-        } catch (e: any) {
-          logger.error(
-            `[MlPredictionService] Failed to load/train models for device ${device.id}: ${e.message}`
-          )
-          return null
         }
       } else {
         // Cache Hit: Still need capData if not fetched
@@ -684,8 +698,38 @@ export default class MlPredictionService {
         for (let i = 0; i < originalArr.length; i++) {
           sumSqDiff += Math.pow(originalArr[i] - decodedArr[i], 2)
         }
-        reconstructionError = sumSqDiff / originalArr.length
+        reconstructionError = originalArr.length > 0 ? sumSqDiff / originalArr.length : 0
       })
+
+      // --- Calculate Confidence Score early for Dynamic Ensemble ---
+      const thirtyDaysAgo = new Date(Date.now() - mlConfig.data.historyDays * 24 * 60 * 60 * 1000)
+      const diffResult = await db
+        .from('metrics')
+        .where('device_id', device.id)
+        .where('collected_at', '>=', thirtyDaysAgo)
+        .select(db.raw('DATEDIFF(MAX(collected_at), MIN(collected_at)) + 1 as diff_days'))
+        .first()
+
+      const basedOnDays = diffResult?.diff_days ? Number(diffResult.diff_days) : 0
+
+      // 1. Days Weight (Logistic Growth: Goal 50% @ 5d, 85% @ 14d, 95% @ 21d)
+      const daysWeight = Math.min(1, basedOnDays / 21)
+      let confidenceScore = 20 + daysWeight * 75
+
+      // 2. Stability Factor based on Reconstruction Error
+      const stabilityFactor =
+        reconstructionError < (mlConfig.validation?.threshold || 0.1) ? 1.1 : 0.8
+      confidenceScore *= stabilityFactor
+
+      // 3. Proportionate Penalty for Anomalies
+      if (!isValidated || reconstructionError > (mlConfig.validation?.threshold || 0.15)) {
+        const errorSeverity = Math.min(0.5, reconstructionError)
+        const penaltyFactor = 1 - errorSeverity * 0.5
+        confidenceScore *= penaltyFactor
+      }
+
+      // 4. Final Bounds
+      confidenceScore = Math.min(95, Math.max(5, confidenceScore))
 
       // --- 3. DYNAMIC BASELINE ANOMALY DETECTION ---
       const expectedError = profileData[now.getHours()] ?? (mlConfig.validation?.threshold || 0.1)
@@ -749,10 +793,13 @@ export default class MlPredictionService {
       const sanityPredictedHours = safeBaseLife / Math.max(0.1, stress) / (penaltyMultiplier || 1)
 
       // --- 4. ENSEMBLE PREDICTION LOGIC ---
-      // finalPrediction = 0.7 * neural + 0.3 * statistical
+      // finalPrediction = dynamic_weight * neural + (1 - dynamic_weight) * statistical
       const neuralPrediction = predictedHours
       const statisticalPrediction = sanityPredictedHours
-      predictedHours = 0.7 * neuralPrediction + 0.3 * statisticalPrediction
+
+      // Dynamic weighting: Trust neural more if confidence is high, but always keep a statistical baseline
+      const neuralWeight = Math.max(0.3, Math.min(0.9, confidenceScore / 100))
+      predictedHours = neuralWeight * neuralPrediction + (1 - neuralWeight) * statisticalPrediction
 
       // --- ONNX Layer: Anomaly Detection (High-Performance Baseline) ---
       let anomalyScore = 0
@@ -774,8 +821,10 @@ export default class MlPredictionService {
           const output = results[session.outputNames[0]]
           anomalyScore = Number(output.data[0])
         }
-      } catch {
-        // Gracefully ignore if ONNX model is missing or fails
+      } catch (onnxErr: any) {
+        logger.error(
+          `[MlPredictionService] ONNX Anomaly Model execution failed for device ${device.id}: ${onnxErr.message}`
+        )
       }
 
       // Capacity Prediction (Polynomial Degree 2)
@@ -897,36 +946,7 @@ export default class MlPredictionService {
         anomalyScore,
         featureImportance
       )
-      const thirtyDaysAgo = new Date(Date.now() - mlConfig.data.historyDays * 24 * 60 * 60 * 1000)
-      const diffResult = await db
-        .from('metrics')
-        .where('device_id', device.id)
-        .where('collected_at', '>=', thirtyDaysAgo)
-        .select(db.raw('DATEDIFF(MAX(collected_at), MIN(collected_at)) + 1 as diff_days'))
-        .first()
-
-      const basedOnDays = diffResult?.diff_days ? Number(diffResult.diff_days) : 0
-
-      // --- Updated Confidence Score Calculation ---
-
-      // 1. Days Weight (Logistic Growth: Goal 50% @ 5d, 85% @ 14d, 95% @ 21d)
-      const daysWeight = Math.min(1, basedOnDays / 21)
-      let confidenceScore = 20 + daysWeight * 75
-
-      // 2. Stability Factor based on Reconstruction Error
-      const stabilityFactor =
-        reconstructionError < (mlConfig.validation?.threshold || 0.1) ? 1.1 : 0.8
-      confidenceScore *= stabilityFactor
-
-      // 3. Proportionate Penalty for Anomalies
-      if (!isValidated) {
-        const errorSeverity = Math.min(0.5, reconstructionError)
-        const penaltyFactor = 1 - errorSeverity * 0.5
-        confidenceScore *= penaltyFactor
-      }
-
-      // 4. Final Bounds
-      confidenceScore = Math.min(95, Math.max(5, confidenceScore))
+      // Confidence score is now calculated above
 
       // Update baseline profile (Self-Learning)
       // Only update if we have enough trust in the current model state (40% confidence or 48h data)
@@ -1006,7 +1026,7 @@ export default class MlPredictionService {
         this.getOrCreateAiAlert(device)
           .then((alert) => {
             const triggerValue = Math.max(anomalyScore, reconstructionError)
-            return this.alertEngine.triggerAlert(alert, triggerValue, device)
+            return this.alertEngine.triggerAlert(alert, triggerValue, device, 'AI')
           })
           .catch((err) =>
             logger.error(`AI Alert trigger failed for device ${device.id}: ${err.message}`)
@@ -1195,13 +1215,7 @@ export default class MlPredictionService {
       const incidents = await Incident.query()
         .where('device_id', deviceId)
         .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
-        .andWhere((q) => {
-          q.where('message', 'like', '%AI Anomaly%').orWhere(
-            'message',
-            'like',
-            '%Anomaly detected%'
-          )
-        })
+        .where('source', 'AI')
 
       if (incidents.length > 0) {
         logger.info(

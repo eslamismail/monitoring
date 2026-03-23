@@ -205,6 +205,7 @@ export default class HeavyLoggingService {
       message: `AI Anomaly Detected: Forensic data captured (Score: ${anomalyScore})`,
       triggered_value: anomalyScore,
       triggered_at: DateTime.now(),
+      source: 'AI',
     })
   }
 }

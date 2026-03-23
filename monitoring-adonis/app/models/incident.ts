@@ -49,6 +49,9 @@ export default class Incident extends BaseModel {
   @column()
   declare notes: string | null
 
+  @column()
+  declare source: string | null
+
   @column.dateTime({ autoCreate: true })
   declare created_at: DateTime
 

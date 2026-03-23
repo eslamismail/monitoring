@@ -86,7 +86,12 @@ export default class AlertEngineService {
   /**
    * Manually trigger an alert incident if one isn't already open.
    */
-  public async triggerAlert(alert: Alert, value: number, device: Device): Promise<Incident | null> {
+  public async triggerAlert(
+    alert: Alert,
+    value: number,
+    device: Device,
+    source?: string
+  ): Promise<Incident | null> {
     const existing = await Incident.query()
       .where('alert_id', alert.id)
       .where('device_id', device.id)
@@ -95,7 +100,7 @@ export default class AlertEngineService {
 
     if (existing) return null
 
-    const incident = await this.createIncident(alert, value, device)
+    const incident = await this.createIncident(alert, value, device, source)
 
     const alertPayload = {
       incident_id: incident.id,
@@ -124,7 +129,12 @@ export default class AlertEngineService {
   /**
    * Create a new incident record for a triggered alert.
    */
-  async createIncident(alert: Alert, triggeredValue: number, device: Device): Promise<Incident> {
+  async createIncident(
+    alert: Alert,
+    triggeredValue: number,
+    device: Device,
+    source?: string
+  ): Promise<Incident> {
     const message = this.buildMessage(alert, triggeredValue)
     const incident = await Incident.create({
       alert_id: alert.id,
@@ -135,6 +145,7 @@ export default class AlertEngineService {
       message,
       triggered_value: triggeredValue,
       triggered_at: DateTime.now(),
+      source: source || 'system',
     })
 
     logger.info(
