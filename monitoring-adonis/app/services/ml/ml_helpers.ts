@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon'
 import { DoubleExponentialSmoothing } from './double_exponential_smoothing.js'
 import { MetricType } from '../../enums/metric_type.js'
+import { mlConfig } from '../../../config/ml.js'
 
 export const WINDOW_SIZE = 24
 
@@ -17,74 +18,8 @@ export interface MetricHistory {
   metadata: any
 }
 
-export const mlConfig = {
-  smoothing: {
-    alpha: 0.6,
-    beta: 0.4,
-    forecastSteps: 2,
-  },
-  data: {
-    historyDays: 30,
-    minHistoryForForecast: 5,
-    minHistoryForTraining: 120, // يعني ساعتين من البيانات لو التجميع كل دقيقة
-    rollingAvgWindow: 5,
-  },
-  defaults: {
-    cpu: 10,
-    memory: 20,
-    disk: 50,
-    procs: 50,
-    maxCpuProc: 5,
-    maxMemProc: 100,
-    networkIn: 0,
-    networkOut: 0,
-    netDivisor: 1024 * 1024,
-  },
-  capacity: {
-    cpuPerUserMultiplier: 0.5,
-    ramPerUserGb: 0.5,
-    baseCpuCores: 4,
-    minCpuPerUser: 0.1,
-    absoluteMaxUsers: 500,
-  },
-  longevity: {
-    baseLifeYears: 3,
-    baseLifeDays: 365 * 3,
-    criticalCpuThreshold: 85,
-    criticalMemThreshold: 85,
-    criticalDiskThreshold: 95,
-    criticalNetThreshold: 100,
-    penaltyBase: 1.5,
-    stressCpuWeight: 0.005,
-    stressMemWeight: 0.005,
-    stressDiskWeight: 0.001,
-    stressProcsWeight: 0.0005,
-    stressNetWeight: 0.001,
-  },
-  xgboost: {
-    objective: 'reg:linear',
-    maxDepth: 6,
-    eta: 0.1,
-    subsample: 0.5,
-    iterations: 100,
-  },
-  status: {
-    criticalHours: 72,
-    warningHours: 168,
-    criticalCpuValue: 95,
-    warningCpuValue: 85,
-  },
-  solutions: {
-    cpuHigh: 80,
-    memHigh: 80,
-    diskHigh: 90,
-    procCountHigh: 500,
-    maxCpuProcHigh: 50,
-  },
-  validation: {
-    threshold: 0.15,
-  },
-}
+// Re-export mlConfig for backward compatibility with worker imports
+export { mlConfig }
 
 /**
  * Filters out obvious outliers and garbage data that can ruin model training.
@@ -167,9 +102,11 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const val = Number(m.value)
     const type = m.metric_type
     if (type === 'cpu') grouped[timeKey].cpu = val
-    else if (type === 'memory') grouped[timeKey].memory = val
-    else if (type === 'disk') {
-      grouped[timeKey].disk = (grouped[timeKey].disk || 0) + val
+    else if (type === 'memory') {
+      grouped[timeKey].memory = normalizeMetricValue(MetricType.MEMORY, val, m.metadata)
+    } else if (type === 'disk') {
+      const normalizedDisk = normalizeMetricValue(MetricType.DISK, val, m.metadata)
+      grouped[timeKey].disk = (grouped[timeKey].disk || 0) + normalizedDisk
       grouped[timeKey].diskCount = (grouped[timeKey].diskCount || 0) + 1
     } else if (type === 'process_stats') {
       grouped[timeKey].processes = val
@@ -274,7 +211,9 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     ) {
       const excessCpu = Math.max(0, forecastCpu - mlConfig.longevity.criticalCpuThreshold)
       const excessMem = Math.max(0, forecastMem - mlConfig.longevity.criticalMemThreshold)
-      penaltyMultiplier = Math.pow(mlConfig.longevity.penaltyBase, Math.max(excessCpu, excessMem))
+      // Logarithmic dampening instead of exponential to avoid crushing predictions
+      const rawPenalty = Math.log1p(Math.max(excessCpu, excessMem)) * 0.5
+      penaltyMultiplier = 1 + rawPenalty
     }
 
     const stress =

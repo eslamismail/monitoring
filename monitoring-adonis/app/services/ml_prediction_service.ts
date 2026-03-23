@@ -26,6 +26,7 @@ import { nodeFileSystem } from './ml/node_fs_handler.js'
 import { DoubleExponentialSmoothing } from './ml/double_exponential_smoothing.js'
 import {
   WINDOW_SIZE,
+  FEATURE_COUNT,
   processMetrics,
   MlSpecs,
   MetricHistory,
@@ -583,7 +584,7 @@ export default class MlPredictionService {
       const dayOfWeekSin = Math.sin(dayRad)
       const dayOfWeekCos = Math.cos(dayRad)
 
-      // Lag Features (from current session history)
+      // Lag Features (from current session history, filtered by type)
       const sortedHist = history.sort((a, b) => {
         const timeA =
           typeof a.collected_at === 'number'
@@ -595,9 +596,11 @@ export default class MlPredictionService {
             : b.collected_at.toMillis?.() || DateTime.fromISO(b.collected_at).toMillis()
         return timeA - timeB
       })
-      const cpuLag1 = sortedHist.length > 0 ? Number(sortedHist[sortedHist.length - 1].value) : cpu
+      const cpuHistData = sortedHist.filter((m) => m.metric_type === MetricType.CPU)
+      const cpuLag1 =
+        cpuHistData.length > 0 ? Number(cpuHistData[cpuHistData.length - 1].value) : cpu
       const cpuLag2 =
-        sortedHist.length > 1 ? Number(sortedHist[sortedHist.length - 2].value) : cpuLag1
+        cpuHistData.length > 1 ? Number(cpuHistData[cpuHistData.length - 2].value) : cpuLag1
       const memHistData = sortedHist.filter((m) => m.metric_type === MetricType.MEMORY)
       const memLag1 =
         memHistData.length > 0 ? Number(memHistData[memHistData.length - 1].value) : memory
@@ -686,7 +689,8 @@ export default class MlPredictionService {
 
         // 1. Prediction
         const prediction = (crashModel as tf.LayersModel).predict(inputTensor) as tf.Tensor
-        predictedHours = prediction.dataSync()[0]
+        // Reverse the log1p transform applied during training
+        predictedHours = Math.expm1(prediction.dataSync()[0])
 
         // 2. Autoencoder Validation (Input Validation)
         const decoded = (aeModel as tf.LayersModel).predict(inputTensor) as tf.Tensor
@@ -822,7 +826,7 @@ export default class MlPredictionService {
           // Use current features (last point of the sequence) for single-point ONNX model
           const currentFeatures = recentSequence[recentSequence.length - 1]
           const scaledFeatures = scaler.transform([currentFeatures])[0]
-          const inputTensor = new ort.Tensor('float32', new Float32Array(scaledFeatures), [1, 24])
+          const inputTensor = new ort.Tensor('float32', new Float32Array(scaledFeatures), [1, FEATURE_COUNT])
           feeds[session.inputNames[0]] = inputTensor
           const results = await session.run(feeds)
           const output = results[session.outputNames[0]]

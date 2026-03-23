@@ -20,6 +20,7 @@ async function runTraining() {
     model_path,
     capacity_model_path,
     ae_model_path,
+    existing_scaler,
   } = workerData as {
     device_id: number
     specs: MlSpecs
@@ -27,6 +28,7 @@ async function runTraining() {
     model_path: string
     capacity_model_path: string
     ae_model_path: string
+    existing_scaler: any
   }
 
   // Use deviceId to avoid lint error and provide context
@@ -46,6 +48,9 @@ async function runTraining() {
     // 2. Prepare Data and Scaler ---
     const { sequences, targets } = createSequences(groupedData, WINDOW_SIZE, specs)
 
+    // Apply log1p transform to targets for better LSTM learning on wide ranges
+    const logTargets = targets.map((t) => [Math.log1p(t[0])])
+
     const flattenedSequences = new Float32Array(sequences.length * WINDOW_SIZE * FEATURE_COUNT)
     let offset = 0
     for (const seq of sequences) {
@@ -55,8 +60,15 @@ async function runTraining() {
       }
     }
 
-    const scaler = new DataScaler(FEATURE_COUNT)
-    scaler.fit(flattenedSequences)
+    // Reuse existing scaler if available (persisted for 1 week by main service)
+    let scaler: DataScaler
+    if (existing_scaler) {
+      scaler = DataScaler.fromJSON(existing_scaler)
+      console.log(`[Worker] Reusing existing scaler for device ${device_id}`)
+    } else {
+      scaler = new DataScaler(FEATURE_COUNT)
+      scaler.fit(flattenedSequences)
+    }
 
     // MEMORY OPTIMIZATION: Reuse this scaled array for all models
     const scaledSequences = sequences.map((seq) => scaler.transform(seq))
@@ -89,7 +101,7 @@ async function runTraining() {
       loss: 'meanSquaredError',
     })
 
-    const ys = tf.tensor2d(targets)
+    const ys = tf.tensor2d(logTargets)
 
     try {
       await model.fit(xs, ys, {
@@ -221,8 +233,13 @@ async function runTraining() {
         epochs: 50,
         batchSize: 128,
         verbose: 0,
+        validationSplit: 0.1,
         yieldEvery: 'epoch',
         callbacks: [
+          tf.callbacks.earlyStopping({
+            monitor: 'val_loss',
+            patience: 5,
+          }),
           new tf.CustomCallback({
             onEpochEnd: async (epoch: number) => {
               if ((epoch + 1) % 25 === 0) {
