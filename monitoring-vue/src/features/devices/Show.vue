@@ -362,12 +362,21 @@ provide("deviceContext", {
 
 <template>
   <div>
-    <div
-      v-if="loading"
-      class="d-flex align-center justify-center fill-height"
-      style="min-height: 400px"
-    >
-      <v-progress-circular indeterminate color="primary" />
+    <div v-if="loading" class="pa-6">
+      <v-row>
+        <v-col cols="12">
+          <v-skeleton-loader type="list-item-avatar-three-line" class="bg-transparent mb-6"></v-skeleton-loader>
+          <v-skeleton-loader type="heading" class="bg-transparent mb-6"></v-skeleton-loader>
+        </v-col>
+        <v-col cols="12" lg="8">
+          <v-skeleton-loader type="card" class="bg-transparent mb-6"></v-skeleton-loader>
+          <v-skeleton-loader type="card" class="bg-transparent"></v-skeleton-loader>
+        </v-col>
+        <v-col cols="12" lg="4">
+          <v-skeleton-loader type="card" class="bg-transparent mb-6" height="300"></v-skeleton-loader>
+          <v-skeleton-loader type="card" class="bg-transparent" height="200"></v-skeleton-loader>
+        </v-col>
+      </v-row>
     </div>
     <div v-else-if="device">
       <div class="d-flex flex-wrap align-center mb-6">

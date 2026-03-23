@@ -4,42 +4,51 @@ import { useRouter } from 'vue-router'
 import type { Device } from '@types'
 
 const props = defineProps<{
-  devices: Device[]
-}>()
+  devices: Device[];
+  loading?: boolean;
+}>();
 
-const router = useRouter()
+const router = useRouter();
 
 const anomalousDevices = computed(() => {
-  return props.devices.filter(d => 
-    d.latest_prediction && 
-    d.latest_prediction.is_validated === false &&
-    d.latest_prediction.feature_importance?.top_cause
-  ).map(d => ({
-    id: d.id,
-    name: d.name,
-    ip: d.ip_address,
-    cause: d.latest_prediction.feature_importance.top_cause,
-    confidence: d.latest_prediction.feature_importance.cause_confidence || 85,
-    severity: d.latest_prediction.status || 'warning'
-  }))
-})
+  if (props.loading) return [];
+  return props.devices
+    .filter(
+      (d) =>
+        d.latest_prediction &&
+        d.latest_prediction.is_validated === false &&
+        d.latest_prediction.feature_importance?.top_cause,
+    )
+    .map((d) => ({
+      id: d.id,
+      name: d.name,
+      ip: d.ip_address,
+      cause: d.latest_prediction.feature_importance.top_cause,
+      confidence:
+        d.latest_prediction.feature_importance.cause_confidence || 85,
+      severity: d.latest_prediction.status || "warning",
+    }));
+});
 
 const getIcon = (cause: string) => {
-  if (cause.includes('CPU')) return 'mdi-cpu-64-bit'
-  if (cause.includes('Memory')) return 'mdi-memory'
-  if (cause.includes('Disk')) return 'mdi-harddisk'
-  if (cause.includes('Network')) return 'mdi-lan-connect'
-  if (cause.includes('System')) return 'mdi-cog-sync'
-  return 'mdi-brain'
-}
+  if (cause.includes("CPU")) return "mdi-cpu-64-bit";
+  if (cause.includes("Memory")) return "mdi-memory";
+  if (cause.includes("Disk")) return "mdi-harddisk";
+  if (cause.includes("Network")) return "mdi-lan-connect";
+  if (cause.includes("System")) return "mdi-cog-sync";
+  return "mdi-brain";
+};
 
 const goToAiInsights = () => {
-  router.push({ name: 'ai.insights' })
-}
+  router.push({ name: "ai.insights" });
+};
 </script>
 
 <template>
-  <div v-if="anomalousDevices.length > 0" class="anomaly-widget-container">
+  <div v-if="loading" class="anomaly-widget-container">
+    <v-skeleton-loader type="list-item-avatar-two-line" class="bg-transparent"></v-skeleton-loader>
+  </div>
+  <div v-else-if="anomalousDevices.length > 0" class="anomaly-widget-container">
     <div class="widget-header d-flex align-center justify-space-between mb-4">
       <div class="d-flex align-center">
         <v-icon color="error" class="mr-2 pulse-icon">mdi-shield-alert-outline</v-icon>

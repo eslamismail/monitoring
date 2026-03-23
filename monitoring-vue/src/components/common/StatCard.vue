@@ -1,11 +1,17 @@
 <template>
   <div
     class="stat-card-wrapper"
-    :class="{ 'is-clickable': clickable }"
-    @click="clickable && $emit('click')"
+    :class="{ 'is-clickable': clickable && !loading }"
+    @click="!loading && clickable && $emit('click')"
   >
     <v-card class="minimal-card" variant="flat">
-      <div class="card-layout">
+      <v-skeleton-loader
+        v-if="loading"
+        type="article"
+        class="bg-transparent"
+        height="100%"
+      ></v-skeleton-loader>
+      <div v-else class="card-layout">
         <!-- Main Info Section -->
         <div class="info-section">
           <div class="header-group">
@@ -59,6 +65,7 @@ defineProps<{
   color?: string;
   clickable?: boolean;
   sparklineData?: number[];
+  loading?: boolean;
 }>();
 
 defineEmits(["click"]);

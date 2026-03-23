@@ -3,6 +3,7 @@ import type { CommandOptions } from '@adonisjs/core/types/ace'
 import { inject } from '@adonisjs/core'
 import Device from '#models/device'
 import MlPredictionService from '#services/ml_prediction_service'
+import Incident from '#models/incident'
 
 export default class ClearModels extends BaseCommand {
   static commandName = 'clear:models'
@@ -34,6 +35,7 @@ export default class ClearModels extends BaseCommand {
     try {
       this.logger.info('Resetting device training cache in database...')
       await Device.query().update({ last_trained_at: null, consecutive_anomalies: 0 })
+      await Incident.query().delete()
       this.logger.success('Device training cache successfully reset in database.')
     } catch (error: any) {
       this.logger.error(`Failed to reset database cache: ${error.message}`)

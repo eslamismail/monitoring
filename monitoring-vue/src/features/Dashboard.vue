@@ -240,12 +240,7 @@ onUnmounted(() => {
 
 <template>
   <div class="dashboard-container">
-    <div v-if="loading" class="loader-overlay">
-      <v-progress-circular indeterminate color="primary" size="48" />
-      <span class="ml-4 font-weight-bold">Loading Infrastructure...</span>
-    </div>
-
-    <div v-else class="dashboard-content">
+    <div class="dashboard-content">
       <!-- ═══════════════ Header ═══════════════ -->
       <header class="dashboard-header mb-8">
         <div class="header-left">
@@ -294,6 +289,7 @@ onUnmounted(() => {
                   icon="mdi-cpu-64-bit"
                   color="primary"
                   :sparkline-data="statsHistory.cpu"
+                  :loading="loading"
                 />
               </v-col>
               <v-col cols="12" md="4">
@@ -304,6 +300,7 @@ onUnmounted(() => {
                   icon="mdi-memory"
                   color="info"
                   :sparkline-data="statsHistory.memory"
+                  :loading="loading"
                 />
               </v-col>
               <v-col cols="12" md="4">
@@ -314,6 +311,7 @@ onUnmounted(() => {
                   icon="mdi-database-outline"
                   color="warning"
                   :sparkline-data="statsHistory.disk"
+                  :loading="loading"
                 />
               </v-col>
             </v-row>
@@ -330,6 +328,7 @@ onUnmounted(() => {
                   :value="totalDevices"
                   icon="mdi-server"
                   color="primary"
+                  :loading="loading"
                 />
               </v-col>
               <v-col cols="6" md="3">
@@ -338,6 +337,7 @@ onUnmounted(() => {
                   :value="onlineDevices"
                   icon="mdi-check-circle"
                   color="success"
+                  :loading="loading"
                 />
               </v-col>
               <v-col cols="6" md="3">
@@ -346,6 +346,7 @@ onUnmounted(() => {
                   :value="offlineDevices"
                   icon="mdi-power-off"
                   color="error"
+                  :loading="loading"
                 />
               </v-col>
               <v-col cols="6" md="3">
@@ -354,6 +355,7 @@ onUnmounted(() => {
                   :value="avgUptime"
                   icon="mdi-timer-outline"
                   color="secondary"
+                  :loading="loading"
                 />
               </v-col>
             </v-row>
@@ -362,7 +364,7 @@ onUnmounted(() => {
 
         <!-- ═══════════════ Right Panel: Incidents & Alerts ═══════════════ -->
         <v-col cols="12" lg="4">
-          <AnomalyCauseWidget :devices="liveDevices" class="mb-6" />
+          <AnomalyCauseWidget :devices="liveDevices" :loading="loading" class="mb-6" />
           <div class="section-block h-100">
             <div class="section-header">
               <h2 class="section-title">Active Thresholds</h2>
@@ -376,7 +378,15 @@ onUnmounted(() => {
             </div>
 
             <div class="incidents-container">
-              <div v-if="liveIncidents.length > 0" class="incident-list">
+              <div v-if="loading" class="incident-list">
+                <v-skeleton-loader
+                  v-for="n in 5"
+                  :key="n"
+                  type="list-item-two-line"
+                  class="bg-transparent mb-2"
+                ></v-skeleton-loader>
+              </div>
+              <div v-else-if="liveIncidents.length > 0" class="incident-list">
                 <div
                   v-for="incident in liveIncidents.slice(0, 5)"
                   :key="incident.id"
@@ -408,11 +418,17 @@ onUnmounted(() => {
 
             <div class="alert-counters mt-6">
               <div class="counter-box is-error">
-                <span class="count">{{ incidentCounts.critical }}</span>
+                <template v-if="!loading">
+                  <span class="count">{{ incidentCounts.critical }}</span>
+                </template>
+                <v-skeleton-loader v-else type="heading" width="40" class="bg-transparent"></v-skeleton-loader>
                 <span class="label">Critical</span>
               </div>
               <div class="counter-box is-warning">
-                <span class="count">{{ incidentCounts.warning }}</span>
+                <template v-if="!loading">
+                  <span class="count">{{ incidentCounts.warning }}</span>
+                </template>
+                <v-skeleton-loader v-else type="heading" width="40" class="bg-transparent"></v-skeleton-loader>
                 <span class="label">Warning</span>
               </div>
             </div>

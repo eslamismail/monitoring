@@ -103,8 +103,9 @@ const parsedProcesses = computed((): any[] => {
       process_id: p.process_id || p.ProcessId || p.pid || p.PID || "0",
       name: p.name || p.Name || p.ImageName || "Unknown",
       memory_mb: p.memory_mb || p.MemoryMB || p.memory || 0,
-      command_line: p.command_line || p.CommandLine || p.WindowTitle || p.UserName || "N/A",
-      status: p.status || p.Status || "running"
+      command_line:
+        p.command_line || p.CommandLine || p.WindowTitle || p.UserName || "N/A",
+      status: p.status || p.Status || "running",
     }));
   }
 
@@ -112,13 +113,17 @@ const parsedProcesses = computed((): any[] => {
 });
 
 const parsedLogs = computed(() => {
-  const logs = rawData.value?.system_diagnostics?.system_logs || rawData.value?.system_diagnostics?.logs || [];
+  const logs =
+    rawData.value?.system_diagnostics?.system_logs ||
+    rawData.value?.system_diagnostics?.logs ||
+    [];
   if (Array.isArray(logs)) {
-    return logs.map(log => ({
+    return logs.map((log) => ({
       message: log.message || log.Message || "",
-      level_display_name: log.level_display_name || log.LevelDisplayName || "Info",
+      level_display_name:
+        log.level_display_name || log.LevelDisplayName || "Info",
       time_created: log.time_created || log.TimeCreated || moment().toDate(),
-      id: log.id || log.Id || 0
+      id: log.id || log.Id || 0,
     }));
   }
 
@@ -135,7 +140,11 @@ const parsedLogs = computed(() => {
 
 const filteredLogs = computed(() => {
   return parsedLogs.value.filter((log: any) => {
-    const level = (log.level_display_name || log.LevelDisplayName || "").toLowerCase();
+    const level = (
+      log.level_display_name ||
+      log.LevelDisplayName ||
+      ""
+    ).toLowerCase();
     const msg = (log.message || log.Message || "").toLowerCase();
     return (
       level.includes("error") ||
@@ -165,12 +174,12 @@ const connections = computed(() => {
     rawData.value?.system_diagnostics?.network ||
     [];
   if (Array.isArray(conn)) {
-    return conn.map(c => ({
+    return conn.map((c) => ({
       local_address: c.local_address || c.LocalAddress || "",
       local_port: c.local_port || c.LocalPort || 0,
       remote_address: c.remote_address || c.RemoteAddress || "",
       remote_port: c.remote_port || c.RemotePort || 0,
-      state: c.state || c.State || "ESTABLISHED"
+      state: c.state || c.State || "ESTABLISHED",
     }));
   }
   return [];
@@ -393,13 +402,48 @@ const groupedDiscoveredData = computed(() => {
     </v-app-bar>
 
     <div class="dashboard-content pa-6 pt-10">
-      <div v-if="loading" class="loader-container">
-        <div class="cyber-loader"></div>
-        <div
-          class="mt-6 font-mono text-primary text-uppercase tracking-widest animate-pulse"
-        >
-          Initializing Neural Link...
-        </div>
+      <div v-if="loading" class="pa-6">
+        <v-row>
+          <v-col cols="12" md="4">
+            <v-skeleton-loader
+              type="card"
+              class="bg-transparent mb-6"
+              height="300"
+            ></v-skeleton-loader>
+          </v-col>
+          <v-col cols="12" md="8">
+            <v-row>
+              <v-col cols="6"
+                ><v-skeleton-loader
+                  type="card"
+                  class="bg-transparent mb-4"
+                ></v-skeleton-loader
+              ></v-col>
+              <v-col cols="6"
+                ><v-skeleton-loader
+                  type="card"
+                  class="bg-transparent mb-4"
+                ></v-skeleton-loader
+              ></v-col>
+              <v-col cols="12"
+                ><v-skeleton-loader
+                  type="card"
+                  class="bg-transparent"
+                ></v-skeleton-loader
+              ></v-col>
+            </v-row>
+          </v-col>
+          <v-col cols="12">
+            <v-skeleton-loader
+              type="article"
+              class="bg-transparent mt-6"
+            ></v-skeleton-loader>
+            <v-skeleton-loader
+              type="table"
+              class="bg-transparent mt-6"
+            ></v-skeleton-loader>
+          </v-col>
+        </v-row>
       </div>
 
       <v-container v-else-if="rawData" fluid class="pa-0">
@@ -804,7 +848,9 @@ const groupedDiscoveredData = computed(() => {
                           class="text-truncate d-inline-block text-caption text-disabled"
                           style="max-width: 150px"
                         >
-                          {{ proc.command_line || proc.status || "CORE_SYSTEM" }}
+                          {{
+                            proc.command_line || proc.status || "CORE_SYSTEM"
+                          }}
                         </span>
                       </td>
                     </tr>
@@ -824,11 +870,11 @@ const groupedDiscoveredData = computed(() => {
                 >
                 <span
                   class="text-subtitle-1 font-weight-black tracking-widest uppercase"
-                  >CRITICAL_EVENT_FLUX</span
+                  >CRITICAL_EVENT_FLUX ({{ filteredLogs.length }})</span
                 >
               </v-card-title>
 
-              <v-card-text class="pa-0 stream-content scroll-custom">
+              <v-card-text class="pa-0 stream-content">
                 <div
                   v-for="(log, idx) in filteredLogs"
                   :key="idx"
@@ -1181,6 +1227,21 @@ const groupedDiscoveredData = computed(() => {
 
 .stream-content {
   max-height: 500px;
+  overflow-y: auto;
+}
+
+.stream-content::-webkit-scrollbar {
+  width: 4px;
+}
+.stream-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+.stream-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 10px;
+}
+.stream-content::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.5);
 }
 
 .loader-container {

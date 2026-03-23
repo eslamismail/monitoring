@@ -229,6 +229,7 @@ const tableHeaders = [
           icon="mdi-alert-circle-outline"
           color="error"
           clickable
+          :loading="loading"
           @click="filterStatus = 'open'"
       /></v-col>
       <v-col cols="4"
@@ -238,6 +239,7 @@ const tableHeaders = [
           icon="mdi-eye-check-outline"
           color="warning"
           clickable
+          :loading="loading"
           @click="filterStatus = 'acknowledged'"
       /></v-col>
       <v-col cols="4"
@@ -247,6 +249,7 @@ const tableHeaders = [
           icon="mdi-check-circle-outline"
           color="success"
           clickable
+          :loading="loading"
           @click="filterStatus = 'resolved'"
       /></v-col>
     </v-row>
@@ -317,7 +320,7 @@ const tableHeaders = [
     </FilterBar>
 
     <EmptyState
-      v-if="incidents.data.length === 0"
+      v-if="!loading && incidents.data.length === 0"
       title="No Incidents"
       subtitle="All systems normal"
       icon="mdi-check-circle"
@@ -326,6 +329,7 @@ const tableHeaders = [
 
     <v-card v-else class="mt-4">
       <v-data-table
+        :loading="loading"
         :headers="tableHeaders"
         :items="incidents.data"
         hover
@@ -340,6 +344,9 @@ const tableHeaders = [
         "
         class="cursor-pointer"
       >
+        <template v-slot:loading>
+          <v-skeleton-loader type="table-row-divider@5"></v-skeleton-loader>
+        </template>
         <template v-slot:item.source="{ item }">
           <v-chip
             :color="

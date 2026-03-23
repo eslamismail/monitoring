@@ -233,6 +233,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
           label="Total"
           icon="mdi-devices"
           color="primary"
+          :loading="loading"
       /></v-col>
       <v-col cols="6" sm="3"
         ><StatCard
@@ -240,6 +241,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
           label="Online"
           icon="mdi-check-circle-outline"
           color="success"
+          :loading="loading"
       /></v-col>
       <v-col cols="6" sm="3"
         ><StatCard
@@ -247,6 +249,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
           label="Warning"
           icon="mdi-alert-outline"
           color="warning"
+          :loading="loading"
       /></v-col>
       <v-col cols="6" sm="3"
         ><StatCard
@@ -258,6 +261,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
           label="Issues"
           icon="mdi-close-circle-outline"
           color="error"
+          :loading="loading"
       /></v-col>
     </v-row>
 
@@ -314,7 +318,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
       >
     </FilterBar>
     <EmptyState
-      v-if="!devices.data.length"
+      v-if="!loading && !devices.data.length"
       icon="mdi-server-plus"
       title="No Devices Found"
       subtitle="Add your first device to start monitoring."
@@ -332,6 +336,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
 
     <v-card v-else-if="viewMode === 'table'">
       <v-data-table
+        :loading="loading"
         :headers="tableHeaders"
         :items="devices.data"
         hover
@@ -339,6 +344,9 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
         @click:row="handleRowClick"
         style="cursor: pointer"
       >
+        <template v-slot:loading>
+          <v-skeleton-loader type="table-row-divider@5"></v-skeleton-loader>
+        </template>
         <template v-slot:item.status="{ item }">
           <span :class="['status-dot', item.status]"></span>
         </template>
