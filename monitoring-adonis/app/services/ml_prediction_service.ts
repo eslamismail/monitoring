@@ -699,6 +699,13 @@ export default class MlPredictionService {
           sumSqDiff += Math.pow(originalArr[i] - decodedArr[i], 2)
         }
         reconstructionError = originalArr.length > 0 ? sumSqDiff / originalArr.length : 0
+        if (reconstructionError > 5.0) {
+          logger.warn(
+            `[MlPredictionService] Extreme reconstruction error (${reconstructionError.toFixed(
+              4
+            )}) for device ${device.id}. Data distribution may have shifted significantly.`
+          )
+        }
       })
 
       // --- Calculate Confidence Score early for Dynamic Ensemble ---
@@ -996,7 +1003,7 @@ export default class MlPredictionService {
           device.consecutive_anomalies >= 3 || (!isValidated && reconstructionError > 0.5),
         total_rows: history.length,
         is_validated: isValidated,
-        reconstruction_error: Number(Math.min(10000, reconstructionError).toFixed(4)),
+        reconstruction_error: Number(Math.min(100, reconstructionError).toFixed(4)),
         sanity_predicted_hours: Number(sanityPredictedHours.toFixed(2)),
         data_start_date:
           history.length > 0

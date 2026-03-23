@@ -102,9 +102,16 @@ export class DataScaler {
 
   /**
    * Transform data using the fitted parameters.
+   * Includes Z-score clipping at +/- 10 to prevent extreme outliers from
+   * blowing up downstream MSE/reconstruction error calculations.
    */
   transform(data: number[][]): number[][] {
-    return data.map((row) => row.map((val, j) => (val - this.means[j]) / (this.stds[j] + 1e-8)))
+    return data.map((row) =>
+      row.map((val, j) => {
+        const z = (val - this.means[j]) / (this.stds[j] + 1e-8)
+        return Math.max(-10, Math.min(10, z))
+      })
+    )
   }
 
   /**
