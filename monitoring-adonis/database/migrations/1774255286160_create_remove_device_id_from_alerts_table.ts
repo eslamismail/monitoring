@@ -5,14 +5,17 @@ export default class extends BaseSchema {
 
   async up() {
     // 1. Dynamically find the foreign key name for device_id
-    const [rows] = (await this.db.rawQuery(`
+    const [rows] = (await this.db.rawQuery(
+      `
       SELECT CONSTRAINT_NAME 
       FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE 
       WHERE TABLE_NAME = ? 
         AND COLUMN_NAME = 'device_id' 
         AND TABLE_SCHEMA = DATABASE()
         AND REFERENCED_TABLE_NAME IS NOT NULL
-    `, [this.tableName])) as [any[], any]
+    `,
+      [this.tableName]
+    )) as [any[], any]
 
     // 2. Drop any found foreign keys
     for (const row of rows) {

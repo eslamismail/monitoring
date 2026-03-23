@@ -6,14 +6,15 @@ import Incident from '#models/incident'
 import { formatPaginatedResponse } from '#helpers/pagination_helper'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import app from '@adonisjs/core/services/app'
 import IncidentAnalyzerService from '#services/incident_analyzer_service'
+import StorageService from '#services/storage_service'
 
 @inject()
 export default class IncidentsService {
   constructor(
     private broadcastService: BroadcastService,
-    private analyzer: IncidentAnalyzerService
+    private analyzer: IncidentAnalyzerService,
+    private storage: StorageService
   ) {}
 
   /**
@@ -166,7 +167,7 @@ export default class IncidentsService {
     const deviceId = incident.device_id
     const triggeredAt = incident.triggered_at.toMillis()
 
-    const dir = app.makePath('storage/logs/incidents')
+    const dir = this.storage.getIncidentLogsPath()
     try {
       const files = await fs.readdir(dir)
       const deviceFiles = files
