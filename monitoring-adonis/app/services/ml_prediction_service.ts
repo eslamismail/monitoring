@@ -1,11 +1,10 @@
 import { Worker } from 'node:worker_threads'
 import path from 'node:path'
-import { writeFile, readFile, mkdir, unlink, access, rm } from 'node:fs/promises'
+import { writeFile, readFile, unlink, access, rm } from 'node:fs/promises'
 import * as tf from '@tensorflow/tfjs'
 import * as ort from 'onnxruntime-node'
 import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
-import app from '@adonisjs/core/services/app'
 import logger from '@adonisjs/core/services/logger'
 import db from '@adonisjs/lucid/services/db'
 
@@ -17,6 +16,7 @@ import HeavyLoggingService from '#services/heavy_logging_service'
 import IncidentsService from '#services/incidents_service'
 import AlertEngineService from '#services/alert_engine_service'
 import PredictionHistory from '#models/prediction_history'
+import StorageService from '#services/storage_service'
 
 import { MetricType } from '../enums/metric_type.js'
 import { IncidentStatus } from '../enums/incident_status.js'
@@ -50,7 +50,8 @@ export default class MlPredictionService {
     private heavyLogging: HeavyLoggingService,
     private broadcast: BroadcastService,
     private incidentsService: IncidentsService,
-    private alertEngine: AlertEngineService
+    private alertEngine: AlertEngineService,
+    private storage: StorageService
   ) {}
 
   private async fileExists(path: string) {
@@ -63,10 +64,8 @@ export default class MlPredictionService {
   }
 
   private async ensureModelsDir() {
-    const modelsDir = app.makePath('storage', 'models')
-    if (!(await this.fileExists(modelsDir))) {
-      await mkdir(modelsDir, { recursive: true })
-    }
+    const modelsDir = this.storage.getModelsPath()
+    await this.storage.ensureDir(modelsDir)
     return modelsDir
   }
 
@@ -175,7 +174,7 @@ export default class MlPredictionService {
    */
   private async getOrCreateAiAlert(device: Device): Promise<Alert> {
     const existing = await Alert.query()
-      .where('device_id', device.id)
+      .where('user_id', device.user_id!)
       .where('metric_type', MetricType.AI_ANOMALY)
       .first()
 
@@ -183,7 +182,6 @@ export default class MlPredictionService {
 
     return await Alert.create({
       name: 'AI Anomaly Detector',
-      device_id: device.id,
       user_id: device.user_id,
       metric_type: MetricType.AI_ANOMALY,
       operator: AlertOperator.GT,
@@ -759,7 +757,7 @@ export default class MlPredictionService {
       // --- ONNX Layer: Anomaly Detection (High-Performance Baseline) ---
       let anomalyScore = 0
       try {
-        const anomalyModelPath = app.makePath('storage', 'models', 'anomaly_model.onnx')
+        const anomalyModelPath = path.join(this.storage.getModelsPath(), 'anomaly_model.onnx')
         if (await this.fileExists(anomalyModelPath)) {
           let session = this.onnxSessionCache.get(anomalyModelPath)
           if (!session) {

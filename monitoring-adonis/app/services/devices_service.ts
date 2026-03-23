@@ -52,7 +52,6 @@ export default class DevicesService {
       )
       .preload('group')
       .preload('spec')
-      .withCount('alerts', (q) => q.where('is_active', true).as('active_alerts_count'))
 
     if (query.search) {
       qb.where((q) => {
@@ -206,7 +205,6 @@ export default class DevicesService {
       .where('id', id)
       .where('user_id', userId) // Added userId filter
       .preload('group')
-      .preload('alerts')
       .preload('custom_oids')
       .preload('spec')
       .firstOrFail()

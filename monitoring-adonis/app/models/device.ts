@@ -5,7 +5,6 @@ import type { BelongsTo, HasMany, HasOne } from '@adonisjs/lucid/types/relations
 import User from '#models/user'
 import DeviceGroup from '#models/device_group'
 import Metric from '#models/metric'
-import Alert from '#models/alert'
 import Incident from '#models/incident'
 import CustomOid from '#models/custom_oid'
 import DeviceSpec from '#models/device_spec'
@@ -188,12 +187,6 @@ export default class Device extends BaseModel {
     foreignKey: 'device_id',
   })
   declare metrics: HasMany<typeof Metric>
-
-  // @ts-ignore
-  @hasMany(() => Alert, {
-    foreignKey: 'device_id',
-  })
-  declare alerts: HasMany<typeof Alert>
 
   // @ts-ignore
   @hasMany(() => Incident, {

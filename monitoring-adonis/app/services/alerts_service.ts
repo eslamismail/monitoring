@@ -4,22 +4,20 @@ import { formatPaginatedResponse } from '#helpers/pagination_helper'
 
 @inject()
 export default class AlertsService {
-  async index(query: {
-    device_id?: number
-    severity?: string
-    metric_type?: string
-    is_active?: boolean
-    page?: number
-    limit?: number
-  }) {
+  async index(
+    userId: number,
+    query: {
+      severity?: string
+      metric_type?: string
+      is_active?: boolean
+      page?: number
+      limit?: number
+    }
+  ) {
     const page = query.page || 1
     const limit = query.limit || 15
 
-    const qb = Alert.query().preload('device')
-
-    if (query.device_id) {
-      qb.where('device_id', query.device_id)
-    }
+    const qb = Alert.query().where('user_id', userId)
 
     if (query.severity) {
       qb.where('severity', query.severity)
@@ -37,15 +35,15 @@ export default class AlertsService {
     return formatPaginatedResponse(result)
   }
 
-  async show(id: number) {
-    return Alert.query().where('id', id).preload('device').firstOrFail()
+  async show(id: number, userId: number) {
+    return Alert.query().where('id', id).where('user_id', userId).firstOrFail()
   }
 
-  async create(data: any) {
+  async create(userId: number, data: any) {
     try {
       return await Alert.create({
         name: data.name,
-        device_id: data.device_id !== undefined ? data.device_id : data.deviceId,
+        user_id: userId,
         metric_type: data.metric_type || data.metricType,
         identifier: data.identifier,
         operator: data.operator,
@@ -59,11 +57,10 @@ export default class AlertsService {
     }
   }
 
-  async update(id: number, data: any) {
-    const alert = await this.show(id)
+  async update(id: number, userId: number, data: any) {
+    const alert = await this.show(id, userId)
     alert.merge({
       name: data.name ?? alert.name,
-      device_id: data.device_id !== undefined ? data.device_id : (data.deviceId ?? alert.device_id),
       metric_type: data.metric_type ?? data.metricType ?? alert.metric_type,
       identifier: data.identifier !== undefined ? data.identifier : alert.identifier,
       operator: data.operator ?? alert.operator,
@@ -75,13 +72,13 @@ export default class AlertsService {
     return alert
   }
 
-  async destroy(id: number) {
-    const alert = await this.show(id)
+  async destroy(id: number, userId: number) {
+    const alert = await this.show(id, userId)
     await alert.delete()
   }
 
-  async toggle(id: number, targetIsActive?: boolean) {
-    const alert = await this.show(id)
+  async toggle(id: number, userId: number, targetIsActive?: boolean) {
+    const alert = await this.show(id, userId)
     if (targetIsActive !== undefined) {
       alert.is_active = targetIsActive
     } else {

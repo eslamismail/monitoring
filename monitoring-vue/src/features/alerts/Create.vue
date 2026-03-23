@@ -1,20 +1,16 @@
 <script setup lang="ts">
 import { reactive, onMounted, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRouter } from "vue-router";
 import PageHeader from "@common/PageHeader.vue";
-import { alertService, deviceService } from "@api";
-import type { Device } from "@types";
+import { alertService } from "@api";
 
-const route = useRoute();
 const router = useRouter();
 
-const devices = ref<Device[]>([]);
 const processing = ref(false);
 const errors = ref<Record<string, string[]>>({});
 
 interface AlertForm {
   name: string;
-  device_id: number | null;
   metric_type: string;
   operator: string;
   threshold: number;
@@ -25,7 +21,6 @@ interface AlertForm {
 
 const form = reactive<AlertForm>({
   name: "",
-  device_id: null,
   metric_type: "cpu",
   operator: "gt",
   threshold: 80,
@@ -50,14 +45,7 @@ const operators = [
 ];
 
 onMounted(async () => {
-  try {
-    const res = await deviceService.getAll();
-    devices.value = res.data;
-    if (route.query.device)
-      form.device_id = parseInt(route.query.device as string);
-  } catch (err) {
-    console.error("Failed to fetch devices:", err);
-  }
+  // No longer need to fetch devices for global alerts
 });
 
 watch(
@@ -96,14 +84,6 @@ const submit = async () => {
             v-model="form.name"
             label="Alert Name"
             :error-messages="errors.name"
-          />
-          <v-select
-            v-model="form.device_id"
-            label="Device (Global if empty)"
-            :items="devices"
-            item-title="name"
-            item-value="id"
-            clearable
           />
 
           <v-divider class="my-4" />

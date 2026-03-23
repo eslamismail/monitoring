@@ -73,8 +73,7 @@ export interface AuthResponse {
 
 export interface Alert {
   id: number;
-  device_id: number;
-  device?: Device;
+  user_id: number;
   metric_type: string;
   operator: string;
   threshold: number;

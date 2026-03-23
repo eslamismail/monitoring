@@ -7,17 +7,14 @@ import FilterBar from "@common/FilterBar.vue";
 import ConfirmDialog from "@base/ConfirmDialog.vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { useFormatters } from "@composables/useFormatters";
-import { alertService, deviceService } from "@api";
-import type { Device } from "@types";
+import { alertService } from "@api";
 
 const router = useRouter();
 const { getSeverityColor, getSeverityIcon } = useDeviceStatus();
 const { getOperatorLabel } = useFormatters();
 
 const alerts = ref<any[]>([]);
-const devices = ref<Device[]>([]);
 const loading = ref(false);
-const filterDevice = ref(null);
 const filterSeverity = ref(null);
 const filterMetricType = ref(null);
 
@@ -27,20 +24,15 @@ const alertToDelete = ref<any>(null);
 const fetchData = async () => {
   loading.value = true;
   try {
-    const [alertsRes, devicesRes] = await Promise.all([
-      alertService.getAll({
-        device: filterDevice.value,
-        severity: filterSeverity.value,
-        metric_type: filterMetricType.value,
-      }),
-      deviceService.getAll(),
-    ]);
+    const alertsRes = await alertService.getAll({
+      severity: filterSeverity.value,
+      metric_type: filterMetricType.value,
+    });
     const rawAlerts = (alertsRes as any).data || alertsRes;
     alerts.value = rawAlerts.map((a: any) => ({
       ...a,
       is_active: Boolean(a.is_active ?? a.isActive),
     }));
-    devices.value = devicesRes.data;
   } catch (err: any) {
     console.error("Failed to fetch alerts:", err);
   } finally {
@@ -49,7 +41,7 @@ const fetchData = async () => {
 };
 
 onMounted(() => fetchData());
-watch([filterDevice, filterSeverity, filterMetricType], () => fetchData());
+watch([filterSeverity, filterMetricType], () => fetchData());
 
 const toggleAlert = async (alert: any) => {
   try {
@@ -94,17 +86,7 @@ const deleteAlert = async () => {
     </PageHeader>
 
     <FilterBar>
-      <v-col cols="12" sm="4"
-        ><v-select
-          v-model="filterDevice"
-          label="Device"
-          :items="devices"
-          item-title="name"
-          item-value="id"
-          clearable
-          hide-details
-      /></v-col>
-      <v-col cols="12" sm="4"
+      <v-col cols="12" sm="6"
         ><v-select
           v-model="filterSeverity"
           label="Severity"
@@ -112,7 +94,7 @@ const deleteAlert = async () => {
           clearable
           hide-details
       /></v-col>
-      <v-col cols="12" sm="4"
+      <v-col cols="12" sm="6"
         ><v-select
           v-model="filterMetricType"
           label="Metric Type"
@@ -157,7 +139,7 @@ const deleteAlert = async () => {
                   {{ alert.name }}
                 </div>
                 <div class="text-caption text-medium-emphasis">
-                  {{ alert.device?.name || "All Devices" }}
+                  All Devices (Global)
                 </div>
               </div>
               <v-switch

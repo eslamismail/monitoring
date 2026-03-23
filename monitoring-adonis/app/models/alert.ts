@@ -2,7 +2,6 @@ import { DateTime } from 'luxon'
 import { BaseModel, column, belongsTo, hasMany } from '@adonisjs/lucid/orm'
 import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import { CustomNamingStrategy } from '#start/naming_strategy'
-import Device from '#models/device'
 import Incident from '#models/incident'
 import User from '#models/user'
 
@@ -15,9 +14,6 @@ export default class Alert extends BaseModel {
 
   @column()
   declare user_id: number | null
-
-  @column()
-  declare device_id: number | null
 
   @column()
   declare name: string
@@ -49,11 +45,6 @@ export default class Alert extends BaseModel {
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updated_at: DateTime | null
 
-  // @ts-ignore
-  @belongsTo(() => Device, {
-    foreignKey: 'device_id',
-  })
-  declare device: BelongsTo<typeof Device>
 
   // @ts-ignore
   @belongsTo(() => User, {

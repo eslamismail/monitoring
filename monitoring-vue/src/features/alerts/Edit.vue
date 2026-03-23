@@ -2,21 +2,18 @@
 import { ref, reactive, onMounted, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import PageHeader from "@common/PageHeader.vue";
-import { alertService, deviceService } from "@api";
+import { alertService } from "@api";
 
-import type { Device } from "@types";
 
 const route = useRoute();
 const router = useRouter();
 
-const devices = ref<Device[]>([]);
 const loading = ref(true);
 const processing = ref(false);
 const errors = ref<Record<string, string[]>>({});
 
 interface AlertForm {
   name: string;
-  device_id: number | null;
   metric_type: string;
   operator: string;
   threshold: number;
@@ -27,7 +24,6 @@ interface AlertForm {
 
 const form = reactive<AlertForm>({
   name: "",
-  device_id: null,
   metric_type: "cpu",
   operator: "gt",
   threshold: 80,
@@ -53,15 +49,9 @@ const operators = [
 
 onMounted(async () => {
   try {
-    const [devicesData, alertData] = await Promise.all([
-      deviceService.getAll(),
-      alertService.getById(route.params.id as string),
-    ]);
-
-    devices.value = devicesData.data;
+    const alertData = await alertService.getById(route.params.id as string);
 
     form.name = alertData.name ?? "";
-    form.device_id = alertData.device_id;
     form.metric_type = alertData.metric_type;
     form.operator = alertData.operator;
     form.threshold = alertData.threshold;
@@ -111,14 +101,6 @@ const submit = async () => {
             v-model="form.name"
             label="Alert Name"
             :error-messages="errors.name"
-          />
-          <v-select
-            v-model="form.device_id"
-            label="Device (Global if empty)"
-            :items="devices"
-            item-title="name"
-            item-value="id"
-            clearable
           />
 
           <v-divider class="my-4" />

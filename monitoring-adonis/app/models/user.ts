@@ -1,7 +1,8 @@
 import { DateTime } from 'luxon'
 import hash from '@adonisjs/core/services/hash'
 import { compose } from '@adonisjs/core/helpers'
-import { BaseModel, column } from '@adonisjs/lucid/orm'
+import { BaseModel, column, hasMany } from '@adonisjs/lucid/orm'
+import type { HasMany } from '@adonisjs/lucid/types/relations'
 import { withAuthFinder } from '@adonisjs/auth/mixins/lucid'
 import { DbAccessTokensProvider } from '@adonisjs/auth/access_tokens'
 
@@ -11,6 +12,7 @@ const AuthFinder = withAuthFinder(() => hash.use('scrypt'), {
 })
 
 import { CustomNamingStrategy } from '#start/naming_strategy'
+import Alert from '#models/alert'
 
 export default class User extends compose(BaseModel, AuthFinder) {
   static namingStrategy = new CustomNamingStrategy()
@@ -36,4 +38,9 @@ export default class User extends compose(BaseModel, AuthFinder) {
   declare updated_at: DateTime | null
 
   static accessTokens = DbAccessTokensProvider.forModel(User)
+
+  @hasMany(() => Alert, {
+    foreignKey: 'user_id',
+  })
+  declare alerts: HasMany<typeof Alert>
 }

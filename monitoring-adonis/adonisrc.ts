@@ -108,9 +108,5 @@ export default defineConfig({
       pattern: '.env',
       reloadServer: false,
     },
-    {
-      pattern: 'storage/**',
-      reloadServer: false,
-    },
   ],
 })

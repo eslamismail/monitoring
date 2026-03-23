@@ -21,9 +21,7 @@ export default class AlertEngineService {
    */
   async evaluateDevice(device: Device, metrics: any[]): Promise<void> {
     const alerts = await Alert.query()
-      .where((query: any) => {
-        query.where('device_id', device.id).orWhereNull('device_id')
-      })
+      .where('user_id', device.user_id!)
       .andWhere('is_active', true)
 
     // Build keyed metric lookup

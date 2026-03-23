@@ -6,7 +6,6 @@ import vine from '@vinejs/vine'
 export const storeAlertValidator = vine.compile(
   vine.object({
     name: vine.string().trim().minLength(3).maxLength(100),
-    device_id: vine.number().optional().nullable(),
     metric_type: vine.string().trim(),
     identifier: vine.string().trim().optional().nullable(),
     operator: vine.enum(['gt', 'lt', 'gte', 'lte', 'eq']),
@@ -22,7 +21,6 @@ export const storeAlertValidator = vine.compile(
 export const updateAlertValidator = vine.compile(
   vine.object({
     name: vine.string().trim().minLength(3).maxLength(100).optional(),
-    device_id: vine.number().optional().nullable(),
     metric_type: vine.string().trim().optional(),
     identifier: vine.string().trim().optional().nullable(),
     operator: vine.enum(['gt', 'lt', 'gte', 'lte', 'eq']).optional(),

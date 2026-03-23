@@ -1,8 +1,7 @@
-import fs from 'node:fs/promises'
+import { writeFile, unlink, access, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
-import app from '@adonisjs/core/services/app'
 import db from '@adonisjs/lucid/services/db'
 import logger from '@adonisjs/core/services/logger'
 
@@ -13,6 +12,7 @@ import WinrmService from '#services/winrm_service'
 import AgentService from '#services/agent_service'
 import SnmpService from '#services/snmp_service'
 import BroadcastService from '#services/broadcast_service'
+import StorageService from '#services/storage_service'
 
 import { AlertOperator, AlertSeverity } from '../enums/alert_enums.js'
 import { IncidentStatus } from '../enums/incident_status.js'
@@ -23,7 +23,8 @@ export default class HeavyLoggingService {
     private winrm: WinrmService,
     private agent: AgentService,
     private snmp: SnmpService,
-    private broadcast: BroadcastService
+    private broadcast: BroadcastService,
+    private storage: StorageService
   ) {}
 
   /**
@@ -134,40 +135,37 @@ export default class HeavyLoggingService {
    */
 
   private async saveIncidentLog(device: Device, data: any) {
-    const dir = app.makePath('storage/logs/incidents')
-    await fs.mkdir(dir, { recursive: true })
+    const dir = this.storage.getIncidentLogsPath()
+    await this.storage.ensureDir(dir)
 
     const filename = `device_${device.id}_${Date.now()}.json`
     const filePath = path.join(dir, filename)
 
-    await fs.writeFile(filePath, JSON.stringify(data, null, 2))
+    await writeFile(filePath, JSON.stringify(data, null, 2))
   }
 
   /**
    * Deletes all heavy logs (forensic sessions) for a specific device.
    */
   public async deleteLogs(deviceId: number) {
-    const dir = app.makePath('storage/logs/incidents')
+    const dir = this.storage.getIncidentLogsPath()
     try {
       if (
-        !(await fs
-          .access(dir)
+        !(await access(dir)
           .then(() => true)
           .catch(() => false))
       ) {
         return
       }
 
-      const files = await fs.readdir(dir)
+      const files = await readdir(dir)
       const prefix = `device_${deviceId}_`
 
       for (const file of files) {
         if (file.startsWith(prefix)) {
-          await fs
-            .unlink(path.join(dir, file))
-            .catch((err) =>
-              logger.error(`[HeavyLogging] Failed to delete log file ${file}: ${err.message}`)
-            )
+          await unlink(path.join(dir, file)).catch((err) =>
+            logger.error(`[HeavyLogging] Failed to delete log file ${file}: ${err.message}`)
+          )
         }
       }
       logger.debug(`[HeavyLogging] Cleaned up forensic logs for Device ${deviceId}`)

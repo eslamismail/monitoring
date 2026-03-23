@@ -41,4 +41,5 @@ export default await Env.create(new URL('../', import.meta.url), {
   SMTP_USERNAME: Env.schema.string.optional(),
   SMTP_PASSWORD: Env.schema.string.optional(),
   DATA_RETENTION_DAYS: Env.schema.number.optional(),
+  STORAGE_PATH: Env.schema.string.optional(),
 })
