@@ -310,7 +310,7 @@ export default class MlPredictionService {
 
     try {
       return await new Promise((resolve) => {
-        const timeoutMillis = 20 * 60 * 1000 // Reduced to 20 minutes
+        const timeoutMillis = 120 * 60 * 1000 // Reduced to 120 minutes
         const timeout = setTimeout(() => {
           worker.terminate()
           logger.error(
