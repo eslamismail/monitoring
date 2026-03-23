@@ -19,7 +19,7 @@ router.get('/test', async () => {
   }
 
   const resolver = await app.container.make(ProtocolResolver)
-  const info = await resolver.resolve(device).getSystemInfo(device)
+  const info = await resolver.resolve(device).getCpuLoad(device)
   return info
 })
 

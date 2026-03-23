@@ -21,6 +21,30 @@ export class SystemCollector {
 
     this.isWindows = process.platform === "win32";
     this._pollingActive = false;
+    this._lastCpuTimes = this.getCpuTicks();
+  }
+
+  getCpuTicks() {
+    const cpus = os.cpus();
+    let totalIdle = 0, totalTick = 0, totalUser = 0, totalSystem = 0;
+
+    cpus.forEach((cpu) => {
+      for (const type in cpu.times) {
+        totalTick += cpu.times[type];
+      }
+      totalIdle += cpu.times.idle;
+      totalUser += cpu.times.user;
+      totalSystem += cpu.times.sys;
+    });
+
+    return {
+      total: totalTick,
+      idle: totalIdle,
+      user: totalUser,
+      sys: totalSystem,
+      count: cpus.length,
+      time: Date.now()
+    };
   }
 
   async startPolling() {
@@ -159,22 +183,55 @@ export class SystemCollector {
 
   async fetchCpuMetrics() {
     try {
-      const data = await this.withTimeout(si.currentLoad(), 3000);
-      const cpuInfo = await this.withTimeout(si.cpu(), 2000);
+      const currentTicks = this.getCpuTicks();
+      const lastTicks = this._lastCpuTimes;
+      this._lastCpuTimes = currentTicks;
+
+      const deltaTotal = currentTicks.total - lastTicks.total;
+      const deltaIdle = currentTicks.idle - lastTicks.idle;
+      const deltaUser = currentTicks.user - lastTicks.user;
+      const deltaSystem = currentTicks.sys - lastTicks.sys;
+
+      let currentLoad = 0;
+      let currentLoadUser = 0;
+      let currentLoadSystem = 0;
+
+      if (deltaTotal > 0) {
+        currentLoad = Math.max(0, Math.min(100, (1 - deltaIdle / deltaTotal) * 100));
+        currentLoadUser = Math.max(0, Math.min(100, (deltaUser / deltaTotal) * 100));
+        currentLoadSystem = Math.max(0, Math.min(100, (deltaSystem / deltaTotal) * 100));
+      }
+
+      // We still try to get rich info from systeminformation but with short timeouts
+      // and we don't let it override our calculated load if it fails or returns 0 unnecessarily.
+      let cpuInfo = { brand: "unknown", cores: currentTicks.count, physicalCores: currentTicks.count, speed: 0 };
+      try {
+        const siCpu = await this.withTimeout(si.cpu(), 1000);
+        cpuInfo = {
+          brand: siCpu.brand,
+          cores: siCpu.cores,
+          physicalCores: siCpu.physicalCores,
+          speed: siCpu.speed
+        };
+      } catch (e) {
+        const cpus = os.cpus();
+        cpuInfo.brand = cpus[0]?.model || "unknown";
+      }
 
       return {
         brand: cpuInfo.brand,
         cores: cpuInfo.cores,
         physicalCores: cpuInfo.physicalCores,
-        currentLoad: Number(data.currentLoad.toFixed(2)),
-        currentLoadUser: Number(data.currentLoadUser.toFixed(2)),
-        currentLoadSystem: Number(data.currentLoadSystem.toFixed(2)),
+        currentLoad: Number(currentLoad.toFixed(2)),
+        currentLoadUser: Number(currentLoadUser.toFixed(2)),
+        currentLoadSystem: Number(currentLoadSystem.toFixed(2)),
         avgLoad: !this.isWindows
           ? os.loadavg()[0]
-          : Number((data.currentLoad / 100).toFixed(2)),
+          : Number((currentLoad / 100).toFixed(2)),
         currentSpeed: cpuInfo.speed,
       };
     } catch (err) {
+      console.error("[ERROR] fetchCpuMetrics:", err.message);
       const cpus = os.cpus();
       return {
         brand: cpus[0]?.model || "unknown",
