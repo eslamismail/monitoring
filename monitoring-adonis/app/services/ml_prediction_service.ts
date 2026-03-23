@@ -196,7 +196,7 @@ export default class MlPredictionService {
     })
   }
 
-  private async getMetrics(deviceId: number): Promise<MetricHistory[]> {
+  public async getMetrics(deviceId: number): Promise<MetricHistory[]> {
     const historyDays = mlConfig.data.historyDays
     const thirtyDaysAgo = DateTime.now().minus({ days: historyDays }).toSQL()
 
