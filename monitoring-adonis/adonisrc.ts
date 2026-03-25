@@ -53,6 +53,7 @@ export default defineConfig({
     () => import('@adonisjs/auth/auth_provider'),
     () => import('#providers/ws_provider'),
     () => import('#providers/collector_provider'),
+    () => import('#providers/acl_provider'),
     () => import('@adonisjs/mail/mail_provider'),
     () => import('@holoyan/adonisjs-permissions/role_permission_provider')
   ],
