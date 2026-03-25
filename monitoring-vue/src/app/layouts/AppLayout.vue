@@ -194,7 +194,13 @@ const managementNavItems = computed(() => {
       role: "admin",
     }
   ];
-  return items;
+
+  // Filter items based on user roles
+  return items.filter(item => {
+    if (!item.role) return true;
+    if (item.role === 'admin') return auth.isAdmin;
+    return true; // Fallback for other roles if needed
+  });
 });
 
 const isActive = (routeName) =>
@@ -274,7 +280,6 @@ const routerViewKey = computed(() => {
           <button
             v-for="item in managementNavItems"
             :key="item.route"
-            v-role="item.role"
             class="sidebar__item"
             :class="{ 'sidebar__item--active': isActive(item.route) }"
             @click="router.push({ name: item.route })"

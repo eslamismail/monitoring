@@ -12,10 +12,13 @@ export const useAuthStore = defineStore("auth", {
     isAuthenticated: (state) => !!state.token,
     isAdmin: (state) => {
       if (!state.user) return false;
-      if (state.user.role === "admin") return true;
+      // Handle direct role property or roles array
+      const userRole = state.user.role;
+      if (userRole === "admin") return true;
+      
       if (Array.isArray(state.user.roles)) {
         return state.user.roles.some((r: any) =>
-          typeof r === "string" ? r === "admin" : r.name === "admin"
+          typeof r === "string" ? r === "admin" : r.slug === "admin"
         );
       }
       return false;
@@ -52,7 +55,7 @@ export const useAuthStore = defineStore("auth", {
       try {
         this.user = await authService.getCurrentUser();
         // Set roles in vue-gates
-        const roles = this.user?.roles?.map((r: any) => typeof r === 'string' ? r : r.name) || [];
+        const roles = this.user?.roles?.map((r: any) => typeof r === 'string' ? r : r.slug) || [];
         if (this.user?.role === 'admin' && !roles.includes('admin')) roles.push('admin'); // Fallback
         
         // vue-gates sets roles on the global instance
