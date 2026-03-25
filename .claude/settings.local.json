@@ -3,7 +3,9 @@
     "allow": [
       "Bash(npm run:*)",
       "Bash(xargs grep:*)",
-      "Bash(npx tsc:*)"
+      "Bash(npx tsc:*)",
+      "Bash(find D:projectsdatabasesreplication-v1Monitoring -type f -name *incident*)",
+      "Bash(find D:projectsdatabasesreplication-v1Monitoring/monitoring-adonis -type f \\\\\\(-name *incident* -o -path */routes* -type f \\\\\\))"
     ]
   }
 }

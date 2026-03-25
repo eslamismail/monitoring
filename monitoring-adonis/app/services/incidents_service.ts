@@ -8,6 +8,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import IncidentAnalyzerService from '#services/incident_analyzer_service'
 import StorageService from '#services/storage_service'
+import db from '@adonisjs/lucid/services/db'
 
 @inject()
 export default class IncidentsService {
@@ -19,27 +20,27 @@ export default class IncidentsService {
 
   /**
    * Get incident statistics: open, acknowledged, resolved in last 24h.
+   * Uses a single aggregation query instead of three separate count queries.
    */
   async getStats(userId: number) {
-    const open = await Incident.query()
-      .where('user_id', userId)
-      .where('status', IncidentStatus.OPEN)
-      .count('* as total')
-    const acknowledged = await Incident.query()
-      .where('user_id', userId)
-      .where('status', IncidentStatus.ACKNOWLEDGED)
-      .count('* as total')
+    const twentyFourHoursAgo = DateTime.now().minus({ hours: 24 }).toJSDate()
 
-    const twentyFourHoursAgo = DateTime.now().minus({ hours: 24 })
-    const resolved24h = await Incident.query()
+    const stats = await db
+      .from('incidents')
       .where('user_id', userId)
-      .where('status', IncidentStatus.RESOLVED)
-      .where('resolved_at', '>=', twentyFourHoursAgo.toJSDate())
-      .count('* as total')
+      .select(
+        db.raw(`SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as open_count`, [IncidentStatus.OPEN]),
+        db.raw(`SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as ack_count`, [IncidentStatus.ACKNOWLEDGED]),
+        db.raw(
+          `SUM(CASE WHEN status = ? AND resolved_at >= ? THEN 1 ELSE 0 END) as resolved_24h_count`,
+          [IncidentStatus.RESOLVED, twentyFourHoursAgo]
+        )
+      )
+      .first()
 
-    const openCount = Number(open[0].$extras.total)
-    const ackCount = Number(acknowledged[0].$extras.total)
-    const resolvedCount = Number(resolved24h[0].$extras.total)
+    const openCount = Number(stats?.open_count || 0)
+    const ackCount = Number(stats?.ack_count || 0)
+    const resolvedCount = Number(stats?.resolved_24h_count || 0)
 
     return {
       open: openCount,

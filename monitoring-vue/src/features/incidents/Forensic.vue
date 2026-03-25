@@ -2,15 +2,11 @@
 import { ref, onMounted, computed } from "vue";
 import moment from "moment";
 import { useRoute, useRouter } from "vue-router";
-import { useTheme } from "vuetify";
 import { incidentService } from "@api";
 import { formatDateTime, formatTimeOnly } from "@utils/format";
 
 const route = useRoute();
 const router = useRouter();
-const theme = useTheme();
-
-const isDark = computed(() => theme.global.current.value.dark);
 
 const incidentId = computed(() => {
   const id = route.params.id;
@@ -22,7 +18,6 @@ const error = ref<string | null>(null);
 const rawData = ref<any>(null);
 const searchQuery = ref("");
 const showDeepDiscovery = ref(false);
-const activePanels = ref<number[]>([0, 1, 2]);
 
 const fetchData = async () => {
   if (!incidentId.value) return;
@@ -32,16 +27,13 @@ const fetchData = async () => {
     rawData.value = await incidentService.getForensic(incidentId.value);
   } catch (err: any) {
     console.error("Failed to fetch forensic data:", err);
-    error.value =
-      err.response?.data?.message || "Failed to load forensic report";
+    error.value = err.response?.data?.message || "Failed to load forensic report";
   } finally {
     loading.value = false;
   }
 };
 
-onMounted(() => {
-  fetchData();
-});
+onMounted(() => fetchData());
 
 // --- Data Normalization Engine ---
 
@@ -49,40 +41,28 @@ const parsedProcesses = computed((): any[] => {
   const source = rawData.value?.system_diagnostics?.processes;
   if (!source) return [];
 
-  // 1. If it's already an array (usually from WinRM/JSON)
   if (Array.isArray(source)) return source;
 
-  // 2. If it's a CSV string (from Tasklist / Windows Local)
   if (typeof source === "string" && source.includes('"')) {
     const lines = source.trim().split(/\r?\n/);
     if (lines.length < 2) return [];
-
     const headers = lines[0].split(",").map((h) => h.replace(/"/g, ""));
     return lines.slice(1).map((line) => {
       const values = line.split('","').map((v) => v.replace(/"/g, ""));
       const obj: any = {};
-      headers.forEach((h, i) => {
-        obj[h] = values[i];
-      });
-
-      // Normalize memory
+      headers.forEach((h, i) => { obj[h] = values[i]; });
       let memStr = obj["Mem Usage"] || "0";
       let memMB = parseInt(memStr.replace(/[^0-9]/g, "")) / 1024;
-
       return {
         process_id: obj["PID"],
         name: obj["Image Name"],
         memory_mb: Math.round(memMB * 100) / 100,
         status: obj["Status"],
-        command_line:
-          obj["Window Title"] !== "N/A"
-            ? obj["Window Title"]
-            : obj["User Name"],
+        command_line: obj["Window Title"] !== "N/A" ? obj["Window Title"] : obj["User Name"],
       };
     });
   }
 
-  // 3. If it's a linux-style string (ps aux)
   if (typeof source === "string") {
     const lines = source.trim().split("\n");
     return lines.slice(1).map((line) => {
@@ -96,15 +76,13 @@ const parsedProcesses = computed((): any[] => {
     });
   }
 
-  // 4. Robust normalization for mixed-case objects
   if (typeof source === "object") {
     const list = Array.isArray(source) ? source : [source];
     return list.map((p) => ({
       process_id: p.process_id || p.ProcessId || p.pid || p.PID || "0",
       name: p.name || p.Name || p.ImageName || "Unknown",
       memory_mb: p.memory_mb || p.MemoryMB || p.memory || 0,
-      command_line:
-        p.command_line || p.CommandLine || p.WindowTitle || p.UserName || "N/A",
+      command_line: p.command_line || p.CommandLine || p.WindowTitle || p.UserName || "N/A",
       status: p.status || p.Status || "running",
     }));
   }
@@ -120,13 +98,11 @@ const parsedLogs = computed(() => {
   if (Array.isArray(logs)) {
     return logs.map((log) => ({
       message: log.message || log.Message || "",
-      level_display_name:
-        log.level_display_name || log.LevelDisplayName || "Info",
+      level_display_name: log.level_display_name || log.LevelDisplayName || "Info",
       time_created: log.time_created || log.TimeCreated || moment().toDate(),
       id: log.id || log.Id || 0,
     }));
   }
-
   if (typeof logs === "string") {
     return logs.split("\n").map((line) => ({
       message: line,
@@ -134,17 +110,12 @@ const parsedLogs = computed(() => {
       time_created: moment().toDate(),
     }));
   }
-
   return [];
 });
 
 const filteredLogs = computed(() => {
   return parsedLogs.value.filter((log: any) => {
-    const level = (
-      log.level_display_name ||
-      log.LevelDisplayName ||
-      ""
-    ).toLowerCase();
+    const level = (log.level_display_name || log.LevelDisplayName || "").toLowerCase();
     const msg = (log.message || log.Message || "").toLowerCase();
     return (
       level.includes("error") ||
@@ -157,16 +128,16 @@ const filteredLogs = computed(() => {
   });
 });
 
-const reconstructionError = computed(
-  () => rawData.value?.ai_context?.reconstruction_error || 0,
-);
-const anomalyScore = computed(
-  () => rawData.value?.ai_context?.anomaly_score || 0,
-);
+const reconstructionError = computed(() => rawData.value?.ai_context?.reconstruction_error || 0);
+const anomalyScore = computed(() => rawData.value?.ai_context?.anomaly_score || 0);
+const isCritical = computed(() => reconstructionError.value > 1000 || anomalyScore.value > 0.8);
 
-const isCritical = computed(
-  () => reconstructionError.value > 1000 || anomalyScore.value > 0.8,
-);
+const gaugePercent = computed(() => Math.min(100, (reconstructionError.value / 10000) * 100));
+const gaugeColor = computed(() => {
+  if (reconstructionError.value > 5000) return "#f87171";
+  if (reconstructionError.value > 1000) return "#fbbf24";
+  return "#34d399";
+});
 
 const connections = computed(() => {
   const conn =
@@ -197,28 +168,19 @@ const topRemoteIPs = computed(() => {
       counts[cleanIp] = (counts[cleanIp] || 0) + 1;
     }
   });
-  return Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5);
+  return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
 });
-
-const getSeverityColor = (re: number) => {
-  if (re > 5000) return "#f87171"; // Soft Coral
-  if (re > 1000) return "#fbbf24"; // Soft Amber
-  return "#4fd1c5"; // Soft Teal
-};
 
 const getLogColor = (level: string) => {
   const l = level?.toLowerCase();
   if (l?.includes("error") || l?.includes("critical")) return "#f87171";
   if (l?.includes("warning")) return "#fbbf24";
-  return "#4fd1c5";
+  return "#34d399";
 };
 
 const copyToClipboard = () => {
   if (!rawData.value) return;
   navigator.clipboard.writeText(JSON.stringify(rawData.value, null, 2));
-  // In a real app we'd show a snackbar here
 };
 
 const flattenObject = (obj: any, prefix = ""): any[] => {
@@ -239,7 +201,6 @@ const discoveredData = computed(() => {
   if (!rawData.value) return [];
   const flattened = flattenObject(rawData.value);
   if (!searchQuery.value) return flattened;
-
   const q = searchQuery.value.toLowerCase();
   return flattened.filter(
     (item) =>
@@ -249,13 +210,7 @@ const discoveredData = computed(() => {
 });
 
 const isStandardKey = (key: string) => {
-  const standardPrefixes = [
-    "system_diagnostics",
-    "ai_context",
-    "device_name",
-    "timestamp",
-    "incident_id",
-  ];
+  const standardPrefixes = ["system_diagnostics", "ai_context", "device_name", "timestamp", "incident_id"];
   return standardPrefixes.some((p) => key.startsWith(p));
 };
 
@@ -277,57 +232,43 @@ const formatValue = (val: any) => {
 
 const getFriendlyLabel = (key: string) => {
   const lastPart = key.split(".").pop() || key;
-  return lastPart
-    .replace(/_/g, " ")
-    .replace(/([A-Z])/g, " $1")
-    .trim()
-    .replace(/^\w/, (c) => c.toUpperCase());
+  return lastPart.replace(/_/g, " ").replace(/([A-Z])/g, " $1").trim().replace(/^\w/, (c) => c.toUpperCase());
 };
 
 const getIconForKey = (key: string) => {
   const k = key.toLowerCase();
   if (k.includes("cpu")) return "mdi-cpu-64-bit";
   if (k.includes("mem") || k.includes("ram")) return "mdi-memory";
-  if (k.includes("disk") || k.includes("drive") || k.includes("storage"))
-    return "mdi-harddisk";
-  if (k.includes("net") || k.includes("ip") || k.includes("addr"))
-    return "mdi-lan";
+  if (k.includes("disk") || k.includes("drive") || k.includes("storage")) return "mdi-harddisk";
+  if (k.includes("net") || k.includes("ip") || k.includes("addr")) return "mdi-lan";
   if (k.includes("proc") || k.includes("task")) return "mdi-application-cog";
-  if (k.includes("time") || k.includes("date") || k.includes("at"))
-    return "mdi-clock-outline";
-  if (k.includes("err") || k.includes("fail") || k.includes("warn"))
-    return "mdi-alert-circle-outline";
-  if (k.includes("ai") || k.includes("anomaly") || k.includes("neural"))
-    return "mdi-brain";
+  if (k.includes("time") || k.includes("date") || k.includes("at")) return "mdi-clock-outline";
+  if (k.includes("err") || k.includes("fail") || k.includes("warn")) return "mdi-alert-circle-outline";
+  if (k.includes("ai") || k.includes("anomaly") || k.includes("neural")) return "mdi-brain";
   return "mdi-record-circle-outline";
 };
 
 const getValueColor = (val: any) => {
-  if (val === null) return "text-disabled";
-  if (typeof val === "boolean") return val ? "text-success" : "text-error";
-  if (typeof val === "number") return "text-primary";
+  if (val === null) return "fv--null";
+  if (typeof val === "boolean") return val ? "fv--bool-true" : "fv--bool-false";
+  if (typeof val === "number") return "fv--number";
   if (typeof val === "string") {
-    if (val.startsWith("http")) return "text-info";
-    return "text-main";
+    if (val.startsWith("http")) return "fv--url";
+    return "fv--string";
   }
-  return "text-main";
+  return "";
 };
 
 const groupedDiscoveredData = computed(() => {
   const data = discoveredData.value;
   const groups: Record<string, any[]> = {};
-
   data.forEach((item) => {
     const parts = item.key.split(".");
     const groupName = parts.length > 1 ? parts[0] : "general_context";
-    const friendlyGroup = groupName
-      .replace(/_/g, " ")
-      .replace(/^\w/, (c: string) => c.toUpperCase());
-
+    const friendlyGroup = groupName.replace(/_/g, " ").replace(/^\w/, (c: string) => c.toUpperCase());
     if (!groups[friendlyGroup]) groups[friendlyGroup] = [];
     groups[friendlyGroup].push(item);
   });
-
   return Object.entries(groups).map(([name, items]) => ({
     name,
     items,
@@ -337,1089 +278,930 @@ const groupedDiscoveredData = computed(() => {
 </script>
 
 <template>
-  <div class="forensic-dashboard" :class="{ 'theme--light': !isDark }">
-    <!-- Cyber Header -->
-    <v-app-bar
-      :color="isDark ? 'transparent' : 'white'"
-      flat
-      class="cyber-header border-b"
-    >
-      <template v-slot:prepend>
-        <v-btn
-          icon
-          color="primary"
-          variant="tonal"
-          @click="router.back()"
-          class="mr-2"
-        >
-          <v-icon>mdi-chevron-left</v-icon>
-        </v-btn>
-      </template>
-
-      <v-toolbar-title class="d-flex align-center">
-        <div class="glitch-wrapper mr-4">
-          <span class="text-h6 font-weight-black tracking-widest cyber-text"
-            >FORENSIC_KERNEL_v1.0</span
-          >
-        </div>
-        <v-chip
-          size="small"
-          variant="outlined"
-          color="primary"
-          class="font-mono"
-        >
-          ID: {{ incidentId }}
-        </v-chip>
-      </v-toolbar-title>
-
-      <v-spacer></v-spacer>
-
-      <div class="d-flex align-center">
-        <div class="text-right mr-4 d-none d-sm-block">
-          <div class="text-caption text-disabled font-mono uppercase">
-            System Node
-          </div>
-          <div class="text-body-2 font-weight-bold">
-            {{ rawData?.device_name || "Detecting..." }}
-          </div>
-        </div>
-        <v-btn
-          icon
-          @click="fetchData"
-          :loading="loading"
-          color="primary"
-          variant="text"
-        >
-          <v-icon>mdi-sync</v-icon>
-        </v-btn>
-        <v-btn icon @click="copyToClipboard" color="primary" variant="text">
-          <v-icon>mdi-content-copy</v-icon>
-          <v-tooltip activator="parent" location="bottom"
-            >Copy Raw JSON</v-tooltip
-          >
-        </v-btn>
+  <div class="foren">
+    <!-- Nav bar -->
+    <div class="foren-nav">
+      <button class="foren-nav__back" @click="router.back()">
+        <span class="mdi mdi-chevron-left"></span>
+      </button>
+      <div class="foren-nav__title">
+        <span class="mdi mdi-magnify-scan foren-nav__ico"></span>
+        Forensic Report
+        <span class="foren-nav__id">#{{ incidentId }}</span>
       </div>
-    </v-app-bar>
+      <div class="foren-nav__device" v-if="rawData?.device_name">
+        <span class="mdi mdi-server"></span>
+        {{ rawData.device_name }}
+      </div>
+      <div class="foren-nav__actions">
+        <button class="foren-nav__btn" @click="fetchData" :disabled="loading" title="Refresh">
+          <span class="mdi" :class="loading ? 'mdi-loading foren-spin' : 'mdi-refresh'"></span>
+        </button>
+        <button class="foren-nav__btn" @click="copyToClipboard" title="Copy raw JSON">
+          <span class="mdi mdi-content-copy"></span>
+        </button>
+      </div>
+    </div>
 
-    <div class="dashboard-content pa-6 pt-10">
-      <div v-if="loading" class="pa-6">
-        <v-row>
-          <v-col cols="12" md="4">
-            <v-skeleton-loader
-              type="card"
-              class="bg-transparent mb-6"
-              height="300"
-            ></v-skeleton-loader>
-          </v-col>
-          <v-col cols="12" md="8">
-            <v-row>
-              <v-col cols="6"
-                ><v-skeleton-loader
-                  type="card"
-                  class="bg-transparent mb-4"
-                ></v-skeleton-loader
-              ></v-col>
-              <v-col cols="6"
-                ><v-skeleton-loader
-                  type="card"
-                  class="bg-transparent mb-4"
-                ></v-skeleton-loader
-              ></v-col>
-              <v-col cols="12"
-                ><v-skeleton-loader
-                  type="card"
-                  class="bg-transparent"
-                ></v-skeleton-loader
-              ></v-col>
-            </v-row>
-          </v-col>
-          <v-col cols="12">
-            <v-skeleton-loader
-              type="article"
-              class="bg-transparent mt-6"
-            ></v-skeleton-loader>
-            <v-skeleton-loader
-              type="table"
-              class="bg-transparent mt-6"
-            ></v-skeleton-loader>
-          </v-col>
-        </v-row>
+    <!-- Loading -->
+    <div v-if="loading" class="foren-body">
+      <div class="foren-skel-grid">
+        <div class="foren-skel foren-skel--tall"></div>
+        <div class="foren-skel-col">
+          <div class="foren-skel"></div>
+          <div class="foren-skel"></div>
+          <div class="foren-skel"></div>
+        </div>
+      </div>
+      <div class="foren-skel foren-skel--wide foren-skel--mt"></div>
+      <div class="foren-skel-row foren-skel--mt">
+        <div class="foren-skel foren-skel--tall"></div>
+        <div class="foren-skel foren-skel--tall"></div>
+      </div>
+    </div>
+
+    <!-- Error -->
+    <div v-else-if="error" class="foren-error">
+      <span class="mdi mdi-alert-circle-outline foren-error__ico"></span>
+      <p>{{ error }}</p>
+      <button class="foren-btn foren-btn--ghost" @click="fetchData">Try Again</button>
+    </div>
+
+    <!-- Content -->
+    <div v-else-if="rawData" class="foren-body">
+
+      <!-- Section 1: AI Metrics -->
+      <div class="foren-metrics-row">
+
+        <!-- Gauge card -->
+        <div class="foren-card foren-gauge-card">
+          <div class="foren-card__hdr">
+            <span class="mdi mdi-brain foren-card__ico"></span>
+            Anomaly Depth
+          </div>
+          <div class="foren-gauge-wrap">
+            <svg class="foren-gauge-svg" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10"/>
+              <circle
+                cx="60" cy="60" r="50"
+                fill="none"
+                :stroke="gaugeColor"
+                stroke-width="10"
+                stroke-linecap="round"
+                :stroke-dasharray="`${gaugePercent * 3.14159} 314.159`"
+                stroke-dashoffset="78.54"
+                style="transition: stroke-dasharray 0.5s ease"
+              />
+            </svg>
+            <div class="foren-gauge-val">
+              <div class="foren-gauge-val__num" :style="{ color: gaugeColor }">{{ Math.round(reconstructionError) }}</div>
+              <div class="foren-gauge-val__lbl">REC ERR</div>
+            </div>
+          </div>
+          <div class="foren-gauge-status" :class="isCritical ? 'foren-gauge-status--crit' : 'foren-gauge-status--ok'">
+            <span class="mdi" :class="isCritical ? 'mdi-alert-decagram' : 'mdi-shield-check'"></span>
+            {{ isCritical ? "Critical Risk" : "Stable" }}
+          </div>
+        </div>
+
+        <!-- Stat cards -->
+        <div class="foren-stat-col">
+          <div class="foren-card foren-stat-card">
+            <div class="foren-stat-card__label">Anomaly Factor</div>
+            <div class="foren-stat-card__val foren-stat-card__val--purple">{{ (anomalyScore * 100).toFixed(2) }}%</div>
+            <div class="foren-bar">
+              <div class="foren-bar__fill" :style="{ width: `${anomalyScore * 100}%`, background: '#7c6af7' }"></div>
+            </div>
+          </div>
+
+          <div class="foren-card foren-stat-card">
+            <div class="foren-stat-card__label">Forensic Source</div>
+            <div class="foren-stat-card__val">{{ rawData.system_diagnostics?.source || "Generic" }}</div>
+            <div class="foren-stat-card__sub">Captured: {{ formatDateTime(rawData.timestamp) }}</div>
+          </div>
+
+          <div class="foren-card foren-stat-card">
+            <div class="foren-stat-card__label">Network Sockets</div>
+            <div class="foren-stat-card__val foren-stat-card__val--amber">{{ connections.length }}</div>
+            <div class="foren-ip-chips">
+              <span v-for="[ip, hits] in topRemoteIPs" :key="ip" class="foren-ip-chip">
+                {{ ip }} ({{ hits }})
+              </span>
+              <span v-if="topRemoteIPs.length === 0" class="foren-stat-card__sub">No external traffic</span>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <v-container v-else-if="rawData" fluid class="pa-0">
-        <!-- AI Intelligence Layer -->
-        <v-row>
-          <v-col cols="12" md="4">
-            <v-card class="cyber-card ai-summary h-100">
+      <!-- Section 2: AI Explainer -->
+      <div v-if="rawData.treatment" class="foren-card foren-card--mt">
+        <div class="foren-card__hdr">
+          <span class="mdi mdi-creation foren-card__ico"></span>
+          Root Cause Analysis
+          <span class="foren-hdr-chip">Intelligence Layer</span>
+        </div>
+
+        <!-- Critical alerts -->
+        <div v-if="rawData.treatment.critical_alerts?.length" class="foren-alerts">
+          <div
+            v-for="(alert, idx) in rawData.treatment.critical_alerts"
+            :key="idx"
+            class="foren-alert-banner"
+          >
+            <span class="mdi mdi-alert-decagram foren-alert-banner__ico"></span>
+            {{ alert }}
+          </div>
+        </div>
+
+        <div class="foren-analysis-grid">
+          <!-- Left: root cause + recommendations -->
+          <div>
+            <div class="foren-section-label">
+              <span class="mdi mdi-text-search"></span>
+              Root Cause
+            </div>
+            <div class="foren-text-block">{{ rawData.treatment.root_cause_analysis }}</div>
+
+            <div class="foren-section-label foren-section-label--mt">
+              <span class="mdi mdi-playlist-check"></span>
+              Recommendations
+            </div>
+            <div class="foren-recs">
               <div
-                class="card-glow"
-                :style="{ background: getSeverityColor(reconstructionError) }"
-              ></div>
-              <v-card-text
-                class="d-flex flex-column align-center justify-center py-8"
+                v-for="(rec, idx) in rawData.treatment.final_recommendation?.split('\n')"
+                :key="idx"
+                class="foren-rec"
               >
-                <div class="gauge-container mb-4">
-                  <v-progress-circular
-                    :model-value="
-                      Math.min(100, (reconstructionError / 10000) * 100)
-                    "
-                    :size="160"
-                    :width="12"
-                    :color="getSeverityColor(reconstructionError)"
-                    :bg-color="isDark ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.05)'"
-                  >
-                    <div class="text-center">
-                      <div class="text-h4 font-weight-black">
-                        {{ Math.round(reconstructionError) }}
-                      </div>
-                      <div class="text-caption font-mono">REC_ERR</div>
-                    </div>
-                  </v-progress-circular>
-                </div>
-                <div
-                  class="text-h6 font-weight-bold uppercase tracking-widest mb-1"
-                >
-                  Anomaly Depth
-                </div>
-                <v-chip
-                  :color="isCritical ? 'error' : 'success'"
-                  size="small"
-                  class="font-mono uppercase px-4"
-                  variant="flat"
-                >
-                  {{ isCritical ? "CRITICAL_RISK" : "STABLE_NODE" }}
-                </v-chip>
-              </v-card-text>
-            </v-card>
-          </v-col>
-
-          <v-col cols="12" md="8">
-            <v-row>
-              <v-col cols="12" sm="6">
-                <v-card class="cyber-card stat-card">
-                  <v-card-text>
-                    <div class="d-flex justify-space-between align-start">
-                      <div>
-                        <div
-                          class="text-caption text-disabled font-mono uppercase mb-1"
-                        >
-                          Anomaly Factor
-                        </div>
-                        <div class="text-h4 font-weight-black color-cyan">
-                          {{ (anomalyScore * 100).toFixed(2) }}%
-                        </div>
-                      </div>
-                      <v-icon color="cyan" size="32">mdi-brain-cog</v-icon>
-                    </div>
-                    <v-progress-linear
-                      :model-value="anomalyScore * 100"
-                      color="cyan"
-                      height="4"
-                      class="mt-4 rounded"
-                    ></v-progress-linear>
-                  </v-card-text>
-                </v-card>
-              </v-col>
-              <v-col cols="12" sm="6">
-                <v-card class="cyber-card stat-card">
-                  <v-card-text>
-                    <div class="d-flex justify-space-between align-start">
-                      <div>
-                        <div
-                          class="text-caption text-disabled font-mono uppercase mb-1"
-                        >
-                          Forensic Source
-                        </div>
-                        <div class="text-h5 font-weight-black text-white">
-                          {{ rawData.system_diagnostics?.source || "Generic" }}
-                        </div>
-                      </div>
-                      <v-icon color="primary" size="32"
-                        >mdi-database-eye</v-icon
-                      >
-                    </div>
-                    <div class="text-caption font-mono text-disabled mt-4">
-                      Captured:
-                      {{ formatDateTime(rawData.timestamp) }}
-                    </div>
-                  </v-card-text>
-                </v-card>
-              </v-col>
-              <v-col cols="12">
-                <v-card class="cyber-card network-mini">
-                  <v-card-text class="d-flex align-center">
-                    <div class="mr-6">
-                      <div
-                        class="text-caption text-disabled font-mono uppercase"
-                      >
-                        Network Sockets
-                      </div>
-                      <div class="text-h4 font-weight-black color-amber">
-                        {{ connections.length }}
-                      </div>
-                    </div>
-                    <v-divider vertical class="mx-4" color="white"></v-divider>
-                    <div class="flex-grow-1 ml-4 overflow-hidden">
-                      <div
-                        class="text-caption text-disabled font-mono uppercase mb-2"
-                      >
-                        High-Traffic Inbound IPs
-                      </div>
-                      <div class="d-flex gap-2 flex-wrap">
-                        <v-chip
-                          v-for="[ip, hits] in topRemoteIPs"
-                          :key="ip"
-                          size="x-small"
-                          variant="tonal"
-                          color="amber"
-                          class="font-mono"
-                        >
-                          {{ ip }} ({{ hits }})
-                        </v-chip>
-                        <span
-                          v-if="topRemoteIPs.length === 0"
-                          class="text-caption text-disabled"
-                          >No external traffic detected</span
-                        >
-                      </div>
-                    </div>
-                  </v-card-text>
-                </v-card>
-              </v-col>
-            </v-row>
-          </v-col>
-        </v-row>
-
-        <!-- EXPLAIER ENGINE / HUMAN ANALYSIS -->
-        <v-row class="mt-6" v-if="rawData.treatment">
-          <v-col cols="12">
-            <v-card class="cyber-card analysis-card">
-              <div class="card-glow" style="background: #4fd1c5"></div>
-              <v-card-title class="d-flex align-center py-4 px-6 border-b">
-                <v-icon color="primary" class="mr-3">mdi-creation</v-icon>
-                <span
-                  class="text-subtitle-1 font-weight-black tracking-widest uppercase"
-                  >THE_EXPLAINER_ENGINE_v2.0</span
-                >
-                <v-spacer></v-spacer>
-                <v-chip
-                  size="x-small"
-                  color="primary"
-                  variant="outlined"
-                  class="font-mono"
-                  >INTELLIGENCE_LAYER_ACTIVE</v-chip
-                >
-              </v-card-title>
-
-              <v-card-text class="pa-6">
-                <!-- Critical Alerts Banner -->
-                <div
-                  v-if="rawData.treatment.critical_alerts?.length"
-                  class="mb-6"
-                >
-                  <div
-                    v-for="(alert, idx) in rawData.treatment.critical_alerts"
-                    :key="idx"
-                    class="critical-alert-banner pa-3 mb-2 rounded d-flex align-center"
-                  >
-                    <v-icon color="error" class="mr-3"
-                      >mdi-alert-decagram</v-icon
-                    >
-                    <span class="font-weight-bold text-error">{{ alert }}</span>
-                  </div>
-                </div>
-
-                <v-row>
-                  <!-- Left Column: Core Analysis & Recommendations -->
-                  <v-col cols="12" md="7">
-                    <div class="analysis-section-title mb-4">
-                      <v-icon size="small" class="mr-2">mdi-text-search</v-icon>
-                      ROOT_CAUSE_ANALYSIS
-                    </div>
-                    <div
-                      class="analysis-text-box pa-4 rounded mb-6 font-mono text-body-2"
-                    >
-                      {{ rawData.treatment.root_cause_analysis }}
-                    </div>
-
-                    <div class="analysis-section-title mb-4">
-                      <v-icon size="small" class="mr-2"
-                        >mdi-playlist-check</v-icon
-                      >
-                      FINAL_RECOMMENDATIONS
-                    </div>
-                    <div class="recommendations-box pa-4 rounded">
-                      <div
-                        v-for="(
-                          rec, idx
-                        ) in rawData.treatment.final_recommendation?.split(
-                          '\n',
-                        )"
-                        :key="idx"
-                        class="d-flex mb-2"
-                      >
-                        <v-icon size="16" color="primary" class="mr-2 mt-1"
-                          >mdi-arrow-right-circle</v-icon
-                        >
-                        <div class="text-body-2 font-mono">{{ rec }}</div>
-                      </div>
-                    </div>
-                  </v-col>
-
-                  <!-- Right Column: Resource Summary & Validity -->
-                  <v-col cols="12" md="5">
-                    <div class="analysis-section-title mb-4">
-                      <v-icon size="small" class="mr-2">mdi-chart-donut</v-icon>
-                      RESOURCE_INTELLIGENCE
-                    </div>
-                    <v-list class="bg-transparent pa-0">
-                      <v-list-item class="px-0 py-1">
-                        <template v-slot:prepend>
-                          <v-icon size="small" color="disabled" class="mr-3"
-                            >mdi-memory</v-icon
-                          >
-                        </template>
-                        <div class="d-flex flex-column">
-                          <span class="text-caption text-disabled font-mono"
-                            >Total Measured RAM</span
-                          >
-                          <span class="text-body-2 font-weight-bold"
-                            >{{
-                              rawData.treatment.resource_summary
-                                .total_ram_usage_mb
-                            }}
-                            MB</span
-                          >
-                        </div>
-                      </v-list-item>
-
-                      <v-list-item class="px-0 py-1">
-                        <template v-slot:prepend>
-                          <v-icon size="small" color="disabled" class="mr-3"
-                            >mdi-compress</v-icon
-                          >
-                        </template>
-                        <div class="d-flex flex-column">
-                          <span class="text-caption text-disabled font-mono"
-                            >Memory Compression</span
-                          >
-                          <span
-                            class="text-body-2 font-weight-bold"
-                            :class="
-                              rawData.treatment.resource_summary
-                                .memory_compression_mb > 1024
-                                ? 'text-error'
-                                : ''
-                            "
-                          >
-                            {{
-                              rawData.treatment.resource_summary
-                                .memory_compression_mb
-                            }}
-                            MB
-                          </span>
-                        </div>
-                      </v-list-item>
-
-                      <v-list-item class="px-0 py-1">
-                        <template v-slot:prepend>
-                          <v-icon size="small" color="disabled" class="mr-3"
-                            >mdi-application-browser</v-icon
-                          >
-                        </template>
-                        <div class="d-flex flex-column">
-                          <span class="text-caption text-disabled font-mono"
-                            >Browsers Load (Chrome/Edge)</span
-                          >
-                          <span class="text-body-2 font-weight-bold">
-                            {{
-                              rawData.treatment.resource_summary
-                                .browser_usage_mb
-                            }}
-                            MB ({{
-                              rawData.treatment.resource_summary
-                                .browser_percentage
-                            }})
-                          </span>
-                        </div>
-                      </v-list-item>
-                    </v-list>
-
-                    <v-divider class="my-4" style="opacity: 0.1"></v-divider>
-
-                    <div class="analysis-section-title mb-4">
-                      <v-icon size="small" class="mr-2">mdi-brain-sync</v-icon>
-                      AI_VALIDITY_ASSESSMENT
-                    </div>
-                    <div
-                      class="validity-box pa-3 rounded mb-2 border border-opacity-10"
-                    >
-                      <div class="text-caption text-disabled font-mono mb-1">
-                        RECONSTRUCTION_LINKAGE
-                      </div>
-                      <div
-                        class="text-body-2 font-mono"
-                        style="font-size: 11px"
-                      >
-                        {{ rawData.treatment.ai_validity.analysis_linkage }}
-                      </div>
-                    </div>
-
-                    <v-chip
-                      size="small"
-                      :color="
-                        rawData.treatment.ai_validity.retrain_recommendation.startsWith(
-                          'Yes',
-                        )
-                          ? 'amber'
-                          : 'success'
-                      "
-                      variant="tonal"
-                      class="w-100 mt-2 font-mono"
-                    >
-                      RETRAIN_REQUIRED:
-                      {{ rawData.treatment.ai_validity.retrain_recommendation }}
-                    </v-chip>
-                  </v-col>
-                </v-row>
-              </v-card-text>
-            </v-card>
-          </v-col>
-        </v-row>
-
-        <!-- Dynamic Diagnostics Layer -->
-        <v-row class="mt-4">
-          <v-col cols="12" lg="7">
-            <v-card class="cyber-card process-matrix h-100">
-              <v-card-title class="d-flex align-center py-4 px-6 border-b">
-                <v-icon color="primary" start>mdi-matrix</v-icon>
-                <span
-                  class="text-subtitle-1 font-weight-black tracking-widest uppercase"
-                  >Process Consumption Matrix</span
-                >
-                <v-spacer></v-spacer>
-                <div class="text-caption text-disabled font-mono">
-                  Normalizing CSV...
-                </div>
-              </v-card-title>
-
-              <div class="matrix-table-wrapper">
-                <v-table density="compact" class="cyber-table">
-                  <thead>
-                    <tr>
-                      <th class="font-mono">PID</th>
-                      <th class="font-mono">MODULE</th>
-                      <th class="font-mono">PRESSURE</th>
-                      <th class="font-mono text-right">METADATA</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      v-for="proc in parsedProcesses"
-                      :key="proc.process_id"
-                      class="matrix-row"
-                    >
-                      <td class="font-mono text-primary">
-                        {{ proc.process_id }}
-                      </td>
-                      <td class="font-weight-bold text-white">
-                        {{ proc.name }}
-                      </td>
-                      <td>
-                        <div class="d-flex align-center">
-                          <span
-                            class="mr-2 font-mono text-caption"
-                            :class="proc.memory_mb > 500 ? 'text-error' : ''"
-                            >{{ proc.memory_mb }}MB</span
-                          >
-                          <v-progress-linear
-                            :model-value="
-                              Math.min(100, (proc.memory_mb / 2000) * 100)
-                            "
-                            :color="proc.memory_mb > 500 ? 'error' : 'primary'"
-                            height="4"
-                            class="rounded-pill"
-                            style="width: 60px"
-                          ></v-progress-linear>
-                        </div>
-                      </td>
-                      <td class="text-right">
-                        <span
-                          class="text-truncate d-inline-block text-caption text-disabled"
-                          style="max-width: 150px"
-                        >
-                          {{
-                            proc.command_line || proc.status || "CORE_SYSTEM"
-                          }}
-                        </span>
-                      </td>
-                    </tr>
-                  </tbody>
-                </v-table>
+                <span class="mdi mdi-arrow-right-circle foren-rec__ico"></span>
+                <span>{{ rec }}</span>
               </div>
-            </v-card>
-          </v-col>
+            </div>
+          </div>
 
-          <v-col cols="12" lg="5">
-            <v-card class="cyber-card logs-stream h-100">
-              <v-card-title
-                class="d-flex align-center py-4 px-6 border-b bg-logs-header"
-              >
-                <v-icon color="error" class="pulse-red" start
-                  >mdi-access-point</v-icon
-                >
+          <!-- Right: resource summary + AI validity -->
+          <div>
+            <div class="foren-section-label">
+              <span class="mdi mdi-chart-donut"></span>
+              Resource Intelligence
+            </div>
+            <div class="foren-res-list">
+              <div class="foren-res-row">
+                <span class="foren-res-row__lbl"><span class="mdi mdi-memory"></span> Total RAM</span>
+                <span class="foren-res-row__val">{{ rawData.treatment.resource_summary?.total_ram_usage_mb }} MB</span>
+              </div>
+              <div class="foren-res-row">
+                <span class="foren-res-row__lbl"><span class="mdi mdi-compress"></span> Compression</span>
                 <span
-                  class="text-subtitle-1 font-weight-black tracking-widest uppercase"
-                  >CRITICAL_EVENT_FLUX ({{ filteredLogs.length }})</span
-                >
-              </v-card-title>
-
-              <v-card-text class="pa-0 stream-content">
-                <div
-                  v-for="(log, idx) in filteredLogs"
-                  :key="idx"
-                  class="log-entry px-4 py-3 border-b"
-                >
-                  <div class="d-flex justify-space-between align-center mb-1">
-                    <span
-                      class="font-mono text-uppercase text-caption font-weight-black"
-                      :style="{ color: getLogColor(log.level_display_name) }"
-                    >
-                      [{{ log.level_display_name || "WARNING" }}]
-                    </span>
-                    <span class="text-caption text-primary font-mono mr-3">
-                      {{ formatTimeOnly(log.time_created) }}
-                    </span>
-                  </div>
-                  <div class="text-body-2 font-mono log-message">
-                    {{ log.message }}
-                  </div>
-                </div>
-                <div v-if="filteredLogs.length === 0" class="pa-10 text-center">
-                  <v-icon size="48" color="disabled" class="mb-4"
-                    >mdi-shield-check-outline</v-icon
-                  >
-                  <div
-                    class="text-caption text-disabled uppercase tracking-widest font-mono"
-                  >
-                    No integrity breaches found in log slice
-                  </div>
-                </div>
-              </v-card-text>
-            </v-card>
-          </v-col>
-        </v-row>
-
-        <!-- Discovery & Deep Dive Layer -->
-        <v-row class="mt-8">
-          <v-col cols="12">
-            <v-card class="cyber-card discovery-explorer">
-              <v-card-title class="d-flex align-center py-4 px-6 border-b">
-                <v-icon color="cyan" start>mdi-magnify-expand</v-icon>
-                <span
-                  class="text-subtitle-1 font-weight-black tracking-widest uppercase"
-                >
-                  DEEP_DISCOVERY_ENGINE
+                  class="foren-res-row__val"
+                  :class="rawData.treatment.resource_summary?.memory_compression_mb > 1024 ? 'foren-res-row__val--warn' : ''"
+                >{{ rawData.treatment.resource_summary?.memory_compression_mb }} MB</span>
+              </div>
+              <div class="foren-res-row">
+                <span class="foren-res-row__lbl"><span class="mdi mdi-application-browser"></span> Browser Load</span>
+                <span class="foren-res-row__val">
+                  {{ rawData.treatment.resource_summary?.browser_usage_mb }} MB
+                  ({{ rawData.treatment.resource_summary?.browser_percentage }})
                 </span>
-                <v-spacer></v-spacer>
-                <v-text-field
-                  v-model="searchQuery"
-                  prepend-inner-icon="mdi-magnify"
-                  label="Search Matrix..."
-                  variant="outlined"
-                  density="compact"
-                  hide-details
-                  class="search-input mr-4"
-                  style="max-width: 300px"
-                ></v-text-field>
-                <v-btn
-                  variant="tonal"
-                  color="cyan"
-                  @click="showDeepDiscovery = !showDeepDiscovery"
-                >
-                  {{ showDeepDiscovery ? "Collapse" : "Expand All" }}
-                </v-btn>
-              </v-card-title>
+              </div>
+            </div>
 
-              <v-card-text class="pa-0">
-                <v-expansion-panels
-                  v-model="activePanels"
-                  multiple
-                  variant="accordion"
-                  class="cyber-panels"
-                >
-                  <v-expansion-panel
-                    v-for="group in groupedDiscoveredData"
-                    :key="group.name"
-                    class="group-panel"
-                    v-show="showDeepDiscovery || !group.isStandard"
-                  >
-                    <v-expansion-panel-title class="py-4 px-6">
-                      <v-icon
-                        :color="group.isStandard ? 'disabled' : 'cyan'"
-                        class="mr-3"
-                      >
-                        {{ group.isStandard ? "mdi-database" : "mdi-brain" }}
-                      </v-icon>
-                      <span class="font-mono text-uppercase tracking-widest">{{
-                        group.name
-                      }}</span>
-                      <v-spacer></v-spacer>
-                      <v-chip
-                        size="x-small"
-                        variant="outlined"
-                        class="font-mono opacity-50"
-                      >
-                        {{ group.items.length }} ENTRIES
-                      </v-chip>
-                    </v-expansion-panel-title>
+            <div class="foren-section-label foren-section-label--mt">
+              <span class="mdi mdi-brain-sync"></span>
+              AI Validity
+            </div>
+            <div class="foren-validity">
+              <div class="foren-validity__box">{{ rawData.treatment.ai_validity?.analysis_linkage }}</div>
+              <div
+                class="foren-validity__chip"
+                :class="rawData.treatment.ai_validity?.retrain_recommendation?.startsWith('Yes') ? 'foren-validity__chip--warn' : 'foren-validity__chip--ok'"
+              >
+                <span class="mdi" :class="rawData.treatment.ai_validity?.retrain_recommendation?.startsWith('Yes') ? 'mdi-refresh' : 'mdi-check'"></span>
+                Retrain: {{ rawData.treatment.ai_validity?.retrain_recommendation }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
-                    <v-expansion-panel-text class="pa-0">
-                      <v-table
-                        density="compact"
-                        class="cyber-table explorer-table"
-                      >
-                        <thead>
-                          <tr>
-                            <th class="font-mono" style="width: 35%">
-                              PROPERTY
-                            </th>
-                            <th class="font-mono">INTELLIGENCE_VALUE</th>
-                            <th class="font-mono text-right">METRICS</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr
-                            v-for="item in group.items"
-                            :key="item.key"
-                            class="explorer-row"
-                          >
-                            <td class="font-mono path-cell pt-4">
-                              <div class="d-flex align-center">
-                                <v-icon size="14" class="mr-2 opacity-30">{{
-                                  getIconForKey(item.key)
-                                }}</v-icon>
-                                {{ getFriendlyLabel(item.key) }}
-                              </div>
-                              <div class="text-tiny opacity-20 font-mono mt-1">
-                                {{ item.key }}
-                              </div>
-                            </td>
-                            <td class="value-cell font-mono">
-                              <span
-                                :class="getValueColor(item.value)"
-                                class="font-weight-bold"
-                              >
-                                {{ formatValue(item.value) }}
-                              </span>
-                            </td>
-                            <td class="text-right">
-                              <div class="d-flex justify-end gap-1">
-                                <v-chip
-                                  v-if="!isStandardKey(item.key)"
-                                  size="x-small"
-                                  color="cyan"
-                                  variant="tonal"
-                                  class="font-mono"
-                                >
-                                  DISCOVERY
-                                </v-chip>
-                                <v-chip
-                                  v-if="
-                                    typeof item.value === 'number' &&
-                                    item.value > 1000
-                                  "
-                                  size="x-small"
-                                  color="amber"
-                                  variant="outlined"
-                                  class="font-mono"
-                                >
-                                  STRESS
-                                </v-chip>
-                              </div>
-                            </td>
-                          </tr>
-                        </tbody>
-                      </v-table>
-                    </v-expansion-panel-text>
-                  </v-expansion-panel>
-                </v-expansion-panels>
+      <!-- Section 3: Processes + Logs -->
+      <div class="foren-diag-row foren-card--mt">
 
-                <div
-                  v-if="groupedDiscoveredData.length === 0"
-                  class="pa-10 text-center text-disabled font-mono"
-                >
-                  NO_DATA_MATCHES_QUERY
-                </div>
-              </v-card-text>
-            </v-card>
-          </v-col>
-        </v-row>
-      </v-container>
+        <!-- Process table -->
+        <div class="foren-card">
+          <div class="foren-card__hdr">
+            <span class="mdi mdi-application-cog foren-card__ico"></span>
+            Process Consumption
+            <span class="foren-card__count">{{ parsedProcesses.length }}</span>
+          </div>
+          <div class="foren-table-wrap">
+            <table class="foren-table">
+              <thead>
+                <tr>
+                  <th>PID</th>
+                  <th>Process</th>
+                  <th>Memory</th>
+                  <th>Info</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="proc in parsedProcesses" :key="proc.process_id" class="foren-table__row">
+                  <td class="foren-table__pid">{{ proc.process_id }}</td>
+                  <td class="foren-table__name">{{ proc.name }}</td>
+                  <td>
+                    <div class="foren-proc-mem">
+                      <span :class="proc.memory_mb > 500 ? 'foren-proc-mem__val--high' : 'foren-proc-mem__val'">
+                        {{ proc.memory_mb }}MB
+                      </span>
+                      <div class="foren-bar foren-bar--sm">
+                        <div
+                          class="foren-bar__fill"
+                          :style="{
+                            width: `${Math.min(100, (proc.memory_mb / 2000) * 100)}%`,
+                            background: proc.memory_mb > 500 ? '#f87171' : '#7c6af7'
+                          }"
+                        ></div>
+                      </div>
+                    </div>
+                  </td>
+                  <td class="foren-table__meta">{{ proc.command_line || proc.status || "—" }}</td>
+                </tr>
+                <tr v-if="parsedProcesses.length === 0">
+                  <td colspan="4" class="foren-table__empty">No process data available</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- System logs -->
+        <div class="foren-card">
+          <div class="foren-card__hdr">
+            <span class="mdi mdi-alert-circle foren-card__ico foren-card__ico--red"></span>
+            Critical Events
+            <span class="foren-card__count">{{ filteredLogs.length }}</span>
+          </div>
+          <div class="foren-logs">
+            <div
+              v-for="(log, idx) in filteredLogs"
+              :key="idx"
+              class="foren-log"
+            >
+              <div class="foren-log__header">
+                <span
+                  class="foren-log__level"
+                  :style="{ color: getLogColor(log.level_display_name) }"
+                >{{ log.level_display_name || "Warning" }}</span>
+                <span class="foren-log__time">{{ formatTimeOnly(log.time_created) }}</span>
+              </div>
+              <div class="foren-log__msg">{{ log.message }}</div>
+            </div>
+            <div v-if="filteredLogs.length === 0" class="foren-logs__empty">
+              <span class="mdi mdi-shield-check-outline"></span>
+              No critical events in log slice
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 4: Deep Discovery -->
+      <div class="foren-card foren-card--mt">
+        <div class="foren-card__hdr">
+          <span class="mdi mdi-magnify-expand foren-card__ico"></span>
+          Deep Discovery
+          <div class="foren-discovery-controls">
+            <div class="foren-search">
+              <span class="mdi mdi-magnify foren-search__ico"></span>
+              <input
+                v-model="searchQuery"
+                type="text"
+                placeholder="Search data..."
+                class="foren-search__input"
+              />
+            </div>
+            <button class="foren-btn foren-btn--ghost foren-btn--sm" @click="showDeepDiscovery = !showDeepDiscovery">
+              {{ showDeepDiscovery ? "Collapse" : "Expand All" }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="groupedDiscoveredData.length === 0" class="foren-empty">
+          No data matches the query
+        </div>
+
+        <details
+          v-for="group in groupedDiscoveredData"
+          :key="group.name"
+          class="foren-panel"
+          v-show="showDeepDiscovery || !group.isStandard"
+          :open="showDeepDiscovery || !group.isStandard"
+        >
+          <summary class="foren-panel__header">
+            <span class="mdi foren-panel__ico" :class="group.isStandard ? 'mdi-database' : 'mdi-brain'"></span>
+            {{ group.name }}
+            <span class="foren-panel__count">{{ group.items.length }}</span>
+            <span class="mdi mdi-chevron-down foren-panel__chevron"></span>
+          </summary>
+          <div class="foren-panel__body">
+            <table class="foren-table foren-table--compact">
+              <thead>
+                <tr>
+                  <th style="width:35%">Property</th>
+                  <th>Value</th>
+                  <th style="width:100px; text-align:right">Tags</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in group.items" :key="item.key" class="foren-table__row">
+                  <td class="foren-table__key">
+                    <div class="foren-key-row">
+                      <span class="mdi foren-key-ico" :class="getIconForKey(item.key)"></span>
+                      {{ getFriendlyLabel(item.key) }}
+                    </div>
+                    <div class="foren-key-path">{{ item.key }}</div>
+                  </td>
+                  <td>
+                    <span class="foren-val" :class="getValueColor(item.value)">{{ formatValue(item.value) }}</span>
+                  </td>
+                  <td style="text-align:right">
+                    <span v-if="!isStandardKey(item.key)" class="foren-tag foren-tag--discovery">discovery</span>
+                    <span v-if="typeof item.value === 'number' && item.value > 1000" class="foren-tag foren-tag--stress">stress</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <!-- No data -->
+    <div v-else class="foren-error">
+      <span class="mdi mdi-file-search-outline foren-error__ico"></span>
+      <p>No forensic data found for this incident.</p>
     </div>
   </div>
 </template>
 
 <style scoped>
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap");
-
-.forensic-dashboard {
-  background: radial-gradient(
-    circle at 50% 50%,
-    var(--bg-start),
-    var(--bg-end)
-  ) !important;
-  color: var(--text-main);
+.foren {
   min-height: 100vh;
-  font-family: "JetBrains Mono", monospace;
-  position: relative;
-  overflow-x: hidden;
-  --bg-start: #0f172a;
-  --bg-end: #020617;
-  --text-main: #f1f5f9;
-  --card-bg: rgba(30, 41, 59, 0.7);
-  --border-color: rgba(255, 255, 255, 0.08);
-  --header-bg: rgba(15, 23, 42, 0.9);
-  --text-dim: #94a3b8;
+  display: flex;
+  flex-direction: column;
 }
 
-.forensic-dashboard.theme--light {
-  --bg-start: #f8fafc;
-  --bg-end: #f1f5f9;
-  --text-main: #0f172a;
-  --text-dim: #475569;
-  --card-bg: rgba(255, 255, 255, 0.8);
-  --border-color: rgba(0, 0, 0, 0.1);
-  --header-bg: rgba(255, 255, 255, 0.95);
-}
-
-.forensic-dashboard::before {
-  content: "";
-  position: absolute;
+/* Nav */
+.foren-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+  background: rgba(var(--v-theme-surface), 0.6);
+  backdrop-filter: blur(8px);
+  position: sticky;
   top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-image:
-    linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%),
-    linear-gradient(
-      90deg,
-      rgba(255, 0, 0, 0.06),
-      rgba(0, 255, 0, 0.02),
-      rgba(0, 0, 255, 0.06)
-    );
-  background-size:
-    100% 2px,
-    3px 100%;
-  pointer-events: none;
   z-index: 10;
-  opacity: 0.3;
 }
 
-.cyber-header {
-  background: var(--header-bg) !important;
-  backdrop-filter: blur(10px);
-  z-index: 100;
+.foren-nav__back {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  color: rgba(var(--v-theme-on-surface), 0.7);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+  transition: all 0.15s;
+}
+.foren-nav__back:hover { background: rgba(var(--v-theme-on-surface), 0.09); }
+
+.foren-nav__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: rgba(var(--v-theme-on-surface), 0.9);
+}
+.foren-nav__ico { color: #7c6af7; font-size: 16px; }
+.foren-nav__id {
+  color: #7c6af7;
+  font-size: 0.8rem;
+  background: rgba(124,106,247,0.1);
+  padding: 2px 8px;
+  border-radius: 6px;
 }
 
-.cyber-text {
-  background: linear-gradient(90deg, #4fd1c5, #60a5fa);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  text-shadow: 0 0 15px rgba(79, 209, 197, 0.3);
+.foren-nav__device {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: rgba(var(--v-theme-on-surface), 0.5);
+  padding-left: 12px;
+  border-left: 1px solid rgba(var(--v-theme-on-surface), 0.1);
 }
 
-.cyber-card {
-  background: var(--card-bg) !important;
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--border-color) !important;
-  border-radius: 12px !important;
-  overflow: hidden;
-  position: relative;
-  transition: all 0.3s ease;
+.foren-nav__actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
 }
 
-.cyber-card:hover {
-  border-color: rgba(79, 209, 197, 0.3) !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
-}
-
-.card-glow {
-  position: absolute;
-  top: -50px;
-  right: -50px;
-  width: 150px;
-  height: 150px;
-  filter: blur(60px);
-  opacity: 0.15;
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-.ai-summary {
-  border-left: 2px solid rgba(255, 46, 46, 0.3) !important;
-}
-
-.gauge-container {
-  padding: 20px;
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 50%;
-  box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5);
-}
-
-.color-cyan {
-  color: #4fd1c5;
-}
-.color-amber {
-  color: #fbbf24;
-}
-
-.cyber-table {
-  background: transparent !important;
-}
-
-.cyber-table :deep(th) {
-  background: rgba(0, 0, 0, 0.05) !important;
-  color: #64748b !important;
-  text-transform: uppercase;
-  font-size: 10px !important;
-  letter-spacing: 1px;
-}
-
-.theme--light .cyber-table :deep(td) {
-  color: #334155 !important;
-}
-
-.matrix-row:hover {
-  background: rgba(79, 209, 197, 0.05) !important;
-}
-
-.matrix-table-wrapper {
-  max-height: 500px;
-  overflow-y: auto;
-}
-
-.scroll-custom::-webkit-scrollbar {
-  width: 4px;
-}
-.scroll-custom::-webkit-scrollbar-track {
+.foren-nav__btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
   background: transparent;
+  color: rgba(var(--v-theme-on-surface), 0.5);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  transition: all 0.15s;
 }
-.scroll-custom::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-}
+.foren-nav__btn:hover { background: rgba(var(--v-theme-on-surface), 0.07); color: rgba(var(--v-theme-on-surface), 0.9); }
+.foren-spin { animation: foren-spin 0.8s linear infinite; }
+@keyframes foren-spin { to { transform: rotate(360deg); } }
 
-.log-entry {
-  transition: background 0.2s;
-}
+/* Body */
+.foren-body { padding: 24px; display: flex; flex-direction: column; gap: 0; }
 
-.log-entry:hover {
-  background: rgba(255, 255, 255, 0.02);
+/* Skeleton */
+.foren-skel-grid { display: grid; grid-template-columns: 240px 1fr; gap: 16px; }
+.foren-skel-col { display: flex; flex-direction: column; gap: 16px; }
+.foren-skel-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.foren-skel {
+  border-radius: 12px;
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  height: 100px;
+  animation: foren-pulse 1.4s ease-in-out infinite;
 }
+.foren-skel--tall { height: 220px; }
+.foren-skel--wide { height: 140px; }
+.foren-skel--mt   { margin-top: 20px; }
+@keyframes foren-pulse { 0%,100% { opacity:0.4 } 50% { opacity:0.8 } }
 
-.log-message {
-  color: var(--text-dim);
-  line-height: 1.4;
-  word-break: break-all;
-}
-
-.stream-content {
-  max-height: 500px;
-  overflow-y: auto;
-}
-
-.stream-content::-webkit-scrollbar {
-  width: 4px;
-}
-.stream-content::-webkit-scrollbar-track {
-  background: transparent;
-}
-.stream-content::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.3);
-  border-radius: 10px;
-}
-.stream-content::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.5);
-}
-
-.loader-container {
-  height: 60vh;
+/* Error / Empty */
+.foren-error {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  padding: 80px 20px;
+  gap: 14px;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+}
+.foren-error__ico { font-size: 48px; }
+.foren-error p   { font-size: 0.9rem; margin: 0; }
+
+/* Metrics row */
+.foren-metrics-row {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 16px;
+  align-items: start;
+  margin-bottom: 16px;
 }
 
-.cyber-loader {
-  width: 80px;
-  height: 80px;
-  border: 4px solid #1a1f2c;
-  border-top-color: #00f3ff;
-  border-radius: 50%;
-  animation: cyber-spin 1s linear infinite;
-  box-shadow: 0 0 20px rgba(0, 243, 255, 0.2);
+/* Gauge */
+.foren-gauge-card { display: flex; flex-direction: column; align-items: center; }
+.foren-gauge-wrap {
+  position: relative;
+  width: 160px;
+  height: 160px;
+  margin: 16px auto 12px;
 }
+.foren-gauge-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.foren-gauge-val {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(90deg);
+}
+.foren-gauge-val__num { font-size: 1.5rem; font-weight: 800; }
+.foren-gauge-val__lbl { font-size: 0.65rem; color: rgba(var(--v-theme-on-surface), 0.4); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2px; }
 
-@keyframes cyber-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.pulse-red {
-  animation: pulse-red-anim 2s infinite;
-}
-
-@keyframes pulse-red-anim {
-  0% {
-    opacity: 1;
-    text-shadow: 0 0 5px #ff2e2e;
-  }
-  50% {
-    opacity: 0.5;
-    text-shadow: 0 0 20px #ff2e2e;
-  }
-  100% {
-    opacity: 1;
-    text-shadow: 0 0 5px #ff2e2e;
-  }
-}
-
-.tracking-widest {
-  letter-spacing: 0.25em;
-}
-.uppercase {
+.foren-gauge-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 20px;
+  margin-bottom: 16px;
   text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.foren-gauge-status--crit { background: rgba(248,113,113,0.12); color: #f87171; }
+.foren-gauge-status--ok   { background: rgba(52,211,153,0.12); color: #34d399; }
+
+/* Stat cards */
+.foren-stat-col { display: flex; flex-direction: column; gap: 12px; }
+.foren-stat-card { padding: 16px 18px; }
+.foren-stat-card__label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  margin-bottom: 6px;
+}
+.foren-stat-card__val {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: rgba(var(--v-theme-on-surface), 0.9);
+  margin-bottom: 6px;
+}
+.foren-stat-card__val--purple { color: #7c6af7; }
+.foren-stat-card__val--amber  { color: #fbbf24; }
+.foren-stat-card__sub {
+  font-size: 0.75rem;
+  color: rgba(var(--v-theme-on-surface), 0.35);
 }
 
-.animate-pulse {
-  animation: pulse-key 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+.foren-ip-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.foren-ip-chip {
+  font-size: 0.65rem;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(251,191,36,0.1);
+  color: #fbbf24;
+  font-weight: 600;
 }
 
-@keyframes pulse-key {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.5;
-  }
+/* Progress bar */
+.foren-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(var(--v-theme-on-surface), 0.07);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.foren-bar--sm { height: 3px; width: 60px; margin-top: 3px; }
+.foren-bar__fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.4s ease;
 }
 
-.discovery-explorer {
-  border-top: 2px solid #4fd1c5 !important;
+/* Cards */
+.foren-card {
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.foren-card--mt { margin-top: 16px; }
+
+.foren-card__hdr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 18px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.55);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
+}
+.foren-card__ico     { font-size: 15px; color: #7c6af7; }
+.foren-card__ico--red{ color: #f87171; }
+
+.foren-card__count {
+  margin-left: auto;
+  font-size: 0.65rem;
+  background: rgba(var(--v-theme-on-surface), 0.07);
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  padding: 1px 7px;
+  border-radius: 10px;
 }
 
-.explorer-table :deep(td) {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.03) !important;
-  vertical-align: top;
-  padding-top: 12px !important;
-  padding-bottom: 12px !important;
+.foren-hdr-chip {
+  margin-left: auto;
+  font-size: 0.62rem;
+  background: rgba(124,106,247,0.1);
+  color: #7c6af7;
+  padding: 2px 8px;
+  border-radius: 6px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
 }
 
-.path-cell {
-  word-break: break-all;
-  font-size: 11px;
-}
-
-.value-cell {
-  color: #f1f5f9;
-  font-size: 12px;
-}
-
-.search-input :deep(.v-field__outline) {
-  --v-field-border-opacity: 0.1;
-}
-
-.explorer-row:hover {
-  background: rgba(79, 209, 197, 0.05) !important;
-}
-
-.animate-pulse {
-  animation: pulse-key 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-}
-
-.cyber-panels {
-  background: transparent !important;
-}
-
-.group-panel {
-  background: rgba(0, 0, 0, 0.1) !important;
-  border-bottom: 1px solid var(--border-color) !important;
-}
-
-.theme--light .group-panel {
-  background: rgba(0, 0, 0, 0.02) !important;
-}
-
-.text-tiny {
-  font-size: 9px;
-}
-
-.opacity-20 {
-  opacity: 0.2;
-}
-.opacity-30 {
-  opacity: 0.3;
-}
-.opacity-50 {
-  opacity: 0.5;
-}
-
-.text-success {
-  color: #4ade80 !important;
-}
-.text-error {
-  color: #f87171 !important;
-}
-.text-info {
-  color: #60a5fa !important;
-}
-.text-primary {
-  color: #4fd1c5 !important;
-}
-.text-main {
-  color: var(--text-main) !important;
-}
-
-/* EXPLAIER ENGINE NEW STYLES */
-.analysis-card {
-  border-left: 4px solid #4fd1c5 !important;
-  box-shadow: 0 0 30px rgba(79, 209, 197, 0.1) !important;
-}
-
-.critical-alert-banner {
-  background: rgba(248, 113, 113, 0.1);
-  border-left: 4px solid #f87171;
+/* Alerts */
+.foren-alerts { padding: 14px 18px 0; display: flex; flex-direction: column; gap: 8px; }
+.foren-alert-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: rgba(248,113,113,0.08);
+  border: 1px solid rgba(248,113,113,0.15);
+  font-size: 0.85rem;
+  font-weight: 600;
   color: #f87171;
 }
+.foren-alert-banner__ico { font-size: 16px; flex-shrink: 0; }
 
-.analysis-section-title {
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: #64748b;
-  font-weight: 800;
-  font-family: "JetBrains Mono", monospace;
+/* Analysis grid */
+.foren-analysis-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding: 18px;
+}
+
+.foren-section-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
   text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: rgba(var(--v-theme-on-surface), 0.45);
+  margin-bottom: 10px;
 }
+.foren-section-label--mt { margin-top: 20px; }
 
-.analysis-text-box {
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.05);
+.foren-text-block {
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.06);
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 0.82rem;
   line-height: 1.6;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  overflow: visible;
+  color: rgba(var(--v-theme-on-surface), 0.75);
 }
 
-.recommendations-box {
-  background: rgba(79, 209, 197, 0.05);
-  border: 1px dashed rgba(79, 209, 197, 0.2);
+.foren-recs { display: flex; flex-direction: column; gap: 6px; }
+.foren-rec {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+}
+.foren-rec__ico { color: #7c6af7; font-size: 14px; margin-top: 2px; flex-shrink: 0; }
+
+/* Resource list */
+.foren-res-list { display: flex; flex-direction: column; gap: 4px; }
+.foren-res-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  font-size: 0.8rem;
+}
+.foren-res-row__lbl {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: rgba(var(--v-theme-on-surface), 0.5);
+}
+.foren-res-row__val { font-weight: 600; color: rgba(var(--v-theme-on-surface), 0.85); }
+.foren-res-row__val--warn { color: #f87171; }
+
+/* Validity */
+.foren-validity { display: flex; flex-direction: column; gap: 8px; }
+.foren-validity__box {
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+  border-radius: 7px;
+  padding: 10px 12px;
+  font-size: 0.78rem;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+  line-height: 1.5;
+}
+.foren-validity__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 7px;
+}
+.foren-validity__chip--warn { background: rgba(251,191,36,0.1); color: #fbbf24; }
+.foren-validity__chip--ok   { background: rgba(52,211,153,0.1); color: #34d399; }
+
+/* Diagnostics row */
+.foren-diag-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
 }
 
-.validity-box {
-  background: rgba(0, 0, 0, 0.1);
+/* Table */
+.foren-table-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+.foren-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.foren-table th {
+  padding: 9px 14px;
+  text-align: left;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  position: sticky;
+  top: 0;
+}
+.foren-table--compact th { padding: 7px 12px; }
+.foren-table__row td {
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.04);
+  vertical-align: middle;
+}
+.foren-table--compact .foren-table__row td { padding: 7px 12px; }
+.foren-table__row:last-child td { border-bottom: none; }
+
+.foren-table__pid  { color: #7c6af7; font-size: 0.75rem; white-space: nowrap; }
+.foren-table__name { font-weight: 600; color: rgba(var(--v-theme-on-surface), 0.9); }
+.foren-table__meta { color: rgba(var(--v-theme-on-surface), 0.35); font-size: 0.72rem; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foren-table__empty { text-align: center; padding: 32px; color: rgba(var(--v-theme-on-surface), 0.3); font-size: 0.8rem; }
+
+.foren-proc-mem { display: flex; flex-direction: column; }
+.foren-proc-mem__val { font-size: 0.75rem; color: rgba(var(--v-theme-on-surface), 0.6); }
+.foren-proc-mem__val--high { font-size: 0.75rem; color: #f87171; }
+
+/* Logs */
+.foren-logs { overflow-y: auto; max-height: 360px; }
+.foren-log {
+  padding: 10px 16px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.04);
+}
+.foren-log:last-child { border-bottom: none; }
+.foren-log__header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.foren-log__level { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+.foren-log__time  { font-size: 0.7rem; color: rgba(var(--v-theme-on-surface), 0.35); }
+.foren-log__msg   { font-size: 0.78rem; color: rgba(var(--v-theme-on-surface), 0.65); line-height: 1.5; }
+.foren-logs__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 48px;
+  color: rgba(var(--v-theme-on-surface), 0.3);
+  font-size: 0.8rem;
+}
+.foren-logs__empty .mdi { font-size: 36px; }
+
+/* Deep discovery */
+.foren-discovery-controls {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.foren-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+  border-radius: 7px;
+  padding: 4px 10px;
+}
+.foren-search__ico { font-size: 14px; color: rgba(var(--v-theme-on-surface), 0.4); }
+.foren-search__input {
+  background: none;
+  border: none;
+  outline: none;
+  font-size: 0.8rem;
+  color: rgba(var(--v-theme-on-surface), 0.8);
+  width: 180px;
+}
+.foren-search__input::placeholder { color: rgba(var(--v-theme-on-surface), 0.3); }
+
+.foren-empty {
+  padding: 32px;
+  text-align: center;
+  color: rgba(var(--v-theme-on-surface), 0.3);
+  font-size: 0.82rem;
+}
+
+/* Accordion panels */
+.foren-panel {
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+}
+.foren-panel:last-child { border-bottom: none; }
+
+.foren-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.65);
+  user-select: none;
+  transition: background 0.12s;
+}
+.foren-panel__header:hover { background: rgba(var(--v-theme-on-surface), 0.03); }
+.foren-panel__header::-webkit-details-marker { display: none; }
+
+.foren-panel__ico { font-size: 14px; color: rgba(var(--v-theme-on-surface), 0.4); }
+details[open] .foren-panel__ico { color: #7c6af7; }
+
+.foren-panel__count {
+  margin-left: auto;
+  font-size: 0.65rem;
+  background: rgba(var(--v-theme-on-surface), 0.06);
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  padding: 1px 7px;
+  border-radius: 10px;
+}
+
+.foren-panel__chevron {
+  font-size: 16px;
+  color: rgba(var(--v-theme-on-surface), 0.3);
+  transition: transform 0.2s;
+  margin-left: 4px;
+}
+details[open] .foren-panel__chevron { transform: rotate(180deg); }
+
+.foren-panel__body { background: rgba(var(--v-theme-on-surface), 0.01); }
+
+/* Key cell */
+.foren-key-row { display: flex; align-items: center; gap: 7px; font-size: 0.8rem; color: rgba(var(--v-theme-on-surface), 0.75); }
+.foren-key-ico { font-size: 12px; color: rgba(var(--v-theme-on-surface), 0.25); }
+.foren-key-path { font-size: 0.65rem; color: rgba(var(--v-theme-on-surface), 0.25); margin-top: 2px; padding-left: 19px; }
+
+/* Value colors */
+.foren-val { font-size: 0.8rem; font-weight: 600; }
+.fv--null      { color: rgba(var(--v-theme-on-surface), 0.25); }
+.fv--bool-true { color: #34d399; }
+.fv--bool-false{ color: #f87171; }
+.fv--number    { color: #7c6af7; }
+.fv--url       { color: #60a5fa; }
+.fv--string    { color: rgba(var(--v-theme-on-surface), 0.75); }
+
+/* Tags */
+.foren-tag {
+  display: inline-flex;
+  font-size: 0.6rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-left: 3px;
+}
+.foren-tag--discovery { background: rgba(96,165,250,0.1); color: #60a5fa; }
+.foren-tag--stress    { background: rgba(251,191,36,0.1); color: #fbbf24; }
+
+/* Buttons */
+.foren-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.15s;
+}
+.foren-btn--sm { padding: 5px 10px; font-size: 0.75rem; }
+.foren-btn--ghost {
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  border-color: rgba(var(--v-theme-on-surface), 0.1);
+  color: rgba(var(--v-theme-on-surface), 0.65);
+}
+.foren-btn--ghost:hover { background: rgba(var(--v-theme-on-surface), 0.09); }
+
+/* Responsive */
+@media (max-width: 1100px) {
+  .foren-diag-row { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .foren-metrics-row  { grid-template-columns: 1fr; }
+  .foren-analysis-grid { grid-template-columns: 1fr; }
 }
 </style>
