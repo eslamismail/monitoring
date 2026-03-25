@@ -7,10 +7,22 @@ export default class Role extends ModelRole {
   declare id: number
 
   @column()
-  declare name: string
+  declare slug: string
 
   @column()
-  declare guard_name: string
+  declare title: string | null
+
+  @column()
+  declare scope: string
+
+  @column()
+  declare entityType: string | null
+
+  @column()
+  declare entityId: string | null
+
+  @column()
+  declare allowed: boolean
 
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime

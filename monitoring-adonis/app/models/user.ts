@@ -21,6 +21,10 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
   @column({ isPrimary: true })
   declare id: number
 
+  public getModelId() {
+    return this.id
+  }
+
   @column()
   declare name: string | null
 
