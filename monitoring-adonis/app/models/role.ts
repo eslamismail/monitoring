@@ -1,8 +1,8 @@
 import { DateTime } from 'luxon'
 import { column } from '@adonisjs/lucid/orm'
-import { ModelRole } from '@holoyan/adonisjs-permissions'
+import { Role as BaseRole } from '@holoyan/adonisjs-permissions'
 
-export default class Role extends ModelRole {
+export default class Role extends BaseRole {
   @column({ isPrimary: true })
   declare id: number
 
@@ -16,10 +16,10 @@ export default class Role extends ModelRole {
   declare scope: string
 
   @column()
-  declare entityType: string | null
+  declare entityType: string
 
   @column()
-  declare entityId: string | null
+  declare entityId: string
 
   @column()
   declare allowed: boolean
