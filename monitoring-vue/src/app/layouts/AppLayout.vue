@@ -14,17 +14,14 @@ const settingsStore = useSettingsStore();
 const monitoringStore = useMonitoringStore();
 const { on, connect, disconnect, isConnected: checkConnection } = useSocket();
 
-// Watch for authentication changes
 watch(
   () => auth.isAuthenticated,
   (val) => {
-    if (val) {
-      if (!checkConnection()) connect();
-    } else {
-      disconnect();
-    }
+    if (val) { if (!checkConnection()) connect(); }
+    else { disconnect(); }
   },
 );
+
 const router = useRouter();
 const route = useRoute();
 const theme = useTheme();
@@ -35,7 +32,6 @@ const currentTime = ref("");
 const soundEnabled = ref(true);
 
 const alertSnackbar = computed(() => monitoringStore.snackbar);
-
 const notificationCount = ref(0);
 
 const toggleTheme = () => {
@@ -43,27 +39,16 @@ const toggleTheme = () => {
   const newTheme = theme.global.current.value.dark ? "light" : "dark";
   settingsStore.settings.theme = newTheme;
   settingsStore.applyTheme();
-
-  // Persist to backend
-  axios
-    .put("/settings", { settings: { theme: newTheme } })
-    .catch(console.error);
-
-  setTimeout(() => {
-    document.documentElement.classList.remove("theme-transitioning");
-  }, 500);
+  axios.put("/settings", { settings: { theme: newTheme } }).catch(console.error);
+  setTimeout(() => document.documentElement.classList.remove("theme-transitioning"), 500);
 };
 
 const toggleSound = () => {
   soundEnabled.value = !soundEnabled.value;
   localStorage.setItem("sound_notifications", soundEnabled.value.toString());
-  // Persist to backend settings as well
-  axios
-    .put("/settings", { settings: { sound_notifications: soundEnabled.value } })
-    .catch(console.error);
+  axios.put("/settings", { settings: { sound_notifications: soundEnabled.value } }).catch(console.error);
 };
 
-// Pre-load notification sound once
 const notificationAudio = new Audio("/notification.mp3");
 notificationAudio.volume = 0.5;
 
@@ -72,145 +57,56 @@ const playNotificationSound = () => {
   try {
     notificationAudio.currentTime = 0;
     notificationAudio.play().catch((e) => console.warn("Audio blocked:", e));
-  } catch (error) {
-    console.error("Sound failed:", error);
-  }
+  } catch (error) { console.error("Sound failed:", error); }
 };
 
 onMounted(async () => {
-  // Fetch settings from backend (also applies theme & colors)
   await settingsStore.fetchSettings();
   soundEnabled.value = settingsStore.soundEnabled;
-
   updateTime();
   setInterval(updateTime, 60000);
 
-  // Socket.io integration
   if (auth.isAuthenticated) {
     connect();
-    // alert.*, dashboard.updated, ai_insights.* are delivered on the server-side `user:{id}` room.
+    axios.get("/incidents/stats").then((res) => {
+      if (res.data) notificationCount.value = res.data.open;
+    }).catch(console.error);
 
-    // Fetch initial notification count
-    axios
-      .get("/incidents/stats")
-      .then((res) => {
-        if (res.data) {
-          notificationCount.value = res.data.open;
-        }
-      })
-      .catch(console.error);
-
-    on("alert.triggered", (e) => {
-      showGlobalAlert(e);
-      // Wait for incident.updated to fix the exact count, or optimistically increment
-      // showGlobalAlert already does notificationCount.value++
-    });
-
-    on("incident.updated", (event) => {
-      if (event.stats) {
-        notificationCount.value = event.stats.open;
-      }
-    });
-
-    on("metrics.updated", (e) => {
-      if (e.status === "offline") showGlobalStatusAlert(e);
-    });
+    on("alert.triggered", (e) => { showGlobalAlert(e); });
+    on("incident.updated", (event) => { if (event.stats) notificationCount.value = event.stats.open; });
+    on("metrics.updated", (e) => { if (e.status === "offline") showGlobalStatusAlert(e); });
   }
 });
 
 const showGlobalAlert = (event) => {
-  monitoringStore.showSnackbar(
-    event.message,
-    event.severity === "critical" ? "error" : "warning",
-    8000,
-    event.severity,
-    event.device_name,
-  );
+  monitoringStore.showSnackbar(event.message, event.severity === "critical" ? "error" : "warning", 8000, event.severity, event.device_name);
   notificationCount.value++;
   playNotificationSound();
 };
 
 const showGlobalStatusAlert = (event) => {
-  monitoringStore.showSnackbar(
-    `Device ${event.device_name} is now ${event.status}`,
-    "grey-darken-3",
-    6000,
-    "offline",
-    event.device_name,
-  );
+  monitoringStore.showSnackbar(`Device ${event.device_name} is now ${event.status}`, "grey-darken-3", 6000, "offline", event.device_name);
 };
 
-const updateTime = () => {
-  currentTime.value = moment().format("hh:mm A");
-};
+const updateTime = () => { currentTime.value = moment().format("hh:mm A"); };
 
 const mainNavItems = [
-  {
-    title: "Dashboard",
-    icon: "mdi-view-dashboard-outline",
-    activeIcon: "mdi-view-dashboard",
-    route: "dashboard",
-  },
-  {
-    title: "Devices",
-    icon: "mdi-server-outline",
-    activeIcon: "mdi-server",
-    route: "devices.index",
-  },
-  {
-    title: "Incidents",
-    icon: "mdi-alert-circle-outline",
-    activeIcon: "mdi-alert-circle",
-    route: "incidents.index",
-  },
-  {
-    title: "AI Insights",
-    icon: "mdi-chart-line-variant",
-    activeIcon: "mdi-chart-line",
-    route: "ai.insights",
-  },
+  { title: "Dashboard", icon: "mdi-view-dashboard-outline", activeIcon: "mdi-view-dashboard", route: "dashboard" },
+  { title: "Devices", icon: "mdi-server-outline", activeIcon: "mdi-server", route: "devices.index" },
+  { title: "Incidents", icon: "mdi-alert-circle-outline", activeIcon: "mdi-alert-circle", route: "incidents.index" },
+  { title: "AI Insights", icon: "mdi-brain", activeIcon: "mdi-brain", route: "ai.insights" },
 ];
 
 const managementNavItems = computed(() => {
   const items = [
-    {
-      title: "Alerts",
-      icon: "mdi-bell-outline",
-      activeIcon: "mdi-bell",
-      route: "alerts.index",
-    },
-    {
-      title: "Agent Guide",
-      icon: "mdi-download-network-outline",
-      activeIcon: "mdi-download-network",
-      route: "agent.guide",
-    },
-    {
-      title: "User Manual",
-      icon: "mdi-book-open-blank-variant-outline",
-      activeIcon: "mdi-book-open-blank-variant",
-      route: "manual",
-    },
-    {
-      title: "Settings",
-      icon: "mdi-cog-outline",
-      activeIcon: "mdi-cog",
-      route: "settings",
-    },
-    {
-      title: "System Logs",
-      icon: "mdi-text-box-search-outline",
-      activeIcon: "mdi-text-box-search",
-      route: "logs.viewer",
-    },
+    { title: "Alerts", icon: "mdi-bell-outline", activeIcon: "mdi-bell", route: "alerts.index" },
+    { title: "Agent Guide", icon: "mdi-download-network-outline", activeIcon: "mdi-download-network", route: "agent.guide" },
+    { title: "User Manual", icon: "mdi-book-open-outline", activeIcon: "mdi-book-open", route: "manual" },
+    { title: "Settings", icon: "mdi-cog-outline", activeIcon: "mdi-cog", route: "settings" },
+    { title: "System Logs", icon: "mdi-text-box-search-outline", activeIcon: "mdi-text-box-search", route: "logs.viewer" },
   ];
   if (auth.isAdmin) {
-    items.push({
-      title: "Users",
-      icon: "mdi-account-group-outline",
-      activeIcon: "mdi-account-group",
-      route: "users.index",
-    });
+    items.push({ title: "Users", icon: "mdi-account-group-outline", activeIcon: "mdi-account-group", route: "users.index" });
   }
   return items;
 });
@@ -226,7 +122,6 @@ const logout = () => {
 };
 
 const routerViewKey = computed(() => {
-  // Stabilize the key for features with nested routes to prevent parent remounting
   if (route.meta.feature === "device-details" && route.params.id) {
     return `device-details-${route.params.id}`;
   }
@@ -236,247 +131,521 @@ const routerViewKey = computed(() => {
 
 <template>
   <v-app>
-    <v-app-bar elevation="0" class="app-bar-glass border-b">
-      <v-app-bar-nav-icon @click="drawer = !drawer" class="d-lg-none" />
-      <v-toolbar-title class="d-flex align-center">
-        <div class="d-flex align-center px-2">
-          <v-avatar color="transparent" size="34" class="mr-3">
-            <v-icon color="primary">mdi-monitor-cellphone</v-icon>
-          </v-avatar>
-          <div>
-            <span class="font-weight-bold text-body-1">{{
-              settingsStore.appName
-            }}</span>
-            <div
-              class="text-caption text-medium-emphasis d-none d-sm-block"
-              style="margin-top: -2px; font-size: 0.65rem"
-            >
-              Network Monitoring
-            </div>
-          </div>
-        </div>
+    <!-- ─── Top Bar ────────────────────────────────────────────────── -->
+    <v-app-bar elevation="0" class="topbar" height="58">
+      <v-app-bar-nav-icon @click="drawer = !drawer" class="d-lg-none" size="small" />
+
+      <v-toolbar-title class="topbar__brand">
+        <v-icon color="primary" size="22" class="mr-2">mdi-pulse</v-icon>
+        <span class="topbar__brand-name">{{ settingsStore.appName }}</span>
       </v-toolbar-title>
 
       <v-spacer />
 
-      <div
-        class="text-body-2 text-medium-emphasis d-none d-md-flex align-center mr-3 font-tabular"
-      >
-        <v-icon size="14" class="mr-1">mdi-clock-outline</v-icon>
+      <!-- Clock -->
+      <div class="topbar__clock d-none d-md-flex">
+        <v-icon size="13" class="mr-1">mdi-clock-outline</v-icon>
         {{ currentTime }}
       </div>
 
-      <v-divider vertical class="mx-1 d-none d-md-block" length="24" />
+      <div class="topbar__divider d-none d-md-block" />
 
-      <v-btn
-        icon
-        variant="text"
-        size="small"
-        class="mx-1"
-        @click="toggleSound"
-        :color="soundEnabled ? 'primary' : undefined"
-      >
-        <v-icon size="20">{{
-          soundEnabled ? "mdi-volume-high" : "mdi-volume-off"
-        }}</v-icon>
-        <v-tooltip activator="parent" location="bottom">{{
-          soundEnabled ? "Mute Sounds" : "Enable Sounds"
-        }}</v-tooltip>
+      <!-- Sound -->
+      <v-btn icon variant="text" size="small" class="topbar__icon-btn" @click="toggleSound">
+        <v-icon size="18" :color="soundEnabled ? 'primary' : ''">
+          {{ soundEnabled ? "mdi-volume-high" : "mdi-volume-off" }}
+        </v-icon>
+        <v-tooltip activator="parent" location="bottom">{{ soundEnabled ? "Mute" : "Unmute" }}</v-tooltip>
       </v-btn>
 
-      <v-btn
-        icon
-        variant="text"
-        size="small"
-        @click="toggleTheme"
-        class="mx-1 theme-toggle-btn"
-      >
-        <v-icon size="20">{{
-          theme.global.current.value.dark
-            ? "mdi-weather-sunny"
-            : "mdi-weather-night"
-        }}</v-icon>
-        <v-tooltip activator="parent" location="bottom">Switch Theme</v-tooltip>
+      <!-- Theme -->
+      <v-btn icon variant="text" size="small" class="topbar__icon-btn" @click="toggleTheme">
+        <v-icon size="18">{{ theme.global.current.value.dark ? "mdi-weather-sunny" : "mdi-weather-night" }}</v-icon>
+        <v-tooltip activator="parent" location="bottom">Toggle theme</v-tooltip>
       </v-btn>
 
-      <v-btn
-        icon
-        variant="text"
-        size="small"
-        @click="router.push({ name: 'incidents.index' })"
-      >
-        <v-badge
-          :color="notificationCount > 0 ? 'error' : 'grey'"
-          :content="notificationCount"
-          :model-value="notificationCount > 0"
-        >
-          <v-icon size="20">mdi-bell-outline</v-icon>
+      <!-- Notifications -->
+      <v-btn icon variant="text" size="small" class="topbar__icon-btn" @click="router.push({ name: 'incidents.index' })">
+        <v-badge :color="notificationCount > 0 ? 'error' : 'grey'" :content="notificationCount" :model-value="notificationCount > 0">
+          <v-icon size="18">mdi-bell-outline</v-icon>
         </v-badge>
       </v-btn>
 
-      <v-divider vertical class="mx-1 d-none d-sm-block" length="24" />
+      <div class="topbar__divider d-none d-sm-block" />
 
-      <v-menu offset="8">
+      <!-- User Menu -->
+      <v-menu offset="10">
         <template v-slot:activator="{ props }">
-          <v-btn v-bind="props" variant="text" class="px-2 ml-1">
-            <v-avatar color="primary" size="30" class="mr-2">
-              <span class="text-caption font-weight-bold">{{
-                auth.user?.name?.charAt(0)?.toUpperCase()
-              }}</span>
-            </v-avatar>
-            <span class="d-none d-md-inline text-body-2">{{
-              auth.user?.name
-            }}</span>
-            <v-icon size="16" class="ml-1">mdi-chevron-down</v-icon>
+          <v-btn v-bind="props" variant="text" class="topbar__user-btn px-2">
+            <div class="topbar__avatar">{{ auth.user?.name?.charAt(0)?.toUpperCase() }}</div>
+            <span class="d-none d-md-inline topbar__username">{{ auth.user?.name }}</span>
+            <v-icon size="14" class="ml-1" color="medium-emphasis">mdi-chevron-down</v-icon>
           </v-btn>
         </template>
-        <v-list density="compact" min-width="220" class="pa-2">
-          <v-list-item class="mb-2 rounded-lg bg-surface-variant">
-            <template v-slot:prepend>
-              <v-avatar color="primary" size="36">
-                <span class="text-caption font-weight-bold">{{
-                  auth.user?.name?.charAt(0)?.toUpperCase()
-                }}</span>
-              </v-avatar>
-            </template>
-            <v-list-item-title class="font-weight-medium">{{
-              auth.user?.name
-            }}</v-list-item-title>
-            <v-list-item-subtitle class="text-caption">{{
-              auth.user?.email
-            }}</v-list-item-subtitle>
-          </v-list-item>
-          <v-divider class="my-2" />
-          <v-list-item
-            @click="router.push({ name: 'profile' })"
-            prepend-icon="mdi-account-outline"
-            rounded="lg"
-            >Profile Settings</v-list-item
-          >
-          <v-list-item
-            prepend-icon="mdi-logout"
-            rounded="lg"
-            @click="logout"
-            class="text-error"
-            >Sign Out</v-list-item
-          >
-        </v-list>
+        <div class="user-menu">
+          <div class="user-menu__profile">
+            <div class="user-menu__avatar">{{ auth.user?.name?.charAt(0)?.toUpperCase() }}</div>
+            <div class="user-menu__info">
+              <div class="user-menu__name">{{ auth.user?.name }}</div>
+              <div class="user-menu__email">{{ auth.user?.email }}</div>
+            </div>
+          </div>
+          <div class="user-menu__divider" />
+          <button class="user-menu__item" @click="router.push({ name: 'profile' })">
+            <v-icon size="16">mdi-account-circle-outline</v-icon>
+            Profile Settings
+          </button>
+          <button class="user-menu__item user-menu__item--danger" @click="logout">
+            <v-icon size="16">mdi-logout</v-icon>
+            Sign Out
+          </button>
+        </div>
       </v-menu>
     </v-app-bar>
 
-    <v-navigation-drawer
-      v-model="drawer"
-      :rail="rail"
-      permanent
-      class="border-e"
-    >
-      <v-list nav class="pa-2 pt-3">
-        <div v-if="!rail" class="section-label">MAIN</div>
-        <v-list-item
-          v-for="item in mainNavItems"
-          :key="item.route"
-          @click="router.push({ name: item.route })"
-          :prepend-icon="isActive(item.route) ? item.activeIcon : item.icon"
-          :title="item.title"
-          :active="isActive(item.route)"
-          color="primary"
-          rounded="lg"
-          class="mb-1 nav-item"
-        />
+    <!-- ─── Sidebar ───────────────────────────────────────────────── -->
+    <v-navigation-drawer v-model="drawer" :rail="rail" permanent class="sidebar">
+      <!-- Logo area -->
+      <div class="sidebar__logo" :class="{ 'sidebar__logo--collapsed': rail }">
+        <div class="sidebar__logo-icon">
+          <v-icon color="primary" size="20">mdi-pulse</v-icon>
+        </div>
+        <transition name="fade">
+          <span v-if="!rail" class="sidebar__logo-text">SNMP Monitor</span>
+        </transition>
+      </div>
 
-        <v-divider class="my-3 mx-2" />
+      <div class="sidebar__nav">
+        <!-- Main nav -->
+        <div v-if="!rail" class="sidebar__section-label">MONITOR</div>
+        <nav class="sidebar__list">
+          <button
+            v-for="item in mainNavItems"
+            :key="item.route"
+            class="sidebar__item"
+            :class="{ 'sidebar__item--active': isActive(item.route) }"
+            @click="router.push({ name: item.route })"
+          >
+            <v-icon size="18" class="sidebar__item-icon">
+              {{ isActive(item.route) ? item.activeIcon : item.icon }}
+            </v-icon>
+            <transition name="fade">
+              <span v-if="!rail" class="sidebar__item-label">{{ item.title }}</span>
+            </transition>
+            <span v-if="item.route === 'incidents.index' && notificationCount > 0 && !rail" class="sidebar__badge">
+              {{ notificationCount }}
+            </span>
+          </button>
+        </nav>
 
-        <div v-if="!rail" class="section-label">MANAGEMENT</div>
-        <v-list-item
-          v-for="item in managementNavItems"
-          :key="item.route"
-          @click="router.push({ name: item.route })"
-          :prepend-icon="isActive(item.route) ? item.activeIcon : item.icon"
-          :title="item.title"
-          :active="isActive(item.route)"
-          color="primary"
-          rounded="lg"
-          class="mb-1 nav-item"
-        />
-      </v-list>
+        <div class="sidebar__divider" />
+
+        <!-- Management nav -->
+        <div v-if="!rail" class="sidebar__section-label">MANAGE</div>
+        <nav class="sidebar__list">
+          <button
+            v-for="item in managementNavItems"
+            :key="item.route"
+            class="sidebar__item"
+            :class="{ 'sidebar__item--active': isActive(item.route) }"
+            @click="router.push({ name: item.route })"
+          >
+            <v-icon size="18" class="sidebar__item-icon">
+              {{ isActive(item.route) ? item.activeIcon : item.icon }}
+            </v-icon>
+            <transition name="fade">
+              <span v-if="!rail" class="sidebar__item-label">{{ item.title }}</span>
+            </transition>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Collapse toggle -->
       <template v-slot:append>
-        <v-divider />
-        <v-list-item
-          :prepend-icon="rail ? 'mdi-chevron-right' : 'mdi-chevron-left'"
-          :title="rail ? 'Expand' : 'Collapse'"
-          @click="rail = !rail"
-          class="text-medium-emphasis"
-        />
+        <div class="sidebar__footer">
+          <button class="sidebar__collapse-btn" @click="rail = !rail">
+            <v-icon size="16">{{ rail ? "mdi-chevron-right" : "mdi-chevron-left" }}</v-icon>
+            <transition name="fade">
+              <span v-if="!rail" class="sidebar__collapse-label">Collapse</span>
+            </transition>
+          </button>
+        </div>
       </template>
     </v-navigation-drawer>
 
-    <v-main class="bg-background">
-      <v-container fluid class="pa-4 pa-md-6">
-        <v-snackbar
-          v-model="monitoringStore.snackbar.show"
-          :color="monitoringStore.snackbar.color"
-          :timeout="monitoringStore.snackbar.timeout"
-          location="top"
-          multi-line
-        >
-          <div class="d-flex align-center mb-2" v-if="monitoringStore.snackbar.device">
-            <v-icon class="mr-2">{{
-              monitoringStore.snackbar.severity === "critical"
-                ? "mdi-alert-octagon"
-                : "mdi-alert"
-            }}</v-icon>
-            <span class="font-weight-bold">{{ monitoringStore.snackbar.device }}</span>
-            <v-spacer />
-            <v-chip size="x-small" variant="tonal" class="ml-2"
-              >REAL-TIME</v-chip
-            >
+    <!-- ─── Main Content ───────────────────────────────────────────── -->
+    <v-main class="main-content">
+      <!-- Alert Snackbar -->
+      <v-snackbar
+        v-model="monitoringStore.snackbar.show"
+        :color="monitoringStore.snackbar.color"
+        :timeout="monitoringStore.snackbar.timeout"
+        location="top right"
+        multi-line
+        rounded="xl"
+        elevation="8"
+        class="snackbar-custom"
+      >
+        <div class="snackbar-inner">
+          <div v-if="monitoringStore.snackbar.device" class="snackbar-inner__header">
+            <v-icon size="16" class="mr-2">
+              {{ monitoringStore.snackbar.severity === "critical" ? "mdi-alert-octagon" : "mdi-alert" }}
+            </v-icon>
+            <span class="snackbar-inner__device">{{ monitoringStore.snackbar.device }}</span>
+            <v-chip size="x-small" variant="tonal" class="ml-auto">LIVE</v-chip>
           </div>
-          <div class="text-body-2">{{ monitoringStore.snackbar.message }}</div>
-          <v-btn
-            block
-            variant="tonal"
-            size="small"
-            class="mt-3"
-            @click="
-              monitoringStore.snackbar.show = false;
-              router.push({ name: 'incidents.index' });
-            "
-          >
+          <p class="snackbar-inner__msg">{{ monitoringStore.snackbar.message }}</p>
+          <v-btn block variant="tonal" size="small" rounded="lg" class="mt-2"
+            @click="monitoringStore.snackbar.show = false; router.push({ name: 'incidents.index' })">
             View Details
           </v-btn>
-        </v-snackbar>
+        </div>
+      </v-snackbar>
 
+      <div class="main-content__inner">
         <router-view v-slot="{ Component }">
-          <transition name="fade" mode="out-in">
+          <transition name="page" mode="out-in">
             <component :is="Component" :key="routerViewKey" />
           </transition>
         </router-view>
-      </v-container>
+      </div>
     </v-main>
   </v-app>
 </template>
 
 <style scoped>
-.app-bar-glass {
-  backdrop-filter: blur(12px);
+/* ── Top Bar ─────────────────────────────────────── */
+.topbar {
+  background: rgb(var(--v-theme-surface)) !important;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06) !important;
 }
-.nav-item {
-  transition: all 0.15s ease;
-  cursor: pointer;
-}
-.section-label {
-  font-size: 0.625rem;
+
+.topbar__brand {
+  display: flex;
+  align-items: center;
+  font-size: 0.95rem;
   font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.9);
+}
+
+.topbar__brand-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+}
+
+.topbar__clock {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.35);
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  margin-right: 4px;
+}
+
+.topbar__divider {
+  width: 1px;
+  height: 20px;
+  background: rgba(var(--v-theme-on-surface), 0.08);
+  margin: 0 6px;
+}
+
+.topbar__icon-btn {
+  opacity: 0.7;
+  transition: opacity 0.15s;
+}
+
+.topbar__icon-btn:hover { opacity: 1; }
+
+.topbar__user-btn {
+  height: 36px !important;
+  border-radius: 10px !important;
+  gap: 8px;
+}
+
+.topbar__avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(var(--v-theme-primary), 0.2);
+  color: rgb(var(--v-theme-primary));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.topbar__username {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.8);
+}
+
+/* ── User Menu ───────────────────────────────────── */
+.user-menu {
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  border-radius: 16px;
+  padding: 8px;
+  min-width: 220px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+}
+
+.user-menu__profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 12px;
+}
+
+.user-menu__avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: rgba(var(--v-theme-primary), 0.2);
+  color: rgb(var(--v-theme-primary));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.875rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.user-menu__name {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.9);
+}
+
+.user-menu__email {
+  font-size: 0.75rem;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 150px;
+}
+
+.user-menu__divider {
+  height: 1px;
+  background: rgba(var(--v-theme-on-surface), 0.07);
+  margin: 4px 0;
+}
+
+.user-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+  transition: background 0.15s, color 0.15s;
+  text-align: left;
+}
+
+.user-menu__item:hover {
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  color: rgba(var(--v-theme-on-surface), 0.95);
+}
+
+.user-menu__item--danger { color: rgb(var(--v-theme-error)); }
+.user-menu__item--danger:hover { background: rgba(var(--v-theme-error), 0.08); color: rgb(var(--v-theme-error)); }
+
+/* ── Sidebar ─────────────────────────────────────── */
+.sidebar {
+  background: rgb(var(--v-theme-surface)) !important;
+  border-right: 1px solid rgba(var(--v-theme-on-surface), 0.06) !important;
+  padding: 0 !important;
+}
+
+.sidebar__logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+  margin-bottom: 8px;
+}
+
+.sidebar__logo--collapsed {
+  justify-content: center;
+  padding: 16px 0 12px;
+}
+
+.sidebar__logo-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(var(--v-theme-primary), 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sidebar__logo-text {
+  font-size: 0.875rem;
+  font-weight: 800;
+  color: rgba(var(--v-theme-on-surface), 0.9);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.sidebar__nav {
+  padding: 4px 8px;
+  flex: 1;
+}
+
+.sidebar__section-label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: rgba(var(--v-theme-on-surface), 0.25);
+  padding: 10px 10px 4px;
   text-transform: uppercase;
-  padding: 8px 16px 4px;
-  color: grey;
 }
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
+
+.sidebar__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
+
+.sidebar__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface), 0.5);
+  transition: all 0.15s ease;
+  position: relative;
+  text-align: left;
 }
+
+.sidebar__item:hover {
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  color: rgba(var(--v-theme-on-surface), 0.85);
+}
+
+.sidebar__item--active {
+  background: rgba(var(--v-theme-primary), 0.12) !important;
+  color: rgb(var(--v-theme-primary)) !important;
+  font-weight: 700 !important;
+}
+
+.sidebar__item--active .sidebar__item-icon {
+  color: rgb(var(--v-theme-primary)) !important;
+}
+
+.sidebar__item-icon {
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.sidebar__item-label {
+  white-space: nowrap;
+  flex: 1;
+}
+
+.sidebar__badge {
+  font-size: 0.65rem;
+  font-weight: 800;
+  background: rgb(var(--v-theme-error));
+  color: #fff;
+  padding: 1px 6px;
+  border-radius: 100px;
+  min-width: 18px;
+  text-align: center;
+  margin-left: auto;
+}
+
+.sidebar__divider {
+  height: 1px;
+  background: rgba(var(--v-theme-on-surface), 0.06);
+  margin: 8px 4px;
+}
+
+.sidebar__footer {
+  padding: 8px;
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.06);
+}
+
+.sidebar__collapse-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface), 0.3);
+  transition: all 0.15s ease;
+}
+
+.sidebar__collapse-btn:hover {
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+
+.sidebar__collapse-label { white-space: nowrap; }
+
+/* ── Main ────────────────────────────────────────── */
+.main-content {
+  background: rgb(var(--v-theme-background)) !important;
+}
+
+.main-content__inner {
+  padding: 28px;
+  max-width: 1600px;
+}
+
+/* ── Snackbar ─────────────────────────────────────── */
+.snackbar-inner { display: flex; flex-direction: column; }
+
+.snackbar-inner__header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.snackbar-inner__device {
+  font-weight: 700;
+  font-size: 0.875rem;
+}
+
+.snackbar-inner__msg {
+  font-size: 0.825rem;
+  opacity: 0.85;
+}
+
+/* ── Animations ──────────────────────────────────── */
+.page-enter-active,
+.page-leave-active {
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.page-enter-from { opacity: 0; transform: translateY(6px); }
+.page-leave-to   { opacity: 0; transform: translateY(-4px); }
+
+.fade-enter-active, .fade-leave-active { transition: opacity 0.15s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

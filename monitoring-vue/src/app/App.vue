@@ -18,9 +18,56 @@ onMounted(async () => {
 </script>
 
 <style>
+/* ─── Theme transition ─────────────────────────── */
 .theme-transitioning * {
   transition:
-    background-color 0.5s ease,
-    color 0.5s ease !important;
+    background-color 0.4s ease,
+    color 0.4s ease,
+    border-color 0.4s ease !important;
 }
+
+/* ─── Global base styles ────────────────────────── */
+:root {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Vuetify overrides */
+.v-application {
+  font-family: 'Inter', system-ui, sans-serif !important;
+}
+
+.v-card {
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.07) !important;
+}
+
+.v-btn {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  font-weight: 600 !important;
+}
+
+.v-chip {
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+
+.v-data-table {
+  font-size: 0.875rem !important;
+}
+
+.v-data-table .v-data-table__th {
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.06em !important;
+  color: rgba(var(--v-theme-on-surface), 0.4) !important;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(var(--v-theme-on-surface), 0.15); border-radius: 100px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(var(--v-theme-on-surface), 0.25); }
 </style>

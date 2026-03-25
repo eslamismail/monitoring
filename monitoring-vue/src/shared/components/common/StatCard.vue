@@ -1,56 +1,39 @@
 <template>
   <div
-    class="stat-card-wrapper"
+    class="stat-card"
     :class="{ 'is-clickable': clickable && !loading }"
     @click="!loading && clickable && $emit('click')"
   >
-    <v-card class="minimal-card" variant="flat">
-      <v-skeleton-loader
-        v-if="loading"
-        type="article"
-        class="bg-transparent"
-        height="100%"
-      ></v-skeleton-loader>
-      <div v-else class="card-layout">
-        <!-- Main Info Section -->
-        <div class="info-section">
-          <div class="header-group">
-            <div class="icon-box" :class="`icon-box--${color}`">
-              <v-icon :color="color" size="20">{{ icon }}</v-icon>
-            </div>
-            <span class="label-text">{{ label }}</span>
-          </div>
-
-          <div class="value-group">
-            <h3 class="value-text">
-              {{ value
-              }}<span v-if="suffix" class="suffix-text">{{ suffix }}</span>
-            </h3>
-          </div>
+    <div v-if="loading" class="stat-card__skeleton">
+      <v-skeleton-loader type="article" class="bg-transparent" />
+    </div>
+    <div v-else class="stat-card__inner">
+      <div class="stat-card__top">
+        <div class="stat-card__icon-wrap" :class="`stat-card__icon-wrap--${color}`">
+          <v-icon :color="color" size="18">{{ icon }}</v-icon>
         </div>
-
-        <!-- Visualization Section (Right Side) -->
-        <div class="viz-section">
-          <div
-            v-if="sparklineData && sparklineData.length > 0"
-            class="sparkline-container"
+        <span class="stat-card__label">{{ label }}</span>
+      </div>
+      <div class="stat-card__bottom">
+        <div class="stat-card__value-group">
+          <span class="stat-card__value">{{ value }}</span>
+          <span v-if="suffix" class="stat-card__suffix">{{ suffix }}</span>
+        </div>
+        <div v-if="sparklineData && sparklineData.length > 0" class="stat-card__sparkline">
+          <Sparkline :data="sparklineData" :color="color" />
+        </div>
+        <div v-else-if="suffix === '%'" class="stat-card__circle">
+          <v-progress-circular
+            :model-value="Number(value)"
+            :color="color"
+            :size="36"
+            :width="3"
           >
-            <Sparkline :data="sparklineData" :color="color" />
-          </div>
-
-          <div v-else-if="suffix === '%'" class="progress-box">
-            <v-progress-circular
-              :model-value="Number(value)"
-              :color="color"
-              :size="38"
-              :width="3"
-            >
-              <span class="progress-val">{{ value }}</span>
-            </v-progress-circular>
-          </div>
+            <span class="stat-card__circle-val">{{ value }}</span>
+          </v-progress-circular>
         </div>
       </div>
-    </v-card>
+    </div>
   </div>
 </template>
 
@@ -72,9 +55,25 @@ defineEmits(["click"]);
 </script>
 
 <style scoped>
-.stat-card-wrapper {
+.stat-card {
   height: 100%;
-  transition: transform 0.2s ease;
+  border-radius: 14px;
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+  padding: 18px 20px;
+  transition: all 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(var(--v-theme-primary), 0.2), transparent);
+  opacity: 0;
+  transition: opacity 0.2s ease;
 }
 
 .is-clickable {
@@ -82,116 +81,99 @@ defineEmits(["click"]);
 }
 
 .is-clickable:hover {
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  border-color: rgba(var(--v-theme-primary), 0.2);
   transform: translateY(-2px);
 }
 
-.minimal-card {
-  background: rgba(var(--v-theme-on-surface), 0.03) !important;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.08) !important;
-  border-radius: 12px !important;
-  padding: 16px;
-  height: 100%;
-  transition: all 0.2s ease;
+.is-clickable:hover::before {
+  opacity: 1;
 }
 
-.is-clickable:hover .minimal-card {
-  background: rgba(var(--v-theme-on-surface), 0.05) !important;
-  border-color: rgba(var(--v-theme-on-surface), 0.15) !important;
+.stat-card__skeleton {
+  height: 80px;
 }
 
-.card-layout {
+.stat-card__inner {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
+  flex-direction: column;
   gap: 12px;
 }
 
-.info-section {
-  flex: 1;
-  min-width: 0;
-}
-
-.header-group {
+.stat-card__top {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-bottom: 8px;
 }
 
-.icon-box {
-  width: 32px;
-  height: 32px;
+.stat-card__icon-wrap {
+  width: 30px;
+  height: 30px;
   border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(var(--v-theme-on-surface), 0.03);
+  flex-shrink: 0;
 }
 
-.icon-box--primary {
-  background: rgba(var(--v-theme-primary), 0.1);
-}
-.icon-box--success {
-  background: rgba(var(--v-theme-success), 0.1);
-}
-.icon-box--warning {
-  background: rgba(var(--v-theme-warning), 0.1);
-}
-.icon-box--error {
-  background: rgba(var(--v-theme-error), 0.1);
-}
-.icon-box--info {
-  background: rgba(var(--v-theme-info), 0.1);
-}
+.stat-card__icon-wrap--primary { background: rgba(var(--v-theme-primary), 0.15); }
+.stat-card__icon-wrap--success { background: rgba(var(--v-theme-success), 0.15); }
+.stat-card__icon-wrap--warning { background: rgba(var(--v-theme-warning), 0.15); }
+.stat-card__icon-wrap--error   { background: rgba(var(--v-theme-error), 0.15); }
+.stat-card__icon-wrap--info    { background: rgba(var(--v-theme-info), 0.15); }
+.stat-card__icon-wrap--secondary { background: rgba(var(--v-theme-secondary), 0.15); }
 
-.label-text {
-  font-size: 0.8rem;
+.stat-card__label {
+  font-size: 0.72rem;
   font-weight: 600;
-  color: rgba(var(--v-theme-on-surface), 0.5);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.07em;
+  color: rgba(var(--v-theme-on-surface), 0.45);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.value-group {
+.stat-card__bottom {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-.value-text {
-  font-size: 1.5rem;
+.stat-card__value-group {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+}
+
+.stat-card__value {
+  font-size: 1.6rem;
   font-weight: 800;
+  line-height: 1;
   color: rgba(var(--v-theme-on-surface), 0.95);
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 
-.suffix-text {
-  font-size: 0.9rem;
+.stat-card__suffix {
+  font-size: 0.85rem;
   font-weight: 600;
   color: rgba(var(--v-theme-on-surface), 0.3);
-  margin-left: 2px;
 }
 
-.viz-section {
+.stat-card__sparkline {
+  width: 80px;
+  height: 36px;
   flex-shrink: 0;
 }
 
-.sparkline-container {
-  width: 80px;
-  height: 40px;
+.stat-card__circle {
+  flex-shrink: 0;
 }
 
-.progress-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.progress-val {
-  font-size: 0.7rem;
+.stat-card__circle-val {
+  font-size: 0.65rem;
   font-weight: 800;
   color: rgba(var(--v-theme-on-surface), 0.9);
 }

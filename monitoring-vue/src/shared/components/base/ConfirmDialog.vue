@@ -1,41 +1,96 @@
 <script setup>
 const props = defineProps({
-    modelValue: Boolean,
-    title: String,
-    message: String,
-    confirmText: { type: String, default: "Confirm" },
-    confirmColor: { type: String, default: "primary" },
+  modelValue: Boolean,
+  title: String,
+  message: String,
+  confirmText: { type: String, default: "Confirm" },
+  confirmColor: { type: String, default: "primary" },
 });
 const emit = defineEmits(["update:modelValue", "confirm"]);
 </script>
 
 <template>
-    <v-dialog
-        :model-value="modelValue"
-        @update:model-value="(v) => emit('update:modelValue', v)"
-        max-width="400"
-    >
-        <v-card class="pa-4 rounded-xl">
-            <v-card-title class="text-h6 font-weight-bold">{{
-                title
-            }}</v-card-title>
-            <v-card-text class="text-body-1 text-medium-emphasis">{{
-                message
-            }}</v-card-text>
-            <v-card-actions class="mt-4">
-                <v-spacer />
-                <v-btn variant="text" @click="emit('update:modelValue', false)"
-                    >Cancel</v-btn
-                >
-                <v-btn
-                    :color="confirmColor"
-                    variant="tonal"
-                    class="px-6 rounded-lg font-weight-bold"
-                    @click="emit('confirm')"
-                >
-                    {{ confirmText }}
-                </v-btn>
-            </v-card-actions>
-        </v-card>
-    </v-dialog>
+  <v-dialog
+    :model-value="modelValue"
+    @update:model-value="(v) => emit('update:modelValue', v)"
+    max-width="420"
+  >
+    <div class="confirm-dialog">
+      <div class="confirm-dialog__header">
+        <div class="confirm-dialog__icon-wrap">
+          <v-icon color="error" size="22">mdi-alert-circle-outline</v-icon>
+        </div>
+        <h2 class="confirm-dialog__title">{{ title }}</h2>
+      </div>
+      <p v-if="message" class="confirm-dialog__message">{{ message }}</p>
+      <div class="confirm-dialog__actions">
+        <v-btn
+          variant="text"
+          class="confirm-dialog__cancel"
+          @click="emit('update:modelValue', false)"
+        >Cancel</v-btn>
+        <v-btn
+          :color="confirmColor"
+          variant="flat"
+          class="confirm-dialog__confirm"
+          @click="emit('confirm')"
+        >{{ confirmText }}</v-btn>
+      </div>
+    </div>
+  </v-dialog>
 </template>
+
+<style scoped>
+.confirm-dialog {
+  background: rgb(var(--v-theme-surface));
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  border-radius: 18px;
+  padding: 28px;
+}
+
+.confirm-dialog__header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.confirm-dialog__icon-wrap {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(var(--v-theme-error), 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.confirm-dialog__title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.95);
+}
+
+.confirm-dialog__message {
+  font-size: 0.875rem;
+  color: rgba(var(--v-theme-on-surface), 0.55);
+  margin-bottom: 24px;
+  line-height: 1.6;
+}
+
+.confirm-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.confirm-dialog__cancel {
+  color: rgba(var(--v-theme-on-surface), 0.5) !important;
+}
+
+.confirm-dialog__confirm {
+  min-width: 100px;
+  font-weight: 700 !important;
+}
+</style>
