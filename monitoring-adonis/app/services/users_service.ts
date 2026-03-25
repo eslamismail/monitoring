@@ -4,11 +4,13 @@ import User from '#models/user'
 @inject()
 export default class UsersService {
   async index() {
-    return User.query().orderBy('name', 'asc')
+    // @ts-ignore
+    return User.query().preload('roles').orderBy('name', 'asc')
   }
 
   async show(id: number) {
-    return User.findOrFail(id)
+    // @ts-ignore
+    return User.query().where('id', id).preload('roles').firstOrFail()
   }
 
   async destroy(id: number) {

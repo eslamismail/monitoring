@@ -17,7 +17,7 @@ export default class IncidentsController extends BaseController {
    */
   async index(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const data = await this.incidentsService.index(user.id, ctx.request.qs())
+    const data = await this.incidentsService.index(user, ctx.request.qs())
     return this.paginate(ctx, data)
   }
 
@@ -26,7 +26,7 @@ export default class IncidentsController extends BaseController {
    */
   async stats(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const data = await this.incidentsService.getStats(user.id)
+    const data = await this.incidentsService.getStats(user)
     return this.success(ctx, data)
   }
 
@@ -35,7 +35,7 @@ export default class IncidentsController extends BaseController {
    */
   async show(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const data = await this.incidentsService.show(ctx.params.id, user.id)
+    const data = await this.incidentsService.show(ctx.params.id, user)
     return this.success(ctx, data)
   }
 
@@ -44,8 +44,8 @@ export default class IncidentsController extends BaseController {
    */
   async history(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const incident = await this.incidentsService.show(ctx.params.id, user.id)
-    const data = await this.incidentsService.index(user.id, {
+    const incident = await this.incidentsService.show(ctx.params.id, user)
+    const data = await this.incidentsService.index(user, {
       device_id: incident.device_id,
       limit: 10,
     })
@@ -58,7 +58,7 @@ export default class IncidentsController extends BaseController {
   async acknowledge(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
     const { notes } = await ctx.request.validateUsing(updateIncidentStatusValidator)
-    const result = await this.incidentsService.acknowledge(ctx.params.id, user.id, notes)
+    const result = await this.incidentsService.acknowledge(ctx.params.id, user, notes)
     return this.success(ctx, result, 'Incident acknowledged')
   }
 
@@ -68,7 +68,7 @@ export default class IncidentsController extends BaseController {
   async resolve(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
     const { notes } = await ctx.request.validateUsing(updateIncidentStatusValidator)
-    const result = await this.incidentsService.resolve(ctx.params.id, user.id, notes)
+    const result = await this.incidentsService.resolve(ctx.params.id, user, notes)
     return this.success(ctx, result, 'Incident resolved')
   }
 
@@ -77,7 +77,7 @@ export default class IncidentsController extends BaseController {
    */
   async forensic(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const data = await this.incidentsService.getForensicReport(ctx.params.id, user.id)
+    const data = await this.incidentsService.getForensicReport(ctx.params.id, user)
     if (!data) {
       return this.error(ctx, 'Forensic data not found for this incident', 404)
     }

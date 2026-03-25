@@ -1,11 +1,12 @@
 import { inject } from '@adonisjs/core'
 import Alert from '#models/alert'
+import User from '#models/user'
 import { formatPaginatedResponse } from '#helpers/pagination_helper'
 
 @inject()
 export default class AlertsService {
   async index(
-    userId: number,
+    user: User,
     query: {
       severity?: string
       metric_type?: string
@@ -17,7 +18,10 @@ export default class AlertsService {
     const page = query.page || 1
     const limit = query.limit || 15
 
-    const qb = Alert.query().where('user_id', userId)
+    const qb = Alert.query()
+    if (!(await user.hasRole('admin'))) {
+      qb.where('user_id', user.id)
+    }
 
     if (query.severity) {
       qb.where('severity', query.severity)
@@ -35,15 +39,19 @@ export default class AlertsService {
     return formatPaginatedResponse(result)
   }
 
-  async show(id: number, userId: number) {
-    return Alert.query().where('id', id).where('user_id', userId).firstOrFail()
+  async show(id: number, user: User) {
+    const qb = Alert.query().where('id', id)
+    if (!(await user.hasRole('admin'))) {
+      qb.where('user_id', user.id)
+    }
+    return qb.firstOrFail()
   }
 
-  async create(userId: number, data: any) {
+  async create(user: User, data: any) {
     try {
       return await Alert.create({
         name: data.name,
-        user_id: userId,
+        user_id: user.id,
         metric_type: data.metric_type || data.metricType,
         identifier: data.identifier,
         operator: data.operator,
@@ -57,8 +65,8 @@ export default class AlertsService {
     }
   }
 
-  async update(id: number, userId: number, data: any) {
-    const alert = await this.show(id, userId)
+  async update(id: number, user: User, data: any) {
+    const alert = await this.show(id, user)
     alert.merge({
       name: data.name ?? alert.name,
       metric_type: data.metric_type ?? data.metricType ?? alert.metric_type,
@@ -72,13 +80,13 @@ export default class AlertsService {
     return alert
   }
 
-  async destroy(id: number, userId: number) {
-    const alert = await this.show(id, userId)
+  async destroy(id: number, user: User) {
+    const alert = await this.show(id, user)
     await alert.delete()
   }
 
-  async toggle(id: number, userId: number, targetIsActive?: boolean) {
-    const alert = await this.show(id, userId)
+  async toggle(id: number, user: User, targetIsActive?: boolean) {
+    const alert = await this.show(id, user)
     if (targetIsActive !== undefined) {
       alert.is_active = targetIsActive
     } else {

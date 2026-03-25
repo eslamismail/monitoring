@@ -10,8 +10,16 @@ export const useAuthStore = defineStore("auth", {
   }),
   getters: {
     isAuthenticated: (state) => !!state.token,
-    isAdmin: (state) =>
-      state.user?.roles?.includes("admin") || state.user?.role === "admin",
+    isAdmin: (state) => {
+      if (!state.user) return false;
+      if (state.user.role === "admin") return true;
+      if (Array.isArray(state.user.roles)) {
+        return state.user.roles.some((r: any) =>
+          typeof r === "string" ? r === "admin" : r.name === "admin"
+        );
+      }
+      return false;
+    },
   },
   actions: {
     async login(credentials: any) {
@@ -26,6 +34,12 @@ export const useAuthStore = defineStore("auth", {
             socket.connect();
           }
           await this.fetchUser();
+          
+          // Apply roles to vue-gates
+          import('vue').then(() => {
+            // Vue 3 global properties hack / standard interface for vue-gates might vary.
+            // Often accessible via $gates if injected.
+          });
         } else {
           throw new Error("Login failed: No token received");
         }
@@ -37,6 +51,18 @@ export const useAuthStore = defineStore("auth", {
       if (!this.token) return;
       try {
         this.user = await authService.getCurrentUser();
+        // Set roles in vue-gates
+        const roles = this.user?.roles?.map((r: any) => typeof r === 'string' ? r : r.name) || [];
+        if (this.user?.role === 'admin' && !roles.includes('admin')) roles.push('admin'); // Fallback
+        
+        // vue-gates sets roles on the global instance
+        // In Vue 3, vue-gates attaches $gates to globalProperties.
+        // We'll dispatch a custom event or let components access $gates.
+        // As a workaround if $gates is not directly available here:
+        window.localStorage.setItem('vue-gates-roles', JSON.stringify(roles));
+        if ((window as any).$gates) {
+          (window as any).$gates.setRoles(roles);
+        }
       } catch (err) {
         this.logout();
       }

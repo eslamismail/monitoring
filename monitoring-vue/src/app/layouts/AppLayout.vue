@@ -177,22 +177,23 @@ const managementNavItems = computed(() => {
       icon: "mdi-cog-outline",
       activeIcon: "mdi-cog",
       route: "settings",
+      role: "admin",
     },
     {
       title: "System Logs",
       icon: "mdi-text-box-search-outline",
       activeIcon: "mdi-text-box-search",
       route: "logs.viewer",
+      role: "admin",
     },
-  ];
-  if (auth.isAdmin) {
-    items.push({
+    {
       title: "Users",
       icon: "mdi-account-group-outline",
       activeIcon: "mdi-account-group",
       route: "users.index",
-    });
-  }
+      role: "admin",
+    }
+  ];
   return items;
 });
 
@@ -273,6 +274,7 @@ const routerViewKey = computed(() => {
           <button
             v-for="item in managementNavItems"
             :key="item.route"
+            v-role="item.role"
             class="sidebar__item"
             :class="{ 'sidebar__item--active': isActive(item.route) }"
             @click="router.push({ name: item.route })"

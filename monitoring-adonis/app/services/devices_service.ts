@@ -2,6 +2,7 @@
 import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
 import Device from '#models/device'
+import User from '#models/user'
 import ProtocolResolver from '#services/protocol_resolver'
 import MetricCollectorService from '#services/metric_collector_service'
 import MlPredictionService from '#services/ml_prediction_service'
@@ -27,13 +28,15 @@ export default class DevicesService {
   /**
    * List devices with optional filtering and pagination, scoped to user.
    */
-  async index(userId: number, query: any = {}) {
+  async index(user: User, query: any = {}) {
     const page = query.page || 1
     const limit = query.limit || 15
 
     const qb = Device.query()
-      .where('user_id', userId)
-      .select('*')
+    if (!(await user.hasRole('admin'))) {
+      qb.where('user_id', user.id)
+    }
+    qb.select('*')
       .select(
         db
           .from('incidents')
@@ -114,10 +117,13 @@ export default class DevicesService {
   /**
    * Get batch AI predictions for all active devices of a user.
    */
-  async getAllAiPredictions(userId: number) {
+  async getAllAiPredictions(user: User) {
     // Fetch devices for the user with necessary relations
-    const devices = await Device.query()
-      .where('user_id', userId)
+    const qb = Device.query()
+    if (!(await user.hasRole('admin'))) {
+      qb.where('user_id', user.id)
+    }
+    const devices = await qb
       .preload('group')
       .preload('spec')
 
@@ -200,10 +206,12 @@ export default class DevicesService {
     })
   }
 
-  async show(id: number, userId: number) {
-    const device = await Device.query()
-      .where('id', id)
-      .where('user_id', userId) // Added userId filter
+  async show(id: number, user: User) {
+    const qb = Device.query().where('id', id)
+    if (!(await user.hasRole('admin'))) {
+      qb.where('user_id', user.id)
+    }
+    const device = await qb
       .preload('group')
       .preload('custom_oids')
       .preload('spec')
@@ -211,9 +219,9 @@ export default class DevicesService {
     return device
   }
 
-  async getShowData(id: number, userId: number) {
+  async getShowData(id: number, user: User) {
     // Fetch device ensuring it belongs to the user
-    const device = await this.show(id, userId)
+    const device = await this.show(id, user)
 
     // Limit metric history to the last hour for dashboard performance
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
@@ -336,10 +344,10 @@ export default class DevicesService {
     return result
   }
 
-  async create(data: any, userId: number) {
+  async create(data: any, user: User) {
     const device = await Device.create({
       ...data,
-      user_id: userId,
+      user_id: user.id,
       status: 'unknown' as any,
     })
 
@@ -365,11 +373,11 @@ export default class DevicesService {
       /* ignore */
     }
 
-    return this.show(device.id, userId) // Pass userId to show
+    return this.show(device.id, user) // Pass userId to show
   }
 
-  async update(id: number, data: any, userId: number) {
-    const device = await this.show(id, userId) // Pass userId to show
+  async update(id: number, data: any, user: User) {
+    const device = await this.show(id, user) // Pass userId to show
     device.merge(data)
     await device.save()
 
@@ -394,11 +402,11 @@ export default class DevicesService {
     } catch {
       /* ignore */
     }
-    return this.show(id, userId) // Pass userId to show
+    return this.show(id, user) // Pass userId to show
   }
 
-  async destroy(id: number, userId: number) {
-    const device = await this.show(id, userId) // Pass userId to show
+  async destroy(id: number, user: User) {
+    const device = await this.show(id, user) // Pass userId to show
 
     // Delete ML models and Heavy Logs first
     await this.mlPredictionService.deleteModels(id)
@@ -456,13 +464,13 @@ export default class DevicesService {
     return result
   }
 
-  async poll(id: number, userId: number) {
-    const device = await this.show(id, userId) // Pass userId to show
+  async poll(id: number, user: User) {
+    const device = await this.show(id, user) // Pass userId to show
     await this.collectorService.collectForDevice(device)
   }
 
-  async trainModel(id: number, userId: number) {
-    const device = await this.show(id, userId)
+  async trainModel(id: number, user: User) {
+    const device = await this.show(id, user)
     await device.load('group')
     await device.load('spec')
 
@@ -509,7 +517,7 @@ export default class DevicesService {
 
   async getMetrics(
     id: number,
-    userId: number, // Added userId
+    user: User, // Added userId
     query: { hours?: number; minutes?: number; metric_type?: string } = {}
   ) {
     const hours = query.hours ?? 24
@@ -542,22 +550,24 @@ export default class DevicesService {
       })
     }
 
-    const device = await this.show(id, userId) // Pass userId to show
+    const device = await this.show(id, user) // Pass userId to show
     const latest = await this.getLatestMetrics(device)
 
     return { ...metrics, latest }
   }
 
-  async getDeviceWithMetrics(id: number, userId?: number) {
+  async getDeviceWithMetrics(id: number, user?: User) {
     const qb = Device.query().where('id', id)
-    if (userId) qb.where('user_id', userId)
+    if (user && !(await user.hasRole('admin'))) {
+      qb.where('user_id', user.id)
+    }
     const device = await qb.firstOrFail()
     return this.protocol.resolve(device).getProcesses(device)
   }
 
-  async getProcesses(id: number, userId: number) {
+  async getProcesses(id: number, user: User) {
     // Updated to accept userId
-    const device = await this.show(id, userId) // Pass userId to show
+    const device = await this.show(id, user) // Pass userId to show
     return this.protocol.resolve(device).getProcesses(device)
   }
 
@@ -571,10 +581,10 @@ export default class DevicesService {
   async getMetricsHistory(
     id: number,
     query: { page?: number; limit?: number; metric_type?: string; hours?: number } = {},
-    userId: number
+    user: User
   ) {
     // Verify device belongs to user
-    await this.show(id, userId)
+    await this.show(id, user)
 
     const page = query.page || 1
     const limit = query.limit || 25
@@ -618,9 +628,9 @@ export default class DevicesService {
   /**
    * Get prediction history for a device.
    */
-  async getPredictionHistory(id: number, userId: number, limit: number = 50) {
+  async getPredictionHistory(id: number, user: User, limit: number = 50) {
     // Verify device belongs to user
-    await this.show(id, userId)
+    await this.show(id, user)
 
     return await PredictionHistory.query()
       .where('device_id', id)

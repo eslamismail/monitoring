@@ -15,7 +15,7 @@ export default class AlertsController extends BaseController {
    * List alerts with optional filtering and pagination.
    */
   async index(ctx: HttpContext) {
-    const data = await this.alertsService.index(ctx.auth.user!.id, ctx.request.qs())
+    const data = await this.alertsService.index(ctx.auth.user!, ctx.request.qs())
     return this.paginate(ctx, data)
   }
 
@@ -24,7 +24,7 @@ export default class AlertsController extends BaseController {
    */
   async store(ctx: HttpContext) {
     const data = await ctx.request.validateUsing(storeAlertValidator)
-    const alert = await this.alertsService.create(ctx.auth.user!.id, data)
+    const alert = await this.alertsService.create(ctx.auth.user!, data)
     return this.success(ctx, alert, 'Alert rule created successfully', 201)
   }
 
@@ -32,7 +32,7 @@ export default class AlertsController extends BaseController {
    * Show a single alert.
    */
   async show(ctx: HttpContext) {
-    const alert = await this.alertsService.show(ctx.params.id, ctx.auth.user!.id)
+    const alert = await this.alertsService.show(ctx.params.id, ctx.auth.user!)
     return this.success(ctx, alert)
   }
 
@@ -41,7 +41,7 @@ export default class AlertsController extends BaseController {
    */
   async update(ctx: HttpContext) {
     const data = await ctx.request.validateUsing(updateAlertValidator)
-    const alert = await this.alertsService.update(ctx.params.id, ctx.auth.user!.id, data)
+    const alert = await this.alertsService.update(ctx.params.id, ctx.auth.user!, data)
     return this.success(ctx, alert, 'Alert rule updated successfully')
   }
 
@@ -49,7 +49,7 @@ export default class AlertsController extends BaseController {
    * Delete an alert rule.
    */
   async destroy(ctx: HttpContext) {
-    await this.alertsService.destroy(ctx.params.id, ctx.auth.user!.id)
+    await this.alertsService.destroy(ctx.params.id, ctx.auth.user!)
     return this.success(ctx, null, 'Alert rule deleted successfully')
   }
 
@@ -58,7 +58,7 @@ export default class AlertsController extends BaseController {
    */
   async toggle(ctx: HttpContext) {
     const isActive = ctx.request.input('is_active')
-    const alert = await this.alertsService.toggle(ctx.params.id, ctx.auth.user!.id, isActive)
+    const alert = await this.alertsService.toggle(ctx.params.id, ctx.auth.user!, isActive)
     return this.success(ctx, alert, 'Alert status toggled')
   }
 }

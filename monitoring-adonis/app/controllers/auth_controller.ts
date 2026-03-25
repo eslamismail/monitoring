@@ -15,6 +15,7 @@ export default class AuthController extends BaseController {
   async register(ctx: HttpContext) {
     const data = await ctx.request.validateUsing(registerValidator)
     const user = (await this.authService.register(data)) as User
+    await user.load('roles')
     const token = await User.accessTokens.create(user)
     return this.success(
       ctx,
@@ -30,6 +31,7 @@ export default class AuthController extends BaseController {
   async login(ctx: HttpContext) {
     const { email, password } = await ctx.request.validateUsing(loginValidator)
     const user = (await this.authService.login(email, password)) as User
+    await user.load('roles')
     const token = await User.accessTokens.create(user)
     return this.success(
       ctx,
@@ -43,6 +45,7 @@ export default class AuthController extends BaseController {
 
   async me(ctx: HttpContext) {
     const user = await ctx.auth.getUserOrFail()
+    await user.load('roles')
     return this.success(ctx, user)
   }
 

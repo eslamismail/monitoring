@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, RouteRecordRaw } from "vue-router";
+import { useAuthStore } from "@stores/auth";
 
 const routes: Array<RouteRecordRaw> = [
   {
@@ -136,10 +137,16 @@ const routes: Array<RouteRecordRaw> = [
     meta: { requiresAuth: true },
   },
   {
+    path: "/users",
+    name: "users.index",
+    component: () => import("@features/users/Index.vue"),
+    meta: { requiresAuth: true, adminOnly: true },
+  },
+  {
     path: "/settings",
     name: "settings",
     component: () => import("@features/settings/Index.vue"),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, adminOnly: true },
   },
   {
     path: "/manual",
@@ -151,7 +158,7 @@ const routes: Array<RouteRecordRaw> = [
     path: "/logs",
     name: "logs.viewer",
     component: () => import("@features/logs/LogViewer.vue"),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, adminOnly: true },
   },
   {
     path: "/:pathMatch(.*)*",
@@ -166,13 +173,24 @@ const router = createRouter({
   routes,
 });
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const token = localStorage.getItem("token");
   if (to.meta.requiresAuth && !token) {
     return { name: "login" };
   } else if (to.meta.guest && token) {
     return { name: "dashboard" };
   }
+
+  if (to.meta.adminOnly) {
+    const authStore = useAuthStore();
+    if (!authStore.user && token) {
+      await authStore.fetchUser();
+    }
+    if (!authStore.isAdmin) {
+      return { name: "dashboard" };
+    }
+  }
+
   return true;
 });
 

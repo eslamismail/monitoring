@@ -3,6 +3,7 @@ import { IncidentStatus } from '../enums/incident_status.js'
 import { DateTime } from 'luxon'
 import BroadcastService from '#services/broadcast_service'
 import Incident from '#models/incident'
+import User from '#models/user'
 import { formatPaginatedResponse } from '#helpers/pagination_helper'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -22,12 +23,15 @@ export default class IncidentsService {
    * Get incident statistics: open, acknowledged, resolved in last 24h.
    * Uses a single aggregation query instead of three separate count queries.
    */
-  async getStats(userId: number) {
+  async getStats(user: User) {
     const twentyFourHoursAgo = DateTime.now().minus({ hours: 24 }).toJSDate()
 
-    const stats = await db
-      .from('incidents')
-      .where('user_id', userId)
+    const qb = db.from('incidents')
+    if (!(await user.hasRole('admin'))) {
+      qb.where('user_id', user.id)
+    }
+
+    const stats = await qb
       .select(
         db.raw(`SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as open_count`, [IncidentStatus.OPEN]),
         db.raw(`SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as ack_count`, [IncidentStatus.ACKNOWLEDGED]),
@@ -54,7 +58,7 @@ export default class IncidentsService {
    * List incidents with optional filtering and pagination.
    */
   async index(
-    userId: number,
+    user: User,
     query: {
       status?: string
       device_id?: number
@@ -68,7 +72,11 @@ export default class IncidentsService {
     const page = query.page || 1
     const limit = query.limit || 15
 
-    const qb = Incident.query().where('user_id', userId).preload('alert').preload('device')
+    const qb = Incident.query()
+    if (!(await user.hasRole('admin'))) {
+      qb.where('user_id', user.id)
+    }
+    qb.preload('alert').preload('device')
 
     if (query.status) qb.where('status', query.status)
     if (query.device_id) qb.where('device_id', query.device_id)
@@ -111,29 +119,31 @@ export default class IncidentsService {
   /**
    * Find a single incident by ID.
    */
-  async show(id: number, userId?: number) {
+  async show(id: number, user?: User) {
     const qb = Incident.query().where('id', id)
-    if (userId) qb.where('user_id', userId)
+    if (user) {
+      if (!(await user.hasRole('admin'))) qb.where('user_id', user.id)
+    }
     return qb.preload('alert').preload('device').preload('acknowledged_by_user').firstOrFail()
   }
 
   /**
    * Acknowledge an incident.
    */
-  async acknowledge(id: number, userId: number, notes?: string) {
-    const inc = await this.show(id, userId)
+  async acknowledge(id: number, user: User, notes?: string) {
+    const inc = await this.show(id, user)
     inc.status = IncidentStatus.ACKNOWLEDGED
     inc.acknowledged_at = DateTime.now()
-    inc.acknowledged_by = userId
+    inc.acknowledged_by = user.id
     if (notes) inc.notes = notes
     await inc.save()
 
-    const stats = await this.getStats(userId)
+    const stats = await this.getStats(user)
     await this.broadcastService.broadcast('incident.updated', {
       incident_id: inc.id,
       status: inc.status,
       device_id: inc.device_id,
-      user_id: userId,
+      user_id: inc.user_id,
       stats: stats,
     })
 
@@ -143,19 +153,19 @@ export default class IncidentsService {
   /**
    * Resolve an incident.
    */
-  async resolve(id: number, userId: number, notes?: string) {
-    const inc = await this.show(id, userId)
+  async resolve(id: number, user: User, notes?: string) {
+    const inc = await this.show(id, user)
     inc.status = IncidentStatus.RESOLVED
     inc.resolved_at = DateTime.now()
     if (notes) inc.notes = notes
     await inc.save()
 
-    const stats = await this.getStats(userId)
+    const stats = await this.getStats(user)
     await this.broadcastService.broadcast('incident.updated', {
       incident_id: inc.id,
       status: inc.status,
       device_id: inc.device_id,
-      user_id: userId,
+      user_id: inc.user_id,
       stats: stats,
     })
 
@@ -165,8 +175,8 @@ export default class IncidentsService {
   /**
    * Get forensic report for an incident.
    */
-  async getForensicReport(id: number, userId: number) {
-    const incident = await this.show(id, userId)
+  async getForensicReport(id: number, user: User) {
+    const incident = await this.show(id, user)
     const deviceId = incident.device_id
     const triggeredAt = incident.triggered_at.toMillis()
 

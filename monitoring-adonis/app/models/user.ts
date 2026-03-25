@@ -12,15 +12,17 @@ const AuthFinder = withAuthFinder(() => hash.use('scrypt'), {
 })
 
 import { CustomNamingStrategy } from '#start/naming_strategy'
+import { hasPermissions } from '@holoyan/adonisjs-permissions'
 import Alert from '#models/alert'
 
-export default class User extends compose(BaseModel, AuthFinder) {
+export default class User extends compose(BaseModel, AuthFinder, hasPermissions()) {
   static namingStrategy = new CustomNamingStrategy()
   @column({ isPrimary: true })
   declare id: number
 
   @column()
   declare name: string | null
+
 
   @column()
   declare email: string
@@ -40,4 +42,5 @@ export default class User extends compose(BaseModel, AuthFinder) {
     foreignKey: 'user_id',
   })
   declare alerts: HasMany<typeof Alert>
+
 }
