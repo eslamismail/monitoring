@@ -16,6 +16,7 @@ import StorageService from '#services/storage_service'
 
 import { AlertOperator, AlertSeverity } from '../enums/alert_enums.js'
 import { IncidentStatus } from '../enums/incident_status.js'
+import { MetricType } from '../enums/metric_type.js'
 
 @inject()
 export default class HeavyLoggingService {
@@ -181,27 +182,46 @@ export default class HeavyLoggingService {
   // ==========================================
 
   /**
-   * Ensures an AI Anomaly alert exists and creates a new incident.
+   * Per-user AI anomaly alert plus at most one open incident per device (matches ML alert rules).
    */
   private async ensureAiIncident(device: Device, anomalyScore: number) {
-    const aiAlert = await Alert.firstOrCreate(
-      { name: 'AI Anomaly Detection' },
-      {
-        name: 'AI Anomaly Detection',
-        metric_type: 'ai_anomaly',
+    if (device.user_id == null) {
+      throw new Error(`Device ${device.id} has no user_id; cannot record AI incident`)
+    }
+
+    let aiAlert = await Alert.query()
+      .where('user_id', device.user_id)
+      .where('metric_type', MetricType.AI_ANOMALY)
+      .first()
+
+    if (!aiAlert) {
+      aiAlert = await Alert.create({
+        name: 'AI Anomaly Detector',
+        user_id: device.user_id,
+        metric_type: MetricType.AI_ANOMALY,
         operator: AlertOperator.GT,
-        threshold: 0.85,
-        severity: AlertSeverity.CRITICAL,
+        threshold: 0.8,
+        severity: AlertSeverity.WARNING,
         is_active: true,
-      }
-    )
+      })
+    }
+
+    const existing = await Incident.query()
+      .where('alert_id', aiAlert.id)
+      .where('device_id', device.id)
+      .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
+      .first()
+
+    if (existing) {
+      return existing
+    }
 
     return await Incident.create({
       alert_id: aiAlert.id,
       device_id: device.id,
       user_id: device.user_id,
       status: IncidentStatus.OPEN,
-      severity: AlertSeverity.CRITICAL,
+      severity: aiAlert.severity,
       message: `AI Anomaly Detected: Forensic data captured (Score: ${anomalyScore})`,
       triggered_value: anomalyScore,
       triggered_at: DateTime.now(),

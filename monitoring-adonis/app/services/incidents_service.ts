@@ -132,6 +132,7 @@ export default class IncidentsService {
       incident_id: inc.id,
       status: inc.status,
       device_id: inc.device_id,
+      user_id: userId,
       stats: stats,
     })
 
@@ -153,6 +154,7 @@ export default class IncidentsService {
       incident_id: inc.id,
       status: inc.status,
       device_id: inc.device_id,
+      user_id: userId,
       stats: stats,
     })
 

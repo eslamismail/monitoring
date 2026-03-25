@@ -69,14 +69,16 @@ export default class AlertEngineService {
         inc.notes = 'Auto-resolved: condition cleared'
         await inc.save()
 
-        // Broadcast so frontend updates in real-time
-        const stats = await this.getIncidentStats(device.user_id!)
-        await this.broadcastService.broadcast('incident.updated', {
-          incident_id: inc.id,
-          status: inc.status,
-          device_id: inc.device_id,
-          stats,
-        })
+        if (device.user_id != null) {
+          const stats = await this.getIncidentStats(device.user_id)
+          await this.broadcastService.broadcast('incident.updated', {
+            incident_id: inc.id,
+            status: inc.status,
+            device_id: inc.device_id,
+            user_id: device.user_id,
+            stats,
+          })
+        }
 
         logger.info(`Auto-resolved incident ${inc.id} for alert=${alert.id} device=${device.id}`)
       }
@@ -122,6 +124,17 @@ export default class AlertEngineService {
     this.mailService
       .sendAlertNotification(incident, device)
       .catch((err) => logger.error(`Failed to trigger email notification: ${err.message}`))
+
+    if (device.user_id) {
+      const stats = await this.getIncidentStats(device.user_id)
+      await this.broadcastService.broadcast('incident.updated', {
+        incident_id: incident.id,
+        status: incident.status,
+        device_id: incident.device_id,
+        user_id: device.user_id,
+        stats,
+      })
+    }
 
     return incident
   }
@@ -247,10 +260,14 @@ export default class AlertEngineService {
         .count('* as total'),
     ])
 
+    const open = Number(openRes[0].$extras.total)
+    const acknowledged = Number(ackRes[0].$extras.total)
+
     return {
-      open: Number(openRes[0].$extras.total),
-      acknowledged: Number(ackRes[0].$extras.total),
+      open,
+      acknowledged,
       resolved_24h: Number(resolvedRes[0].$extras.total),
+      total_active: open + acknowledged,
     }
   }
 }
