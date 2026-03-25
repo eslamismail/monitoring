@@ -62,6 +62,15 @@ export default class SnmpService implements DeviceProtocolService {
     }
 
     const session = this.createSession(device)
+
+    // Attach an error handler so malformed SNMP responses don't crash the process.
+    // The net-snmp library emits 'error' events (e.g. "Value read as integer null")
+    // when it receives garbled UDP packets. Without this listener Node.js treats it
+    // as an unhandled error and terminates.
+    session.on?.('error', (err: Error) => {
+      logger.warn(`[SnmpService] Session error for device ${device.id}: ${err.message}`)
+    })
+
     this.sessionPool.set(device.id, { session, lastUsed: Date.now(), params })
     return session
   }
