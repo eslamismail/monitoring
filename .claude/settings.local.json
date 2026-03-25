@@ -5,7 +5,9 @@
       "Bash(xargs grep:*)",
       "Bash(npx tsc:*)",
       "Bash(find D:projectsdatabasesreplication-v1Monitoring -type f -name *incident*)",
-      "Bash(find D:projectsdatabasesreplication-v1Monitoring/monitoring-adonis -type f \\\\\\(-name *incident* -o -path */routes* -type f \\\\\\))"
+      "Bash(find D:projectsdatabasesreplication-v1Monitoring/monitoring-adonis -type f \\\\\\(-name *incident* -o -path */routes* -type f \\\\\\))",
+      "Bash(ls 1*.ts)",
+      "Bash(xargs rm:*)"
     ]
   }
 }
