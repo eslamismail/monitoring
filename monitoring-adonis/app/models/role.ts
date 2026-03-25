@@ -1,7 +1,8 @@
 import { DateTime } from 'luxon'
-import { BaseModel, column } from '@adonisjs/lucid/orm'
+import { column } from '@adonisjs/lucid/orm'
+import { ModelRole } from '@holoyan/adonisjs-permissions'
 
-export default class Role extends BaseModel {
+export default class Role extends ModelRole {
   @column({ isPrimary: true })
   declare id: number
 

@@ -11,15 +11,6 @@ export default class extends BaseSchema {
     await this.raw(
       `ALTER TABLE \`incidents\` \n      MODIFY COLUMN \`user_id\` int unsigned  NULL   AFTER \`id\`,\n      MODIFY COLUMN \`alert_id\` int unsigned  NOT NULL   AFTER \`user_id\`,\n      MODIFY COLUMN \`device_id\` int unsigned  NOT NULL   AFTER \`alert_id\`,\n      MODIFY COLUMN \`status\` varchar(20) COLLATE utf8mb4_0900_ai_ci NULL DEFAULT 'open'  AFTER \`device_id\`,\n      MODIFY COLUMN \`severity\` varchar(255) COLLATE utf8mb4_0900_ai_ci NOT NULL   AFTER \`status\`,\n      MODIFY COLUMN \`message\` text COLLATE utf8mb4_0900_ai_ci NOT NULL   AFTER \`severity\`,\n      MODIFY COLUMN \`triggered_value\` decimal(15,4)  NOT NULL   AFTER \`message\`,\n      MODIFY COLUMN \`triggered_at\` timestamp  NOT NULL   AFTER \`triggered_value\`,\n      MODIFY COLUMN \`acknowledged_at\` timestamp  NULL   AFTER \`triggered_at\`,\n      MODIFY COLUMN \`resolved_at\` timestamp  NULL   AFTER \`acknowledged_at\`,\n      MODIFY COLUMN \`acknowledged_by\` int unsigned  NULL   AFTER \`resolved_at\`,\n      MODIFY COLUMN \`notes\` text COLLATE utf8mb4_0900_ai_ci NULL   AFTER \`acknowledged_by\`,\n      MODIFY COLUMN \`source\` varchar(50) COLLATE utf8mb4_0900_ai_ci NULL DEFAULT 'system'  AFTER \`notes\`,\n      MODIFY COLUMN \`created_at\` timestamp  NOT NULL   AFTER \`source\`,\n      MODIFY COLUMN \`updated_at\` timestamp  NULL   AFTER \`created_at\``
     )
-    await this.raw(
-      `ALTER TABLE \`job_batches\` \n      MODIFY COLUMN \`name\` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL   AFTER \`id\`,\n      MODIFY COLUMN \`total_jobs\` int  NOT NULL   AFTER \`name\`,\n      MODIFY COLUMN \`pending_jobs\` int  NOT NULL   AFTER \`total_jobs\`,\n      MODIFY COLUMN \`failed_jobs\` int  NOT NULL   AFTER \`pending_jobs\`,\n      MODIFY COLUMN \`failed_job_ids\` longtext COLLATE utf8mb4_unicode_ci NOT NULL   AFTER \`failed_jobs\`,\n      MODIFY COLUMN \`options\` mediumtext COLLATE utf8mb4_unicode_ci NULL   AFTER \`failed_job_ids\`,\n      MODIFY COLUMN \`cancelled_at\` int  NULL   AFTER \`options\`,\n      MODIFY COLUMN \`finished_at\` int  NULL   AFTER \`cancelled_at\`,\n      MODIFY COLUMN \`created_at\` int  NOT NULL   AFTER \`finished_at\``
-    )
-    await this.raw(
-      `ALTER TABLE \`model_has_permissions\` \n      MODIFY COLUMN \`model_id\` bigint unsigned  NOT NULL   AFTER \`permission_id\`,\n      MODIFY COLUMN \`model_type\` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL   AFTER \`model_id\``
-    )
-    await this.raw(
-      `ALTER TABLE \`model_has_roles\` \n      MODIFY COLUMN \`model_id\` bigint unsigned  NOT NULL   AFTER \`role_id\`,\n      MODIFY COLUMN \`model_type\` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL   AFTER \`model_id\``
-    )
   }
 
   public async down() {

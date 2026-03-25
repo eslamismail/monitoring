@@ -1,8 +1,8 @@
 import { DateTime } from 'luxon'
 import hash from '@adonisjs/core/services/hash'
 import { compose } from '@adonisjs/core/helpers'
-import { BaseModel, column, hasMany } from '@adonisjs/lucid/orm'
-import type { HasMany } from '@adonisjs/lucid/types/relations'
+import { BaseModel, column, hasMany, manyToMany } from '@adonisjs/lucid/orm'
+import type { HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
 import { withAuthFinder } from '@adonisjs/auth/mixins/lucid'
 import { DbAccessTokensProvider } from '@adonisjs/auth/access_tokens'
 
@@ -14,6 +14,7 @@ const AuthFinder = withAuthFinder(() => hash.use('scrypt'), {
 import { CustomNamingStrategy } from '#start/naming_strategy'
 import { hasPermissions } from '@holoyan/adonisjs-permissions'
 import Alert from '#models/alert'
+import Role from '#models/role'
 
 export default class User extends compose(BaseModel, AuthFinder, hasPermissions()) {
   static namingStrategy = new CustomNamingStrategy()
@@ -42,5 +43,13 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
     foreignKey: 'user_id',
   })
   declare alerts: HasMany<typeof Alert>
+
+  @manyToMany(() => Role, {
+    pivotTable: 'model_roles',
+    pivotForeignKey: 'model_id',
+    pivotRelatedForeignKey: 'role_id',
+    serializeAs: 'roles',
+  })
+  declare userRoles: ManyToMany<typeof Role>
 
 }
