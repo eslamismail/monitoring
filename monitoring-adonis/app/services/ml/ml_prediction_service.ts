@@ -11,6 +11,7 @@ import db from '@adonisjs/lucid/services/db'
 import Alert from '#models/alert'
 import Device from '#models/device'
 import Incident from '#models/incident'
+import User from '#models/user'
 import BroadcastService from '#services/broadcast_service'
 import HeavyLoggingService from '#services/heavy_logging_service'
 import IncidentsService from '#services/incidents_service'
@@ -1019,7 +1020,13 @@ export default class MlPredictionService {
           return
         }
 
-        const stats = await this.incidentsService.getStats(device.user_id!)
+        const user = await User.find(device.user_id)
+        if (!user) {
+          logger.warn(`[MlPredictionService] User ${device.user_id} not found for device ${device.id}`)
+          return
+        }
+
+        const stats = await this.incidentsService.getStats(user)
         await this.broadcast.emitToUser(device.user_id!, 'dashboard.updated', { stats })
 
         // Broadcast a single incident.updated event for all resolved incidents
