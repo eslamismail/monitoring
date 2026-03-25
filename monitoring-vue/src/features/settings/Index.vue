@@ -26,7 +26,7 @@ const form = reactive({
   theme: "dark",
   primary_color: "#2196F3",
   secondary_color: "#424242",
-  app_name: "SNMP Monitor",
+  app_name: "Pulse.ai",
   ai_train_interval: 24,
   smtp_host: "",
   smtp_port: 587,

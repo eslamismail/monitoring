@@ -5,6 +5,8 @@ import SettingsService from '#services/settings_service'
 import Incident from '#models/incident'
 import Device from '#models/device'
 import { AlertSeverity } from '../enums/alert_enums.js'
+import { Edge } from 'edge.js'
+import app from '@adonisjs/core/services/app'
 
 /**
  * Centralized mail service.
@@ -14,7 +16,12 @@ import { AlertSeverity } from '../enums/alert_enums.js'
  */
 @inject()
 export default class MailService {
-  constructor(private settingsService: SettingsService) {}
+  private edge: Edge
+
+  constructor(private settingsService: SettingsService) {
+    this.edge = new Edge({ cache: process.env.NODE_ENV === 'production' })
+    this.edge.mount(app.makePath('resources/views'))
+  }
 
   /**
    * Build a nodemailer transport from the DB-stored SMTP settings.
@@ -54,19 +61,15 @@ export default class MailService {
 
     const transport = await this.createTransport()
 
+    const html = await this.edge.render('emails/test', {
+      time: new Date().toISOString()
+    })
+
     await transport.sendMail({
       from: fromAddress,
       to: notificationEmail,
-      subject: 'SNMP Monitor – SMTP Test',
-      html: `
-        <div style="font-family: sans-serif; padding: 20px;">
-          <h2 style="color: #2196F3;">SMTP Configuration Test</h2>
-          <p>This is a test email from your <strong>SNMP Monitoring Platform</strong>.</p>
-          <p>If you're reading this, your SMTP settings are configured correctly!</p>
-          <hr />
-          <p><small>Sent at ${new Date().toISOString()}</small></p>
-        </div>
-      `,
+      subject: 'Pulse.ai – SMTP Test',
+      html,
     })
 
     logger.info(`Test email sent to ${notificationEmail}`)
@@ -106,23 +109,22 @@ export default class MailService {
 
     const transport = await this.createTransport()
 
+    const isCritical = incident.severity === AlertSeverity.CRITICAL
+
+    const html = await this.edge.render('emails/alert', {
+      severityColor: isCritical ? '#dc2626' : '#d97706',
+      deviceName: device.name,
+      deviceIp: device.ip_address,
+      severity: incident.severity.toUpperCase(),
+      message: incident.message,
+      time: incident.triggered_at.toISO(),
+    })
+
     await transport.sendMail({
       from: fromAddress,
       to: adminEmail,
       subject: `[${incident.severity.toUpperCase()}] Device Alert: ${device.name}`,
-      html: `
-        <div style="font-family: sans-serif; padding: 20px;">
-          <h2 style="color: ${incident.severity === AlertSeverity.CRITICAL ? '#dc2626' : '#d97706'}">
-            New Alert Triggered
-          </h2>
-          <p><strong>Device:</strong> ${device.name} (${device.ip_address})</p>
-          <p><strong>Severity:</strong> ${incident.severity.toUpperCase()}</p>
-          <p><strong>Message:</strong> ${incident.message}</p>
-          <p><strong>Time:</strong> ${incident.triggered_at.toISO()}</p>
-          <hr />
-          <p><small>This is an automated message from your SNMP Monitoring Platform.</small></p>
-        </div>
-      `,
+      html,
     })
 
     logger.info(`Alert email sent to ${adminEmail} for incident ${incident.id}`)

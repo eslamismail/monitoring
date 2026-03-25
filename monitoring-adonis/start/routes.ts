@@ -11,7 +11,7 @@ import router from '@adonisjs/core/services/router'
 
 router.get('/', async () => {
   return {
-    name: 'SNMP Monitoring API',
+    name: 'Pulse.ai API',
     version: '1.0.0',
     status: 'online',
   }

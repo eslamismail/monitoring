@@ -59,8 +59,7 @@ const tabs = [
       <div>
         <h1 class="text-h4 font-weight-bold mb-1">User Manual</h1>
         <p class="text-body-1 text-medium-emphasis">
-          Comprehensive guide to using and managing the Network Monitoring
-          Platform.
+          Comprehensive guide to using and managing Pulse.ai.
         </p>
       </div>
     </div>
@@ -96,7 +95,7 @@ const tabs = [
             <v-window-item value="getting-started">
               <h2 class="text-h5 font-weight-bold mb-4">Getting Started</h2>
               <p class="text-body-1 mb-4">
-                Welcome to the Network Monitoring Platform! This tool is
+                Welcome to Pulse.ai! This tool is
                 designed to help you monitor your infrastructure, track
                 performance metrics, and respond to incidents in real-time.
               </p>

@@ -17,8 +17,11 @@ const { on, connect, disconnect, isConnected: checkConnection } = useSocket();
 watch(
   () => auth.isAuthenticated,
   (val) => {
-    if (val) { if (!checkConnection()) connect(); }
-    else { disconnect(); }
+    if (val) {
+      if (!checkConnection()) connect();
+    } else {
+      disconnect();
+    }
   },
 );
 
@@ -39,14 +42,21 @@ const toggleTheme = () => {
   const newTheme = theme.global.current.value.dark ? "light" : "dark";
   settingsStore.settings.theme = newTheme;
   settingsStore.applyTheme();
-  axios.put("/settings", { settings: { theme: newTheme } }).catch(console.error);
-  setTimeout(() => document.documentElement.classList.remove("theme-transitioning"), 500);
+  axios
+    .put("/settings", { settings: { theme: newTheme } })
+    .catch(console.error);
+  setTimeout(
+    () => document.documentElement.classList.remove("theme-transitioning"),
+    500,
+  );
 };
 
 const toggleSound = () => {
   soundEnabled.value = !soundEnabled.value;
   localStorage.setItem("sound_notifications", soundEnabled.value.toString());
-  axios.put("/settings", { settings: { sound_notifications: soundEnabled.value } }).catch(console.error);
+  axios
+    .put("/settings", { settings: { sound_notifications: soundEnabled.value } })
+    .catch(console.error);
 };
 
 const notificationAudio = new Audio("/notification.mp3");
@@ -57,7 +67,9 @@ const playNotificationSound = () => {
   try {
     notificationAudio.currentTime = 0;
     notificationAudio.play().catch((e) => console.warn("Audio blocked:", e));
-  } catch (error) { console.error("Sound failed:", error); }
+  } catch (error) {
+    console.error("Sound failed:", error);
+  }
 };
 
 onMounted(async () => {
@@ -68,45 +80,118 @@ onMounted(async () => {
 
   if (auth.isAuthenticated) {
     connect();
-    axios.get("/incidents/stats").then((res) => {
-      if (res.data) notificationCount.value = res.data.open;
-    }).catch(console.error);
+    axios
+      .get("/incidents/stats")
+      .then((res) => {
+        if (res.data) notificationCount.value = res.data.open;
+      })
+      .catch(console.error);
 
-    on("alert.triggered", (e) => { showGlobalAlert(e); });
-    on("incident.updated", (event) => { if (event.stats) notificationCount.value = event.stats.open; });
-    on("metrics.updated", (e) => { if (e.status === "offline") showGlobalStatusAlert(e); });
+    on("alert.triggered", (e) => {
+      showGlobalAlert(e);
+    });
+    on("incident.updated", (event) => {
+      if (event.stats) notificationCount.value = event.stats.open;
+    });
+    on("metrics.updated", (e) => {
+      if (e.status === "offline") showGlobalStatusAlert(e);
+    });
   }
 });
 
 const showGlobalAlert = (event) => {
-  monitoringStore.showSnackbar(event.message, event.severity === "critical" ? "error" : "warning", 8000, event.severity, event.device_name);
+  monitoringStore.showSnackbar(
+    event.message,
+    event.severity === "critical" ? "error" : "warning",
+    8000,
+    event.severity,
+    event.device_name,
+  );
   notificationCount.value++;
   playNotificationSound();
 };
 
 const showGlobalStatusAlert = (event) => {
-  monitoringStore.showSnackbar(`Device ${event.device_name} is now ${event.status}`, "grey-darken-3", 6000, "offline", event.device_name);
+  monitoringStore.showSnackbar(
+    `Device ${event.device_name} is now ${event.status}`,
+    "grey-darken-3",
+    6000,
+    "offline",
+    event.device_name,
+  );
 };
 
-const updateTime = () => { currentTime.value = moment().format("hh:mm A"); };
+const updateTime = () => {
+  currentTime.value = moment().format("hh:mm A");
+};
 
 const mainNavItems = [
-  { title: "Dashboard", icon: "mdi-view-dashboard-outline", activeIcon: "mdi-view-dashboard", route: "dashboard" },
-  { title: "Devices", icon: "mdi-server-outline", activeIcon: "mdi-server", route: "devices.index" },
-  { title: "Incidents", icon: "mdi-alert-circle-outline", activeIcon: "mdi-alert-circle", route: "incidents.index" },
-  { title: "AI Insights", icon: "mdi-brain", activeIcon: "mdi-brain", route: "ai.insights" },
+  {
+    title: "Dashboard",
+    icon: "mdi-view-dashboard-outline",
+    activeIcon: "mdi-view-dashboard",
+    route: "dashboard",
+  },
+  {
+    title: "Devices",
+    icon: "mdi-server-outline",
+    activeIcon: "mdi-server",
+    route: "devices.index",
+  },
+  {
+    title: "Incidents",
+    icon: "mdi-alert-circle-outline",
+    activeIcon: "mdi-alert-circle",
+    route: "incidents.index",
+  },
+  {
+    title: "AI Insights",
+    icon: "mdi-brain",
+    activeIcon: "mdi-brain",
+    route: "ai.insights",
+  },
 ];
 
 const managementNavItems = computed(() => {
   const items = [
-    { title: "Alerts", icon: "mdi-bell-outline", activeIcon: "mdi-bell", route: "alerts.index" },
-    { title: "Agent Guide", icon: "mdi-download-network-outline", activeIcon: "mdi-download-network", route: "agent.guide" },
-    { title: "User Manual", icon: "mdi-book-open-outline", activeIcon: "mdi-book-open", route: "manual" },
-    { title: "Settings", icon: "mdi-cog-outline", activeIcon: "mdi-cog", route: "settings" },
-    { title: "System Logs", icon: "mdi-text-box-search-outline", activeIcon: "mdi-text-box-search", route: "logs.viewer" },
+    {
+      title: "Alerts",
+      icon: "mdi-bell-outline",
+      activeIcon: "mdi-bell",
+      route: "alerts.index",
+    },
+    {
+      title: "Agent Guide",
+      icon: "mdi-download-network-outline",
+      activeIcon: "mdi-download-network",
+      route: "agent.guide",
+    },
+    {
+      title: "User Manual",
+      icon: "mdi-book-open-outline",
+      activeIcon: "mdi-book-open",
+      route: "manual",
+    },
+    {
+      title: "Settings",
+      icon: "mdi-cog-outline",
+      activeIcon: "mdi-cog",
+      route: "settings",
+    },
+    {
+      title: "System Logs",
+      icon: "mdi-text-box-search-outline",
+      activeIcon: "mdi-text-box-search",
+      route: "logs.viewer",
+    },
   ];
   if (auth.isAdmin) {
-    items.push({ title: "Users", icon: "mdi-account-group-outline", activeIcon: "mdi-account-group", route: "users.index" });
+    items.push({
+      title: "Users",
+      icon: "mdi-account-group-outline",
+      activeIcon: "mdi-account-group",
+      route: "users.index",
+    });
   }
   return items;
 });
@@ -131,87 +216,20 @@ const routerViewKey = computed(() => {
 
 <template>
   <v-app>
-    <!-- ─── Top Bar ────────────────────────────────────────────────── -->
-    <v-app-bar elevation="0" class="topbar" height="58">
-      <v-app-bar-nav-icon @click="drawer = !drawer" class="d-lg-none" size="small" />
-
-      <v-toolbar-title class="topbar__brand">
-        <v-icon color="primary" size="22" class="mr-2">mdi-pulse</v-icon>
-        <span class="topbar__brand-name">{{ settingsStore.appName }}</span>
-      </v-toolbar-title>
-
-      <v-spacer />
-
-      <!-- Clock -->
-      <div class="topbar__clock d-none d-md-flex">
-        <v-icon size="13" class="mr-1">mdi-clock-outline</v-icon>
-        {{ currentTime }}
-      </div>
-
-      <div class="topbar__divider d-none d-md-block" />
-
-      <!-- Sound -->
-      <v-btn icon variant="text" size="small" class="topbar__icon-btn" @click="toggleSound">
-        <v-icon size="18" :color="soundEnabled ? 'primary' : ''">
-          {{ soundEnabled ? "mdi-volume-high" : "mdi-volume-off" }}
-        </v-icon>
-        <v-tooltip activator="parent" location="bottom">{{ soundEnabled ? "Mute" : "Unmute" }}</v-tooltip>
-      </v-btn>
-
-      <!-- Theme -->
-      <v-btn icon variant="text" size="small" class="topbar__icon-btn" @click="toggleTheme">
-        <v-icon size="18">{{ theme.global.current.value.dark ? "mdi-weather-sunny" : "mdi-weather-night" }}</v-icon>
-        <v-tooltip activator="parent" location="bottom">Toggle theme</v-tooltip>
-      </v-btn>
-
-      <!-- Notifications -->
-      <v-btn icon variant="text" size="small" class="topbar__icon-btn" @click="router.push({ name: 'incidents.index' })">
-        <v-badge :color="notificationCount > 0 ? 'error' : 'grey'" :content="notificationCount" :model-value="notificationCount > 0">
-          <v-icon size="18">mdi-bell-outline</v-icon>
-        </v-badge>
-      </v-btn>
-
-      <div class="topbar__divider d-none d-sm-block" />
-
-      <!-- User Menu -->
-      <v-menu offset="10">
-        <template v-slot:activator="{ props }">
-          <v-btn v-bind="props" variant="text" class="topbar__user-btn px-2">
-            <div class="topbar__avatar">{{ auth.user?.name?.charAt(0)?.toUpperCase() }}</div>
-            <span class="d-none d-md-inline topbar__username">{{ auth.user?.name }}</span>
-            <v-icon size="14" class="ml-1" color="medium-emphasis">mdi-chevron-down</v-icon>
-          </v-btn>
-        </template>
-        <div class="user-menu">
-          <div class="user-menu__profile">
-            <div class="user-menu__avatar">{{ auth.user?.name?.charAt(0)?.toUpperCase() }}</div>
-            <div class="user-menu__info">
-              <div class="user-menu__name">{{ auth.user?.name }}</div>
-              <div class="user-menu__email">{{ auth.user?.email }}</div>
-            </div>
-          </div>
-          <div class="user-menu__divider" />
-          <button class="user-menu__item" @click="router.push({ name: 'profile' })">
-            <v-icon size="16">mdi-account-circle-outline</v-icon>
-            Profile Settings
-          </button>
-          <button class="user-menu__item user-menu__item--danger" @click="logout">
-            <v-icon size="16">mdi-logout</v-icon>
-            Sign Out
-          </button>
-        </div>
-      </v-menu>
-    </v-app-bar>
-
     <!-- ─── Sidebar ───────────────────────────────────────────────── -->
-    <v-navigation-drawer v-model="drawer" :rail="rail" permanent class="sidebar">
+    <v-navigation-drawer
+      v-model="drawer"
+      :rail="rail"
+      permanent
+      class="sidebar"
+    >
       <!-- Logo area -->
       <div class="sidebar__logo" :class="{ 'sidebar__logo--collapsed': rail }">
         <div class="sidebar__logo-icon">
-          <v-icon color="primary" size="20">mdi-pulse</v-icon>
+          <v-icon color="primary" size="20">mdi-brain</v-icon>
         </div>
         <transition name="fade">
-          <span v-if="!rail" class="sidebar__logo-text">SNMP Monitor</span>
+          <span v-if="!rail" class="sidebar__logo-text">Pulse.ai</span>
         </transition>
       </div>
 
@@ -230,9 +248,18 @@ const routerViewKey = computed(() => {
               {{ isActive(item.route) ? item.activeIcon : item.icon }}
             </v-icon>
             <transition name="fade">
-              <span v-if="!rail" class="sidebar__item-label">{{ item.title }}</span>
+              <span v-if="!rail" class="sidebar__item-label">{{
+                item.title
+              }}</span>
             </transition>
-            <span v-if="item.route === 'incidents.index' && notificationCount > 0 && !rail" class="sidebar__badge">
+            <span
+              v-if="
+                item.route === 'incidents.index' &&
+                notificationCount > 0 &&
+                !rail
+              "
+              class="sidebar__badge"
+            >
               {{ notificationCount }}
             </span>
           </button>
@@ -254,7 +281,9 @@ const routerViewKey = computed(() => {
               {{ isActive(item.route) ? item.activeIcon : item.icon }}
             </v-icon>
             <transition name="fade">
-              <span v-if="!rail" class="sidebar__item-label">{{ item.title }}</span>
+              <span v-if="!rail" class="sidebar__item-label">{{
+                item.title
+              }}</span>
             </transition>
           </button>
         </nav>
@@ -264,7 +293,9 @@ const routerViewKey = computed(() => {
       <template v-slot:append>
         <div class="sidebar__footer">
           <button class="sidebar__collapse-btn" @click="rail = !rail">
-            <v-icon size="16">{{ rail ? "mdi-chevron-right" : "mdi-chevron-left" }}</v-icon>
+            <v-icon size="16">{{
+              rail ? "mdi-chevron-right" : "mdi-chevron-left"
+            }}</v-icon>
             <transition name="fade">
               <span v-if="!rail" class="sidebar__collapse-label">Collapse</span>
             </transition>
@@ -272,6 +303,123 @@ const routerViewKey = computed(() => {
         </div>
       </template>
     </v-navigation-drawer>
+
+    <!-- ─── Top Bar ────────────────────────────────────────────────── -->
+    <v-app-bar elevation="0" class="topbar" height="58">
+      <v-app-bar-nav-icon
+        @click="drawer = !drawer"
+        class="d-lg-none"
+        size="small"
+      />
+
+      <v-toolbar-title class="topbar__brand d-none">
+        <!-- Logo moved exclusively to sidebar -->
+      </v-toolbar-title>
+
+      <v-spacer />
+
+      <!-- Clock -->
+      <div class="topbar__clock d-none d-md-flex">
+        <v-icon size="13" class="mr-1">mdi-clock-outline</v-icon>
+        {{ currentTime }}
+      </div>
+
+      <div class="topbar__divider d-none d-md-block" />
+
+      <!-- Sound -->
+      <v-btn
+        icon
+        variant="text"
+        size="small"
+        class="topbar__icon-btn"
+        @click="toggleSound"
+      >
+        <v-icon size="18" :color="soundEnabled ? 'primary' : ''">
+          {{ soundEnabled ? "mdi-volume-high" : "mdi-volume-off" }}
+        </v-icon>
+        <v-tooltip activator="parent" location="bottom">{{
+          soundEnabled ? "Mute" : "Unmute"
+        }}</v-tooltip>
+      </v-btn>
+
+      <!-- Theme -->
+      <v-btn
+        icon
+        variant="text"
+        size="small"
+        class="topbar__icon-btn"
+        @click="toggleTheme"
+      >
+        <v-icon size="18">{{
+          theme.global.current.value.dark
+            ? "mdi-weather-sunny"
+            : "mdi-weather-night"
+        }}</v-icon>
+        <v-tooltip activator="parent" location="bottom">Toggle theme</v-tooltip>
+      </v-btn>
+
+      <!-- Notifications -->
+      <v-btn
+        icon
+        variant="text"
+        size="small"
+        class="topbar__icon-btn"
+        @click="router.push({ name: 'incidents.index' })"
+      >
+        <v-badge
+          :color="notificationCount > 0 ? 'error' : 'grey'"
+          :content="notificationCount"
+          :model-value="notificationCount > 0"
+        >
+          <v-icon size="18">mdi-bell-outline</v-icon>
+        </v-badge>
+      </v-btn>
+
+      <div class="topbar__divider d-none d-sm-block" />
+
+      <!-- User Menu -->
+      <v-menu offset="10">
+        <template v-slot:activator="{ props }">
+          <v-btn v-bind="props" variant="text" class="topbar__user-btn px-2">
+            <div class="topbar__avatar">
+              {{ auth.user?.name?.charAt(0)?.toUpperCase() }}
+            </div>
+            <span class="d-none d-md-inline topbar__username">{{
+              auth.user?.name
+            }}</span>
+            <v-icon size="14" class="ml-1" color="medium-emphasis"
+              >mdi-chevron-down</v-icon
+            >
+          </v-btn>
+        </template>
+        <div class="user-menu">
+          <div class="user-menu__profile">
+            <div class="user-menu__avatar">
+              {{ auth.user?.name?.charAt(0)?.toUpperCase() }}
+            </div>
+            <div class="user-menu__info">
+              <div class="user-menu__name">{{ auth.user?.name }}</div>
+              <div class="user-menu__email">{{ auth.user?.email }}</div>
+            </div>
+          </div>
+          <div class="user-menu__divider" />
+          <button
+            class="user-menu__item"
+            @click="router.push({ name: 'profile' })"
+          >
+            <v-icon size="16">mdi-account-circle-outline</v-icon>
+            Profile Settings
+          </button>
+          <button
+            class="user-menu__item user-menu__item--danger"
+            @click="logout"
+          >
+            <v-icon size="16">mdi-logout</v-icon>
+            Sign Out
+          </button>
+        </div>
+      </v-menu>
+    </v-app-bar>
 
     <!-- ─── Main Content ───────────────────────────────────────────── -->
     <v-main class="main-content">
@@ -287,16 +435,36 @@ const routerViewKey = computed(() => {
         class="snackbar-custom"
       >
         <div class="snackbar-inner">
-          <div v-if="monitoringStore.snackbar.device" class="snackbar-inner__header">
+          <div
+            v-if="monitoringStore.snackbar.device"
+            class="snackbar-inner__header"
+          >
             <v-icon size="16" class="mr-2">
-              {{ monitoringStore.snackbar.severity === "critical" ? "mdi-alert-octagon" : "mdi-alert" }}
+              {{
+                monitoringStore.snackbar.severity === "critical"
+                  ? "mdi-alert-octagon"
+                  : "mdi-alert"
+              }}
             </v-icon>
-            <span class="snackbar-inner__device">{{ monitoringStore.snackbar.device }}</span>
+            <span class="snackbar-inner__device">{{
+              monitoringStore.snackbar.device
+            }}</span>
             <v-chip size="x-small" variant="tonal" class="ml-auto">LIVE</v-chip>
           </div>
-          <p class="snackbar-inner__msg">{{ monitoringStore.snackbar.message }}</p>
-          <v-btn block variant="tonal" size="small" rounded="lg" class="mt-2"
-            @click="monitoringStore.snackbar.show = false; router.push({ name: 'incidents.index' })">
+          <p class="snackbar-inner__msg">
+            {{ monitoringStore.snackbar.message }}
+          </p>
+          <v-btn
+            block
+            variant="tonal"
+            size="small"
+            rounded="lg"
+            class="mt-2"
+            @click="
+              monitoringStore.snackbar.show = false;
+              router.push({ name: 'incidents.index' });
+            "
+          >
             View Details
           </v-btn>
         </div>
@@ -355,7 +523,9 @@ const routerViewKey = computed(() => {
   transition: opacity 0.15s;
 }
 
-.topbar__icon-btn:hover { opacity: 1; }
+.topbar__icon-btn:hover {
+  opacity: 1;
+}
 
 .topbar__user-btn {
   height: 36px !important;
@@ -389,7 +559,7 @@ const routerViewKey = computed(() => {
   border-radius: 16px;
   padding: 8px;
   min-width: 220px;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.25);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
 }
 
 .user-menu__profile {
@@ -447,7 +617,9 @@ const routerViewKey = computed(() => {
   font-size: 0.875rem;
   font-weight: 500;
   color: rgba(var(--v-theme-on-surface), 0.7);
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
   text-align: left;
 }
 
@@ -456,8 +628,13 @@ const routerViewKey = computed(() => {
   color: rgba(var(--v-theme-on-surface), 0.95);
 }
 
-.user-menu__item--danger { color: rgb(var(--v-theme-error)); }
-.user-menu__item--danger:hover { background: rgba(var(--v-theme-error), 0.08); color: rgb(var(--v-theme-error)); }
+.user-menu__item--danger {
+  color: rgb(var(--v-theme-error));
+}
+.user-menu__item--danger:hover {
+  background: rgba(var(--v-theme-error), 0.08);
+  color: rgb(var(--v-theme-error));
+}
 
 /* ── Sidebar ─────────────────────────────────────── */
 .sidebar {
@@ -606,7 +783,9 @@ const routerViewKey = computed(() => {
   color: rgba(var(--v-theme-on-surface), 0.6);
 }
 
-.sidebar__collapse-label { white-space: nowrap; }
+.sidebar__collapse-label {
+  white-space: nowrap;
+}
 
 /* ── Main ────────────────────────────────────────── */
 .main-content {
@@ -619,7 +798,10 @@ const routerViewKey = computed(() => {
 }
 
 /* ── Snackbar ─────────────────────────────────────── */
-.snackbar-inner { display: flex; flex-direction: column; }
+.snackbar-inner {
+  display: flex;
+  flex-direction: column;
+}
 
 .snackbar-inner__header {
   display: flex;
@@ -640,12 +822,26 @@ const routerViewKey = computed(() => {
 /* ── Animations ──────────────────────────────────── */
 .page-enter-active,
 .page-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
 }
 
-.page-enter-from { opacity: 0; transform: translateY(6px); }
-.page-leave-to   { opacity: 0; transform: translateY(-4px); }
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
 
-.fade-enter-active, .fade-leave-active { transition: opacity 0.15s; }
-.fade-enter-from, .fade-leave-to { opacity: 0; }
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.15s;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
 </style>

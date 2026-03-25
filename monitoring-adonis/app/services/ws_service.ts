@@ -104,11 +104,6 @@ class WsService {
       const userRoom = `user:${user.id}`
       await socket.join(userRoom)
 
-      if (user) {
-        user.socket_id = socket.id
-        await user.save()
-      }
-
       socket.on('join', async (room: unknown, ack?: (err?: Error) => void) => {
         if (typeof room !== 'string') {
           ack?.(new Error('Invalid room'))
@@ -137,10 +132,6 @@ class WsService {
 
       socket.on('disconnect', async () => {
         logger.info(`Client disconnected: ${socket.id}`)
-        if (user) {
-          user.socket_id = null
-          await user.save()
-        }
       })
     })
   }

@@ -28,9 +28,6 @@ export default class User extends compose(BaseModel, AuthFinder) {
   @column({ serializeAs: null })
   declare password: string
 
-  @column()
-  declare socket_id: string | null
-
   @column.dateTime({ autoCreate: true })
   declare created_at: DateTime
 
