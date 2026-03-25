@@ -115,10 +115,9 @@ export default class AlertEngineService {
       triggered_at: incident.triggered_at.toISO(),
     }
 
-    // Emit to 'alerts' room so all authenticated clients receive the notification
-    this.broadcastService.emit('alerts', 'alert.triggered', alertPayload)
-    // Also emit to 'dashboard' room so the dashboard incident list updates in realtime
-    this.broadcastService.emit('dashboard', 'alert.triggered', alertPayload)
+    if (device.user_id) {
+      await this.broadcastService.emitToUser(device.user_id, 'alert.triggered', alertPayload)
+    }
 
     // Fire email notification asynchronously
     this.mailService

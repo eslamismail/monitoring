@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { authService } from "@api";
+import socket from "@utils/socket";
 
 export const useAuthStore = defineStore("auth", {
   state: () => ({
@@ -20,6 +21,10 @@ export const useAuthStore = defineStore("auth", {
         if (data.token) {
           this.token = data.token;
           localStorage.setItem("token", this.token!);
+          socket.auth = { token: this.token };
+          if (!socket.connected) {
+            socket.connect();
+          }
           await this.fetchUser();
         } else {
           throw new Error("Login failed: No token received");
@@ -40,6 +45,7 @@ export const useAuthStore = defineStore("auth", {
       this.user = null;
       this.token = null;
       authService.logout();
+      socket.disconnect();
     },
   },
 });

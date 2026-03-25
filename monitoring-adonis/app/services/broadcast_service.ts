@@ -1,5 +1,24 @@
 import ws from '#services/ws_service'
 import logger from '@adonisjs/core/services/logger'
+import env from '#start/env'
+
+function internalBroadcastUrl(): string {
+  const configured = env.get('INTERNAL_BROADCAST_URL')
+  if (configured?.trim()) {
+    return configured.replace(/\/$/, '')
+  }
+  const port = env.get('PORT')
+  return `http://127.0.0.1:${port}`
+}
+
+function internalBroadcastHeaders(): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const secret = env.get('INTERNAL_BROADCAST_SECRET')
+  if (secret) {
+    headers['x-internal-broadcast-secret'] = secret
+  }
+  return headers
+}
 
 /**
  * Centralized WebSocket broadcast service.
@@ -22,9 +41,9 @@ export default class BroadcastService {
 
     if (isBackgroundJob) {
       try {
-        await fetch('http://localhost:3333/api/internal/broadcast', {
+        await fetch(`${internalBroadcastUrl()}/api/internal/broadcast`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: internalBroadcastHeaders(),
           body: JSON.stringify({ room, event, payload }),
         })
         logger.debug(`[BroadcastService] IPC relay → room: ${room}, event: ${event}`)
@@ -51,9 +70,9 @@ export default class BroadcastService {
 
     if (isBackgroundJob) {
       try {
-        await fetch('http://localhost:3333/api/internal/broadcast', {
+        await fetch(`${internalBroadcastUrl()}/api/internal/broadcast`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: internalBroadcastHeaders(),
           body: JSON.stringify({ room: null, event, payload }),
         })
       } catch (err: any) {

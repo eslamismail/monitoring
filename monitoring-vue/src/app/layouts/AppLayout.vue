@@ -12,7 +12,7 @@ import axios from "@utils/axios";
 const auth = useAuthStore();
 const settingsStore = useSettingsStore();
 const monitoringStore = useMonitoringStore();
-const { on, emit, connect, disconnect, isConnected: checkConnection, socket: rawSocket } = useSocket();
+const { on, connect, disconnect, isConnected: checkConnection } = useSocket();
 
 // Watch for authentication changes
 watch(
@@ -88,10 +88,7 @@ onMounted(async () => {
   // Socket.io integration
   if (auth.isAuthenticated) {
     connect();
-    // socket.emit used since join() in useSocket always joins via "join" event
-    // but the original code had socket.emit("join", "alerts")
-    // Wait, useSocket.join(room) does socket.emit("join", room). Correct.
-    rawSocket.emit("join", "alerts"); // Keeping raw emit for specific room if needed, but join("alerts") is better
+    // alert.*, dashboard.updated, ai_insights.* are delivered on the server-side `user:{id}` room.
 
     // Fetch initial notification count
     axios

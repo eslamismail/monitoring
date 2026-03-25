@@ -2,29 +2,38 @@ import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 
+const src = fileURLToPath(new URL("./src", import.meta.url));
+const shared = fileURLToPath(new URL("./src/shared", import.meta.url));
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [vue()],
   resolve: {
     alias: {
-      "@": fileURLToPath(new URL("./src", import.meta.url)),
-      "@api": fileURLToPath(new URL("./src/api", import.meta.url)),
+      "@": src,
+      "@app": fileURLToPath(new URL("./src/app", import.meta.url)),
       "@features": fileURLToPath(new URL("./src/features", import.meta.url)),
+      "@shared": shared,
+      "@api": fileURLToPath(new URL("./src/shared/api", import.meta.url)),
       "@components": fileURLToPath(
-        new URL("./src/components", import.meta.url),
+        new URL("./src/shared/components", import.meta.url),
       ),
-      "@base": fileURLToPath(new URL("./src/components/base", import.meta.url)),
+      "@base": fileURLToPath(
+        new URL("./src/shared/components/base", import.meta.url),
+      ),
       "@common": fileURLToPath(
-        new URL("./src/components/common", import.meta.url),
+        new URL("./src/shared/components/common", import.meta.url),
       ),
-      "@types": fileURLToPath(new URL("./src/types", import.meta.url)),
-      "@constants": fileURLToPath(new URL("./src/constants", import.meta.url)),
-      "@stores": fileURLToPath(new URL("./src/stores", import.meta.url)),
-      "@utils": fileURLToPath(new URL("./src/utils", import.meta.url)),
+      "@types": fileURLToPath(new URL("./src/shared/types", import.meta.url)),
+      "@constants": fileURLToPath(
+        new URL("./src/shared/constants", import.meta.url),
+      ),
+      "@stores": fileURLToPath(new URL("./src/shared/stores", import.meta.url)),
+      "@utils": fileURLToPath(new URL("./src/shared/utils", import.meta.url)),
       "@composables": fileURLToPath(
-        new URL("./src/composables", import.meta.url),
+        new URL("./src/shared/composables", import.meta.url),
       ),
-      "@plugins": fileURLToPath(new URL("./src/plugins", import.meta.url)),
+      "@plugins": fileURLToPath(new URL("./src/shared/plugins", import.meta.url)),
     },
   },
 });

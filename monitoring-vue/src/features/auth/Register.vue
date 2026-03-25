@@ -91,7 +91,7 @@
 <script setup>
 import { ref, reactive } from "vue";
 import { useRouter } from "vue-router";
-import axios from "../../utils/axios";
+import axios from "@utils/axios";
 
 const router = useRouter();
 const loading = ref(false);

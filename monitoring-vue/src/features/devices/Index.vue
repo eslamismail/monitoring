@@ -15,7 +15,7 @@ import type { Device, DeviceGroup, PaginatedResponse } from "@types";
 
 const router = useRouter();
 const { getStatusColor } = useDeviceStatus();
-const { on, join } = useSocket();
+const { on } = useSocket();
 
 const currentTime = ref(moment());
 let timer: any = null;
@@ -132,8 +132,6 @@ const fetchData = async (p = page.value) => {
 
 onMounted(() => {
   fetchData();
-  join("dashboard");
-
   timer = setInterval(() => {
     currentTime.value = moment();
   }, 1000);

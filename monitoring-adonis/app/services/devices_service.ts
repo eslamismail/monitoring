@@ -500,7 +500,9 @@ export default class DevicesService {
       next_train_at: nextTrainAt.toISO(),
     }
 
-    this.broadcast.emit('ai_insights', 'ai_insights.updated', payload)
+    if (device.user_id) {
+      await this.broadcast.emitToUser(device.user_id, 'ai_insights.updated', payload)
+    }
 
     return { success: true, ...payload }
   }

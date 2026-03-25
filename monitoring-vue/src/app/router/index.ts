@@ -4,7 +4,7 @@ const routes: Array<RouteRecordRaw> = [
   {
     path: "/",
     name: "dashboard",
-    component: () => import("@features/Dashboard.vue"),
+    component: () => import("@features/dashboard/Dashboard.vue"),
     meta: { requiresAuth: true },
   },
   {

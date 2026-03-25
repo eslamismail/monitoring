@@ -1,4 +1,5 @@
 import router from '@adonisjs/core/services/router'
+import env from '#start/env'
 
 router.post('/api/internal/broadcast', async ({ request, response }) => {
   const ip = request.ip()
@@ -7,10 +8,30 @@ router.post('/api/internal/broadcast', async ({ request, response }) => {
     return response.unauthorized({ message: 'Unauthorized IPC' })
   }
 
-  const { room, event, payload } = request.body()
+  const secret = env.get('INTERNAL_BROADCAST_SECRET')
+  if (secret) {
+    const provided = request.header('x-internal-broadcast-secret')
+    if (provided !== secret) {
+      return response.unauthorized({ message: 'Invalid internal secret' })
+    }
+  }
+
+  const { room, event, payload } = request.body() as {
+    room?: string | null
+    event?: string
+    payload?: unknown
+  }
+
+  if (typeof event !== 'string' || !event.length) {
+    return response.badRequest({ message: 'Invalid event' })
+  }
+
   const ws = await import('#services/ws_service').then((m) => m.default)
 
-  if (room) {
+  if (room != null && room !== '') {
+    if (typeof room !== 'string') {
+      return response.badRequest({ message: 'Invalid room' })
+    }
     ws.io?.to(room).emit(event, payload)
   } else {
     ws.io?.emit(event, payload)

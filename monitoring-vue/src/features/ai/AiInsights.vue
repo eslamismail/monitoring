@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
+import { useDisplay } from "vuetify";
 import axios from "@utils/axios";
 import {
   formatHoursHuman,
@@ -10,6 +11,11 @@ import { useSocket } from "@composables/useSocket";
 import moment from "moment";
 
 import type { ServerPrediction, Prediction } from "@types";
+
+const display = useDisplay();
+const snackbarLocation = computed(() =>
+  display.xs.value ? "bottom" : "bottom end",
+);
 
 const loading = ref(true);
 const isRefreshing = ref(false);
@@ -24,7 +30,7 @@ const notification = ref({
   color: "success",
 });
 
-const { on, join, connect } = useSocket();
+const { on, connect } = useSocket();
 
 const fetchPredictions = async (isBackgroundRefresh = false) => {
   if (!isBackgroundRefresh) {
@@ -88,7 +94,6 @@ const trainModel = async (server: ServerPrediction) => {
 onMounted(() => {
   fetchPredictions();
   connect();
-  join("ai_insights");
   on("ai_insights.updated", (event: any) => {
     // If we have rich data, update in-place for a "WoW" effect
     if (event.device_id) {
@@ -244,53 +249,66 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 </script>
 
 <template>
-  <div class="ai-insights-container">
-    <div
-      class="neural-header pa-6 rounded-xl mb-10 d-flex flex-column flex-md-row align-start align-md-center gap-6"
-    >
-      <div class="d-flex align-center">
-        <div class="neural-logo-container mr-6">
-          <v-icon size="42" color="primary" class="neural-icon"
-            >mdi-brain</v-icon
-          >
-          <div class="neural-glow"></div>
-        </div>
-        <div>
-          <h1
-            class="text-h4 font-weight-black tracking-tighter text-gradient-primary mb-1"
-          >
-            NEURAL INSIGHTS
-            <span class="text-h6 font-weight-light">v2.0</span>
-          </h1>
-          <div class="d-flex align-center gap-2">
-            <div class="live-pulse"></div>
-            <span
-              class="text-caption font-weight-black opacity-60 tracking-widest text-uppercase"
-              >Systems Integrity Protocol Active</span
+  <v-container fluid class="ai-page-wrap pa-3 pa-sm-4 pa-md-6">
+    <div class="ai-insights-container">
+      <header
+        class="neural-header pa-4 pa-sm-6 rounded-xl mb-6 mb-md-10 d-flex flex-column flex-lg-row align-stretch align-lg-center"
+      >
+        <div class="d-flex align-start align-sm-center flex-grow-1 min-w-0">
+          <div class="neural-logo-container mr-4 mr-sm-6 flex-shrink-0">
+            <v-icon
+              :size="display.xs.value ? 36 : 42"
+              color="primary"
+              class="neural-icon"
+              >mdi-brain</v-icon
             >
+            <div class="neural-glow" aria-hidden="true"></div>
+          </div>
+          <div class="min-w-0">
+            <h1
+              class="font-weight-black tracking-tight text-gradient-primary mb-1 title-responsive"
+            >
+              <span class="title-main">Neural insights</span>
+              <span class="title-version text-medium-emphasis font-weight-light"
+                >v2</span
+              >
+            </h1>
+            <div class="d-flex align-center gap-2 flex-wrap">
+              <div class="live-pulse" aria-hidden="true"></div>
+              <span
+                class="text-caption text-sm-body-2 font-weight-bold opacity-70 subtitle-tracked"
+              >
+                Live model calibration · anomaly watch
+              </span>
+            </div>
           </div>
         </div>
-      </div>
-      <v-spacer class="d-none d-md-block"></v-spacer>
-      <div class="d-flex align-center gap-3 w-100 w-md-auto">
-        <v-btn
-          @click="fetchPredictions"
-          :loading="loading || isRefreshing"
-          variant="flat"
-          class="neural-btn-primary px-8 text-none"
-          rounded="lg"
+        <div
+          class="d-flex align-stretch align-sm-center justify-lg-end flex-shrink-0"
         >
-          <v-icon start class="mr-2">mdi-sync-circle</v-icon>
-          Run Diagnostic
-        </v-btn>
-      </div>
-    </div>
+          <v-btn
+            @click="fetchPredictions"
+            :loading="loading || isRefreshing"
+            variant="flat"
+            class="neural-btn-primary text-none flex-grow-1 flex-sm-grow-0"
+            :size="display.xs.value ? 'large' : 'default'"
+            min-height="48"
+            rounded="lg"
+            :block="display.xs.value"
+          >
+            <v-icon start>mdi-sync-circle</v-icon>
+            <span class="d-none d-sm-inline">Run diagnostic</span>
+            <span class="d-sm-none">Refresh</span>
+          </v-btn>
+        </div>
+      </header>
 
     <!-- OPS HUB (GLOBAL SUMMARY) -->
-    <v-row v-if="globalStats && !loading" class="mb-10" dense>
+    <v-row v-if="globalStats && !loading" class="mb-6 mb-md-10 stats-row" justify="center" dense>
       <v-col
-        cols="6"
-        md="3"
+        cols="12"
+        sm="6"
+        lg="3"
         v-for="(stat, key) in [
           {
             label: 'TOTAL NODES',
@@ -354,8 +372,8 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
     </v-row>
 
     <!-- loading state -->
-    <v-row v-if="loading">
-      <v-col cols="12" md="6" lg="4" v-for="i in 6" :key="i">
+    <v-row v-if="loading" class="gutter-tight" dense>
+      <v-col cols="12" sm="6" lg="4" v-for="i in 6" :key="i">
         <v-skeleton-loader
           type="card, article"
           class="rounded-xl"
@@ -364,14 +382,14 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
     </v-row>
 
     <!-- Content -->
-    <v-row v-else>
+    <v-row v-else class="gutter-tight" dense>
       <v-col
         cols="12"
         md="6"
-        lg="4"
+        xl="4"
         v-for="(server, index) in servers"
         :key="server.id"
-        class="neural-card-wrapper"
+        class="neural-card-wrapper pa-1 pa-sm-2"
       >
         <v-card
           class="neural-card animate-in h-100"
@@ -386,12 +404,14 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
         >
           <v-card-text class="pa-0 relative z-1">
             <!-- HOLOGRAPHIC HEADER -->
-            <div class="pa-4 pa-sm-6 pb-4 pb-sm-4 border-b white-5">
-              <div class="d-flex justify-space-between align-start mb-4">
-                <div class="flex-grow-1 pr-4" style="min-width: 0">
-                  <div class="d-flex align-center mb-2">
+            <div class="pa-3 pa-sm-6 pb-3 pb-sm-4 border-b white-5">
+              <div
+                class="d-flex flex-column flex-sm-row justify-space-between align-stretch align-sm-start gap-3 mb-3 mb-sm-4"
+              >
+                <div class="flex-grow-1 pr-sm-4 min-w-0 order-2 order-sm-1">
+                  <div class="d-flex align-center flex-wrap mb-2 gap-2">
                     <span
-                      class="text-[10px] font-black tracking-widest text-primary text-uppercase mr-3"
+                      class="text-[10px] font-black tracking-widest text-primary text-uppercase"
                       >{{ server.device_group }}</span
                     >
                     <v-chip
@@ -404,17 +424,17 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     </v-chip>
                   </div>
                   <h2
-                    class="text-h5 font-weight-black mb-1 tracking-tight text-truncate"
-                    :title="server.name"
+                    class="text-subtitle-1 text-sm-h5 font-weight-black mb-1 tracking-tight server-title-wrap"
+                    :title="`${server.ip_address} (${server.connection_type})`"
                   >
-                    {{ server.ip_address }} ({{ server.connection_type }})
-                    <v-tooltip
-                      activator="parent"
-                      location="top"
-                      v-if="server.ip_address.length > 20"
+                    <span class="d-block text-truncate-sm-none">{{
+                      server.ip_address
+                    }}</span>
+                    <span
+                      class="text-medium-emphasis font-weight-medium text-body-2"
                     >
-                      {{ server.ip_address }}
-                    </v-tooltip>
+                      ({{ server.connection_type }})
+                    </span>
                   </h2>
                   <div
                     class="text-caption font-mono opacity-40 d-flex align-center mt-1"
@@ -422,17 +442,12 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     {{ formatDateTime(server.created_at) }}
                   </div>
                   <div
-                    class="text-caption font-mono opacity-40 d-flex align-center mt-1"
+                    class="text-caption font-mono opacity-40 d-flex align-start mt-1 min-w-0"
                   >
-                    <v-icon size="12" class="mr-1">mdi-nas</v-icon>
-                    {{ server.name }}
-                    <v-tooltip
-                      activator="parent"
-                      location="top"
-                      v-if="server.name.length > 20"
+                    <v-icon size="12" class="mr-1 mt-0 flex-shrink-0"
+                      >mdi-nas</v-icon
                     >
-                      {{ server.name }}
-                    </v-tooltip>
+                    <span class="text-wrap break-word">{{ server.name }}</span>
                   </div>
                   <div
                     v-if="server.last_trained_at"
@@ -553,17 +568,22 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                   </div>
                 </div>
 
-                <v-btn
-                  icon
-                  size="small"
-                  variant="tonal"
-                  color="primary"
-                  :loading="trainingStates[server.id]"
-                  @click="trainModel(server)"
-                  class="neural-reset-btn"
+                <div
+                  class="d-flex justify-end justify-sm-start flex-shrink-0 order-1 order-sm-2"
                 >
-                  <v-icon size="18">mdi-atom</v-icon>
-                </v-btn>
+                  <v-btn
+                    icon
+                    :size="display.xs.value ? 'default' : 'small'"
+                    variant="tonal"
+                    color="primary"
+                    :loading="trainingStates[server.id]"
+                    @click="trainModel(server)"
+                    class="neural-reset-btn"
+                    aria-label="Train or calibrate model for this device"
+                  >
+                    <v-icon :size="display.xs.value ? 22 : 18">mdi-atom</v-icon>
+                  </v-btn>
+                </div>
               </div>
 
               <!-- HARDWARE SPECS (SLEEK) -->
@@ -604,8 +624,10 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
               <div
                 class="neural-recharge-zone pa-4 rounded-xl border border-primary-20 bg-primary-5"
               >
-                <div class="d-flex justify-space-between align-center mb-3">
-                  <div class="d-flex align-center gap-2">
+                <div
+                  class="d-flex flex-column flex-sm-row justify-space-between align-start align-sm-center gap-2 gap-sm-0 mb-3"
+                >
+                  <div class="d-flex align-center gap-2 min-w-0">
                     <v-icon size="14" color="primary" class="pulse-opacity"
                       >mdi-brain-sync</v-icon
                     >
@@ -618,7 +640,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     size="x-small"
                     color="primary"
                     variant="flat"
-                    class="text-[9px] font-bold"
+                    class="text-[9px] font-bold flex-shrink-0"
                   >
                     {{
                       getSyncProgress(
@@ -629,16 +651,16 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                   </v-chip>
                 </div>
 
-                <div class="countdown-grid d-flex gap-2">
+                <div class="countdown-grid">
                   <div
                     v-for="(unit, key) in getCountdownUnits(
                       server.next_train_at,
                     )"
                     :key="key"
-                    class="countdown-unit flex-grow-1 text-center pa-2 rounded-lg border"
+                    class="countdown-unit text-center pa-2 rounded-lg border"
                   >
                     <div
-                      class="text-h6 font-weight-black font-mono leading-none"
+                      class="text-h6 text-sm-h5 font-weight-black font-mono leading-none countdown-value"
                     >
                       {{ unit.val }}
                     </div>
@@ -666,7 +688,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
             </div>
 
             <!-- FORECAST CONTENT -->
-            <div class="pa-4 pa-sm-6">
+            <div class="pa-3 pa-sm-6">
               <div
                 v-if="
                   server.prediction &&
@@ -675,19 +697,22 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
               >
                 <!-- LONGEVITY HERO -->
                 <div
-                  class="hero-stats-panel rounded-xl pa-5 mb-6 position-relative overflow-hidden"
+                  class="hero-stats-panel rounded-xl pa-4 pa-sm-5 mb-6 position-relative overflow-hidden"
                 >
                   <div
-                    class="d-flex flex-wrap align-center justify-space-between position-relative z-1 gap-4"
+                    class="hero-stats-inner d-flex flex-column flex-md-row align-center align-md-stretch justify-space-between position-relative z-1 gap-5 gap-md-4"
                   >
-                    <div class="flex-grow-1" style="min-width: 140px">
+                    <div
+                      class="flex-grow-1 text-center text-md-start w-100 order-2 order-md-1"
+                      style="min-width: 0"
+                    >
                       <div
                         class="text-[10px] font-black opacity-30 tracking-widest text-uppercase mb-2"
                       >
                         Longevity Forecast
                       </div>
                       <div
-                        class="text-h3 text-sm-h2 font-weight-black font-mono d-flex align-baseline leading-none mb-1"
+                        class="longevity-hero-value font-weight-black font-mono d-flex flex-wrap align-baseline justify-center justify-md-start leading-none mb-1"
                       >
                         {{
                           formatHoursHuman(
@@ -695,7 +720,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                           ).split(" ")[0]
                         }}
                         <span
-                          class="text-h5 text-sm-h4 font-weight-light opacity-40 ml-2"
+                          class="longevity-hero-unit font-weight-light opacity-40 ms-1 ms-sm-2"
                           >{{
                             formatHoursHuman(
                               server.prediction.predicted_hours,
@@ -705,36 +730,42 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       </div>
                       <div
                         v-if="server.prediction.predicted_date"
-                        class="text-[11px] font-mono opacity-40"
+                        class="text-[11px] font-mono opacity-40 text-wrap"
                       >
                         UNTIL
                         {{ formatDateTime(server.prediction.predicted_date) }}
                       </div>
 
-                      <div class="d-flex align-center mt-3 opacity-60">
+                      <div
+                        class="d-flex align-center justify-center justify-md-start mt-3 opacity-60"
+                      >
                         <v-icon size="14" class="mr-1"
                           >mdi-account-group-outline</v-icon
                         >
-                        <span class="text-[11px] font-mono font-bold">
-                          ~{{ server.prediction.predicted_users }} USERS
-                          IMPACTED
+                        <span
+                          class="text-[11px] font-mono font-bold text-wrap"
+                        >
+                          ~{{ server.prediction.predicted_users }} users
+                          impacted
                         </span>
                       </div>
                     </div>
 
-                    <div class="text-right d-flex flex-column align-end">
+                    <div
+                      class="text-center text-md-end d-flex flex-column align-center align-md-end flex-shrink-0 order-1 order-md-2"
+                    >
                       <div
                         class="trust-meter-modern mb-2 position-relative neural-trust-gauge rounded-circle pa-1"
                       >
                         <v-progress-circular
                           :model-value="server.prediction.confidence_score"
                           :color="getStatusColor(server.prediction.status)"
-                          size="72"
+                          :size="display.xs.value ? 88 : 72"
                           width="6"
                         >
                           <div class="text-center">
                             <span
-                              class="text-[18px] font-black font-mono leading-none"
+                              class="text-h6 font-black font-mono leading-none"
                               >{{
                                 Math.round(
                                   server.prediction.confidence_score || 0,
@@ -751,7 +782,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     </div>
                   </div>
                   <div
-                    class="mt-2 text-[10px] opacity-40 font-italic text-right"
+                    class="mt-3 text-[10px] opacity-40 font-italic text-center text-md-end"
                   >
                     Trust calibrated on
                     <b>{{ server.prediction.based_on_data_days }} days</b> of
@@ -765,9 +796,11 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 
                 <!-- THE SANITY CHART (AI vs Manual) -->
                 <div class="mt-6 mb-4">
-                  <div class="d-flex justify-space-between align-end mb-2">
+                  <div
+                    class="d-flex flex-column flex-sm-row justify-space-between align-start align-sm-end gap-1 mb-2"
+                  >
                     <span
-                      class="text-[10px] font-black opacity-40 uppercase tracking-widest text-uppercase"
+                      class="text-[10px] font-black opacity-40 uppercase tracking-widest"
                       >Sanity Comparison</span
                     >
                     <span class="text-[9px] font-mono opacity-30 italic"
@@ -894,7 +927,12 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       v-for="(val, key) in server.prediction.feature_importance"
                       :key="key"
                     >
-                      <v-col v-if="typeof val === 'number'" cols="6" sm="3">
+                      <v-col
+                        v-if="typeof val === 'number'"
+                        cols="12"
+                        sm="6"
+                        md="3"
+                      >
                         <div
                           class="neural-progress-container h-100 pa-2 rounded-lg text-center"
                         >
@@ -940,9 +978,11 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 
                 <!-- TRAINING DATA STATS -->
                 <div class="border-t white-5 pt-4">
-                  <div class="d-flex justify-space-between align-center mb-2">
-                    <div class="d-flex align-center">
-                      <v-icon size="12" class="mr-1 opacity-40"
+                  <div
+                    class="d-flex flex-column flex-sm-row justify-space-between align-start align-sm-center gap-1 mb-2"
+                  >
+                    <div class="d-flex align-center min-w-0">
+                      <v-icon size="12" class="mr-1 opacity-40 flex-shrink-0"
                         >mdi-database-eye</v-icon
                       >
                       <span
@@ -950,7 +990,8 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                         >Training Volume</span
                       >
                     </div>
-                    <span class="text-[11px] font-mono font-bold"
+                    <span
+                      class="text-[11px] font-mono font-bold flex-shrink-0"
                       >{{
                         server.prediction.total_rows?.toLocaleString() || 0
                       }}
@@ -963,10 +1004,10 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       server.prediction.data_start_date &&
                       server.prediction.data_end_date
                     "
-                    class="d-flex justify-space-between align-center"
+                    class="d-flex flex-column flex-sm-row justify-space-between align-start align-sm-center gap-2"
                   >
-                    <div class="d-flex align-center">
-                      <v-icon size="12" class="mr-1 opacity-40"
+                    <div class="d-flex align-center min-w-0">
+                      <v-icon size="12" class="mr-1 opacity-40 flex-shrink-0"
                         >mdi-calendar-range</v-icon
                       >
                       <span
@@ -974,7 +1015,9 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                         >Temporal Scope</span
                       >
                     </div>
-                    <span class="text-[10px] font-mono opacity-60">
+                    <span
+                      class="text-[10px] font-mono opacity-60 text-wrap text-sm-end"
+                    >
                       {{ formatDateTime(server.prediction.data_start_date) }}
                       →
                       {{ formatDateTime(server.prediction.data_end_date) }}
@@ -986,11 +1029,15 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
               <!-- INSUFFICIENT DATA -->
               <div
                 v-else
-                class="pa-10 text-center glass-inset rounded-xl border-dashed"
+                class="pa-6 pa-sm-10 text-center glass-inset rounded-xl border-dashed"
               >
-                <v-icon size="40" color="primary" class="mb-4 opacity-20"
-                  >mdi-loading mdi-spin</v-icon
-                >
+                <v-progress-circular
+                  indeterminate
+                  color="primary"
+                  size="48"
+                  width="3"
+                  class="mb-4"
+                />
                 <div class="text-caption font-black opacity-40 tracking-widest">
                   ANALYZING NEURAL PATTERNS
                 </div>
@@ -1014,7 +1061,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
       v-model="notification.show"
       :color="notification.color"
       timeout="4000"
-      location="bottom right"
+      :location="snackbarLocation"
       variant="flat"
       class="neural-snackbar"
     >
@@ -1030,19 +1077,84 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
         ></v-btn>
       </template>
     </v-snackbar>
-  </div>
+    </div>
+  </v-container>
 </template>
 
 <style scoped>
 @import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Outfit:wght@300;400;700;900&display=swap");
+
+.ai-page-wrap {
+  overflow-x: clip;
+  max-width: 100vw;
+}
 
 .ai-insights-container {
   max-width: 1600px;
   margin: 0 auto;
   font-family: "Outfit", sans-serif;
   color: rgb(var(--v-theme-on-surface));
-  padding-bottom: 100px;
-  font-size: 18px;
+  padding-bottom: clamp(3rem, 12vw, 100px);
+  font-size: clamp(14px, 2.8vw, 17px);
+}
+
+.title-responsive {
+  font-size: clamp(1.35rem, 5vw, 2rem);
+  line-height: 1.15;
+}
+
+.title-main {
+  text-transform: capitalize;
+}
+
+.title-version {
+  font-size: 0.55em;
+  margin-left: 0.35em;
+  vertical-align: super;
+}
+
+.subtitle-tracked {
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+}
+
+@media (min-width: 600px) {
+  .subtitle-tracked {
+    letter-spacing: 0.08em;
+  }
+}
+
+.longevity-hero-value {
+  font-size: clamp(1.75rem, 8vw, 2.75rem);
+}
+
+.longevity-hero-unit {
+  font-size: clamp(1rem, 4.5vw, 1.5rem);
+}
+
+.server-title-wrap {
+  word-break: break-word;
+}
+
+.break-word {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (min-width: 600px) {
+  .text-truncate-sm-none {
+    white-space: normal;
+  }
+}
+
+.gutter-tight {
+  margin-inline: -4px;
+}
+
+@media (min-width: 600px) {
+  .gutter-tight {
+    margin-inline: -8px;
+  }
 }
 
 /* --- NEURAL FOUNDATION & TOKENS --- */
@@ -1052,6 +1164,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid rgba(var(--v-border-color), 0.1);
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.2);
+  gap: clamp(12px, 2.5vw, 24px);
 }
 
 .text-gradient-primary {
@@ -1187,10 +1300,18 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   box-shadow: 0 0 30px -10px rgba(var(--v-theme-success), 0.2);
 }
 
-.neural-card:hover {
-  transform: translateY(-8px) rotateX(2deg);
-  border-color: rgba(var(--v-theme-primary), 0.5);
-  box-shadow: 0 50px 100px -20px rgba(0, 0, 0, 0.6) !important;
+@media (hover: hover) and (pointer: fine) {
+  .neural-card:hover {
+    transform: translateY(-8px) rotateX(2deg);
+    border-color: rgba(var(--v-theme-primary), 0.5);
+    box-shadow: 0 50px 100px -20px rgba(0, 0, 0, 0.6) !important;
+  }
+}
+
+@media (max-width: 599px) {
+  .neural-card:active {
+    transform: scale(0.995);
+  }
 }
 
 .hero-stats-panel {
@@ -1274,6 +1395,12 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 }
 .gap-6 {
   gap: 24px;
+}
+.gap-4 {
+  gap: 16px;
+}
+.gap-5 {
+  gap: 20px;
 }
 .gap-3 {
   gap: 12px;
@@ -1436,6 +1563,9 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   border-color: rgba(var(--v-theme-on-surface), 0.08) !important;
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   box-shadow: 0 4px 15px -5px rgba(0, 0, 0, 0.1);
+  max-width: 100%;
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 
 .diagnostics-hud.hud-validated {
@@ -1514,10 +1644,27 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   border-color: rgba(var(--v-theme-primary), 0.4) !important;
 }
 
+.countdown-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+}
+
+@media (min-width: 400px) {
+  .countdown-grid {
+    grid-template-columns: repeat(auto-fit, minmax(3.75rem, 1fr));
+  }
+}
+
 .countdown-unit {
   background: rgba(var(--v-theme-surface), 0.8);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
-  min-width: 45px;
+  min-width: 0;
+}
+
+.countdown-value {
+  font-size: clamp(1rem, 4vw, 1.35rem);
 }
 
 .recharge-progress-line {

@@ -8,8 +8,8 @@ type EventHandler = (...args: any[]) => void;
  *
  * All listeners registered via `on()` are automatically removed on
  * component unmount. Rooms joined via `join()` are automatically left.
- * This eliminates the repeated socket.on/off/emit boilerplate that was
- * scattered across Dashboard, Show, Index, and Incidents pages.
+ * The server places each connection in `user:{userId}`; use `join()` only for
+ * extra streams such as `device.{deviceId}` (allowed only for owned devices).
  */
 export function useSocket() {
   const listeners: { event: string; handler: EventHandler }[] = [];

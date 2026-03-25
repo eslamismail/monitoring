@@ -42,4 +42,13 @@ export default await Env.create(new URL('../', import.meta.url), {
   SMTP_PASSWORD: Env.schema.string.optional(),
   DATA_RETENTION_DAYS: Env.schema.number.optional(),
   STORAGE_PATH: Env.schema.string.optional(),
+
+  /*
+  |----------------------------------------------------------
+  | Socket.IO + internal broadcast relay
+  |----------------------------------------------------------
+  */
+  SOCKET_CORS_ORIGINS: Env.schema.string.optional(),
+  INTERNAL_BROADCAST_URL: Env.schema.string.optional(),
+  INTERNAL_BROADCAST_SECRET: Env.schema.string.optional(),
 })

@@ -131,34 +131,36 @@ export default class CollectorProvider {
             ? device.last_trained_at.plus({ hours: aiTrainInterval })
             : DateTime.now()
 
-          await broadcast.emit('ai_insights', 'ai_insights.updated', {
-            device_id: device.id,
-            device_name: device.name,
-            status: device.status,
-            ip_address: device.ip_address,
-            connection_type: device.connection_type,
-            device_group: device.group?.name || 'Unassigned',
-            spec: device.spec
-              ? {
-                  os_name: device.spec.os_name,
-                  os_version: device.spec.os_version,
-                  cpu_cores: device.spec.cpu_cores,
-                  ram_total_gb: device.spec.ram_total_gb,
-                  storage_total_gb: device.spec.storage_total_gb,
-                }
-              : null,
-            metrics: {
-              cpu: latestMetrics.cpu?.value
-                ? Number(latestMetrics.cpu.value).toFixed(2)
-                : (0).toFixed(2),
-              memory: latestMetrics.memory?.value
-                ? Number(latestMetrics.memory.value).toFixed(2)
-                : (0).toFixed(2),
-            },
-            prediction: prediction,
-            last_trained_at: device.last_trained_at?.toISO(),
-            next_train_at: nextTrainAt.toISO(),
-          })
+          if (device.user_id) {
+            await broadcast.emitToUser(device.user_id, 'ai_insights.updated', {
+              device_id: device.id,
+              device_name: device.name,
+              status: device.status,
+              ip_address: device.ip_address,
+              connection_type: device.connection_type,
+              device_group: device.group?.name || 'Unassigned',
+              spec: device.spec
+                ? {
+                    os_name: device.spec.os_name,
+                    os_version: device.spec.os_version,
+                    cpu_cores: device.spec.cpu_cores,
+                    ram_total_gb: device.spec.ram_total_gb,
+                    storage_total_gb: device.spec.storage_total_gb,
+                  }
+                : null,
+              metrics: {
+                cpu: latestMetrics.cpu?.value
+                  ? Number(latestMetrics.cpu.value).toFixed(2)
+                  : (0).toFixed(2),
+                memory: latestMetrics.memory?.value
+                  ? Number(latestMetrics.memory.value).toFixed(2)
+                  : (0).toFixed(2),
+              },
+              prediction: prediction,
+              last_trained_at: device.last_trained_at?.toISO(),
+              next_train_at: nextTrainAt.toISO(),
+            })
+          }
 
           // Add a random offset (1-5 minutes) between devices to protect CPU (4-core server)
           // except after the last device in the list

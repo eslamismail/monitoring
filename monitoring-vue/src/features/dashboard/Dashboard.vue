@@ -3,14 +3,14 @@ import { ref, onMounted, onUnmounted, computed } from "vue";
 import moment from "moment";
 import { useRouter } from "vue-router";
 import StatCard from "@common/StatCard.vue";
-import AnomalyCauseWidget from "./ai/AnomalyCauseWidget.vue";
+import AnomalyCauseWidget from "@features/ai/AnomalyCauseWidget.vue";
 import { dashboardService } from "@api";
 import { formatRelativeTime, formatTimeOnly, formatShortDate } from "@utils/format";
 import { useSocket } from "@composables/useSocket";
 import type { Device, Incident, PaginatedResponse } from "@types";
 
 const router = useRouter();
-const { on, join, isConnected: checkConnection } = useSocket();
+const { on, isConnected: checkConnection } = useSocket();
 
 // ——— State ———————————————————————————————————————————————————————————
 const liveDevices = ref<Device[]>([]);
@@ -227,7 +227,6 @@ onMounted(() => {
   fetchData();
   on("connect", onConnect);
   on("disconnect", onDisconnect);
-  join("dashboard");
   on("dashboard.updated", onDashboardUpdated);
   on("alert.triggered", onAlertTriggered);
   on("incident.updated", onIncidentUpdated);
