@@ -13,8 +13,8 @@ export default class SnmpService implements DeviceProtocolService {
   private sessionPool = new Map<number, { session: any; lastUsed: number; params: string }>()
   private readonly SESSION_TTL_MS = 30_000 // 30 seconds
 
-  private cpuHistory = new Map<number, Map<number, { cpuTime: number; timestamp: number }>>()
-  private netHistory = new Map<number, Map<string, { rx: number; tx: number; timestamp: number }>>()
+  private static cpuHistory = new Map<number, Map<number, { cpuTime: number; timestamp: number }>>()
+  private static netHistory = new Map<number, Map<string, { rx: number; tx: number; timestamp: number }>>()
 
   constructor() {
     // Periodic sweep: close sessions that haven't been used in > TTL
@@ -288,13 +288,19 @@ export default class SnmpService implements DeviceProtocolService {
 
   public async getProcesses(device: Device): Promise<any[]> {
     try {
-      const [pids, names, types, statuses, cpus, memories] = await Promise.all([
+      // Use realWalk for hrSWRunPerfCPU and hrSWRunPerfMem because they live in
+      // a different SNMP table (hrSWRunPerfTable .1.3.6.1.2.1.25.5.1.1) than the
+      // process info OIDs (hrSWRunTable .1.3.6.1.2.1.25.4.2.1). Using plain walk()
+      // returns flat arrays that easily get misaligned when the two tables have
+      // different entry counts. realWalk returns {oid: value} maps so we can join
+      // by the OID suffix (= process index).
+      const [pids, names, types, statuses, cpuMap, memMap] = await Promise.all([
         this.walk(device, STANDARD_OIDS.hrSWRunIndex),
         this.walk(device, STANDARD_OIDS.hrSWRunName),
         this.walk(device, STANDARD_OIDS.hrSWRunType),
         this.walk(device, STANDARD_OIDS.hrSWRunStatus),
-        this.walk(device, STANDARD_OIDS.hrSWRunPerfCPU),
-        this.walk(device, STANDARD_OIDS.hrSWRunPerfMem),
+        this.realWalk(device, STANDARD_OIDS.hrSWRunPerfCPU),
+        this.realWalk(device, STANDARD_OIDS.hrSWRunPerfMem),
       ]).catch((e) => {
         logger.error(`Promise.all failed for getProcesses: ${e.message}`)
         throw e
@@ -313,43 +319,37 @@ export default class SnmpService implements DeviceProtocolService {
         0: 'unknown',
       }
 
+      // Build lookup maps keyed by the OID suffix (process index)
+      // e.g. OID "1.3.6.1.2.1.25.5.1.1.1.1234" → suffix "1234"
+      const cpuByPid = new Map<string, number>()
+      for (const [oid, val] of Object.entries(cpuMap)) {
+        const suffix = oid.substring(oid.lastIndexOf('.') + 1)
+        cpuByPid.set(suffix, Number(val))
+      }
+      const memByPid = new Map<string, number>()
+      for (const [oid, val] of Object.entries(memMap)) {
+        const suffix = oid.substring(oid.lastIndexOf('.') + 1)
+        memByPid.set(suffix, Number(val))
+      }
+
       const now = Date.now()
-      let deviceHistory = this.cpuHistory.get(device.id)
+      let deviceHistory = SnmpService.cpuHistory.get(device.id)
       if (!deviceHistory) {
         deviceHistory = new Map()
-        this.cpuHistory.set(device.id, deviceHistory)
+        SnmpService.cpuHistory.set(device.id, deviceHistory)
       }
       // Use preloaded spec if available to avoid redundant protocol calls
       const cpu_cores = device.spec?.cpu_cores || 1
 
-      const processes = pids.map((pid, i) => {
+      // Check if we have ANY prior history for this device (= not the first poll)
+      const hasHistory = deviceHistory.size > 0
+
+      // Gather raw process data with cumulative cpuTime
+      const rawProcesses = pids.map((pid, i) => {
         const pidNum = Number(pid)
-        const cpuTime = Number(cpus[i] ?? 0)
-
-        let cpuPercent = 0
-        const hist = deviceHistory!.get(pidNum)
-
-        if (hist) {
-          let cpuDelta = cpuTime - hist.cpuTime
-          const timeDelta = (now - hist.timestamp) / 10 // centi-seconds
-
-          // Handle 32-bit Counter Wrap-around
-          if (cpuDelta < 0) {
-            cpuDelta = cpuDelta + 4294967296
-          }
-
-          // Smart History Update: Only update when cpuDelta > 0 to expand window if no update from agent
-          if (cpuDelta > 0 && timeDelta > 0) {
-            const rawCpu = (cpuDelta / timeDelta) * 100
-            cpuPercent = rawCpu / cpu_cores
-
-            // Only update history when the counter actually advanced
-            deviceHistory!.set(pidNum, { cpuTime, timestamp: now })
-          }
-        } else {
-          // First time seeing this PID
-          deviceHistory!.set(pidNum, { cpuTime, timestamp: now })
-        }
+        const pidStr = String(pidNum)
+        const cpuTime = cpuByPid.get(pidStr) ?? 0
+        const memKb = memByPid.get(pidStr) ?? 0
 
         return {
           pid: pidNum,
@@ -357,13 +357,63 @@ export default class SnmpService implements DeviceProtocolService {
           type: Number(types[i] ?? 1),
           status: statusMap[Number(statuses[i] ?? 0)] ?? 'unknown',
           cpu_time: cpuTime,
-          cpu_percent: parseFloat(cpuPercent.toFixed(2)),
-          memory: parseFloat((Number(memories[i] ?? 0) / 1024).toFixed(2)),
+          cpu_percent: 0,
+          memory: parseFloat((memKb / 1024).toFixed(2)),
         }
       })
 
-      // Optional: Cleanup old PIDs from history that are no longer in the current poll
-      // (Simplified: if history gets too large, we could clear it, but for now PIDs are usually recycled)
+      if (hasHistory) {
+        // ── Delta-based calculation (second+ poll) ──
+        for (const proc of rawProcesses) {
+          const hist = deviceHistory.get(proc.pid)
+          if (hist) {
+            let cpuDelta = proc.cpu_time - hist.cpuTime
+            const timeDelta = (now - hist.timestamp) / 10 // centi-seconds
+
+            // Handle 32-bit Counter Wrap-around
+            if (cpuDelta < 0) {
+              cpuDelta = cpuDelta + 4294967296
+            }
+
+            if (cpuDelta > 0 && timeDelta > 0) {
+              const rawCpu = (cpuDelta / timeDelta) * 100
+              proc.cpu_percent = parseFloat((rawCpu / cpu_cores).toFixed(2))
+            }
+          }
+          // Always update history so we have fresh baseline for next poll
+          deviceHistory.set(proc.pid, { cpuTime: proc.cpu_time, timestamp: now })
+        }
+      } else {
+        // ── Proportional fallback (first poll — no history yet) ──
+        // Use overall CPU load × each process's share of total cumulative CPU time.
+        // This gives an immediate approximate breakdown instead of returning all zeros.
+        const totalCpuTime = rawProcesses.reduce((sum, p) => sum + p.cpu_time, 0)
+
+        if (totalCpuTime > 0) {
+          // Get overall CPU load from hrProcessorLoad (already fetched by getCpuLoad)
+          let overallCpuLoad: number | null = null
+          try {
+            overallCpuLoad = await this.getCpuLoad(device)
+          } catch {
+            // If getCpuLoad fails, estimate ~20% as a reasonable default
+          }
+          const cpuLoad = overallCpuLoad ?? 20
+
+          for (const proc of rawProcesses) {
+            if (proc.cpu_time > 0) {
+              const share = proc.cpu_time / totalCpuTime
+              proc.cpu_percent = parseFloat((share * cpuLoad).toFixed(2))
+            }
+          }
+        }
+
+        // Set initial history baseline for next delta calculation
+        for (const proc of rawProcesses) {
+          deviceHistory.set(proc.pid, { cpuTime: proc.cpu_time, timestamp: now })
+        }
+      }
+
+      // Cleanup old PIDs from history that are no longer in the current poll
       if (deviceHistory.size > 500) {
         const currentPids = new Set(pids.map(Number))
         for (const hPid of deviceHistory.keys()) {
@@ -371,8 +421,8 @@ export default class SnmpService implements DeviceProtocolService {
         }
       }
 
-      processes.sort((a, b) => b.memory - a.memory)
-      return processes.slice(0, 100)
+      rawProcesses.sort((a, b) => b.memory - a.memory)
+      return rawProcesses.slice(0, 100)
     } catch (err: any) {
       logger.error(`Failed to get processes for device ${device.id}`, err)
       return []
@@ -573,10 +623,10 @@ export default class SnmpService implements DeviceProtocolService {
       }
 
       const now = Date.now()
-      let deviceNetHistory = this.netHistory.get(device.id)
+      let deviceNetHistory = SnmpService.netHistory.get(device.id)
       if (!deviceNetHistory) {
         deviceNetHistory = new Map()
-        this.netHistory.set(device.id, deviceNetHistory)
+        SnmpService.netHistory.set(device.id, deviceNetHistory)
       }
 
       return descriptions.slice(0, 15).map((desc, i) => {
