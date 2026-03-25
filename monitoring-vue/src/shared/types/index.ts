@@ -141,6 +141,7 @@ export interface Incident {
   resolved_at?: string;
   resolution?: string;
   triggered_value?: number | string;
+  notes?: string;
 }
 
 export interface DashboardStats {
