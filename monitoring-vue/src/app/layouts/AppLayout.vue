@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from "vue";
 import moment from "moment";
 import { useRouter, useRoute } from "vue-router";
@@ -76,12 +76,8 @@ notificationAudio.volume = 0.5;
 
 const playNotificationSound = () => {
   if (!soundEnabled.value) return;
-  try {
-    notificationAudio.currentTime = 0;
-    notificationAudio.play().catch((e) => console.warn("Audio blocked:", e));
-  } catch (error) {
-    console.error("Sound failed:", error);
-  }
+  notificationAudio.currentTime = 0;
+  notificationAudio.play().catch(() => {});
 };
 
 const fetchIncidentsCount = async () => {

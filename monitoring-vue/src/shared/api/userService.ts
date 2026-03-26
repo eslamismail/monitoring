@@ -1,27 +1,32 @@
 import axios from "@utils/axios";
 
 export const userService = {
-  getAll() {
-    return axios.get("/users").then((res) => res.data);
+  async getAll() {
+    const res = await axios.get("/users");
+    return res.data;
   },
-  getOne(id: number) {
-    return axios.get(`/users/${id}`).then((res) => res.data);
+  async getOne(id: number) {
+    const res = await axios.get(`/users/${id}`);
+    return res.data;
   },
-  create(data: {
+  async create(data: {
     name: string;
     email: string;
     password: string;
     role?: string;
   }) {
-    return axios.post("/users", data).then((res) => res.data);
+    const res = await axios.post("/users", data);
+    return res.data;
   },
-  update(
+  async update(
     id: number,
     data: { name?: string; email?: string; password?: string; role?: string },
   ) {
-    return axios.put(`/users/${id}`, data).then((res) => res.data);
+    const res = await axios.put(`/users/${id}`, data);
+    return res.data;
   },
-  delete(id: number) {
-    return axios.delete(`/users/${id}`).then((res) => res.data);
+  async delete(id: number) {
+    const res = await axios.delete(`/users/${id}`);
+    return res.data;
   },
 };

@@ -12,7 +12,9 @@
       "Bash(find D:projectsdatabasesreplication-v1Monitoringmonitoring-adonisnode_modules@holoyanadonisjs-permissionssrc -name *.js)",
       "Bash(find D:projectsdatabasesreplication-v1Monitoringmonitoring-adonisnode_modules@holoyanadonisjs-permissions -name *.js)",
       "Bash(find D:projectsdatabasesreplication-v1Monitoringmonitoring-adonisproviders -type f -name *.ts)",
-      "Bash(xargs perl:*)"
+      "Bash(xargs perl:*)",
+      "Bash(grep -l import.*useDeviceStatus /d/projects/databases/replication-v1/Monitoring/monitoring-vue/src/features/**/*.vue)",
+      "Bash(npm install:*)"
     ]
   }
 }

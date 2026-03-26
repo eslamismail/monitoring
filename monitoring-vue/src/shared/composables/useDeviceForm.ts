@@ -128,8 +128,8 @@ export function useDeviceForm() {
   const fetchGroups = async () => {
     try {
       groups.value = await deviceService.getGroups();
-    } catch (err) {
-      console.error("Failed to fetch groups:", err);
+    } catch {
+      // silently ignore — groups list is optional
     }
   };
 

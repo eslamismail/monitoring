@@ -43,8 +43,8 @@ export const useSettingsStore = defineStore("settings", {
         });
         this.loaded = true;
         this.applyTheme();
-      } catch (err) {
-        console.error("Failed to fetch settings:", err);
+      } catch {
+        // silently ignore — defaults remain active
       }
     },
 

@@ -7,14 +7,12 @@ import EmptyState from "@base/EmptyState.vue";
 import FilterBar from "@common/FilterBar.vue";
 import StatCard from "@common/StatCard.vue";
 import ConfirmDialog from "@base/ConfirmDialog.vue";
-import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { deviceService } from "@api";
 import { useSocket } from "@composables/useSocket";
 import { formatUptime, formatDate, formatDateTime } from "@utils/format";
 import type { Device, DeviceGroup, PaginatedResponse } from "@types";
 
 const router = useRouter();
-useDeviceStatus();
 const { on } = useSocket();
 
 const currentTime = ref(moment());
