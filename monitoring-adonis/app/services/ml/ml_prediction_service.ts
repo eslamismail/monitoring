@@ -471,12 +471,7 @@ export default class MlPredictionService {
 
       const forecasted = forecaster.forecastMetrics(history, { cpu, memory, netIn, netOut })
       const lags = forecaster.calculateLags(sortedHist, cpu, memory)
-      const seqFeatures = FeatureEngineer.buildSequenceFeatures(
-        latestMap,
-        specs,
-        forecasted,
-        lags
-      )
+      const seqFeatures = FeatureEngineer.buildSequenceFeatures(latestMap, specs, forecasted, lags)
 
       const { forecastCpu, forecastMem } = forecasted
 
@@ -542,8 +537,7 @@ export default class MlPredictionService {
 
         const orig32 =
           originalArr instanceof Float32Array ? originalArr : new Float32Array(originalArr)
-        const dec32 =
-          decodedArr instanceof Float32Array ? decodedArr : new Float32Array(decodedArr)
+        const dec32 = decodedArr instanceof Float32Array ? decodedArr : new Float32Array(decodedArr)
         reconstructionError = AnomalyDetector.calculateReconstructionError(orig32, dec32)
         if (reconstructionError > 5.0) {
           logger.warn(
@@ -653,7 +647,10 @@ export default class MlPredictionService {
           // Use current features (last point of the sequence) for single-point ONNX model
           const currentFeatures = recentSequence[recentSequence.length - 1]
           const scaledFeatures = scaler.transform([currentFeatures])[0]
-          const inputTensor = new ort.Tensor('float32', new Float32Array(scaledFeatures), [1, FEATURE_COUNT])
+          const inputTensor = new ort.Tensor('float32', new Float32Array(scaledFeatures), [
+            1,
+            FEATURE_COUNT,
+          ])
           feeds[session.inputNames[0]] = inputTensor
           const results = await session.run(feeds)
           const output = results[session.outputNames[0]]
@@ -722,8 +719,7 @@ export default class MlPredictionService {
           const decodedArr = decoded.dataSync()
           const o32 =
             originalArr instanceof Float32Array ? originalArr : new Float32Array(originalArr)
-          const d32 =
-            decodedArr instanceof Float32Array ? decodedArr : new Float32Array(decodedArr)
+          const d32 = decodedArr instanceof Float32Array ? decodedArr : new Float32Array(decodedArr)
           featureErrors = new Float32Array(
             AnomalyDetector.analyzeFeatureErrors(o32, d32, modelWindowSize, FEATURE_COUNT)
           )

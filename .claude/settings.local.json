@@ -14,7 +14,10 @@
       "Bash(find D:projectsdatabasesreplication-v1Monitoringmonitoring-adonisproviders -type f -name *.ts)",
       "Bash(xargs perl:*)",
       "Bash(grep -l import.*useDeviceStatus /d/projects/databases/replication-v1/Monitoring/monitoring-vue/src/features/**/*.vue)",
-      "Bash(npm install:*)"
+      "Bash(npm install:*)",
+      "Bash(claude update:*)",
+      "Bash(find monitoring-vue/src -type f \\\\\\(-name *.tsx -o -name *.ts -o -name *.jsx -o -name *.js \\\\\\))",
+      "Bash(find monitoring-node-service/src -type f \\\\\\(-name *.tsx -o -name *.ts -o -name *.jsx -o -name *.js \\\\\\))"
     ]
   }
 }
