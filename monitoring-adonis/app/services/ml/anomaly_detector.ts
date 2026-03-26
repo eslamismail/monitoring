@@ -6,7 +6,7 @@
  * - Dynamic baseline learning
  */
 
-import { AnomalyContext, FeatureCategory, SequenceFeatures, ML_FEATURE_INDEX } from './ml_types.js'
+import { AnomalyContext, FeatureCategory, SequenceFeatures } from './ml_types.js'
 import { mlConfig } from '../../../config/ml.js'
 
 export class AnomalyDetector {
@@ -65,50 +65,27 @@ export class AnomalyDetector {
   private static readonly FEATURE_CATEGORIES: Record<string, FeatureCategory> = {
     'CPU Activity': {
       name: 'CPU Activity',
-      featureIndices: [
-        ML_FEATURE_INDEX.CPU,
-        ML_FEATURE_INDEX.MAX_CP,
-        ML_FEATURE_INDEX.FORECAST_CPU,
-        ML_FEATURE_INDEX.CPU_LAG1,
-        ML_FEATURE_INDEX.CPU_LAG2,
-        ML_FEATURE_INDEX.CPU_DIFF,
-      ],
+      featureIndices: [0, 4, 8, 12, 13, 16], // cpu, maxCP, forecastCpu, cpuLag1, cpuLag2, cpuDiff
     },
     'Memory Usage': {
       name: 'Memory Usage',
-      featureIndices: [
-        ML_FEATURE_INDEX.MEMORY,
-        ML_FEATURE_INDEX.MAX_MP,
-        ML_FEATURE_INDEX.FORECAST_MEM,
-        ML_FEATURE_INDEX.MEM_LAG1,
-        ML_FEATURE_INDEX.MEM_LAG2,
-      ],
+      featureIndices: [1, 5, 9, 14, 15], // memory, maxMP, forecastMem, memLag1, memLag2
     },
     'Disk Usage': {
       name: 'Disk Usage',
-      featureIndices: [ML_FEATURE_INDEX.DISK, ML_FEATURE_INDEX.STORAGE],
+      featureIndices: [2, 21], // disk, storage_total_gb
     },
     'Network Traffic': {
       name: 'Network Traffic',
-      featureIndices: [
-        ML_FEATURE_INDEX.NET_IN,
-        ML_FEATURE_INDEX.NET_OUT,
-        ML_FEATURE_INDEX.FORECAST_NET_IN,
-        ML_FEATURE_INDEX.FORECAST_NET_OUT,
-      ],
+      featureIndices: [6, 7, 10, 11], // netIn, netOut, forecastNetIn, forecastNetOut
     },
     'System Load': {
       name: 'System Load',
-      featureIndices: [ML_FEATURE_INDEX.PROCS],
+      featureIndices: [3], // procs
     },
     'Time Patterns': {
       name: 'Time Patterns',
-      featureIndices: [
-        ML_FEATURE_INDEX.HOUR_SIN,
-        ML_FEATURE_INDEX.HOUR_COS,
-        ML_FEATURE_INDEX.DOW_SIN,
-        ML_FEATURE_INDEX.DOW_COS,
-      ],
+      featureIndices: [17, 18, 19, 20], // hourSin, hourCos, dayOfWeekSin, dayOfWeekCos
     },
   }
 

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
-import { useDisplay } from "vuetify";
 import axios from "@utils/axios";
 import {
   formatHoursHuman,
@@ -11,11 +10,6 @@ import { useSocket } from "@composables/useSocket";
 import moment from "moment";
 
 import type { ServerPrediction, Prediction } from "@types";
-
-const display = useDisplay();
-const snackbarLocation = computed(() =>
-  display.xs.value ? "bottom" : "bottom end",
-);
 
 const loading = ref(true);
 const isRefreshing = ref(false);
@@ -30,7 +24,7 @@ const notification = ref({
   color: "success",
 });
 
-const { on, connect } = useSocket();
+const { on, join, connect } = useSocket();
 
 const fetchPredictions = async (isBackgroundRefresh = false) => {
   if (!isBackgroundRefresh) {
@@ -43,6 +37,7 @@ const fetchPredictions = async (isBackgroundRefresh = false) => {
     const { data } = await axios.get("/devices/ai-predictions");
     servers.value = data;
   } catch (error) {
+    console.error("Failed to fetch AI predictions:", error);
   } finally {
     loading.value = false;
     isRefreshing.value = false;
@@ -84,6 +79,7 @@ const trainModel = async (server: ServerPrediction) => {
       }
     }
   } catch (error) {
+    console.error(`Failed to train model for ${server.name}:`, error);
   } finally {
     trainingStates.value[server.id] = false;
   }
@@ -92,6 +88,7 @@ const trainModel = async (server: ServerPrediction) => {
 onMounted(() => {
   fetchPredictions();
   connect();
+  join("ai_insights");
   on("ai_insights.updated", (event: any) => {
     // If we have rich data, update in-place for a "WoW" effect
     if (event.device_id) {
@@ -234,931 +231,1304 @@ const globalStats = computed(() => {
     anomalous: anomalousCount,
   };
 });
+
+const handleMouseMove = (e: MouseEvent, id: number) => {
+  const card = document.getElementById(`card-${id}`);
+  if (!card) return;
+  const rect = card.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  card.style.setProperty("--mouse-x", `${x}px`);
+  card.style.setProperty("--mouse-y", `${y}px`);
+};
 </script>
 
 <template>
-  <v-container fluid class="ai-page-wrap pa-4 pa-md-6">
-    <div class="ai-insights-container">
-
-      <!-- PAGE HEADER -->
-      <div class="page-header pa-6 pa-sm-8 rounded-xl mb-8 mb-md-10 d-flex flex-column flex-sm-row align-stretch align-sm-center justify-space-between gap-6">
-        <div class="d-flex align-center gap-4">
-          <div class="header-icon-wrap rounded-xl d-flex align-center justify-center flex-shrink-0">
-            <v-icon size="24" color="primary">mdi-brain</v-icon>
-          </div>
-          <div>
-            <h1 class="text-h5 text-sm-h4 font-weight-bold mb-0">
-              AI Predictions
-            </h1>
-            <div class="d-flex align-center gap-3 mt-2">
-              <span class="live-dot" aria-hidden="true"></span>
-              <span class="text-caption text-medium-emphasis">
-                Predictive monitoring · anomaly detection
-              </span>
-            </div>
+  <div class="ai-insights-container">
+    <div
+      class="neural-header pa-6 rounded-xl mb-10 d-flex flex-column flex-md-row align-start align-md-center gap-6"
+    >
+      <div class="d-flex align-center">
+        <div class="neural-logo-container mr-6">
+          <v-icon size="42" color="primary" class="neural-icon"
+            >mdi-brain</v-icon
+          >
+          <div class="neural-glow"></div>
+        </div>
+        <div>
+          <h1
+            class="text-h4 font-weight-black tracking-tighter text-gradient-primary mb-1"
+          >
+            NEURAL INSIGHTS
+            <span class="text-h6 font-weight-light">v2.0</span>
+          </h1>
+          <div class="d-flex align-center gap-2">
+            <div class="live-pulse"></div>
+            <span
+              class="text-caption font-weight-black opacity-60 tracking-widest text-uppercase"
+              >Systems Integrity Protocol Active</span
+            >
           </div>
         </div>
+      </div>
+      <v-spacer class="d-none d-md-block"></v-spacer>
+      <div class="d-flex align-center gap-3 w-100 w-md-auto">
         <v-btn
           @click="fetchPredictions"
           :loading="loading || isRefreshing"
-          variant="tonal"
-          color="primary"
-          class="text-none flex-shrink-0"
-          prepend-icon="mdi-refresh"
+          variant="flat"
+          class="neural-btn-primary px-8 text-none"
           rounded="lg"
-          :block="display.xs.value"
         >
+          <v-icon start class="mr-2">mdi-sync-circle</v-icon>
           Run Diagnostic
         </v-btn>
       </div>
+    </div>
 
-      <!-- KPI STATS -->
-      <v-row v-if="globalStats && !loading" class="mb-6 mb-md-8" dense>
-        <v-col
-          cols="6"
-          sm="6"
-          lg="3"
-          v-for="(stat, key) in [
-            {
-              label: 'Total Nodes',
-              val: globalStats.total,
-              icon: 'mdi-server-network',
-              color: 'primary',
-            },
-            {
-              label: 'Critical Risks',
-              val: globalStats.critical,
-              icon: 'mdi-alert-octagon',
-              color: 'error',
-              pulse: globalStats.critical > 0,
-            },
-            {
-              label: 'Avg. Confidence',
-              val: globalStats.confidence + '%',
-              icon: 'mdi-shield-check',
-              color: 'success',
-            },
-            {
-              label: 'Anomalous Nodes',
-              val: globalStats.anomalous,
-              icon: 'mdi-pulse',
-              color: 'warning',
-            },
-          ]"
-          :key="key"
-          class="pa-3"
+    <!-- OPS HUB (GLOBAL SUMMARY) -->
+    <v-row v-if="globalStats && !loading" class="mb-10" dense>
+      <v-col
+        cols="6"
+        md="3"
+        v-for="(stat, key) in [
+          {
+            label: 'TOTAL NODES',
+            val: globalStats.total,
+            icon: 'mdi-server-network',
+            color: 'primary',
+          },
+          {
+            label: 'CRITICAL RISKS',
+            val: globalStats.critical,
+            icon: 'mdi-alert-octagon',
+            color: 'error',
+            pulse: globalStats.critical > 0,
+          },
+          {
+            label: 'AVG. CONFIDENCE',
+            val: globalStats.confidence + '%',
+            icon: 'mdi-shield-star',
+            color: 'success',
+          },
+          {
+            label: 'NEURAL DRIFT',
+            val: globalStats.anomalous,
+            icon: 'mdi-leak',
+            color: 'warning',
+          },
+        ]"
+        :key="key"
+        class="pa-2"
+      >
+        <div
+          class="ops-card pa-4 pa-sm-5 rounded-xl border-hover transition-all h-100"
         >
-          <div class="kpi-card pa-5 pa-sm-6 rounded-xl h-100" :class="`kpi-${stat.color}`">
-            <div class="d-flex align-start justify-space-between mb-3">
-              <v-icon :color="stat.color" size="20">{{ stat.icon }}</v-icon>
-              <div v-if="stat.pulse" class="kpi-pulse" :class="`bg-${stat.color}`"></div>
-            </div>
-            <div class="text-h5 text-sm-h4 font-weight-bold font-mono mb-1" :class="`text-${stat.color}`">
-              {{ stat.val }}
-            </div>
-            <div class="text-caption text-medium-emphasis font-weight-medium">
-              {{ stat.label }}
-            </div>
+          <div class="d-flex justify-space-between align-start mb-2 mb-sm-4">
+            <v-icon :color="stat.color" size="24" class="size-sm-28">{{
+              stat.icon
+            }}</v-icon>
+            <div
+              v-if="stat.pulse"
+              class="stat-pulse"
+              :class="`bg-${stat.color}`"
+            ></div>
           </div>
-        </v-col>
-      </v-row>
-
-      <!-- LOADING STATE -->
-      <v-row v-if="loading" dense>
-        <v-col cols="12" sm="6" lg="4" v-for="i in 6" :key="i">
-          <v-skeleton-loader type="card, article" class="rounded-xl"></v-skeleton-loader>
-        </v-col>
-      </v-row>
-
-      <!-- SERVER CARDS -->
-      <v-row v-else dense>
-        <v-col
-          cols="12"
-          md="6"
-          xl="4"
-          v-for="(server, index) in servers"
-          :key="server.id"
-          class="pa-2"
-        >
-          <v-card
-            class="server-card animate-in h-100"
-            :class="[
-              `status-${server.prediction?.status || 'unknown'}`,
-              { 'card-updated': highlightedServers[server.id] },
-            ]"
-            elevation="0"
-            :style="{ animationDelay: `${index * 80}ms` }"
+          <div
+            class="text-h5 text-sm-h4 font-weight-black mb-1 font-mono"
+            :class="`text-${stat.color}`"
           >
-            <v-card-text class="pa-0">
+            {{ stat.val }}
+          </div>
+          <div
+            class="text-[9px] text-sm-[10px] font-weight-black opacity-40 tracking-widest text-uppercase"
+          >
+            {{ stat.label }}
+          </div>
+          <div
+            class="ops-card-glow"
+            :style="{ backgroundColor: `rgb(var(--v-theme-${stat.color}))` }"
+          ></div>
+        </div>
+      </v-col>
+    </v-row>
 
-              <!-- CARD HEADER -->
-              <div class="pa-4 pa-sm-5 section-divider">
-                <div class="d-flex justify-space-between align-start gap-3 mb-3">
-                  <div class="flex-grow-1 min-w-0">
-                    <!-- Status + badges row -->
-                    <div class="d-flex align-center flex-wrap gap-2 mb-2">
-                      <v-chip
-                        :color="getStatusColor(server.prediction?.status)"
-                        size="x-small"
-                        variant="flat"
-                        class="font-weight-bold text-uppercase px-2"
-                        style="letter-spacing: 0.05em"
-                      >
-                        {{ server.prediction?.status?.replace('_', ' ') || 'Unknown' }}
-                      </v-chip>
-                      <span class="text-caption text-medium-emphasis">
-                        {{ server.device_group }}
-                      </span>
-                      <v-chip
-                        v-if="server.spec?.os_name"
-                        size="x-small"
-                        variant="tonal"
-                        color="primary"
-                      >
-                        {{ server.spec.os_name }}
-                      </v-chip>
-                    </div>
+    <!-- loading state -->
+    <v-row v-if="loading">
+      <v-col cols="12" md="6" lg="4" v-for="i in 6" :key="i">
+        <v-skeleton-loader
+          type="card, article"
+          class="rounded-xl"
+        ></v-skeleton-loader>
+      </v-col>
+    </v-row>
 
-                    <!-- IP / connection -->
-                    <h2
-                      class="text-body-1 font-weight-bold mb-1 font-mono"
-                      :title="`${server.ip_address} (${server.connection_type})`"
+    <!-- Content -->
+    <v-row v-else>
+      <v-col
+        cols="12"
+        md="6"
+        lg="4"
+        v-for="(server, index) in servers"
+        :key="server.id"
+        class="neural-card-wrapper"
+      >
+        <v-card
+          class="neural-card animate-in h-100"
+          :class="[
+            `status-${server.prediction?.status || 'unknown'}`,
+            { 'update-glow': highlightedServers[server.id] },
+          ]"
+          elevation="0"
+          @mousemove="handleMouseMove($event, server.id)"
+          :id="`card-${server.id}`"
+          :style="{ animationDelay: `${index * 150}ms` }"
+        >
+          <v-card-text class="pa-0 relative z-1">
+            <!-- HOLOGRAPHIC HEADER -->
+            <div class="pa-4 pa-sm-6 pb-4 pb-sm-4 border-b white-5">
+              <div class="d-flex justify-space-between align-start mb-4">
+                <div class="flex-grow-1 pr-4" style="min-width: 0">
+                  <div class="d-flex align-center mb-2">
+                    <span
+                      class="text-[10px] font-black tracking-widest text-primary text-uppercase mr-3"
+                      >{{ server.device_group }}</span
+                    >
+                    <v-chip
+                      v-if="server.spec?.os_name"
+                      size="x-small"
+                      variant="flat"
+                      class="neural-os-chip px-2"
+                    >
+                      {{ server.spec.os_name }}
+                    </v-chip>
+                  </div>
+                  <h2
+                    class="text-h5 font-weight-black mb-1 tracking-tight text-truncate"
+                    :title="server.name"
+                  >
+                    {{ server.ip_address }} ({{ server.connection_type }})
+                    <v-tooltip
+                      activator="parent"
+                      location="top"
+                      v-if="server.ip_address.length > 20"
                     >
                       {{ server.ip_address }}
-                      <span class="text-caption text-medium-emphasis font-weight-regular font-sans">
-                        · {{ server.connection_type }}
-                      </span>
-                    </h2>
-
-                    <div class="d-flex align-center gap-2 text-caption text-medium-emphasis mb-1">
-                      <v-icon size="14" class="flex-shrink-0">mdi-nas</v-icon>
-                      <span class="text-truncate">{{ server.name }}</span>
-                    </div>
-                    <div class="text-caption text-disabled font-mono">
-                      {{ formatDateTime(server.created_at) }}
-                    </div>
-                  </div>
-
-                  <!-- Train button -->
-                  <v-btn
-                    icon
-                    size="small"
-                    variant="tonal"
-                    color="primary"
-                    :loading="trainingStates[server.id]"
-                    @click="trainModel(server)"
-                    aria-label="Retrain AI model for this device"
+                    </v-tooltip>
+                  </h2>
+                  <div
+                    class="text-caption font-mono opacity-40 d-flex align-center mt-1"
                   >
-                    <v-icon size="16">mdi-atom</v-icon>
-                    <v-tooltip activator="parent" location="left">Retrain model</v-tooltip>
-                  </v-btn>
-                </div>
-
-                <!-- Training timestamps -->
-                <div v-if="server.last_trained_at || server.next_train_at" class="d-flex flex-wrap gap-4 mb-3">
-                  <div v-if="server.last_trained_at" class="d-flex align-center gap-2 text-caption text-medium-emphasis">
-                    <v-icon size="14" class="flex-shrink-0">mdi-history</v-icon>
-                    <span>Trained {{ formatDateTime(server.last_trained_at) }}</span>
+                    {{ formatDateTime(server.created_at) }}
                   </div>
-                  <div v-if="server.next_train_at" class="d-flex align-center gap-2 text-caption text-medium-emphasis">
-                    <v-icon size="14" class="flex-shrink-0">mdi-calendar-clock</v-icon>
-                    <span>Next {{ formatDateTime(server.next_train_at) }}</span>
-                  </div>
-                </div>
-
-                <!-- Diagnostics -->
-                <div v-if="server.prediction" class="mt-1">
-                  <!-- Row 1: metric badges -->
-                  <div class="d-flex flex-wrap gap-2 mb-2">
-                    <!-- Health metric -->
-                    <div
-                      class="diag-metric d-flex align-center gap-2 rounded-lg px-3 py-2 border"
-                      :class="server.prediction.is_validated ? 'diag-ok' : 'diag-alert'"
+                  <div
+                    class="text-caption font-mono opacity-40 d-flex align-center mt-1"
+                  >
+                    <v-icon size="12" class="mr-1">mdi-nas</v-icon>
+                    {{ server.name }}
+                    <v-tooltip
+                      activator="parent"
+                      location="top"
+                      v-if="server.name.length > 20"
                     >
-                      <div
-                        class="status-dot flex-shrink-0"
-                        :class="server.prediction.is_validated ? 'dot-online' : 'dot-alert pulse-opacity'"
-                      ></div>
-                      <div class="d-flex flex-column py-1">
-                        <span class="diag-label mb-1">Health</span>
+                      {{ server.name }}
+                    </v-tooltip>
+                  </div>
+                  <div
+                    v-if="server.last_trained_at"
+                    class="text-[9px] font-mono opacity-30 mt-1 d-flex align-center"
+                  >
+                    <v-icon size="10" class="mr-1">mdi-history</v-icon>
+                    LAST TRAINED:
+                    {{ formatDateTime(server.last_trained_at) }}
+                  </div>
+                  <div
+                    v-if="server.next_train_at"
+                    class="text-[9px] font-mono mt-1 d-flex align-center opacity-30"
+                  >
+                    <v-icon size="10" class="mr-1">mdi-timer-sand</v-icon>
+                    SCHEDULED CALIBRATION:
+                    <span class="ml-1">{{
+                      formatDateTime(server.next_train_at)
+                    }}</span>
+                  </div>
+
+                  <!-- NEURAL DIAGNOSTICS HUD -->
+                  <div
+                    v-if="server.prediction"
+                    class="mt-3 d-flex flex-wrap align-center gap-2"
+                  >
+                    <!-- Unified Metrics Pill -->
+                    <div
+                      class="diagnostics-hud d-flex align-center rounded-pill py-1 px-2 border"
+                      :class="[
+                        server.prediction.is_validated
+                          ? 'hud-validated'
+                          : 'hud-anomaly',
+                      ]"
+                    >
+                      <div class="d-flex align-center pe-2">
+                        <div
+                          class="status-indicator"
+                          :class="[
+                            server.prediction.is_validated
+                              ? 'status-online'
+                              : 'status-alert pulse-opacity',
+                          ]"
+                        ></div>
+                      </div>
+
+                      <v-divider vertical length="12" class="opacity-20 mx-1" />
+
+                      <div class="d-flex align-center gap-2 px-2">
                         <span
-                          class="diag-value font-mono"
+                          class="text-[8px] font-black opacity-50 uppercase tracking-widest"
+                          >QUAL</span
+                        >
+                        <span
+                          class="text-[10px] font-mono font-bold"
                           :class="`text-${getDataQuality(server.prediction).color}`"
                         >
-                          {{ server.prediction.confidence_label || getDataQuality(server.prediction).label }}
+                          {{ getDataQuality(server.prediction).label }}
                         </span>
-                      </div>
-                    </div>
-
-                    <!-- Anomaly metric -->
-                    <div
-                      class="diag-metric d-flex align-center gap-2 rounded-lg px-3 py-2 border"
-                      :class="server.prediction.is_validated ? 'diag-ok' : 'diag-alert'"
-                    >
-                      <v-icon size="14" class="text-medium-emphasis flex-shrink-0">mdi-pulse</v-icon>
-                      <div class="d-flex flex-column py-1">
-                        <span class="diag-label mb-1">Anomaly Score</span>
-                        <span class="diag-value font-mono">
-                          {{
-                            server.prediction.anomaly_score !== undefined
-                              ? (server.prediction.anomaly_score * 100).toFixed(1) + '%'
-                              : server.prediction.reconstruction_error?.toFixed(4) || '0.0000'
-                          }}
-                        </span>
-                        <v-tooltip activator="parent" location="top">
-                          0% = fully normal. Higher values indicate unusual behavior.
+                        <v-tooltip
+                          activator="parent"
+                          location="top"
+                          v-if="server.prediction.quality_message"
+                        >
+                          {{ server.prediction.quality_message }}
                         </v-tooltip>
                       </div>
+
+                      <v-divider vertical length="12" class="opacity-20 mx-1" />
+
+                      <div class="d-flex align-center gap-2 pl-2 pr-1">
+                        <span
+                          class="text-[8px] font-black opacity-50 uppercase tracking-widest"
+                          >TRC</span
+                        >
+                        <span
+                          class="text-[10px] font-mono font-bold opacity-80"
+                        >
+                          {{
+                            server.prediction.reconstruction_error?.toFixed(
+                              4,
+                            ) || "0.0000"
+                          }}
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Alerts (Compact) -->
+                    <div class="d-flex gap-2">
+                      <v-chip
+                        v-if="!server.prediction.is_validated"
+                        size="small"
+                        color="error"
+                        variant="tonal"
+                        class="text-[9px] font-black tracking-widest pulse-opacity alert-chip"
+                        style="height: 26px"
+                      >
+                        <v-icon start size="12" class="mr-1"
+                          >mdi-alert-outline</v-icon
+                        >
+                        ANOMALY
+                      </v-chip>
+
+                      <v-chip
+                        v-if="server.prediction.trigger_heavy_logging"
+                        size="small"
+                        color="error"
+                        variant="flat"
+                        class="text-[9px] font-black tracking-widest pulse-opacity"
+                        style="height: 26px"
+                      >
+                        <v-icon start size="12" class="mr-1">mdi-radar</v-icon>
+                        INSTAB
+                        <v-tooltip activator="parent" location="top"
+                          >Instability detected: Deep log active</v-tooltip
+                        >
+                      </v-chip>
                     </div>
                   </div>
-
-                  <!-- Row 2: alert chips -->
-                  <div
-                    v-if="!server.prediction.is_validated || server.prediction.trigger_heavy_logging"
-                    class="d-flex flex-wrap gap-2"
-                  >
-                    <v-chip
-                      v-if="!server.prediction.is_validated"
-                      size="small"
-                      color="error"
-                      variant="tonal"
-                      class="font-weight-bold pulse-opacity"
-                    >
-                      <v-icon start size="13">mdi-alert-outline</v-icon>
-                      Anomaly Detected
-                    </v-chip>
-
-                    <v-chip
-                      v-if="server.prediction.trigger_heavy_logging"
-                      size="small"
-                      color="error"
-                      variant="flat"
-                      class="font-weight-bold pulse-opacity"
-                    >
-                      <v-icon start size="13">mdi-radar</v-icon>
-                      Deep Log Active
-                      <v-tooltip activator="parent" location="top">
-                        Instability detected — deep logging enabled
-                      </v-tooltip>
-                    </v-chip>
-                  </div>
                 </div>
 
-                <!-- Hardware specs -->
-                <div v-if="server.spec" class="d-flex flex-wrap gap-2 mt-3">
-                  <div
-                    v-for="hw in [
-                      { label: 'CPU', val: server.spec.cpu_cores + ' cores', icon: 'mdi-cpu-64-bit' },
-                      { label: 'RAM', val: Math.round(server.spec.ram_total_gb || 0) + ' GB', icon: 'mdi-memory' },
-                      { label: 'Disk', val: Math.round(server.spec.storage_total_gb || 0) + ' GB', icon: 'mdi-harddisk' },
-                    ]"
-                    :key="hw.label"
-                    class="hw-tag d-flex align-center gap-2 px-3 py-1 rounded-lg"
-                  >
-                    <v-icon size="14" class="text-medium-emphasis flex-shrink-0">{{ hw.icon }}</v-icon>
-                    <span class="text-caption font-mono text-medium-emphasis">{{ hw.val }}</span>
-                  </div>
-                </div>
+                <v-btn
+                  icon
+                  size="small"
+                  variant="tonal"
+                  color="primary"
+                  :loading="trainingStates[server.id]"
+                  @click="trainModel(server)"
+                  class="neural-reset-btn"
+                >
+                  <v-icon size="18">mdi-atom</v-icon>
+                </v-btn>
               </div>
 
-              <!-- TRAINING SCHEDULE -->
-              <div v-if="server.next_train_at" class="pa-4 pa-sm-5 section-divider">
+              <!-- HARDWARE SPECS (SLEEK) -->
+              <div v-if="server.spec" class="d-flex flex-wrap gap-2 mb-2">
+                <div
+                  v-for="hw in [
+                    {
+                      label: 'CPU',
+                      val: server.spec.cpu_cores,
+                      icon: 'mdi-cpu-64-bit',
+                    },
+                    {
+                      label: 'RAM',
+                      val: Math.round(server.spec.ram_total_gb || 0) + 'G',
+                      icon: 'mdi-memory',
+                    },
+                    {
+                      label: 'DSK',
+                      val: Math.round(server.spec.storage_total_gb || 0) + 'G',
+                      icon: 'mdi-harddisk',
+                    },
+                  ]"
+                  :key="hw.label"
+                  class="hw-badge d-flex align-center px-3 py-1 rounded-lg"
+                >
+                  <v-icon size="12" class="mr-2 opacity-60">{{
+                    hw.icon
+                  }}</v-icon>
+                  <span class="text-[10px] font-mono font-bold">{{
+                    hw.val
+                  }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- NEURAL RECHARGE ZONE -->
+            <div v-if="server.next_train_at" class="px-4 px-sm-6 pb-6">
+              <div
+                class="neural-recharge-zone pa-4 rounded-xl border border-primary-20 bg-primary-5"
+              >
                 <div class="d-flex justify-space-between align-center mb-3">
                   <div class="d-flex align-center gap-2">
-                    <v-icon size="14" color="primary">mdi-brain-sync</v-icon>
-                    <span class="text-caption font-weight-semibold text-primary">Model Training</span>
+                    <v-icon size="14" color="primary" class="pulse-opacity"
+                      >mdi-brain-sync</v-icon
+                    >
+                    <span
+                      class="text-[10px] font-black tracking-widest text-primary uppercase"
+                      >Neural Calibration</span
+                    >
                   </div>
-                  <v-chip size="x-small" color="primary" variant="tonal" class="font-weight-bold">
-                    {{ getSyncProgress(server.last_trained_at, server.next_train_at) }}% ready
+                  <v-chip
+                    size="x-small"
+                    color="primary"
+                    variant="flat"
+                    class="text-[9px] font-bold"
+                  >
+                    {{
+                      getSyncProgress(
+                        server.last_trained_at,
+                        server.next_train_at,
+                      )
+                    }}% READY
                   </v-chip>
                 </div>
 
-                <div class="countdown-grid mb-3">
+                <div class="countdown-grid d-flex gap-2">
                   <div
-                    v-for="(unit, key) in getCountdownUnits(server.next_train_at)"
+                    v-for="(unit, key) in getCountdownUnits(
+                      server.next_train_at,
+                    )"
                     :key="key"
-                    class="countdown-unit text-center pa-2 rounded-lg"
+                    class="countdown-unit flex-grow-1 text-center pa-2 rounded-lg border"
                   >
-                    <div class="countdown-value font-weight-bold font-mono leading-none mb-1">{{ unit.val }}</div>
-                    <div class="text-disabled" style="font-size: 9px; letter-spacing: 0.05em">{{ unit.label }}</div>
+                    <div
+                      class="text-h6 font-weight-black font-mono leading-none"
+                    >
+                      {{ unit.val }}
+                    </div>
+                    <div
+                      class="text-[8px] font-black opacity-40 uppercase tracking-tighter"
+                    >
+                      {{ unit.label }}
+                    </div>
                   </div>
                 </div>
 
                 <v-progress-linear
-                  :model-value="getSyncProgress(server.last_trained_at, server.next_train_at)"
+                  :model-value="
+                    getSyncProgress(
+                      server.last_trained_at,
+                      server.next_train_at,
+                    )
+                  "
                   height="3"
                   color="primary"
                   rounded
+                  class="mt-4 recharge-progress-line"
                 ></v-progress-linear>
               </div>
+            </div>
 
-              <!-- FORECAST CONTENT -->
-              <div class="pa-4 pa-sm-5">
+            <!-- FORECAST CONTENT -->
+            <div class="pa-4 pa-sm-6">
+              <div
+                v-if="
+                  server.prediction &&
+                  server.prediction.status !== 'insufficient_data'
+                "
+              >
+                <!-- LONGEVITY HERO -->
                 <div
-                  v-if="server.prediction && server.prediction.status !== 'insufficient_data'"
+                  class="hero-stats-panel rounded-xl pa-5 mb-6 position-relative overflow-hidden"
                 >
-                  <!-- Uptime forecast panel -->
-                  <div class="forecast-panel rounded-xl pa-5 mb-6 position-relative overflow-hidden">
-                    <div class="d-flex flex-column flex-md-row align-center align-md-stretch justify-space-between gap-6">
-                      <!-- Left: longevity value -->
-                      <div class="flex-grow-1 text-center text-md-start" style="min-width: 0">
-                        <div class="text-caption text-medium-emphasis font-weight-medium mb-2 text-uppercase" style="letter-spacing: 0.06em">
-                          Uptime Forecast
-                        </div>
-                        <div class="forecast-value font-weight-bold font-mono d-flex flex-wrap align-baseline justify-center justify-md-start mb-2">
-                          {{ formatHoursHuman(server.prediction.predicted_hours).split(' ')[0] }}
-                          <span class="forecast-unit text-medium-emphasis ms-2">
-                            {{ formatHoursHuman(server.prediction.predicted_hours).split(' ')[1] }}
-                          </span>
-                        </div>
-                        <div v-if="server.prediction.predicted_date" class="text-caption text-medium-emphasis font-mono mb-2">
-                          Until {{ formatDateTime(server.prediction.predicted_date) }}
-                        </div>
-                        <div class="d-flex align-center justify-center justify-md-start gap-2">
-                          <v-icon size="15" class="text-medium-emphasis flex-shrink-0">mdi-account-group-outline</v-icon>
-                          <span class="text-caption text-medium-emphasis">
-                            ~{{ server.prediction.predicted_users }} users impacted
-                          </span>
-                        </div>
+                  <div
+                    class="d-flex flex-wrap align-center justify-space-between position-relative z-1 gap-4"
+                  >
+                    <div class="flex-grow-1" style="min-width: 140px">
+                      <div
+                        class="text-[10px] font-black opacity-30 tracking-widest text-uppercase mb-2"
+                      >
+                        Longevity Forecast
+                      </div>
+                      <div
+                        class="text-h3 text-sm-h2 font-weight-black font-mono d-flex align-baseline leading-none mb-1"
+                      >
+                        {{
+                          formatHoursHuman(
+                            server.prediction.predicted_hours,
+                          ).split(" ")[0]
+                        }}
+                        <span
+                          class="text-h5 text-sm-h4 font-weight-light opacity-40 ml-2"
+                          >{{
+                            formatHoursHuman(
+                              server.prediction.predicted_hours,
+                            ).split(" ")[1]
+                          }}</span
+                        >
+                      </div>
+                      <div
+                        v-if="server.prediction.predicted_date"
+                        class="text-[11px] font-mono opacity-40"
+                      >
+                        UNTIL
+                        {{ formatDateTime(server.prediction.predicted_date) }}
                       </div>
 
-                      <!-- Right: confidence gauge -->
-                      <div class="d-flex flex-column align-center flex-shrink-0">
+                      <div class="d-flex align-center mt-3 opacity-60">
+                        <v-icon size="14" class="mr-1"
+                          >mdi-account-group-outline</v-icon
+                        >
+                        <span class="text-[11px] font-mono font-bold">
+                          ~{{ server.prediction.predicted_users }} USERS
+                          IMPACTED
+                        </span>
+                      </div>
+                    </div>
+
+                    <div class="text-right d-flex flex-column align-end">
+                      <div
+                        class="trust-meter-modern mb-2 position-relative neural-trust-gauge rounded-circle pa-1"
+                      >
                         <v-progress-circular
                           :model-value="server.prediction.confidence_score"
                           :color="getStatusColor(server.prediction.status)"
-                          :size="72"
-                          width="5"
-                          class="mb-1"
+                          size="72"
+                          width="6"
                         >
-                          <span class="text-body-2 font-weight-bold font-mono">
-                            {{ Math.round(server.prediction.confidence_score || 0) }}%
-                          </span>
+                          <div class="text-center">
+                            <span
+                              class="text-[18px] font-black font-mono leading-none"
+                              >{{
+                                Math.round(
+                                  server.prediction.confidence_score || 0,
+                                )
+                              }}%</span
+                            >
+                          </div>
                         </v-progress-circular>
-                        <span class="text-caption text-medium-emphasis">Confidence</span>
-                        <v-tooltip activator="parent" location="top">
-                          <div class="text-caption font-weight-bold mb-1">{{ server.prediction.confidence_label }}</div>
-                          <ul class="pa-0 ma-0 list-none text-caption">
-                            <li v-for="(reason, i) in server.prediction.reasons" :key="i" class="mb-1">• {{ reason }}</li>
-                          </ul>
-                        </v-tooltip>
                       </div>
-                    </div>
-
-                    <!-- Alert banners -->
-                    <div class="mt-3 d-flex flex-column gap-2">
-                      <div
-                        v-if="server.prediction.is_recurring"
-                        class="alert-banner alert-error d-flex align-center gap-3 px-4 py-3 rounded-lg"
+                      <span
+                        class="text-[9px] font-black opacity-40 tracking-widest uppercase"
+                        >Neural Trust</span
                       >
-                        <v-icon size="16" color="error" class="flex-shrink-0">mdi-cached</v-icon>
-                        <span class="text-caption font-weight-medium text-error">
-                          Recurring issue detected — 3× this week
-                        </span>
-                      </div>
-                      <div
-                        v-if="server.prediction.forecast_anomaly_minutes !== null && server.prediction.forecast_anomaly_minutes !== undefined && server.prediction.forecast_anomaly_minutes <= 60"
-                        class="alert-banner alert-warning d-flex align-center gap-3 px-4 py-3 rounded-lg"
-                      >
-                        <v-icon size="16" color="warning" class="pulse-opacity flex-shrink-0">mdi-clock-alert-outline</v-icon>
-                        <span class="text-caption font-weight-medium text-warning">
-                          Expected anomaly in {{ server.prediction.forecast_anomaly_minutes === 0 ? 'any second' : server.prediction.forecast_anomaly_minutes + ' min' }}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div class="mt-3 text-caption text-disabled text-center text-md-end">
-                      Based on <strong>{{ server.prediction.based_on_data_days }} days</strong> of operational history
-                    </div>
-                    <div
-                      class="forecast-accent"
-                      :class="`bg-${getStatusColor(server.prediction.status)}`"
-                    ></div>
-                  </div>
-
-                  <!-- Forecast Comparison -->
-                  <div class="mb-5">
-                    <div class="d-flex justify-space-between align-center mb-3">
-                      <span class="section-label">Forecast Comparison</span>
-                      <span class="text-caption text-disabled">AI vs. Stress test</span>
-                    </div>
-                    <div class="comparison-box pa-4 rounded-lg">
-                      <div class="mb-4">
-                        <div class="d-flex justify-space-between align-center text-caption mb-2">
-                          <span class="text-medium-emphasis d-flex align-center gap-2">
-                            <v-icon size="14" color="primary" class="flex-shrink-0">mdi-brain</v-icon>
-                            Neural Forecast
-                          </span>
-                          <span class="font-weight-bold text-primary font-mono">
-                            {{ formatHoursHuman(server.prediction.predicted_hours) }}
-                          </span>
-                        </div>
-                        <div class="bar-track">
-                          <div
-                            class="bar-fill bg-primary"
-                            :style="{
-                              width: Math.min(100, (server.prediction.predicted_hours / (server.prediction.sanity_predicted_hours || server.prediction.predicted_hours || 1)) * 50) + '%',
-                            }"
-                          ></div>
-                        </div>
-                      </div>
-                      <div>
-                        <div class="d-flex justify-space-between align-center text-caption mb-2">
-                          <span class="text-medium-emphasis d-flex align-center gap-2">
-                            <v-icon size="14" color="secondary" class="flex-shrink-0">mdi-calculator</v-icon>
-                            Stress Sanity
-                          </span>
-                          <span class="font-weight-bold text-secondary font-mono">
-                            {{ formatHoursHuman(server.prediction.sanity_predicted_hours || 0) }}
-                          </span>
-                        </div>
-                        <div class="bar-track">
-                          <div
-                            class="bar-fill bg-secondary"
-                            :style="{
-                              width: Math.min(100, ((server.prediction.sanity_predicted_hours || 0) / (server.prediction.predicted_hours || 1)) * 50) + '%',
-                            }"
-                          ></div>
-                        </div>
-                      </div>
                     </div>
                   </div>
-
-                  <!-- Training stats -->
-                  <div class="training-stats d-flex flex-wrap justify-space-between align-center gap-3 mb-5 pa-4 rounded-lg">
-                    <div>
-                      <div class="text-caption text-disabled font-weight-medium mb-1">Training Volume</div>
-                      <div class="text-body-2 font-mono font-weight-bold">
-                        {{ formatNumber(server.prediction.total_rows) }}
-                        <span class="text-caption text-disabled ml-1">datapoints</span>
-                      </div>
-                    </div>
-                    <v-divider vertical class="opacity-20 d-none d-sm-block" />
-                    <div class="text-left text-sm-right">
-                      <div class="text-caption text-disabled font-weight-medium mb-1">Data Horizon</div>
-                      <div class="text-caption font-mono text-medium-emphasis">
-                        {{ server.prediction.based_on_data_days }} days
-                      </div>
-                    </div>
+                  <div
+                    class="mt-2 text-[10px] opacity-40 font-italic text-right"
+                  >
+                    Trust calibrated on
+                    <b>{{ server.prediction.based_on_data_days }} days</b> of
+                    operational history
                   </div>
+                  <div
+                    class="panel-accent"
+                    :class="`bg-${getStatusColor(server.prediction.status)}`"
+                  ></div>
+                </div>
 
-                  <!-- Feature Importance -->
-                  <div v-if="server.prediction.feature_importance" class="mb-5">
-                    <div class="d-flex justify-space-between align-center mb-3">
-                      <span class="section-label">Feature Importance</span>
-                      <div v-if="server.prediction.feature_importance?.top_cause" class="d-flex align-center gap-2">
-                        <v-icon size="15" color="primary" class="flex-shrink-0">mdi-target-variant</v-icon>
-                        <span class="text-caption font-weight-bold text-primary">
-                          {{ server.prediction.feature_importance.top_cause }}
-                          ({{ Math.round(server.prediction.feature_importance.cause_confidence || 0) }}%)
-                        </span>
-                      </div>
-                      <v-icon v-if="!server.prediction.feature_importance?.top_cause" size="14" class="text-disabled">
-                        mdi-chart-scatter-plot
-                      </v-icon>
-                    </div>
-                    <v-row>
-                      <template v-for="(val, key) in server.prediction.feature_importance" :key="key">
-                        <v-col v-if="typeof val === 'number'" cols="12" sm="6" md="3">
-                          <div class="feature-card pa-4 rounded-lg text-center h-100">
-                            <div class="text-caption text-disabled font-weight-medium mb-3" style="text-transform: capitalize">
-                              {{ key }}
-                            </div>
-                            <v-progress-linear
-                              :model-value="val"
-                              height="4"
-                              rounded
-                              :color="getStatusColor(server.prediction.status)"
-                              class="mb-3"
-                            ></v-progress-linear>
-                            <div class="text-caption font-mono font-weight-bold">{{ Math.round(val) }}%</div>
-                          </div>
-                        </v-col>
-                      </template>
-                    </v-row>
-                  </div>
-
-                  <!-- Recommendations -->
-                  <div v-if="server.prediction.solutions?.length" class="mb-5">
-                    <div class="section-label mb-3">Recommendations</div>
-                    <div class="d-flex flex-column gap-2">
-                      <template v-for="(s, i) in server.prediction.solutions" :key="i">
-                        <v-btn
-                          v-if="typeof s === 'object' && s !== null"
-                          variant="tonal"
-                          size="small"
-                          class="text-none justify-start px-4 py-2 rec-btn h-auto"
-                          rounded="lg"
-                          block
-                          :color="s.action === 'investigate' ? 'secondary' : 'primary'"
-                        >
-                          <template v-slot:prepend>
-                            <v-icon size="20" class="me-3">
-                              {{
-                                s.action === 'kill_process' ? 'mdi-skull-crossbones' :
-                                s.action === 'scale_ram' ? 'mdi-memory-plus' :
-                                s.action === 'forensics' ? 'mdi-magnify-expand' : 'mdi-information-outline'
-                              }}
-                            </v-icon>
-                          </template>
-                          <div class="text-left w-100 py-1">
-                            <div class="text-caption font-weight-bold mb-1">{{ s.title }}</div>
-                            <div v-if="s.meta" class="text-caption text-disabled">{{ s.action.replace('_', ' ') }}</div>
-                          </div>
-                          <v-icon end size="16" class="ms-auto">mdi-chevron-right</v-icon>
-                        </v-btn>
-                        <div
-                          v-else
-                          class="rec-tag text-caption pa-2 rounded-lg d-flex align-center gap-2"
-                        >
-                          <v-icon size="10" color="primary">mdi-circle-medium</v-icon>
-                          <span class="text-medium-emphasis">{{ s }}</span>
-                        </div>
-                      </template>
-                    </div>
-                  </div>
-
-                  <!-- Data range footer -->
-                  <div class="border-t border-thin pt-4">
-                    <div class="d-flex flex-column flex-sm-row justify-space-between align-start align-sm-center gap-2">
-                      <div class="d-flex align-center gap-2">
-                        <v-icon size="15" class="text-disabled flex-shrink-0">mdi-database-eye</v-icon>
-                        <span class="text-caption text-disabled font-weight-medium">Training Volume</span>
-                      </div>
-                      <span class="text-caption font-mono font-weight-bold">
-                        {{ server.prediction.total_rows?.toLocaleString() || 0 }} rows
-                      </span>
-                    </div>
-                    <div
-                      v-if="server.prediction.data_start_date && server.prediction.data_end_date"
-                      class="d-flex flex-column flex-sm-row justify-space-between align-start align-sm-center gap-2 mt-3"
+                <!-- THE SANITY CHART (AI vs Manual) -->
+                <div class="mt-6 mb-4">
+                  <div class="d-flex justify-space-between align-end mb-2">
+                    <span
+                      class="text-[10px] font-black opacity-40 uppercase tracking-widest text-uppercase"
+                      >Sanity Comparison</span
                     >
-                      <div class="d-flex align-center gap-2">
-                        <v-icon size="15" class="text-disabled flex-shrink-0">mdi-calendar-range</v-icon>
-                        <span class="text-caption text-disabled font-weight-medium">Temporal Scope</span>
+                    <span class="text-[9px] font-mono opacity-30 italic"
+                      >AI vs Manual Stress</span
+                    >
+                  </div>
+                  <div class="sanity-comparison-box pa-3 rounded-lg">
+                    <!-- AI Forecast Bar -->
+                    <div class="mb-3">
+                      <div
+                        class="d-flex justify-space-between text-[10px] mb-1"
+                      >
+                        <span class="opacity-60 d-flex align-center">
+                          <v-icon size="10" color="primary" class="mr-1"
+                            >mdi-brain</v-icon
+                          >
+                          NEURAL FORECAST
+                        </span>
+                        <span class="font-black text-primary">{{
+                          formatHoursHuman(server.prediction.predicted_hours)
+                        }}</span>
                       </div>
-                      <span class="text-caption font-mono text-medium-emphasis text-sm-end">
-                        {{ formatDateTime(server.prediction.data_start_date) }} →
-                        {{ formatDateTime(server.prediction.data_end_date) }}
-                      </span>
+                      <div class="sanity-bar-container">
+                        <div
+                          class="sanity-bar bg-primary"
+                          :style="{
+                            width:
+                              Math.min(
+                                100,
+                                (server.prediction.predicted_hours /
+                                  (server.prediction.sanity_predicted_hours ||
+                                    server.prediction.predicted_hours ||
+                                    1)) *
+                                  50,
+                              ) + '%',
+                          }"
+                        ></div>
+                      </div>
+                    </div>
+
+                    <!-- Manual/Sanity Bar -->
+                    <div>
+                      <div
+                        class="d-flex justify-space-between text-[10px] mb-1"
+                      >
+                        <span class="opacity-60 d-flex align-center">
+                          <v-icon size="10" color="secondary" class="mr-1"
+                            >mdi-calculator</v-icon
+                          >
+                          STRESS SANITY
+                        </span>
+                        <span class="font-black text-secondary">{{
+                          formatHoursHuman(
+                            server.prediction.sanity_predicted_hours || 0,
+                          )
+                        }}</span>
+                      </div>
+                      <div class="sanity-bar-container">
+                        <div
+                          class="sanity-bar bg-secondary"
+                          :style="{
+                            width:
+                              Math.min(
+                                100,
+                                ((server.prediction.sanity_predicted_hours ||
+                                  0) /
+                                  (server.prediction.predicted_hours || 1)) *
+                                  50,
+                              ) + '%',
+                          }"
+                        ></div>
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                <!-- Insufficient data -->
+                <!-- Training Intelligence Metrics -->
                 <div
-                  v-else
-                  class="d-flex flex-column align-center justify-center py-10 gap-3"
+                  class="mt-4 pa-3 volume-metric d-flex flex-wrap justify-space-between align-center gap-3 mb-6"
                 >
-                  <v-progress-circular indeterminate color="primary" size="40" width="3" />
-                  <span class="text-caption text-medium-emphasis font-weight-medium">
-                    Analyzing behavioral patterns...
-                  </span>
+                  <div class="flex-grow-1">
+                    <div
+                      class="text-[9px] opacity-40 font-black tracking-tighter"
+                    >
+                      TRAINING VOLUME
+                    </div>
+                    <div class="text-caption font-mono font-weight-black">
+                      {{ formatNumber(server.prediction.total_rows) }}
+                      <span
+                        class="text-[9px] opacity-30 font-weight-regular ml-1"
+                        >datapoints</span
+                      >
+                    </div>
+                  </div>
+                  <v-divider
+                    vertical
+                    class="d-none d-sm-block mx-3 opacity-10"
+                  />
+                  <div class="text-left text-sm-right flex-grow-1">
+                    <div
+                      class="text-[9px] opacity-40 font-black tracking-tighter uppercase"
+                    >
+                      Intelligence Horizon
+                    </div>
+                    <div class="text-[10px] font-mono opacity-60">
+                      {{ server.prediction.based_on_data_days }} Days History
+                    </div>
+                  </div>
+                </div>
+
+                <!-- IMPACT PROFILE (REFINED) -->
+                <div v-if="server.prediction.feature_importance" class="mb-6">
+                  <div class="d-flex justify-space-between align-center mb-4">
+                    <span
+                      class="text-[10px] font-black tracking-widest opacity-30 text-uppercase"
+                      >Impact Profile</span
+                    >
+                    <v-icon size="14" class="opacity-30"
+                      >mdi-chart-scatter-plot</v-icon
+                    >
+                  </div>
+                  <v-row dense>
+                    <template
+                      v-for="(val, key) in server.prediction.feature_importance"
+                      :key="key"
+                    >
+                      <v-col v-if="typeof val === 'number'" cols="6" sm="3">
+                        <div
+                          class="neural-progress-container h-100 pa-2 rounded-lg text-center"
+                        >
+                          <div class="text-[8px] font-black opacity-40 mb-2">
+                            {{ key.toUpperCase() }}
+                          </div>
+                          <v-progress-linear
+                            :model-value="val"
+                            height="4"
+                            rounded
+                            :color="getStatusColor(server.prediction.status)"
+                            class="mb-2"
+                          ></v-progress-linear>
+                          <div class="text-[10px] font-mono font-bold">
+                            {{ Math.round(val) }}%
+                          </div>
+                        </div>
+                      </v-col>
+                    </template>
+                  </v-row>
+                </div>
+
+                <!-- RECOMMENDATIONS CHIP LIST -->
+                <div v-if="server.prediction.solutions?.length" class="mb-6">
+                  <div
+                    class="text-[10px] font-black opacity-30 tracking-widest text-uppercase mb-3"
+                  >
+                    Neural Guidance
+                  </div>
+                  <div class="d-flex flex-wrap gap-2">
+                    <div
+                      v-for="(s, i) in server.prediction.solutions.slice(0, 3)"
+                      :key="i"
+                      class="solution-tag text-[10px] pa-2 rounded-lg d-flex align-center"
+                    >
+                      <v-icon size="10" class="mr-2" color="primary"
+                        >mdi-circle-medium</v-icon
+                      >
+                      <span class="opacity-80">{{ s }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- TRAINING DATA STATS -->
+                <div class="border-t white-5 pt-4">
+                  <div class="d-flex justify-space-between align-center mb-2">
+                    <div class="d-flex align-center">
+                      <v-icon size="12" class="mr-1 opacity-40"
+                        >mdi-database-eye</v-icon
+                      >
+                      <span
+                        class="text-[9px] font-black opacity-30 tracking-widest text-uppercase"
+                        >Training Volume</span
+                      >
+                    </div>
+                    <span class="text-[11px] font-mono font-bold"
+                      >{{
+                        server.prediction.total_rows?.toLocaleString() || 0
+                      }}
+                      ROWS</span
+                    >
+                  </div>
+
+                  <div
+                    v-if="
+                      server.prediction.data_start_date &&
+                      server.prediction.data_end_date
+                    "
+                    class="d-flex justify-space-between align-center"
+                  >
+                    <div class="d-flex align-center">
+                      <v-icon size="12" class="mr-1 opacity-40"
+                        >mdi-calendar-range</v-icon
+                      >
+                      <span
+                        class="text-[9px] font-black opacity-30 tracking-widest text-uppercase"
+                        >Temporal Scope</span
+                      >
+                    </div>
+                    <span class="text-[10px] font-mono opacity-60">
+                      {{ formatDateTime(server.prediction.data_start_date) }}
+                      →
+                      {{ formatDateTime(server.prediction.data_end_date) }}
+                    </span>
+                  </div>
                 </div>
               </div>
-            </v-card-text>
-          </v-card>
-        </v-col>
 
-        <v-col cols="12" v-if="servers.length === 0">
-          <v-empty-state
-            icon="mdi-brain-off"
-            title="No AI Data Available"
-            text="Awaiting initial metric data from servers to begin AI baseline analysis."
-            class="page-header rounded-xl py-12"
-          ></v-empty-state>
-        </v-col>
-      </v-row>
+              <!-- INSUFFICIENT DATA -->
+              <div
+                v-else
+                class="pa-10 text-center glass-inset rounded-xl border-dashed"
+              >
+                <v-icon size="40" color="primary" class="mb-4 opacity-20"
+                  >mdi-loading mdi-spin</v-icon
+                >
+                <div class="text-caption font-black opacity-40 tracking-widest">
+                  ANALYZING NEURAL PATTERNS
+                </div>
+              </div>
+            </div>
+          </v-card-text>
+          <div class="neural-card-glow"></div>
+        </v-card>
+      </v-col>
 
-      <!-- SNACKBAR -->
-      <v-snackbar
-        v-model="notification.show"
-        :color="notification.color"
-        timeout="4000"
-        :location="snackbarLocation"
-        variant="flat"
-      >
-        <div class="d-flex align-center gap-2">
-          <v-icon>mdi-check-circle-outline</v-icon>
-          <span class="font-weight-medium">{{ notification.message }}</span>
-        </div>
-        <template v-slot:actions>
-          <v-btn variant="text" icon="mdi-close" @click="notification.show = false"></v-btn>
-        </template>
-      </v-snackbar>
-    </div>
-  </v-container>
+      <v-col cols="12" v-if="servers.length === 0">
+        <v-empty-state
+          icon="mdi-brain-off"
+          title="Establishing Neural Link"
+          text="Awaiting initial metric pulse from servers to begin AI baseline analysis."
+          class="neural-header rounded-xl py-12"
+        ></v-empty-state>
+      </v-col>
+    </v-row>
+    <v-snackbar
+      v-model="notification.show"
+      :color="notification.color"
+      timeout="4000"
+      location="bottom right"
+      variant="flat"
+      class="neural-snackbar"
+    >
+      <div class="d-flex align-center">
+        <v-icon start class="mr-2">mdi-brain-check</v-icon>
+        <span class="font-weight-bold">{{ notification.message }}</span>
+      </div>
+      <template v-slot:actions>
+        <v-btn
+          variant="text"
+          icon="mdi-close"
+          @click="notification.show = false"
+        ></v-btn>
+      </template>
+    </v-snackbar>
+  </div>
 </template>
 
 <style scoped>
-.ai-page-wrap {
-  overflow-x: clip;
-  max-width: 100vw;
-}
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Outfit:wght@300;400;700;900&display=swap");
 
 .ai-insights-container {
   max-width: 1600px;
   margin: 0 auto;
-  padding-bottom: clamp(2rem, 8vw, 80px);
+  font-family: "Outfit", sans-serif;
+  color: rgb(var(--v-theme-on-surface));
+  padding-bottom: 100px;
+  font-size: 18px;
 }
 
-/* --- PAGE HEADER --- */
-.page-header {
-  background: rgba(var(--v-theme-surface), 0.9);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06), 0 4px 20px rgba(0, 0, 0, 0.04);
+/* --- NEURAL FOUNDATION & TOKENS --- */
+.neural-header {
+  background: rgba(var(--v-theme-surface), 0.8);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(var(--v-border-color), 0.1);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.2);
 }
 
-.header-icon-wrap {
-  width: 44px;
-  height: 44px;
-  background: rgba(var(--v-theme-primary), 0.08);
-  border: 1px solid rgba(var(--v-theme-primary), 0.16);
+.text-gradient-primary {
+  background: linear-gradient(135deg, #00f5ff 0%, #a855f7 100%);
+  -webkit-background-clip: text;
+  background-clip: text; /* Added for compatibility */
+  -webkit-text-fill-color: transparent;
 }
 
-.live-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 6px rgba(34, 197, 94, 0.6);
-  animation: livePulse 2s infinite ease-in-out;
-  flex-shrink: 0;
-}
-
-@keyframes livePulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50%       { opacity: 0.5; transform: scale(0.85); }
-}
-
-/* --- KPI CARDS --- */
-.kpi-card {
-  background: rgba(var(--v-theme-surface), 0.9);
-  border: 1px solid rgba(var(--v-border-color), 0.12);
-  border-top: 3px solid transparent;
+.neural-logo-container {
   position: relative;
-  overflow: hidden;
-  transition: box-shadow 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.kpi-card:hover {
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+.neural-glow {
+  position: absolute;
+  width: 60px;
+  height: 60px;
+  background: radial-gradient(
+    circle,
+    rgba(var(--v-theme-primary), 0.3) 0%,
+    transparent 70%
+  );
+  filter: blur(10px);
+  animation: logoPulse 4s infinite ease-in-out;
 }
 
-.kpi-card.kpi-primary  { border-top-color: rgb(var(--v-theme-primary)); }
-.kpi-card.kpi-error    { border-top-color: rgb(var(--v-theme-error)); }
-.kpi-card.kpi-success  { border-top-color: rgb(var(--v-theme-success)); }
-.kpi-card.kpi-warning  { border-top-color: rgb(var(--v-theme-warning)); }
-
-.kpi-pulse {
+.live-pulse {
   width: 8px;
   height: 8px;
+  background: #10b981;
   border-radius: 50%;
-  animation: kpiPulse 1.8s infinite ease-in-out;
+  box-shadow: 0 0 10px #10b981;
+  animation: pulse 2s infinite;
 }
 
-@keyframes kpiPulse {
-  0%, 100% { transform: scale(1); opacity: 0.9; }
-  50%       { transform: scale(1.4); opacity: 0.5; }
+.neural-btn-primary {
+  background: linear-gradient(
+    135deg,
+    rgb(var(--v-theme-primary)) 0%,
+    rgb(var(--v-theme-secondary)) 100%
+  ) !important;
+  color: white !important;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
-/* --- SERVER CARDS --- */
-.server-card {
-  background: rgba(var(--v-theme-surface), 0.95) !important;
-  border: 1px solid rgba(var(--v-border-color), 0.1) !important;
-  border-radius: 16px !important;
-  border-left: 4px solid rgba(var(--v-border-color), 0.15) !important;
+.neural-btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 15px 30px -10px rgba(var(--v-theme-primary), 0.5);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* --- OPS HUB --- */
+.ops-card {
+  background: rgba(var(--v-theme-surface), 0.6);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(var(--v-border-color), 0.1);
+  position: relative;
   overflow: hidden;
-  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
 }
 
-.server-card.status-critical { border-left-color: rgb(var(--v-theme-error)) !important; }
-.server-card.status-warning  { border-left-color: rgb(var(--v-theme-warning)) !important; }
-.server-card.status-healthy  { border-left-color: rgb(var(--v-theme-success)) !important; }
-.server-card.status-insufficient_data { border-left-color: rgb(var(--v-theme-info)) !important; }
+.ops-card-glow {
+  position: absolute;
+  bottom: -40px;
+  right: -40px;
+  width: 100px;
+  height: 100px;
+  filter: blur(40px);
+  opacity: 0.15;
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+}
 
-@media (hover: hover) and (pointer: fine) {
-  .server-card:hover {
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1) !important;
+.ops-card:hover .ops-card-glow {
+  opacity: 0.4;
+}
+
+.font-mono {
+  font-family: "JetBrains Mono", monospace !important;
+}
+
+.stat-pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  animation: pulseRotate 2s infinite;
+}
+
+/* --- NEURAL CARDS --- */
+.neural-card-wrapper {
+  perspective: 1000px;
+}
+
+.neural-card {
+  background: rgba(var(--v-theme-surface), 0.9) !important;
+  border: 1px solid rgba(var(--v-border-color), 0.1);
+  border-radius: 24px !important;
+  overflow: hidden;
+  position: relative;
+  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.1) !important;
+}
+
+.neural-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    800px circle at var(--mouse-x, 0px) var(--mouse-y, 0px),
+    rgba(var(--v-theme-on-surface), 0.04),
+    transparent 40%
+  );
+  pointer-events: none;
+}
+
+.neural-card.status-critical {
+  border-color: rgba(var(--v-theme-error), 0.4);
+  box-shadow: 0 0 30px -10px rgba(var(--v-theme-error), 0.2);
+}
+.neural-card.status-warning {
+  border-color: rgba(var(--v-theme-warning), 0.4);
+  box-shadow: 0 0 30px -10px rgba(var(--v-theme-warning), 0.2);
+}
+.neural-card.status-healthy {
+  border-color: rgba(var(--v-theme-success), 0.4);
+  box-shadow: 0 0 30px -10px rgba(var(--v-theme-success), 0.2);
+}
+
+.neural-card:hover {
+  transform: translateY(-8px) rotateX(2deg);
+  border-color: rgba(var(--v-theme-primary), 0.5);
+  box-shadow: 0 50px 100px -20px rgba(0, 0, 0, 0.6) !important;
+}
+
+.hero-stats-panel {
+  background: rgba(var(--v-theme-primary), 0.05);
+  border: 1px solid rgba(var(--v-theme-primary), 0.1);
+  backdrop-filter: blur(10px);
+}
+
+.impact-badge {
+  padding: 4px 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-family: "JetBrains Mono", monospace;
+}
+
+/* --- ANIMATIONS --- */
+@keyframes logoPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1.5);
+    opacity: 0.6;
   }
 }
 
-.card-updated {
-  animation: cardFlash 5s ease-out;
+@keyframes pulseRotate {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(var(--v-theme-on-surface), 0.2);
+  }
+  70% {
+    transform: scale(1.2);
+    box-shadow: 0 0 0 10px transparent;
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 transparent;
+  }
 }
 
-@keyframes cardFlash {
-  0%   { box-shadow: 0 0 0 2px rgb(var(--v-theme-primary)); }
-  20%  { box-shadow: 0 0 20px 4px rgba(var(--v-theme-primary), 0.25); }
-  100% { box-shadow: none; }
+@keyframes pulse {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .animate-in {
   opacity: 0;
-  animation: fadeSlideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: slideUpFade 0.8s cubic-bezier(0.23, 1, 0.32, 1) forwards;
 }
 
-@keyframes fadeSlideUp {
-  from { opacity: 0; transform: translateY(16px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-/* --- SECTION DIVIDER --- */
-.section-divider {
-  border-bottom: 1px solid rgba(var(--v-border-color), 0.08);
-}
-
-/* --- DIAGNOSTICS METRICS --- */
-.diag-metric {
-  transition: border-color 0.2s ease;
-  min-width: 0;
-}
-
-.diag-metric.diag-ok {
-  border-color: rgba(var(--v-theme-success), 0.2) !important;
-  background: rgba(var(--v-theme-success), 0.04) !important;
-}
-
-.diag-metric.diag-alert {
-  border-color: rgba(var(--v-theme-error), 0.2) !important;
-  background: rgba(var(--v-theme-error), 0.04) !important;
-}
-
-.diag-label {
-  font-size: 10px;
-  font-weight: 600;
-  color: rgba(var(--v-theme-on-surface), 0.5);
-  letter-spacing: 0.05em;
-  line-height: 1.4;
-  text-transform: uppercase;
-}
-
-.diag-value {
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.5;
-}
-
-.status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.status-dot.dot-online {
-  background: rgb(var(--v-theme-success));
-  box-shadow: 0 0 6px rgba(var(--v-theme-success), 0.5);
-}
-
-.status-dot.dot-alert {
-  background: rgb(var(--v-theme-error));
-  box-shadow: 0 0 6px rgba(var(--v-theme-error), 0.5);
-}
-
-/* --- HARDWARE TAGS --- */
-.hw-tag {
-  background: rgba(var(--v-theme-on-surface), 0.04);
-  border: 1px solid rgba(var(--v-border-color), 0.08);
-}
-
-/* --- TRAINING COUNTDOWN --- */
-.countdown-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
-  gap: 0.5rem;
-}
-
-@media (min-width: 400px) {
-  .countdown-grid {
-    grid-template-columns: repeat(auto-fit, minmax(3.75rem, 1fr));
+@keyframes slideUpFade {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-.countdown-unit {
-  background: rgba(var(--v-theme-on-surface), 0.04);
-  border: 1px solid rgba(var(--v-border-color), 0.08);
+/* Cleanup old styles */
+.ai-insights-container :deep(.v-card) {
+  transition: all 0.3s ease;
+}
+.z-1 {
+  z-index: 1;
+}
+.gap-6 {
+  gap: 24px;
+}
+.gap-3 {
+  gap: 12px;
+}
+.gap-2 {
+  gap: 8px;
+}
+.font-black {
+  font-weight: 900;
+}
+.tracking-tighter {
+  letter-spacing: -2px;
+}
+/* --- ADDITIONAL STYLES --- */
+.neural-os-chip {
+  background: rgba(var(--v-theme-primary), 0.1) !important;
+  color: rgb(var(--v-theme-primary)) !important;
+  font-weight: 800;
+  border: 1px solid rgba(var(--v-theme-primary), 0.2) !important;
+}
+.impact-badge {
+  padding: 4px 12px;
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+  font-family: "JetBrains Mono", monospace;
 }
 
-.countdown-value {
-  font-size: clamp(1rem, 3.5vw, 1.25rem);
+.white-5 {
+  border-color: rgba(var(--v-theme-on-surface), 0.05) !important;
 }
 
-/* --- FORECAST PANEL --- */
-.forecast-panel {
-  background: rgba(var(--v-theme-primary), 0.04);
+.hw-badge {
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+}
+
+.neural-progress-container {
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+}
+
+.solution-tag {
+  background: rgba(var(--v-theme-primary), 0.05);
   border: 1px solid rgba(var(--v-theme-primary), 0.1);
 }
 
-.forecast-value {
-  font-size: clamp(1.6rem, 6vw, 2.25rem);
-  line-height: 1.1;
+.border-dashed {
+  border-style: dashed !important;
 }
 
-.forecast-unit {
-  font-size: clamp(0.9rem, 3vw, 1.2rem);
-}
-
-.forecast-accent {
+.panel-accent {
   position: absolute;
-  top: -30px;
-  right: -30px;
-  width: 120px;
-  height: 120px;
-  border-radius: 50%;
-  filter: blur(60px);
-  opacity: 0.12;
+  top: 0;
+  right: 0;
+  width: 150px;
+  height: 150px;
+  filter: blur(80px);
+  opacity: 0.15;
   pointer-events: none;
 }
 
-/* --- ALERT BANNERS --- */
-.alert-banner {
-  background: rgba(var(--v-theme-error), 0.06);
-  border: 1px solid rgba(var(--v-theme-error), 0.2);
+.neural-card-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    600px circle at var(--mouse-x) var(--mouse-y),
+    rgba(var(--v-theme-primary), 0.1),
+    transparent 50%
+  );
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s;
 }
 
-.alert-banner.alert-warning {
-  background: rgba(var(--v-theme-warning), 0.06);
-  border-color: rgba(var(--v-theme-warning), 0.2);
+.neural-card:hover .neural-card-glow {
+  opacity: 1;
 }
 
-/* --- COMPARISON BARS --- */
-.comparison-box {
-  background: rgba(var(--v-theme-on-surface), 0.03);
-  border: 1px solid rgba(var(--v-border-color), 0.08);
+.trust-meter-modern {
+  filter: drop-shadow(0 0 10px rgba(var(--v-theme-primary), 0.3));
 }
 
-.bar-track {
-  height: 5px;
-  background: rgba(var(--v-theme-on-surface), 0.06);
+.validation-badge {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgb(var(--v-theme-surface));
+  z-index: 2;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+.validation-badge.validated {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.validation-badge.unvalidated {
+  background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+  animation: badgeAlert 2s infinite;
+}
+
+@keyframes badgeAlert {
+  0%,
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgba(255, 82, 82, 0);
+  }
+}
+
+.update-glow {
+  animation: update-flash 5s ease-out;
+}
+
+@keyframes update-flash {
+  0% {
+    box-shadow: 0 0 0 0 rgba(var(--v-theme-primary), 0.7);
+    border-color: rgb(var(--v-theme-primary));
+    transform: scale(1.02);
+  }
+  10% {
+    box-shadow: 0 0 30px 10px rgba(var(--v-theme-primary), 0.4);
+    transform: scale(1.02);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(var(--v-theme-primary), 0);
+    transform: scale(1);
+  }
+}
+
+.neural-snackbar {
+  /* backdrop-filter: blur(10px); */
+  border: 1px solid rgba(var(--v-theme-primary), 0.2);
+}
+.pulse-opacity {
+  animation: pulse-opacity 2s infinite ease-in-out;
+}
+
+@keyframes pulse-opacity {
+  0% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.3;
+  }
+}
+
+/* DIAGNOSTICS HUD */
+.diagnostics-hud {
+  backdrop-filter: blur(12px);
+  background: rgba(var(--v-theme-surface), 0.6) !important;
+  border-color: rgba(var(--v-theme-on-surface), 0.08) !important;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 15px -5px rgba(0, 0, 0, 0.1);
+}
+
+.diagnostics-hud.hud-validated {
+  border-color: rgba(var(--v-theme-primary), 0.2) !important;
+  background: rgba(var(--v-theme-primary), 0.05) !important;
+}
+
+.diagnostics-hud.hud-anomaly {
+  border-color: rgba(var(--v-theme-error), 0.3) !important;
+  background: rgba(var(--v-theme-error), 0.05) !important;
+}
+
+.status-indicator {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  transition: all 0.3s ease;
+}
+
+.status-indicator.status-online {
+  background-color: rgb(var(--v-theme-success));
+  box-shadow: 0 0 10px rgba(var(--v-theme-success), 0.5);
+}
+
+.status-indicator.status-alert {
+  background-color: rgb(var(--v-theme-error));
+  box-shadow: 0 0 10px rgba(var(--v-theme-error), 0.5);
+}
+
+.alert-chip {
+  border: 1px solid rgba(var(--v-theme-error), 0.3) !important;
+}
+
+.sanity-bar-container {
+  height: 6px;
+  background: rgba(var(--v-theme-on-surface), 0.05);
   border-radius: 3px;
   overflow: hidden;
+  position: relative;
 }
 
-.bar-fill {
+.sanity-bar {
   height: 100%;
   border-radius: 3px;
-  transition: width 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: width 1.5s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* --- TRAINING STATS --- */
-.training-stats {
-  background: rgba(var(--v-theme-on-surface), 0.03);
-  border: 1px solid rgba(var(--v-border-color), 0.08);
-  border-left: 3px solid rgba(var(--v-theme-primary), 0.3);
+.neural-trust-gauge {
+  background: radial-gradient(
+    circle at center,
+    rgba(var(--v-theme-primary), 0.1) 0%,
+    transparent 70%
+  );
 }
 
-/* --- FEATURE IMPORTANCE --- */
-.feature-card {
-  background: rgba(var(--v-theme-on-surface), 0.02);
-  border: 1px solid rgba(var(--v-border-color), 0.08);
+.volume-metric {
+  background: rgba(var(--v-theme-surface), 0.5);
+  border-radius: 4px;
+  border-left: 2px solid rgba(var(--v-theme-primary), 0.3);
 }
 
-/* --- RECOMMENDATIONS --- */
-.rec-btn {
-  transition: transform 0.15s ease;
-  border: 1px solid rgba(var(--v-theme-primary), 0.1) !important;
+.sanity-comparison-box {
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 
-.rec-btn:hover {
-  transform: translateX(3px);
+/* --- NEURAL RECHARGE --- */
+.neural-recharge-zone {
+  border-style: dashed !important;
+  background: rgba(var(--v-theme-primary), 0.02) !important;
+  transition: all 0.3s ease;
 }
 
-.rec-tag {
-  background: rgba(var(--v-theme-primary), 0.04);
-  border: 1px solid rgba(var(--v-theme-primary), 0.1);
+.neural-recharge-zone:hover {
+  background: rgba(var(--v-theme-primary), 0.05) !important;
+  border-color: rgba(var(--v-theme-primary), 0.4) !important;
 }
 
-/* --- SECTION LABEL --- */
-.section-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: rgba(var(--v-theme-on-surface), 0.6);
-  letter-spacing: 0.01em;
+.countdown-unit {
+  background: rgba(var(--v-theme-surface), 0.8);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+  min-width: 45px;
 }
 
-/* --- SHARED --- */
-.font-mono {
-  font-family: "JetBrains Mono", "Fira Code", "Courier New", monospace !important;
+.recharge-progress-line {
+  box-shadow: 0 0 10px rgba(var(--v-theme-primary), 0.2);
 }
 
-.font-sans {
-  font-family: inherit !important;
+.border-primary-20 {
+  border-color: rgba(var(--v-theme-primary), 0.2) !important;
 }
 
-.pulse-opacity {
-  animation: pulseOpacity 2s infinite ease-in-out;
-}
-
-@keyframes pulseOpacity {
-  0%, 100% { opacity: 0.35; }
-  50%       { opacity: 1; }
-}
-
-.list-none {
-  list-style: none;
+.bg-primary-5 {
+  background-color: rgba(var(--v-theme-primary), 0.05) !important;
 }
 </style>

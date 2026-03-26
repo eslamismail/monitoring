@@ -7,7 +7,10 @@ export class DataScaler {
   private stds: number[] = []
   private featureCount: number = 0
 
-  // Feature mapping imported from unified types
+  // Feature order: cpu(0), memory(1), disk(2), procs(3), maxCP(4), maxMP(5), netIn(6), netOut(7),
+  // forecastCpu(8), forecastMem(9), forecastNetIn(10), forecastNetOut(11), cpuLag1(12), cpuLag2(13),
+  // memLag1(14), memLag2(15), cpuDiff(16), hourSin(17), hourCos(18), dayOfWeekSin(19),
+  // dayOfWeekCos(20), storage_total_gb(21), cpu_cores(22), ram_total_gb(23)
   private static readonly GLOBAL_PRIORS_MEANS = [
     30.0, 40.0, 50.0, 100.0, 10.0, 500.0, 1048576, 1048576, 30.0, 40.0, 1048576, 1048576, 30.0,
     30.0, 40.0, 40.0, 0.0, 0.0, 0.0, 0.0, 0.0, 100.0, 4.0, 8.0,

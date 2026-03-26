@@ -115,34 +115,6 @@ export interface SequenceFeatures {
   ram_total_gb: number
 }
 
-// Unified Feature Index Mapping to ensure consistency between Engineer, Scaler, and Detector
-export const ML_FEATURE_INDEX = {
-  CPU: 0,
-  MEMORY: 1,
-  DISK: 2,
-  PROCS: 3,
-  MAX_CP: 4,
-  MAX_MP: 5,
-  NET_IN: 6,
-  NET_OUT: 7,
-  FORECAST_CPU: 8,
-  FORECAST_MEM: 9,
-  FORECAST_NET_IN: 10,
-  FORECAST_NET_OUT: 11,
-  CPU_LAG1: 12,
-  CPU_LAG2: 13,
-  MEM_LAG1: 14,
-  MEM_LAG2: 15,
-  CPU_DIFF: 16,
-  HOUR_SIN: 17,
-  HOUR_COS: 18,
-  DOW_SIN: 19,
-  DOW_COS: 20,
-  STORAGE: 21,
-  CORES: 22,
-  RAM: 23,
-} as const
-
 // ============================================================================
 // MODEL & TRAINING TYPES
 // ============================================================================

@@ -2,7 +2,6 @@ import { DateTime } from 'luxon'
 import { DoubleExponentialSmoothing } from './double_exponential_smoothing.js'
 import { MetricType } from '../../enums/metric_type.js'
 import { mlConfig } from '../../../config/ml.js'
-import { ML_FEATURE_INDEX } from './ml_types.js'
 
 export const WINDOW_SIZE = 24
 
@@ -29,22 +28,22 @@ export function sanitizeMetric(m: MetricHistory): boolean {
   const val = Number(m.value)
   if (isNaN(val)) return false
 
-  // 1. Strict Rules (Hard Limits)
+  // 1. القواعد الصارمة (Hard Limits)
   if (['cpu', 'memory', 'disk'].includes(m.metric_type)) {
     if (val < 0 || val > 100) return false
   }
 
-  // 2. Handle Network Spikes
+  // 2. التعامل مع الـ Network Spikes (الأهم في حالتك)
   if (['network_in', 'network_out'].includes(m.metric_type)) {
-    // Ignore interfaces that are down
+    // تجاهل الكروت المطفية
     if (m.metadata?.status === 'down') return false
 
-    // If value is suddenly massive (e.g., > 2GB/s), it might be a reading error.
-    // We use 2048MB as a logical maximum.
+    // إذا كانت القيمة ضخمة جداً فجأة (أكبر من 2GB/s مثلاً) قد تكون خطأ في القراءة
+    // سنستخدم حد 2048MB كحد أقصى منطقي
     if (val < 0 || val > 2048 * 1024 * 1024) return false
   }
 
-  // 3. Metadata inspection (Quality improvement)
+  // 3. فحص الـ Metadata (تحسين الـ Quality)
   if (m.metric_type === 'process_stats' && (!m.metadata || val === 0)) {
     return false
   }
@@ -63,9 +62,8 @@ export function normalizeMetricValue(type: string | number, value: number, metad
     if (metadata.effective_percentage !== undefined) {
       return Number(metadata.effective_percentage)
     }
-    if (metadata.used_kb !== undefined && metadata.total_kb !== undefined) {
-      const total = Number(metadata.total_kb)
-      if (total > 0) return (Number(metadata.used_kb) / total) * 100
+    if (metadata.used_kb && metadata.total_kb && Number(metadata.total_kb) > 0) {
+      return (Number(metadata.used_kb) / Number(metadata.total_kb)) * 100
     }
   }
 
@@ -74,9 +72,8 @@ export function normalizeMetricValue(type: string | number, value: number, metad
     if (metadata.effective_percentage !== undefined) {
       return Number(metadata.effective_percentage)
     }
-    if (metadata.used_blocks !== undefined && metadata.total_blocks !== undefined) {
-      const total = Number(metadata.total_blocks)
-      if (total > 0) return (Number(metadata.used_blocks) / total) * 100
+    if (metadata.used_blocks && metadata.total_blocks && Number(metadata.total_blocks) > 0) {
+      return (Number(metadata.used_blocks) / Number(metadata.total_blocks)) * 100
     }
   }
 
@@ -103,8 +100,6 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     }
 
     const val = Number(m.value)
-    if (isNaN(val)) continue
-
     const type = m.metric_type
     if (type === 'cpu') grouped[timeKey].cpu = val
     else if (type === 'memory') {
@@ -216,8 +211,8 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     ) {
       const excessCpu = Math.max(0, forecastCpu - mlConfig.longevity.criticalCpuThreshold)
       const excessMem = Math.max(0, forecastMem - mlConfig.longevity.criticalMemThreshold)
-      // Logarithmic dampening to avoid crushing predictions, but slightly stronger weight (0.8)
-      const rawPenalty = Math.log1p(Math.max(excessCpu, excessMem)) * 0.8
+      // Logarithmic dampening instead of exponential to avoid crushing predictions
+      const rawPenalty = Math.log1p(Math.max(excessCpu, excessMem)) * 0.5
       penaltyMultiplier = 1 + rawPenalty
     }
 
@@ -268,36 +263,33 @@ export function createSequences(data: any[], windowSize: number, specs: MlSpecs)
   const targets = []
   for (let i = 0; i <= data.length - windowSize; i++) {
     const window = data.slice(i, i + windowSize)
-    const featureCount = Object.keys(ML_FEATURE_INDEX).length
     sequences.push(
-      window.map((d: any) => {
-        const row = new Array(featureCount)
-        row[ML_FEATURE_INDEX.CPU] = d.cpu
-        row[ML_FEATURE_INDEX.MEMORY] = d.memory
-        row[ML_FEATURE_INDEX.DISK] = d.disk
-        row[ML_FEATURE_INDEX.PROCS] = d.procs
-        row[ML_FEATURE_INDEX.MAX_CP] = d.maxCP
-        row[ML_FEATURE_INDEX.MAX_MP] = d.maxMP
-        row[ML_FEATURE_INDEX.NET_IN] = d.netIn
-        row[ML_FEATURE_INDEX.NET_OUT] = d.netOut
-        row[ML_FEATURE_INDEX.FORECAST_CPU] = d.forecastCpu
-        row[ML_FEATURE_INDEX.FORECAST_MEM] = d.forecastMem
-        row[ML_FEATURE_INDEX.FORECAST_NET_IN] = d.forecastNetIn
-        row[ML_FEATURE_INDEX.FORECAST_NET_OUT] = d.forecastNetOut
-        row[ML_FEATURE_INDEX.CPU_LAG1] = d.cpuLag1
-        row[ML_FEATURE_INDEX.CPU_LAG2] = d.cpuLag2
-        row[ML_FEATURE_INDEX.MEM_LAG1] = d.memLag1
-        row[ML_FEATURE_INDEX.MEM_LAG2] = d.memLag2
-        row[ML_FEATURE_INDEX.CPU_DIFF] = d.cpuDiff
-        row[ML_FEATURE_INDEX.HOUR_SIN] = d.hourSin
-        row[ML_FEATURE_INDEX.HOUR_COS] = d.hourCos
-        row[ML_FEATURE_INDEX.DOW_SIN] = d.dayOfWeekSin || 0
-        row[ML_FEATURE_INDEX.DOW_COS] = d.dayOfWeekCos || 0
-        row[ML_FEATURE_INDEX.STORAGE] = specs.storage_total_gb || 100
-        row[ML_FEATURE_INDEX.CORES] = specs.cpu_cores || 4
-        row[ML_FEATURE_INDEX.RAM] = specs.ram_total_gb || 8
-        return row
-      })
+      window.map((d: any) => [
+        d.cpu,
+        d.memory,
+        d.disk,
+        d.procs,
+        d.maxCP,
+        d.maxMP,
+        d.netIn,
+        d.netOut,
+        d.forecastCpu,
+        d.forecastMem,
+        d.forecastNetIn,
+        d.forecastNetOut,
+        d.cpuLag1,
+        d.cpuLag2,
+        d.memLag1,
+        d.memLag2,
+        d.cpuDiff,
+        d.hourSin,
+        d.hourCos,
+        d.dayOfWeekSin || 0,
+        d.dayOfWeekCos || 0,
+        specs.storage_total_gb || 100,
+        specs.cpu_cores || 4,
+        specs.ram_total_gb || 8,
+      ])
     )
     targets.push([data[i + windowSize - 1].hoursToFailure])
   }
