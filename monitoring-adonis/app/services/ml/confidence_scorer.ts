@@ -28,9 +28,10 @@ export class ConfidenceScorer {
    * Goal: 50% @ 5d, 85% @ 14d, 95% @ 21d
    */
   static calculateDataAgeWeight(daysOfData: number): number {
+    if (isNaN(daysOfData)) return 0
     const maxDays = 21
     const logisticGrowth = daysOfData / maxDays
-    return Math.min(1, logisticGrowth)
+    return Math.min(1, Math.max(0, logisticGrowth))
   }
 
   /**
@@ -41,12 +42,13 @@ export class ConfidenceScorer {
     reconstructionError: number,
     threshold: number = mlConfig.validation?.threshold || 0.1
   ): number {
+    if (isNaN(reconstructionError)) return 0.5
     if (reconstructionError < threshold) {
       return 1.1 // Slight boost for stable data
     }
 
     // Penalize higher errors
-    return Math.max(0.5, 1 - reconstructionError / (threshold * 2))
+    return Math.max(0.5, 1 - reconstructionError / (threshold * 2 || 0.1))
   }
 
   /**
@@ -59,6 +61,9 @@ export class ConfidenceScorer {
     anomalyScore: number = 0,
     threshold: number = mlConfig.validation?.threshold || 0.15
   ): number {
+    if (isNaN(anomalyScore)) anomalyScore = 0
+    if (isNaN(reconstructionError)) reconstructionError = threshold
+
     if (isValidated && reconstructionError <= threshold) {
       return 1.0 // No penalty
     }
@@ -71,7 +76,7 @@ export class ConfidenceScorer {
       penalty *= 1 - severity
     }
 
-    return penalty
+    return isNaN(penalty) ? 0.5 : penalty
   }
 
   /**
@@ -83,11 +88,12 @@ export class ConfidenceScorer {
     reconstructionError: number,
     threshold: number = mlConfig.validation?.threshold || 0.15
   ): number {
+    if (isNaN(reconstructionError)) return 0.7
     if (isValidated && reconstructionError <= threshold) {
       return 1.1 // Slight boost for passing validation
     }
 
-    if (reconstructionError > threshold * 2) {
+    if (reconstructionError > (threshold * 2 || 0.3)) {
       return 0.7 // Significant penalty for severe deviation
     }
 
@@ -120,13 +126,14 @@ export class ConfidenceScorer {
     )
 
     // Calculate final score
-    let score = baseConfidence + dataAgeWeight * 75
-    score *= stabilityFactor
-    score *= anomalyPenalty
-    score *= validationMultiplier
+    let score = baseConfidence + (isNaN(dataAgeWeight) ? 0 : dataAgeWeight) * 75
+    score *= isNaN(stabilityFactor) ? 1 : stabilityFactor
+    score *= isNaN(anomalyPenalty) ? 1 : anomalyPenalty
+    score *= isNaN(validationMultiplier) ? 1 : validationMultiplier
 
     // Clamp to [5, 95]
-    return Math.min(95, Math.max(5, score))
+    const finalScore = isNaN(score) ? 10 : score
+    return Math.min(95, Math.max(5, finalScore))
   }
 
   /**

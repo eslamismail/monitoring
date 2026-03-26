@@ -1,3 +1,4 @@
+import fs from "fs";
 import express from "express";
 import dotenv from "dotenv";
 import { SystemCollector } from "./collector.js";
@@ -5,6 +6,18 @@ import multer from "multer";
 import { handleUpdate } from "./updater.js";
 
 dotenv.config({ override: true });
+
+// Clean up any leftover temp files from a previous update cycle
+const tempDir = "temp/";
+if (fs.existsSync(tempDir)) {
+  for (const file of fs.readdirSync(tempDir)) {
+    try {
+      fs.unlinkSync(`${tempDir}${file}`);
+    } catch {
+      // ignore
+    }
+  }
+}
 
 const app = express();
 const port = process.env.PORT || 3001;

@@ -38,13 +38,14 @@ import { forecaster } from './time_series_forecaster.js'
 import { FeatureEngineer } from './feature_engineer.js'
 import { ConfidenceScorer } from './confidence_scorer.js'
 import { AnomalyDetector } from './anomaly_detector.js'
-import { LatestMetricsMap } from './ml_types.js'
+import { LatestMetricsMap, ML_FEATURE_INDEX } from './ml_types.js'
 
 import { mlConfig } from '../../../config/ml.js'
 
 @inject()
 export default class MlPredictionService {
   private onnxSessionCache: Map<string, ort.InferenceSession> = new Map()
+  private readonly MAX_ONNX_SESSIONS = 50
   private activeTrainingWorkers = 0
   private readonly MAX_CONCURRENT_TRAININGS = 1
   private trainingQueue: (() => void)[] = []
@@ -496,32 +497,34 @@ export default class MlPredictionService {
 
       const recentSequence = processedHistory
         .slice(-modelWindowSize)
-        .map((d: any) => [
-          d.cpu,
-          d.memory,
-          d.disk,
-          d.procs,
-          d.maxCP,
-          d.maxMP,
-          d.netIn,
-          d.netOut,
-          d.forecastCpu,
-          d.forecastMem,
-          d.forecastNetIn,
-          d.forecastNetOut,
-          d.cpuLag1,
-          d.cpuLag2,
-          d.memLag1,
-          d.memLag2,
-          d.cpuDiff,
-          d.hourSin,
-          d.hourCos,
-          d.dayOfWeekSin || 0,
-          d.dayOfWeekCos || 0,
-          specs.storage_total_gb,
-          specs.cpu_cores,
-          specs.ram_total_gb,
-        ])
+        .map((d: any) => {
+          const row = new Array(FEATURE_COUNT)
+          row[ML_FEATURE_INDEX.CPU] = d.cpu
+          row[ML_FEATURE_INDEX.MEMORY] = d.memory
+          row[ML_FEATURE_INDEX.DISK] = d.disk
+          row[ML_FEATURE_INDEX.PROCS] = d.procs
+          row[ML_FEATURE_INDEX.MAX_CP] = d.maxCP
+          row[ML_FEATURE_INDEX.MAX_MP] = d.maxMP
+          row[ML_FEATURE_INDEX.NET_IN] = d.netIn
+          row[ML_FEATURE_INDEX.NET_OUT] = d.netOut
+          row[ML_FEATURE_INDEX.FORECAST_CPU] = d.forecastCpu
+          row[ML_FEATURE_INDEX.FORECAST_MEM] = d.forecastMem
+          row[ML_FEATURE_INDEX.FORECAST_NET_IN] = d.forecastNetIn
+          row[ML_FEATURE_INDEX.FORECAST_NET_OUT] = d.forecastNetOut
+          row[ML_FEATURE_INDEX.CPU_LAG1] = d.cpuLag1
+          row[ML_FEATURE_INDEX.CPU_LAG2] = d.cpuLag2
+          row[ML_FEATURE_INDEX.MEM_LAG1] = d.memLag1
+          row[ML_FEATURE_INDEX.MEM_LAG2] = d.memLag2
+          row[ML_FEATURE_INDEX.CPU_DIFF] = d.cpuDiff
+          row[ML_FEATURE_INDEX.HOUR_SIN] = d.hourSin
+          row[ML_FEATURE_INDEX.HOUR_COS] = d.hourCos
+          row[ML_FEATURE_INDEX.DOW_SIN] = d.dayOfWeekSin || 0
+          row[ML_FEATURE_INDEX.DOW_COS] = d.dayOfWeekCos || 0
+          row[ML_FEATURE_INDEX.STORAGE] = specs.storage_total_gb
+          row[ML_FEATURE_INDEX.CORES] = specs.cpu_cores
+          row[ML_FEATURE_INDEX.RAM] = specs.ram_total_gb
+          return row
+        })
 
       const scaledSequence = scaler.transform(recentSequence)
 
@@ -533,8 +536,9 @@ export default class MlPredictionService {
 
         // 1. Prediction
         const prediction = (crashModel as tf.LayersModel).predict(inputTensor) as tf.Tensor
+        const predVal = prediction.dataSync()[0]
         // Reverse the log1p transform applied during training
-        predictedHours = Math.expm1(prediction.dataSync()[0])
+        predictedHours = isNaN(predVal) ? mlConfig.longevity.baseLifeDays * 24 : Math.expm1(predVal)
 
         // 2. Autoencoder Validation (Input Validation)
         const decoded = (aeModel as tf.LayersModel).predict(inputTensor) as tf.Tensor
@@ -546,6 +550,8 @@ export default class MlPredictionService {
         const dec32 =
           decodedArr instanceof Float32Array ? decodedArr : new Float32Array(decodedArr)
         reconstructionError = AnomalyDetector.calculateReconstructionError(orig32, dec32)
+        if (isNaN(reconstructionError)) reconstructionError = 0.5
+        
         if (reconstructionError > 5.0) {
           logger.warn(
             `[MlPredictionService] Extreme reconstruction error (${reconstructionError.toFixed(
@@ -647,6 +653,12 @@ export default class MlPredictionService {
         if (await this.fileExists(anomalyModelPath)) {
           let session = this.onnxSessionCache.get(anomalyModelPath)
           if (!session) {
+            // Evict oldest session if cache is full
+            if (this.onnxSessionCache.size >= this.MAX_ONNX_SESSIONS) {
+              const oldestKey = this.onnxSessionCache.keys().next().value
+              this.onnxSessionCache.delete(oldestKey)
+              logger.debug(`[MlPredictionService] Evicted ONNX session from cache: ${oldestKey}`)
+            }
             session = await ort.InferenceSession.create(anomalyModelPath)
             this.onnxSessionCache.set(anomalyModelPath, session)
           }
@@ -664,6 +676,17 @@ export default class MlPredictionService {
         logger.error(
           `[MlPredictionService] ONNX Anomaly Model execution failed for device ${device.id}: ${onnxErr.message}`
         )
+      }
+
+      // Safeguard against NaN or Missing ONNX model
+      if (isNaN(anomalyScore) || anomalyScore === 0) {
+        // Fallback: If reconstruction error is significant, derive a score from it
+        // 0.15 threshold -> maps to ~0.2 score, 1.0 error -> maps to ~0.8 score (heuristic)
+        if (reconstructionError > (mlConfig.validation?.threshold || 0.15)) {
+          anomalyScore = Math.min(0.95, reconstructionError * 0.8)
+        } else if (isNaN(anomalyScore)) {
+          anomalyScore = 0
+        }
       }
 
       const quality = ConfidenceScorer.assessQuality(
