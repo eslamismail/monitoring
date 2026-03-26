@@ -1,4 +1,13 @@
 import axios from "axios";
+import type { InternalAxiosRequestConfig } from "axios";
+import { useNotificationStore } from "@stores/notification";
+
+// Extend axios config to support a silent flag that suppresses success toasts
+declare module "axios" {
+  interface InternalAxiosRequestConfig {
+    silent?: boolean;
+  }
+}
 
 const instance = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "http://localhost:3001/api",
@@ -7,48 +16,74 @@ const instance = axios.create({
   },
 });
 
-// Add a request interceptor to attach the JWT token
+// Safely get notification store (Pinia may not be ready on first import)
+const notify = () => {
+  try {
+    return useNotificationStore();
+  } catch {
+    return null;
+  }
+};
+
+const MUTATING = ["POST", "PUT", "PATCH", "DELETE"];
+
+// ── Request: attach JWT ────────────────────────────────────────────────────
 instance.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("token");
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
+    if (token) config.headers.Authorization = `Bearer ${token}`;
     return config;
   },
-  (error) => Promise.reject(error),
+  (error) => Promise.reject(error)
 );
 
-// Add a response interceptor to handle token expiration and unwrap unified responses
+// ── Response: unwrap unified format + global notifications ─────────────────
 instance.interceptors.response.use(
   (response) => {
-    // If the response follows our unified format { status, data, message, meta }
-    if (
-      response.data &&
-      (response.data.status === "success" || response.data.status === "error")
-    ) {
-      return response.data;
+    const method = response.config?.method?.toUpperCase() ?? "";
+    const body = response.data;
+
+    // Auto-show success message for mutating requests (unless marked silent)
+    if (MUTATING.includes(method) && body?.message && !response.config.silent) {
+      notify()?.success(body.message);
     }
-    return response.data;
+
+    // Unwrap unified { status, data, message, meta } envelope
+    if (body && (body.status === "success" || body.status === "error")) {
+      return body;
+    }
+    return body;
   },
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+
+    // 401 → redirect to login
+    if (status === 401) {
       localStorage.removeItem("token");
       if (!window.location.pathname.includes("/login")) {
         window.location.href = "/login";
       }
     }
 
-    // Try to extract a clean error message from our unified error response
+    // Show error notification for everything except validation (422) and auth (401)
+    if (status !== 422 && status !== 401) {
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "An unexpected error occurred";
+      notify()?.error(message);
+    }
+
+    // Attach clean message to the error object so catch blocks can read it
     if (error.response?.data?.message) {
       error.message = error.response.data.message;
-    } else if (error.response?.data?.errors) {
-      // Handle validation errors if they come as an array
-      error.message = error.response.data.errors[0]?.message || error.message;
+    } else if (Array.isArray(error.response?.data?.data)) {
+      error.message =
+        error.response.data.data[0]?.message || error.message;
     }
 
     return Promise.reject(error);
-  },
+  }
 );
 
 export default instance;

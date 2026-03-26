@@ -11,6 +11,12 @@ export default class AuthService {
     return user
   }
 
+  async createSession(user: User) {
+    await user.load('userRoles')
+    const token = await User.accessTokens.create(user)
+    return { token: token.value!.release(), user }
+  }
+
   async updateProfile(user: User, data: any) {
     if (data.password) {
       user.password = data.password

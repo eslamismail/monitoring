@@ -3,14 +3,12 @@ import { createPinia } from "pinia";
 import App from "@app/App.vue";
 import router from "@app/router";
 import vuetify from "@plugins/vuetify";
-import VueGates from 'vue-gates';
+import { notificationPlugin } from "@plugins/notification";
 
 const app = createApp(App);
 
-// @ts-ignore
-app.use(VueGates);
-
-app.use(createPinia());
+app.use(createPinia());          // 1. Pinia first (stores depend on it)
+app.use(notificationPlugin);     // 2. Notification plugin (uses Pinia store)
 app.use(router);
 app.use(vuetify);
 

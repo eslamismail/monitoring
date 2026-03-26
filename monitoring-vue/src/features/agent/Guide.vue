@@ -24,7 +24,6 @@ const downloadAgent = async () => {
     document.body.removeChild(link);
     window.URL.revokeObjectURL(url);
   } catch (error) {
-    console.error("Failed to download agent:", error);
   } finally {
     isDownloading.value = false;
   }

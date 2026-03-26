@@ -7,7 +7,12 @@
       "Bash(find D:projectsdatabasesreplication-v1Monitoring -type f -name *incident*)",
       "Bash(find D:projectsdatabasesreplication-v1Monitoring/monitoring-adonis -type f \\\\\\(-name *incident* -o -path */routes* -type f \\\\\\))",
       "Bash(ls 1*.ts)",
-      "Bash(xargs rm:*)"
+      "Bash(xargs rm:*)",
+      "Bash(find D:projectsdatabasesreplication-v1Monitoringmonitoring-adonis -name *seeder* -o -name *seed*)",
+      "Bash(find D:projectsdatabasesreplication-v1Monitoringmonitoring-adonisnode_modules@holoyanadonisjs-permissionssrc -name *.js)",
+      "Bash(find D:projectsdatabasesreplication-v1Monitoringmonitoring-adonisnode_modules@holoyanadonisjs-permissions -name *.js)",
+      "Bash(find D:projectsdatabasesreplication-v1Monitoringmonitoring-adonisproviders -type f -name *.ts)",
+      "Bash(xargs perl:*)"
     ]
   }
 }

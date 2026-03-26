@@ -15,32 +15,15 @@ export default class AuthController extends BaseController {
   async register(ctx: HttpContext) {
     const data = await ctx.request.validateUsing(registerValidator)
     const user = (await this.authService.register(data)) as User
-    await user.load('userRoles')
-    const token = await User.accessTokens.create(user)
-    return this.success(
-      ctx,
-      {
-        token: token.value!.release(),
-        user: user,
-      },
-      'Registration successful',
-      201
-    )
+    const session = await this.authService.createSession(user)
+    return this.success(ctx, session, 'Registration successful', 201)
   }
 
   async login(ctx: HttpContext) {
     const { email, password } = await ctx.request.validateUsing(loginValidator)
     const user = (await this.authService.login(email, password)) as User
-    await user.load('userRoles')
-    const token = await User.accessTokens.create(user)
-    return this.success(
-      ctx,
-      {
-        token: token.value!.release(),
-        user: user,
-      },
-      'Login successful'
-    )
+    const session = await this.authService.createSession(user)
+    return this.success(ctx, session, 'Login successful')
   }
 
   async me(ctx: HttpContext) {

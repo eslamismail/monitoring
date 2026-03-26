@@ -44,7 +44,6 @@ const fetchProcesses = async () => {
     const response = await axios.get(`/devices/${props.device.id}/processes`);
     processes.value = response.data.data || response.data;
   } catch (error) {
-    console.error("Failed to fetch processes:", error);
   } finally {
     loading.value = false;
   }

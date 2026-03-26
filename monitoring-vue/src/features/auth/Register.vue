@@ -128,7 +128,6 @@ const handleRegister = async () => {
     if (err.response?.status === 422) {
       errors.value = err.response.data.errors;
     } else {
-      console.error("Registration failed:", err);
     }
   } finally {
     loading.value = false;

@@ -46,7 +46,6 @@ const fetchLogs = async () => {
     logs.value = response.data || [];
     totalItems.value = response.meta?.total || 0;
   } catch (err) {
-    console.error("Failed to fetch logs:", err);
   } finally {
     loading.value = false;
   }
@@ -65,7 +64,6 @@ const clearLogs = async () => {
     logs.value = [];
     totalItems.value = 0;
   } catch (err) {
-    console.error("Failed to clear logs:", err);
   } finally {
     clearing.value = false;
   }

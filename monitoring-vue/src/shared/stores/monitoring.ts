@@ -18,6 +18,7 @@ export const useMonitoringStore = defineStore("monitoring", {
       disk: 0,
     } as Record<string, number>,
     isConnected: false,
+    openIncidentsCount: 0,
     snackbar: {
       show: false,
       message: "",
@@ -64,6 +65,15 @@ export const useMonitoringStore = defineStore("monitoring", {
 
     setConnected(val: boolean) {
       this.isConnected = val;
+    },
+    setOpenIncidentsCount(n: number) {
+      this.openIncidentsCount = Math.max(0, n);
+    },
+    incrementOpenIncidents() {
+      this.openIncidentsCount += 1;
+    },
+    clearOpenIncidentsCount() {
+      this.openIncidentsCount = 0;
     },
     showSnackbar(
       message: string,

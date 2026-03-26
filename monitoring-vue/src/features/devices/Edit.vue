@@ -48,7 +48,6 @@ onMounted(async () => {
       router.push({ name: "devices.index" });
       return;
     }
-    console.error("Failed to fetch device data:", err);
   } finally {
     loading.value = false;
   }
@@ -64,7 +63,6 @@ const submit = async () => {
     if (err.response?.status === 422) {
       errors.value = err.response.data.errors;
     } else {
-      console.error("Save failed:", err);
     }
   } finally {
     processing.value = false;

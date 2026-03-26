@@ -66,7 +66,7 @@ const submit = async () => {
     router.push({ name: "alerts.index" });
   } catch (err: any) {
     if (err.response?.status === 422) errors.value = err.response.data.errors;
-    else console.error("Save failed:", err);
+    else
   } finally {
     processing.value = false;
   }

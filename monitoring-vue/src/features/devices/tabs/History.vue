@@ -155,7 +155,6 @@ const fetchChartData = async () => {
     device.value = devRes.device;
     chartDataResponse.value = chartRes;
   } catch (err: any) {
-    console.error("Failed to fetch chart data:", err);
   } finally {
     loading.value = false;
   }
@@ -172,7 +171,6 @@ const fetchTableData = async () => {
     historyResponse.value = tableRes;
     totalItems.value = tableRes.meta?.total || tableRes.data?.length || 0;
   } catch (err: any) {
-    console.error("Failed to fetch table data:", err);
   } finally {
     tableLoading.value = false;
   }

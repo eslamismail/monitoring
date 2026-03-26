@@ -7,31 +7,17 @@ import { useAuthStore } from "@stores/auth";
 const authStore = useAuthStore();
 const processing = ref(false);
 const errors = ref({});
-const success = ref(false);
-const errorMessage = ref("");
 
-// ─── Profile Form ────────────────────────────────────────────────────
-const form = reactive({
-  name: "",
-  email: "",
-});
+const form = reactive({ name: "", email: "" });
 
-// ─── Password Form ───────────────────────────────────────────────────
-const passwordForm = reactive({
-  password: "",
-  password_confirmation: "",
-});
+const passwordForm = reactive({ password: "", password_confirmation: "" });
 const passwordProcessing = ref(false);
 const passwordErrors = ref({});
-const passwordSuccess = ref(false);
 const showPassword = ref(false);
 const showConfirmPassword = ref(false);
 
 onMounted(async () => {
-  // Ensure user data is loaded
-  if (!authStore.user) {
-    await authStore.fetchUser();
-  }
+  if (!authStore.user) await authStore.fetchUser();
   if (authStore.user) {
     form.name = authStore.user.name;
     form.email = authStore.user.email;
@@ -41,18 +27,12 @@ onMounted(async () => {
 const updateProfile = async () => {
   processing.value = true;
   errors.value = {};
-  success.value = false;
-  errorMessage.value = "";
   try {
     const data = await authService.updateProfile(form);
     authStore.user = data;
-    success.value = true;
-    setTimeout(() => (success.value = false), 4000);
   } catch (err) {
     if (err.response?.status === 422) {
-      errors.value = err.response.data.errors || {};
-    } else {
-      errorMessage.value = err.response?.data?.message || "Update failed";
+      errors.value = err.response.data.data || err.response.data.errors || {};
     }
   } finally {
     processing.value = false;
@@ -62,23 +42,16 @@ const updateProfile = async () => {
 const updatePassword = async () => {
   passwordProcessing.value = true;
   passwordErrors.value = {};
-  passwordSuccess.value = false;
-  errorMessage.value = "";
   try {
     await authService.updateProfile({
       password: passwordForm.password,
       password_confirmation: passwordForm.password_confirmation,
     });
-    passwordSuccess.value = true;
     passwordForm.password = "";
     passwordForm.password_confirmation = "";
-    setTimeout(() => (passwordSuccess.value = false), 4000);
   } catch (err) {
     if (err.response?.status === 422) {
-      passwordErrors.value = err.response.data.errors || {};
-    } else {
-      errorMessage.value =
-        err.response?.data?.message || "Password update failed";
+      passwordErrors.value = err.response.data.data || err.response.data.errors || {};
     }
   } finally {
     passwordProcessing.value = false;
@@ -93,17 +66,6 @@ const updatePassword = async () => {
       subtitle="Manage your account information and security"
     />
 
-    <v-alert
-      v-if="errorMessage"
-      type="error"
-      variant="tonal"
-      class="mb-6"
-      closable
-      @click:close="errorMessage = ''"
-    >
-      {{ errorMessage }}
-    </v-alert>
-
     <v-row>
       <!-- Profile Information Card -->
       <v-col cols="12" md="6">
@@ -113,9 +75,7 @@ const updatePassword = async () => {
               <v-icon size="18">mdi-account-outline</v-icon>
             </v-avatar>
             <div>
-              <div class="text-body-1 font-weight-bold">
-                Profile Information
-              </div>
+              <div class="text-body-1 font-weight-bold">Profile Information</div>
               <div class="text-caption text-medium-emphasis">
                 Update your name and email address
               </div>
@@ -140,16 +100,6 @@ const updatePassword = async () => {
                 :error-messages="errors.email"
                 variant="outlined"
               />
-
-              <v-alert
-                v-if="success"
-                type="success"
-                variant="tonal"
-                class="mt-4"
-              >
-                Profile updated successfully!
-              </v-alert>
-
               <div class="d-flex justify-end mt-6">
                 <v-btn
                   color="primary"
@@ -199,32 +149,17 @@ const updatePassword = async () => {
                 label="Confirm New Password"
                 :type="showConfirmPassword ? 'text' : 'password'"
                 prepend-inner-icon="mdi-lock-check-outline"
-                :append-inner-icon="
-                  showConfirmPassword ? 'mdi-eye-off' : 'mdi-eye'
-                "
+                :append-inner-icon="showConfirmPassword ? 'mdi-eye-off' : 'mdi-eye'"
                 @click:append-inner="showConfirmPassword = !showConfirmPassword"
                 :error-messages="passwordErrors.password_confirmation"
                 variant="outlined"
               />
-
-              <v-alert
-                v-if="passwordSuccess"
-                type="success"
-                variant="tonal"
-                class="mt-4"
-              >
-                Password updated successfully!
-              </v-alert>
-
               <div class="d-flex justify-end mt-6">
                 <v-btn
                   color="warning"
                   type="submit"
                   :loading="passwordProcessing"
-                  :disabled="
-                    !passwordForm.password ||
-                    !passwordForm.password_confirmation
-                  "
+                  :disabled="!passwordForm.password || !passwordForm.password_confirmation"
                   prepend-icon="mdi-lock-reset"
                 >
                   Update Password

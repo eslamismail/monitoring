@@ -140,7 +140,6 @@ const fetchData = async () => {
     liveIncidents.value = (incidentsRes as PaginatedResponse<Incident>).data || incidentsRes;
     lastUpdated.value = moment();
   } catch (err) {
-    console.error("Dashboard fetch failed:", err);
   } finally {
     loading.value = false;
   }

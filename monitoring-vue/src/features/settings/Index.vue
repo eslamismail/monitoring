@@ -7,12 +7,8 @@ import { useSettingsStore } from "@stores/settings";
 const settingsStore = useSettingsStore();
 const loading = ref(true);
 const saving = ref(false);
-const success = ref(false);
-const error = ref("");
 const activeTab = ref("general");
 const testingSmtp = ref(false);
-const smtpTestResult = ref("");
-const smtpTestError = ref("");
 const showSmtpPassword = ref(false);
 
 const form = reactive({
@@ -62,7 +58,6 @@ onMounted(async () => {
       }
     });
   } catch (err) {
-    console.error("Failed to load settings:", err);
   } finally {
     loading.value = false;
   }
@@ -70,8 +65,6 @@ onMounted(async () => {
 
 const saveSettings = async () => {
   saving.value = true;
-  success.value = false;
-  error.value = "";
   try {
     const data = await settingsService.update(form);
     Object.keys(form).forEach((key) => {
@@ -79,32 +72,21 @@ const saveSettings = async () => {
         form[key] = data[key];
       }
     });
-    // Refresh the global settings store so other views pick up new values
     await settingsStore.fetchSettings();
-    success.value = true;
-    setTimeout(() => (success.value = false), 4000);
-  } catch (err) {
-    error.value = err.response?.data?.message || "Failed to save settings.";
+  } catch {
+    // error notification shown automatically by axios interceptor
   } finally {
     saving.value = false;
   }
 };
 
 const testSmtpConnection = async () => {
-  // Save current settings first so the backend reads fresh values
   await saveSettings();
-
   testingSmtp.value = true;
-  smtpTestResult.value = "";
-  smtpTestError.value = "";
   try {
-    const data = await settingsService.testSmtp();
-    smtpTestResult.value = data.message || "Test email sent successfully!";
-    setTimeout(() => (smtpTestResult.value = ""), 6000);
-  } catch (err) {
-    smtpTestError.value =
-      err.response?.data?.message || "Failed to send test email.";
-    setTimeout(() => (smtpTestError.value = ""), 8000);
+    await settingsService.testSmtp();
+  } catch {
+    // error notification shown automatically by axios interceptor
   } finally {
     testingSmtp.value = false;
   }
@@ -134,32 +116,6 @@ const resetDefaults = () => {
     />
 
     <template v-else>
-      <v-slide-y-transition>
-        <v-alert
-          v-if="success"
-          type="success"
-          variant="tonal"
-          closable
-          class="mb-4"
-          @click:close="success = false"
-        >
-          Settings saved successfully!
-        </v-alert>
-      </v-slide-y-transition>
-
-      <v-slide-y-transition>
-        <v-alert
-          v-if="error"
-          type="error"
-          variant="tonal"
-          closable
-          class="mb-4"
-          @click:close="error = ''"
-        >
-          {{ error }}
-        </v-alert>
-      </v-slide-y-transition>
-
       <v-form @submit.prevent="saveSettings">
         <v-card variant="flat" class="border">
           <v-row no-gutters>
@@ -417,32 +373,6 @@ const resetDefaults = () => {
                     </v-row>
 
                     <v-divider class="my-5" />
-
-                    <v-slide-y-transition>
-                      <v-alert
-                        v-if="smtpTestResult"
-                        type="success"
-                        variant="tonal"
-                        closable
-                        class="mb-4"
-                        @click:close="smtpTestResult = ''"
-                      >
-                        {{ smtpTestResult }}
-                      </v-alert>
-                    </v-slide-y-transition>
-
-                    <v-slide-y-transition>
-                      <v-alert
-                        v-if="smtpTestError"
-                        type="error"
-                        variant="tonal"
-                        closable
-                        class="mb-4"
-                        @click:close="smtpTestError = ''"
-                      >
-                        {{ smtpTestError }}
-                      </v-alert>
-                    </v-slide-y-transition>
 
                     <v-btn
                       variant="outlined"

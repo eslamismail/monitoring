@@ -207,7 +207,6 @@ const fetchChartData = async () => {
       router.push({ name: "devices.index" });
       return;
     }
-    console.error("Failed to fetch chart data:", err);
   } finally {
     loading.value = false;
   }
@@ -234,7 +233,6 @@ const fetchTableData = async () => {
       router.push({ name: "devices.index" });
       return;
     }
-    console.error("Failed to fetch table data:", err);
   } finally {
     tableLoading.value = false;
   }

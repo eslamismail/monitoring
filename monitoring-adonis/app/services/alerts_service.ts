@@ -48,33 +48,28 @@ export default class AlertsService {
   }
 
   async create(user: User, data: any) {
-    try {
-      return await Alert.create({
-        name: data.name,
-        user_id: user.id,
-        metric_type: data.metric_type || data.metricType,
-        identifier: data.identifier,
-        operator: data.operator,
-        threshold: data.threshold,
-        severity: data.severity,
-        is_active: data.is_active !== undefined ? data.is_active : data.isActive,
-      })
-    } catch (err) {
-      console.error('ALERT CREATE ERROR:', err)
-      throw err
-    }
+    return await Alert.create({
+      name: data.name,
+      user_id: user.id,
+      metric_type: data.metric_type,
+      identifier: data.identifier,
+      operator: data.operator,
+      threshold: data.threshold,
+      severity: data.severity,
+      is_active: data.is_active,
+    })
   }
 
   async update(id: number, user: User, data: any) {
     const alert = await this.show(id, user)
     alert.merge({
       name: data.name ?? alert.name,
-      metric_type: data.metric_type ?? data.metricType ?? alert.metric_type,
+      metric_type: data.metric_type ?? alert.metric_type,
       identifier: data.identifier !== undefined ? data.identifier : alert.identifier,
       operator: data.operator ?? alert.operator,
       threshold: data.threshold ?? alert.threshold,
       severity: data.severity ?? alert.severity,
-      is_active: data.is_active !== undefined ? data.is_active : (data.isActive ?? alert.is_active),
+      is_active: data.is_active ?? alert.is_active,
     })
     await alert.save()
     return alert

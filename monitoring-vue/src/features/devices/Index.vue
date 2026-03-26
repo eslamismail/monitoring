@@ -73,7 +73,6 @@ const fetchData = async (p = page.value) => {
     devices.value = devRes;
     groups.value = Array.isArray(groupRes) ? groupRes : (groupRes as any).data || [];
   } catch (err) {
-    console.error("Failed to fetch devices:", err);
   } finally {
     loading.value = false;
   }
@@ -104,7 +103,7 @@ const confirmDeleteDevice = (device: Device) => { deviceToDelete.value = device;
 const deleteDevice = async () => {
   if (deviceToDelete.value) {
     try { await deviceService.delete(deviceToDelete.value.id); deleteDialog.value = false; deviceToDelete.value = null; fetchData(); }
-    catch (err) { console.error("Delete failed:", err); }
+    catch (err) { }
   }
 };
 const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ name: "devices.show", params: { id: item.id } }); };

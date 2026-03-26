@@ -52,7 +52,6 @@ const fetchData = async (page = 1) => {
     stats.value = { open: statsRes.open, acknowledged: statsRes.acknowledged, resolved: statsRes.resolved_24h };
     if (devicesRes) devices.value = devicesRes.data || devicesRes;
   } catch (err) {
-    console.error("Failed to fetch incidents:", err);
   } finally {
     loading.value = false;
   }
@@ -99,10 +98,10 @@ watch(() => route.query.page, (newPage) => {
 });
 
 const acknowledgeIncident = async (id: number | string) => {
-  try { await incidentService.acknowledge(id); } catch (err: any) { console.error("Acknowledge failed:", err); }
+  try { await incidentService.acknowledge(id); } catch (err: any) { }
 };
 const resolveIncident = async (id: number | string) => {
-  try { await incidentService.resolve(id); } catch (err: any) { console.error("Resolve failed:", err); }
+  try { await incidentService.resolve(id); } catch (err: any) { }
 };
 const onPageChange = (page: number) => { router.push({ query: { ...route.query, page: page.toString() } }); };
 const isForensicAvailable = (item: Incident) => { const msg = item.message?.toLowerCase() || ""; return msg.includes("validation failed") || msg.includes("anomaly detected"); };

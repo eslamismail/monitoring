@@ -1,8 +1,13 @@
+import path from 'path'
+import { fileURLToPath } from 'url'
+import archiver from 'archiver'
 import Device from '#models/device'
 import got from 'got'
 import FormData from 'form-data'
 import logger from '@adonisjs/core/services/logger'
 import { DeviceProtocolService } from '#services/collectors/collector_interface'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default class AgentService implements DeviceProtocolService {
   private static cache = new Map<number, { promise: Promise<any | null>; timestamp: number }>()
@@ -11,6 +16,34 @@ export default class AgentService implements DeviceProtocolService {
 
   constructor() {
     // this.data = this.getAllMetrics()
+  }
+
+  createArchive(): archiver.Archiver {
+    const projectRoot = path.resolve(__dirname, '..', '..')
+    const agentDir = path.resolve(projectRoot, '..', 'monitoring-node-service')
+
+    const archive = archiver('zip', { zlib: { level: 6 } })
+
+    archive.on('warning', (err) => {
+      if (err.code === 'ENOENT') {
+        logger.warn(`[AgentService] Archiver warning: ${err.message}`)
+      } else {
+        logger.error(`[AgentService] Archiver error: ${err.message}`)
+      }
+    })
+
+    archive.on('error', (err) => {
+      logger.error(`[AgentService] Archiver archive error: ${err.message}`)
+    })
+
+    archive.directory(path.join(agentDir, 'src/'), 'src')
+    archive.file(path.join(agentDir, 'package.json'), { name: 'package.json' })
+    archive.file(path.join(agentDir, 'package-lock.json'), { name: 'package-lock.json' })
+    archive.file(path.join(agentDir, '.env.example'), { name: '.env.example' })
+
+    archive.finalize()
+
+    return archive
   }
 
   private getBaseUrl(device: Device): string {

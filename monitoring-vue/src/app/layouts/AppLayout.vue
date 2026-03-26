@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch } from "vue";
+import { ref, computed, onMounted, onUnmounted, watch } from "vue";
 import moment from "moment";
 import { useRouter, useRoute } from "vue-router";
 import { useTheme } from "vuetify";
@@ -7,12 +7,14 @@ import { useAuthStore } from "@stores/auth";
 import { useSettingsStore } from "@stores/settings";
 import { useMonitoringStore } from "@stores/monitoring";
 import { useSocket } from "@composables/useSocket";
+import socketInstance from "@utils/socket";
 import axios from "@utils/axios";
 
 const auth = useAuthStore();
 const settingsStore = useSettingsStore();
 const monitoringStore = useMonitoringStore();
 const { on, connect, disconnect, isConnected: checkConnection } = useSocket();
+const socket = socketInstance;
 
 watch(
   () => auth.isAuthenticated,
@@ -29,22 +31,32 @@ const router = useRouter();
 const route = useRoute();
 const theme = useTheme();
 
+// Clear the badge when the user is on the incidents page
+watch(
+  () => route.name,
+  (name) => {
+    if (name && String(name).startsWith("incidents")) {
+      monitoringStore.clearOpenIncidentsCount();
+    }
+  },
+  { immediate: true }
+);
+
 const drawer = ref(true);
 const rail = ref(false);
 const currentTime = ref("");
 const soundEnabled = ref(true);
 
 const alertSnackbar = computed(() => monitoringStore.snackbar);
-const notificationCount = ref(0);
+const notificationCount = computed(() => monitoringStore.openIncidentsCount);
 
 const toggleTheme = () => {
   document.documentElement.classList.add("theme-transitioning");
   const newTheme = theme.global.current.value.dark ? "light" : "dark";
   settingsStore.settings.theme = newTheme;
   settingsStore.applyTheme();
-  axios
-    .put("/settings", { settings: { theme: newTheme } })
-    .catch(console.error);
+  // silent: true suppresses the success toast for background settings saves
+  axios.put("/settings", { settings: { theme: newTheme } }, { silent: true }).catch(() => {});
   setTimeout(
     () => document.documentElement.classList.remove("theme-transitioning"),
     500,
@@ -55,8 +67,8 @@ const toggleSound = () => {
   soundEnabled.value = !soundEnabled.value;
   localStorage.setItem("sound_notifications", soundEnabled.value.toString());
   axios
-    .put("/settings", { settings: { sound_notifications: soundEnabled.value } })
-    .catch(console.error);
+    .put("/settings", { settings: { sound_notifications: soundEnabled.value } }, { silent: true })
+    .catch(() => {});
 };
 
 const notificationAudio = new Audio("/notification.mp3");
@@ -72,6 +84,18 @@ const playNotificationSound = () => {
   }
 };
 
+const fetchIncidentsCount = async () => {
+  try {
+    const res = await axios.get("/incidents/stats");
+    // axios interceptor returns unified envelope: { status, data, message, meta }
+    // data field holds: { open, acknowledged, resolved_24h, total_active }
+    const stats = res?.data ?? res;
+    monitoringStore.setOpenIncidentsCount(Number(stats?.open ?? 0));
+  } catch {
+    // silently ignore — stale count is acceptable
+  }
+};
+
 onMounted(async () => {
   await settingsStore.fetchSettings();
   soundEnabled.value = settingsStore.soundEnabled;
@@ -80,19 +104,24 @@ onMounted(async () => {
 
   if (auth.isAuthenticated) {
     connect();
-    axios
-      .get("/incidents/stats")
-      .then((res) => {
-        if (res.data) notificationCount.value = res.data.open;
-      })
-      .catch(console.error);
+    await fetchIncidentsCount();
+
+    // Re-sync count on socket reconnect (handles offline→online transitions)
+    socket.on("connect", fetchIncidentsCount);
 
     on("alert.triggered", (e) => {
+      // Optimistically increment — incident.updated will correct it
+      monitoringStore.incrementOpenIncidents();
       showGlobalAlert(e);
     });
+
     on("incident.updated", (event) => {
-      if (event.stats) notificationCount.value = event.stats.open;
+      // Authoritative count from backend always wins
+      if (event.stats != null) {
+        monitoringStore.setOpenIncidentsCount(event.stats.open ?? 0);
+      }
     });
+
     on("metrics.updated", (e) => {
       if (e.status === "offline") showGlobalStatusAlert(e);
     });
@@ -107,7 +136,6 @@ const showGlobalAlert = (event) => {
     event.severity,
     event.device_name,
   );
-  notificationCount.value++;
   playNotificationSound();
 };
 
@@ -207,8 +235,13 @@ const isActive = (routeName) =>
   route.name === routeName ||
   (route.name && route.name.toString().startsWith(routeName.split(".")[0]));
 
+onUnmounted(() => {
+  socket.off("connect", fetchIncidentsCount);
+});
+
 const logout = () => {
   auth.logout();
+  monitoringStore.clearOpenIncidentsCount();
   router.push({ name: "login" });
   disconnect();
 };

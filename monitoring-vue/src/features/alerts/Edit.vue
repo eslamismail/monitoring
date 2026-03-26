@@ -59,7 +59,6 @@ onMounted(async () => {
     form.is_active = Boolean(alertData.is_active ?? (alertData as any).isActive);
     form.description = alertData.description ?? "";
   } catch (err: any) {
-    console.error("Failed to fetch data:", err);
   } finally {
     loading.value = false;
   }
@@ -83,7 +82,7 @@ const submit = async () => {
     router.push({ name: "alerts.index" });
   } catch (err: any) {
     if (err.response?.status === 422) errors.value = err.response.data.errors;
-    else console.error("Update failed:", err);
+    else
   } finally {
     processing.value = false;
   }

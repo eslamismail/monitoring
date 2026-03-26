@@ -26,7 +26,6 @@ const fetchData = async () => {
   try {
     rawData.value = await incidentService.getForensic(incidentId.value);
   } catch (err: any) {
-    console.error("Failed to fetch forensic data:", err);
     error.value = err.response?.data?.message || "Failed to load forensic report";
   } finally {
     loading.value = false;

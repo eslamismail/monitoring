@@ -1,12 +1,14 @@
 <template>
   <AppLayout v-if="auth.isAuthenticated" />
   <router-view v-else />
+  <AppNotification />
 </template>
 
 <script setup>
 import { onMounted } from "vue";
 import { useAuthStore } from "@stores/auth";
 import AppLayout from "@app/layouts/AppLayout.vue";
+import AppNotification from "@base/AppNotification.vue";
 
 const auth = useAuthStore();
 

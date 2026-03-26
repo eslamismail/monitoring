@@ -56,16 +56,6 @@
             />
           </div>
 
-          <v-alert
-            v-if="error"
-            type="error"
-            variant="tonal"
-            density="compact"
-            rounded="lg"
-            class="mb-4"
-            :text="error"
-          />
-
           <v-btn
             type="submit"
             color="primary"
@@ -99,15 +89,13 @@ const router = useRouter();
 
 const form = reactive({ email: "", password: "" });
 const showPassword = ref(false);
-const error = ref("");
 
 const handleLogin = async () => {
-  error.value = "";
   try {
     await auth.login(form);
     router.push({ name: "dashboard" });
-  } catch (err) {
-    error.value = err.response?.data?.message || "Login failed. Please check your credentials.";
+  } catch {
+    // error notification shown automatically by axios interceptor
   }
 };
 </script>

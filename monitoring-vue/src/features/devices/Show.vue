@@ -183,7 +183,6 @@ const fetchData = async () => {
       router.push({ name: "devices.index" });
       return;
     }
-    console.error("Failed to fetch device details:", err);
   } finally {
     loading.value = false;
   }
@@ -276,7 +275,7 @@ onUnmounted(() => { if (timer) clearInterval(timer); });
 const pollNow = async () => {
   isPolling.value = true;
   try { await axios.post(`/devices/${device.value.id}/poll`); }
-  catch (err) { console.error("Poll failed:", err); }
+  catch (err) { }
   finally { isPolling.value = false; }
 };
 
@@ -287,7 +286,6 @@ const updateAgent = async () => {
     const res = await axios.post(`/devices/${device.value.id}/agent-update`);
     monitoringStore.showSnackbar(res.message || "Agent update triggered successfully", "success");
   } catch (err) {
-    console.error("Update failed:", err);
     monitoringStore.showSnackbar(err.message || "Failed to update agent", "error");
   } finally {
     updatingAgent.value = false;
@@ -300,7 +298,6 @@ const deleteDevice = async () => {
     deleteDialog.value = false;
     router.push({ name: "devices.index" });
   } catch (err) {
-    console.error("Delete failed:", err);
   }
 };
 

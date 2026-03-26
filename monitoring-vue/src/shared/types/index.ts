@@ -59,11 +59,17 @@ export interface PaginatedResponse<T> {
   };
 }
 
+export interface UserRole {
+  id: number;
+  slug: string;
+  title: string | null;
+}
+
 export interface User {
   id: number;
   name: string;
   email: string;
-  role?: string;
+  roles?: UserRole[];
 }
 
 export interface AuthResponse {

@@ -27,7 +27,6 @@ const fetchData = async () => {
     const rawAlerts = (alertsRes as any).data || alertsRes;
     alerts.value = rawAlerts.map((a: any) => ({ ...a, is_active: Boolean(a.is_active ?? a.isActive) }));
   } catch (err: any) {
-    console.error("Failed to fetch alerts:", err);
   } finally {
     loading.value = false;
   }
@@ -38,7 +37,7 @@ watch([filterSeverity, filterMetricType], () => fetchData());
 
 const toggleAlert = async (alert: any) => {
   try { await alertService.toggle(alert.id, alert.is_active); }
-  catch (err: any) { alert.is_active = !alert.is_active; console.error("Toggle failed:", err); }
+  catch (err: any) { alert.is_active = !alert.is_active; }
 };
 
 const confirmDeleteAlert = (alert: any) => { alertToDelete.value = alert; deleteDialog.value = true; };
@@ -48,7 +47,7 @@ const deleteAlert = async () => {
     await alertService.delete(alertToDelete.value.id);
     alerts.value = alerts.value.filter((a: any) => a.id !== alertToDelete.value.id);
     deleteDialog.value = false;
-  } catch (err: any) { console.error("Delete failed:", err); }
+  } catch (err: any) { }
 };
 </script>
 

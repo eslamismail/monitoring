@@ -43,7 +43,6 @@ const fetchPredictions = async (isBackgroundRefresh = false) => {
     const { data } = await axios.get("/devices/ai-predictions");
     servers.value = data;
   } catch (error) {
-    console.error("Failed to fetch AI predictions:", error);
   } finally {
     loading.value = false;
     isRefreshing.value = false;
@@ -85,7 +84,6 @@ const trainModel = async (server: ServerPrediction) => {
       }
     }
   } catch (error) {
-    console.error(`Failed to train model for ${server.name}:`, error);
   } finally {
     trainingStates.value[server.id] = false;
   }

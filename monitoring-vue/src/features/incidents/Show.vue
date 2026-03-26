@@ -23,7 +23,6 @@ const fetchData = async () => {
       (h: Incident) => h.id !== incident.value?.id,
     );
   } catch (err: any) {
-    console.error("Failed to fetch incident or history:", err);
   } finally {
     loading.value = false;
   }
@@ -37,7 +36,6 @@ const acknowledge = async () => {
     await incidentService.acknowledge(incident.value.id);
     fetchData();
   } catch (err: any) {
-    console.error("Acknowledge failed:", err);
   }
 };
 
@@ -47,7 +45,6 @@ const resolve = async () => {
     await incidentService.resolve(incident.value.id);
     fetchData();
   } catch (err: any) {
-    console.error("Resolve failed:", err);
   }
 };
 
