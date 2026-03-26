@@ -1,10 +1,12 @@
 import axios from "axios";
-import type { InternalAxiosRequestConfig } from "axios";
 import { useNotificationStore } from "@stores/notification";
 
 // Extend axios config to support a silent flag that suppresses success toasts
 declare module "axios" {
   interface InternalAxiosRequestConfig {
+    silent?: boolean;
+  }
+  interface AxiosRequestConfig {
     silent?: boolean;
   }
 }

@@ -496,20 +496,19 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       <div class="d-flex align-center gap-2 px-2">
                         <span
                           class="text-[8px] font-black opacity-50 uppercase tracking-widest"
-                          >QUAL</span
+                          >Health Quality</span
                         >
                         <span
                           class="text-[10px] font-mono font-bold"
                           :class="`text-${getDataQuality(server.prediction).color}`"
                         >
-                          {{ getDataQuality(server.prediction).label }}
+                          {{ server.prediction.confidence_label || getDataQuality(server.prediction).label }}
                         </span>
                         <v-tooltip
                           activator="parent"
                           location="top"
-                          v-if="server.prediction.quality_message"
                         >
-                          {{ server.prediction.quality_message }}
+                          {{ server.prediction.quality_message || 'System health assessment based on behavior patterns' }}
                         </v-tooltip>
                       </div>
 
@@ -518,17 +517,20 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       <div class="d-flex align-center gap-2 pl-2 pr-1">
                         <span
                           class="text-[8px] font-black opacity-50 uppercase tracking-widest"
-                          >TRC</span
+                          >Trust Score</span
                         >
                         <span
                           class="text-[10px] font-mono font-bold opacity-80"
                         >
                           {{
-                            server.prediction.reconstruction_error?.toFixed(
-                              4,
-                            ) || "0.0000"
+                             server.prediction.anomaly_score !== undefined 
+                              ? (server.prediction.anomaly_score * 10).toFixed(2)
+                              : server.prediction.reconstruction_error?.toFixed(4) || "0.0000"
                           }}
                         </span>
+                        <v-tooltip activator="parent" location="top">
+                          Anomaly intensity score. Higher values indicate unusual behavior.
+                        </v-tooltip>
                       </div>
                     </div>
 
@@ -633,6 +635,9 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       class="text-[10px] font-black tracking-widest text-primary uppercase"
                       >Neural Calibration</span
                     >
+                    <v-tooltip activator="parent" location="top">
+                      Model is still learning behavior patterns from historical data.
+                    </v-tooltip>
                   </div>
                   <v-chip
                     size="x-small"
@@ -772,12 +777,39 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                             >
                           </div>
                         </v-progress-circular>
+                        <v-tooltip activator="parent" location="top">
+                          <div class="text-caption font-weight-bold mb-1">Confidence: {{ server.prediction.confidence_label }}</div>
+                          <ul class="pa-0 ma-0 list-none text-[10px]">
+                            <li v-for="(reason, i) in server.prediction.reasons" :key="i" class="mb-1">
+                              • {{ reason }}
+                            </li>
+                          </ul>
+                        </v-tooltip>
                       </div>
                       <span
                         class="text-[9px] font-black opacity-40 tracking-widest uppercase"
                         >Neural Trust</span
                       >
                     </div>
+                  </div>
+                  <!-- RECURRING ISSUE ACCENT -->
+                  <div
+                    v-if="server.prediction.is_recurring"
+                    class="mt-3 d-flex align-center gap-2 px-3 py-1 bg-error-lighten-5 rounded-pill border-error-lighten-4 border"
+                  >
+                    <v-icon size="14" color="error">mdi-cached</v-icon>
+                    <span class="text-[10px] font-black text-error uppercase tracking-tighter">Recurring Issue Detected (3x this week)</span>
+                  </div>
+
+                  <!-- ANOMALY FORECAST ACCENT -->
+                  <div
+                    v-if="server.prediction.forecast_anomaly_minutes !== null && server.prediction.forecast_anomaly_minutes !== undefined && server.prediction.forecast_anomaly_minutes <= 60"
+                    class="mt-3 d-flex align-center gap-2 px-3 py-1 bg-warning-lighten-5 rounded-pill border-warning-lighten-4 border"
+                  >
+                    <v-icon size="14" color="warning" class="pulse-opacity">mdi-clock-alert-outline</v-icon>
+                    <span class="text-[10px] font-black text-warning uppercase tracking-tighter">
+                      Expected anomaly in {{ server.prediction.forecast_anomaly_minutes === 0 ? 'any second' : server.prediction.forecast_anomaly_minutes + ' minutes' }}
+                    </span>
                   </div>
                   <div
                     class="mt-3 text-[10px] opacity-40 font-italic text-center text-md-end"
@@ -916,7 +948,14 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       class="text-[10px] font-black tracking-widest opacity-30 text-uppercase"
                       >Impact Profile</span
                     >
-                    <v-icon size="14" class="opacity-30"
+                    <div v-if="server.prediction.feature_importance?.top_cause" class="d-flex align-center">
+                      <v-icon size="12" color="primary" class="mr-1">mdi-target-variant</v-icon>
+                      <span class="text-[10px] font-black text-primary uppercase">
+                        Root Cause: {{ server.prediction.feature_importance.top_cause }}
+                        ({{ Math.round(server.prediction.feature_importance.cause_confidence || 0) }}%)
+                      </span>
+                    </div>
+                    <v-icon v-else size="14" class="opacity-30"
                       >mdi-chart-scatter-plot</v-icon
                     >
                   </div>
@@ -958,19 +997,34 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                   <div
                     class="text-[10px] font-black opacity-30 tracking-widest text-uppercase mb-3"
                   >
-                    Neural Guidance
+                    Neural Solutions
                   </div>
-                  <div class="d-flex flex-wrap gap-2">
-                    <div
-                      v-for="(s, i) in server.prediction.solutions.slice(0, 3)"
+                  <div class="d-flex flex-column gap-2">
+                    <v-btn
+                      v-for="(s, i) in server.prediction.solutions"
                       :key="i"
-                      class="solution-tag text-[10px] pa-2 rounded-lg d-flex align-center"
+                      variant="tonal"
+                      size="small"
+                      class="text-none justify-start px-3 neural-action-btn"
+                      rounded="lg"
+                      block
+                      :color="s.action === 'investigate' ? 'secondary' : 'primary'"
                     >
-                      <v-icon size="10" class="mr-2" color="primary"
-                        >mdi-circle-medium</v-icon
-                      >
-                      <span class="opacity-80">{{ s }}</span>
-                    </div>
+                      <template v-slot:prepend>
+                        <v-icon size="16">
+                          {{ 
+                            s.action === 'kill_process' ? 'mdi-skull-crossbones' : 
+                            s.action === 'scale_ram' ? 'mdi-memory-plus' :
+                            s.action === 'forensics' ? 'mdi-magnify-expand' : 'mdi-information-outline' 
+                          }}
+                        </v-icon>
+                      </template>
+                      <div class="text-left w-100">
+                        <div class="text-[10px] font-black">{{ s.title }}</div>
+                        <div v-if="s.meta" class="text-[9px] opacity-60">Action: {{ s.action.replace('_', ' ') }}</div>
+                      </div>
+                      <v-icon end size="14" class="ml-auto">mdi-chevron-right</v-icon>
+                    </v-btn>
                   </div>
                 </div>
 
@@ -1675,5 +1729,16 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 
 .bg-primary-5 {
   background-color: rgba(var(--v-theme-primary), 0.05) !important;
+}
+
+.neural-action-btn {
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1px solid rgba(var(--v-theme-primary), 0.1) !important;
+}
+
+.neural-action-btn:hover {
+  transform: translateX(4px);
+  background: rgba(var(--v-theme-primary), 0.1) !important;
+  border-color: rgba(var(--v-theme-primary), 0.4) !important;
 }
 </style>

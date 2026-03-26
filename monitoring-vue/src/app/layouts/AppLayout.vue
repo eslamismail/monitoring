@@ -47,7 +47,6 @@ const rail = ref(false);
 const currentTime = ref("");
 const soundEnabled = ref(true);
 
-const alertSnackbar = computed(() => monitoringStore.snackbar);
 const notificationCount = computed(() => monitoringStore.openIncidentsCount);
 
 const toggleTheme = () => {
@@ -105,26 +104,26 @@ onMounted(async () => {
     // Re-sync count on socket reconnect (handles offline→online transitions)
     socket.on("connect", fetchIncidentsCount);
 
-    on("alert.triggered", (e) => {
+    on("alert.triggered", (e: any) => {
       // Optimistically increment — incident.updated will correct it
       monitoringStore.incrementOpenIncidents();
       showGlobalAlert(e);
     });
 
-    on("incident.updated", (event) => {
+    on("incident.updated", (event: any) => {
       // Authoritative count from backend always wins
       if (event.stats != null) {
         monitoringStore.setOpenIncidentsCount(event.stats.open ?? 0);
       }
     });
 
-    on("metrics.updated", (e) => {
+    on("metrics.updated", (e: any) => {
       if (e.status === "offline") showGlobalStatusAlert(e);
     });
   }
 });
 
-const showGlobalAlert = (event) => {
+const showGlobalAlert = (event: any) => {
   monitoringStore.showSnackbar(
     event.message,
     event.severity === "critical" ? "error" : "warning",
@@ -135,7 +134,7 @@ const showGlobalAlert = (event) => {
   playNotificationSound();
 };
 
-const showGlobalStatusAlert = (event) => {
+const showGlobalStatusAlert = (event: any) => {
   monitoringStore.showSnackbar(
     `Device ${event.device_name} is now ${event.status}`,
     "grey-darken-3",
@@ -227,7 +226,7 @@ const managementNavItems = computed(() => {
   });
 });
 
-const isActive = (routeName) =>
+const isActive = (routeName: any) =>
   route.name === routeName ||
   (route.name && route.name.toString().startsWith(routeName.split(".")[0]));
 

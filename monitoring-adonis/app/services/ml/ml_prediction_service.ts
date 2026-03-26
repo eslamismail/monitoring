@@ -803,6 +803,17 @@ export default class MlPredictionService {
         total_rows: history.length,
         is_validated: isValidated,
         reconstruction_error: Number(Math.min(100, reconstructionError).toFixed(4)),
+        reasons: this.generateExplanation(
+          {
+            feature_importance: featureImportance,
+            anomaly_score: anomalyScore,
+            confidence_score: quality.confidenceScore,
+          } as any,
+          history
+        ),
+        forecast_anomaly_minutes: this.predictAnomalyForecast(history, latestMap),
+        is_recurring: await this.checkRecurringIncident(device.id, featureImportance.top_cause),
+        confidence_label: quality.qualityLabel,
         sanity_predicted_hours: Number(sanityPredictedHours.toFixed(2)),
         data_start_date:
           history.length > 0
@@ -870,6 +881,10 @@ export default class MlPredictionService {
           reconstruction_error: result.reconstruction_error,
           feature_importance: result.feature_importance,
           solutions: result.solutions,
+          reasons: result.reasons,
+          forecast_anomaly_minutes: result.forecast_anomaly_minutes,
+          is_recurring: result.is_recurring,
+          confidence_label: result.confidence_label,
         })
       } catch (err: any) {
         logger.error(`Failed to save prediction history for device ${device.id}: ${err.message}`)
@@ -919,23 +934,33 @@ export default class MlPredictionService {
       cause_confidence?: number
     }
   ) {
-    const solutions: string[] = []
+    const solutions: { title: string; action: string; meta?: any }[] = []
     const cpu = latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value) : 10
     const memory = latestMetrics.memory?.value ? Number(latestMetrics.memory.value) : 20
     const maxCpuProc = procStats.metadata?.max_cpu || 0
+    const topCpuPid = procStats.metadata?.top_cpu_pid
 
     // 1. Threshold-based solutions
     if (cpu > mlConfig.solutions.cpuHigh) {
       if (maxCpuProc > mlConfig.solutions.maxCpuProcHigh) {
-        solutions.push(
-          `High CPU load detected. Process '${procStats.metadata?.top_cpu_name}' is consuming ${maxCpuProc}%. Consider terminating it.`
-        )
+        solutions.push({
+          title: `Kill process '${procStats.metadata?.top_cpu_name}' (${maxCpuProc}%)`,
+          action: 'kill_process',
+          meta: { pid: topCpuPid, name: procStats.metadata?.top_cpu_name },
+        })
       } else {
-        solutions.push('Optimize resource-intensive processes or upgrade CPU cores.')
+        solutions.push({
+          title: 'Optimize resource-intensive processes or upgrade CPU cores.',
+          action: 'investigate',
+        })
       }
     }
     if (memory > mlConfig.solutions.memHigh) {
-      solutions.push('Identify memory leaks or increase physical RAM capacity.')
+      solutions.push({
+        title: 'Identify memory leaks or increase physical RAM capacity.',
+        action: 'scale_ram',
+        meta: { recommended: 'Increase by 4GB' },
+      })
     }
 
     // 2. Network-based solutions
@@ -944,14 +969,15 @@ export default class MlPredictionService {
       (latestMetrics[MetricType.NETWORK_OUT]?.value || 0)
     const netTrafficMb = netTraffic / mlConfig.defaults.netDivisor
     if (netTrafficMb > mlConfig.longevity.criticalNetThreshold) {
-      solutions.push(
-        `High network traffic detected (${netTrafficMb.toFixed(2)} MB/s). Investigate for unauthorized data transfer or optimize network-intensive applications.`
-      )
+      solutions.push({
+        title: `Investigate high network traffic (${netTrafficMb.toFixed(2)} MB/s)`,
+        action: 'investigate',
+        meta: { type: 'network' },
+      })
     }
 
     // 3. AI Anomaly-based solutions
     if (anomalyScore > 0.8) {
-      // Find the top contributing feature to the risk (only use numeric metrics)
       const numericImportance = {
         cpu: featureImportance.cpu,
         memory: featureImportance.memory,
@@ -960,31 +986,107 @@ export default class MlPredictionService {
       }
       const topFeature = Object.entries(numericImportance).sort((a, b) => b[1] - a[1])[0]
 
-      let anomalyNote = `AI Anomaly Detector flagged a ${Math.round(anomalyScore * 100)}% pattern shift.`
-
       if (topFeature[1] > 40) {
         if (topFeature[0] === 'cpu') {
-          anomalyNote += ` Primary driver: CPU load irregularities. Check for scheduled heavy jobs or rogue background processes.`
+          solutions.push({
+            title: 'Analyze CPU load irregularities via forensics',
+            action: 'forensics',
+            meta: { feature: 'cpu' },
+          })
         } else if (topFeature[0] === 'memory') {
-          anomalyNote += ` Primary driver: Memory allocation spikes. Monitor for memory leaks or buffer overflows in active apps.`
-        } else if (topFeature[0] === 'disk') {
-          anomalyNote += ` Primary driver: High Disk I/O. Recommendation: Check log rotation policy, clear temp files, or verify DB indexing.`
-        } else if (topFeature[0] === 'network') {
-          anomalyNote += ` Primary driver: Unusual network spike. Investigate for potential DDoS, bulk data transfers, or backup syncs.`
+          solutions.push({
+            title: 'Perform memory leak analysis',
+            action: 'forensics',
+            meta: { feature: 'memory' },
+          })
         }
-      } else {
-        anomalyNote += ` Multiple minor factors are contributing to this instability. Perform a full system check.`
       }
-
-      solutions.push(anomalyNote)
     }
 
-    // 3. Predictive "Silent Failure" warning
+    // 4. Predictive warning
     if (predictedHours < mlConfig.status.warningHours && solutions.length === 0) {
-      solutions.push('AI Forecast detects an upward trend indicating potential system instability.')
+      solutions.push({
+        title: 'Perform proactive system health check',
+        action: 'investigate',
+      })
     }
 
     return solutions
+  }
+
+  /**
+   * Generates natural language reasons for the current trust score.
+   */
+  private generateExplanation(result: any, history: any[]): string[] {
+    const reasons: string[] = []
+
+    if (result.feature_importance.cpu > 50) {
+      reasons.push(`Significant CPU usage spike (+${result.feature_importance.cpu}%)`)
+    }
+    if (result.feature_importance.memory > 50) {
+      reasons.push(`Critical memory pressure detected (+${result.feature_importance.memory}%)`)
+    }
+    if (result.anomaly_score > 0.8) {
+      reasons.push('Extreme behavioral deviation from baseline')
+    } else if (result.anomaly_score > 0.5) {
+      reasons.push('Moderate pattern drift detected')
+    }
+
+    // Contextual checks
+    if (history.length < 100) {
+      reasons.push('Limited data available for high-confidence prediction')
+    }
+
+    if (result.confidence_score < 50) {
+      reasons.push('Model still in learning phase (experimental)')
+    }
+
+    return reasons
+  }
+
+  /**
+   * Forecasts when an anomaly is likely to happen in minutes.
+   */
+  private predictAnomalyForecast(history: any[], latestMetrics: any): number | null {
+    if (history.length < 10) return null
+
+    // Check if current metrics are already critical
+    const cpu = latestMetrics.cpu?.value || 0
+    const memory = latestMetrics.memory?.value || 0
+    if (cpu > 90 || memory > 95) return 0
+
+    // Simple linear projection of recent anomaly score trend
+    const recentScores = history.slice(-5).map((h) => h.anomaly_score || 0)
+    const avgScore = recentScores.reduce((a, b) => a + b, 0) / recentScores.length
+
+    if (avgScore > 0.8) return 0 // Already happenning
+
+    // If score is increasing, estimate when it hits 0.9
+    const trend = recentScores[recentScores.length - 1] - recentScores[0]
+    if (trend > 0) {
+      const remaining = 0.9 - recentScores[recentScores.length - 1]
+      const step = trend / recentScores.length
+      const minutesRemaining = (remaining / step) * 5 // Assume 5m polling
+      return Math.max(1, Math.round(minutesRemaining))
+    }
+
+    return null
+  }
+
+  /**
+   * Checks if this type of incident is recurring (3x in the last 7 days).
+   */
+  private async checkRecurringIncident(deviceId: number, topCause?: string): Promise<boolean> {
+    if (!topCause) return false
+
+    const sevenDaysAgo = DateTime.now().minus({ days: 7 })
+    const count = await PredictionHistory.query()
+      .where('device_id', deviceId)
+      .where('created_at', '>=', sevenDaysAgo.toSQL())
+      .whereRaw("JSON_EXTRACT(feature_importance, '$.top_cause') = ?", [topCause])
+      .count('* as total')
+
+    return Number(count[0].$extras.total) >= 3
   }
 
   /**

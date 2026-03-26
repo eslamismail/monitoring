@@ -109,7 +109,11 @@ export interface Prediction {
   predicted_date?: string;
   predicted_users: number;
   status: "critical" | "warning" | "healthy" | "insufficient_data";
-  solutions?: string[];
+  solutions?: { title: string; action: string; meta?: any }[];
+  reasons?: string[];
+  forecast_anomaly_minutes?: number | null;
+  is_recurring?: boolean;
+  confidence_label?: string;
   based_on_data_days?: number;
   total_rows?: number;
   feature_importance?: {

@@ -1,1001 +1,1136 @@
-<script setup>
-import { ref } from "vue";
+<script setup lang="ts">
+import { ref, computed } from "vue";
+import PageHeader from "@common/PageHeader.vue";
 
-const activeTab = ref("getting-started");
+const activeTab = ref("overview");
+const searchQuery = ref("");
 
-const tabs = [
+const sections = [
   {
-    value: "getting-started",
-    title: "Getting Started",
-    icon: "mdi-rocket-launch-outline",
+    group: "Introduction",
+    items: [
+      { value: "overview",     title: "Platform Overview",      icon: "mdi-view-dashboard-outline" },
+      { value: "dashboard",    title: "Dashboard",              icon: "mdi-monitor-dashboard" },
+    ],
   },
   {
-    value: "use-cases",
-    title: "Enterprise Use Cases",
-    icon: "mdi-briefcase-check-outline",
-  },
-  { value: "devices", title: "Managing Devices", icon: "mdi-server-network" },
-  {
-    value: "metrics-history",
-    title: "Metrics History",
-    icon: "mdi-chart-timeline-variant",
+    group: "Infrastructure",
+    items: [
+      { value: "devices",      title: "Managing Devices",       icon: "mdi-server-network" },
+      { value: "metrics",      title: "Metrics & History",      icon: "mdi-chart-timeline-variant" },
+      { value: "network",      title: "Network Monitoring",     icon: "mdi-lan" },
+    ],
   },
   {
-    value: "ai-insights",
-    title: "AI Insights",
-    icon: "mdi-robot-outline",
+    group: "Intelligence",
+    items: [
+      { value: "ai",           title: "AI Insights",            icon: "mdi-brain" },
+      { value: "alerts",       title: "Alerts & Incidents",     icon: "mdi-alert-circle-outline" },
+    ],
   },
   {
-    value: "agent",
-    title: "Node Agent Integration",
-    icon: "mdi-download-network-outline",
+    group: "Integration",
+    items: [
+      { value: "agent",        title: "Node Agent",             icon: "mdi-download-network-outline" },
+      { value: "notifications", title: "Email Notifications",   icon: "mdi-email-outline" },
+    ],
   },
   {
-    value: "alerts",
-    title: "Alerts & Incidents",
-    icon: "mdi-alert-outline",
+    group: "Administration",
+    items: [
+      { value: "rbac",         title: "Users & Access Control", icon: "mdi-shield-account-outline" },
+      { value: "settings",     title: "System Settings",        icon: "mdi-cog-outline" },
+    ],
   },
   {
-    value: "requirements",
-    title: "Server Requirements",
-    icon: "mdi-server-security",
-  },
-  {
-    value: "deployment",
-    title: "Deployment & Setup",
-    icon: "mdi-cloud-upload-outline",
-  },
-  {
-    value: "settings",
-    title: "Settings & Profile",
-    icon: "mdi-cog-outline",
+    group: "Operations",
+    items: [
+      { value: "requirements", title: "Server Requirements",    icon: "mdi-server-security" },
+      { value: "deployment",   title: "Deployment & Setup",     icon: "mdi-cloud-upload-outline" },
+    ],
   },
 ];
+
+const filteredSections = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase();
+  if (!q) return sections;
+  return sections
+    .map((s) => ({
+      ...s,
+      items: s.items.filter((i) => i.title.toLowerCase().includes(q)),
+    }))
+    .filter((s) => s.items.length > 0);
+});
 </script>
 
 <template>
-  <div class="user-manual">
-    <div class="d-flex justify-space-between align-center mb-6">
-      <div>
-        <h1 class="text-h4 font-weight-bold mb-1">User Manual</h1>
-        <p class="text-body-1 text-medium-emphasis">
-          Comprehensive guide to using and managing Pulse.ai.
-        </p>
-      </div>
-    </div>
+  <div>
+    <PageHeader
+      title="User Manual"
+      subtitle="Complete reference guide for Pulse.ai — infrastructure monitoring & AI-driven incident management."
+    />
 
-    <v-card rounded="xl" elevation="0" class="border">
-      <v-row no-gutters>
-        <!-- Sidebar Navigation for Manual -->
-        <v-col cols="12" md="3" class="border-e bg-surface-variant">
-          <v-tabs
-            v-model="activeTab"
-            direction="vertical"
-            color="primary"
-            class="pa-4 h-100 manual-tabs"
-            bg-color="transparent"
-          >
-            <v-tab
-              v-for="tab in tabs"
-              :key="tab.value"
-              :value="tab.value"
-              class="text-left justify-start rounded-lg mb-2 pl-4"
-              height="48"
-            >
-              <v-icon start class="mr-3">{{ tab.icon }}</v-icon>
-              {{ tab.title }}
-            </v-tab>
-          </v-tabs>
+    <v-card rounded="xl" elevation="0" border class="mt-6 overflow-hidden">
+      <v-row no-gutters style="min-height: 600px">
+
+        <!-- ── Left Navigation ──────────────────────────────────── -->
+        <v-col cols="12" md="3" class="border-e d-flex flex-column"
+          style="background: rgba(var(--v-theme-on-surface), 0.02)">
+
+          <!-- Search -->
+          <div class="pa-3 border-b">
+            <v-text-field
+              v-model="searchQuery"
+              placeholder="Search sections…"
+              prepend-inner-icon="mdi-magnify"
+              density="compact"
+              variant="outlined"
+              hide-details
+              rounded="lg"
+            />
+          </div>
+
+          <!-- Nav groups -->
+          <div class="pa-2 overflow-y-auto flex-1">
+            <template v-for="section in filteredSections" :key="section.group">
+              <div class="text-caption font-weight-bold text-medium-emphasis px-3 pt-3 pb-1"
+                style="letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.65rem">
+                {{ section.group }}
+              </div>
+              <v-btn
+                v-for="item in section.items"
+                :key="item.value"
+                :color="activeTab === item.value ? 'primary' : ''"
+                :variant="activeTab === item.value ? 'tonal' : 'text'"
+                class="justify-start w-100 mb-1 text-left"
+                style="font-size: 0.8rem; font-weight: 500; text-transform: none; letter-spacing: 0"
+                height="36"
+                @click="activeTab = item.value"
+              >
+                <v-icon start size="16">{{ item.icon }}</v-icon>
+                {{ item.title }}
+              </v-btn>
+            </template>
+          </div>
+
+          <!-- Version badge -->
+          <div class="pa-3 border-t">
+            <div class="d-flex align-center ga-2">
+              <v-chip size="x-small" color="primary" variant="tonal">v1.0</v-chip>
+              <span class="text-caption text-medium-emphasis">Pulse.ai Platform</span>
+            </div>
+          </div>
         </v-col>
 
-        <!-- Content Area -->
+        <!-- ── Content ──────────────────────────────────────────── -->
         <v-col cols="12" md="9">
-          <v-window v-model="activeTab" class="pa-6">
-            <!-- 1. Getting Started -->
-            <v-window-item value="getting-started">
-              <h2 class="text-h5 font-weight-bold mb-4">Getting Started</h2>
-              <p class="text-body-1 mb-4">
-                Welcome to Pulse.ai! This tool is
-                designed to help you monitor your infrastructure, track
-                performance metrics, and respond to incidents in real-time.
-              </p>
+          <v-window v-model="activeTab">
 
-              <v-card variant="tonal" color="primary" class="mb-6 rounded-lg">
-                <v-card-text>
-                  <h3 class="text-h6 mb-2 d-flex align-center">
-                    <v-icon start class="mr-2">mdi-lightbulb-on-outline</v-icon>
-                    Quick Tip
-                  </h3>
-                  <p class="mb-0">
-                    The Dashboard is your control center. It allows you to see
-                    the health of all your devices and active incidents at a
-                    glance.
-                  </p>
-                </v-card-text>
-              </v-card>
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  1. PLATFORM OVERVIEW                              -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <v-window-item value="overview">
+              <div class="pa-7">
+                <div class="d-flex align-center ga-3 mb-6">
+                  <div class="pa-3 rounded-xl" style="background: rgba(var(--v-theme-primary), 0.1)">
+                    <v-icon color="primary" size="28">mdi-brain</v-icon>
+                  </div>
+                  <div>
+                    <h2 class="text-h5 font-weight-bold">Pulse.ai</h2>
+                    <p class="text-body-2 text-medium-emphasis mb-0">
+                      Real-time infrastructure monitoring with AI-driven anomaly detection
+                    </p>
+                  </div>
+                </div>
 
-              <h3 class="text-h6 font-weight-bold mb-2">Key Highlights:</h3>
-              <v-list class="bg-transparent text-body-1">
-                <v-list-item prepend-icon="mdi-check-circle" class="px-0">
-                  <strong>Multi-Protocol Support:</strong> Monitor via SNMP,
-                  WinRM, or our custom Node Agent.
-                </v-list-item>
-                <v-list-item prepend-icon="mdi-check-circle" class="px-0">
-                  <strong>Real-time Data:</strong> Collect and monitor CPU,
-                  Memory, Disk, and Network usage efficiently.
-                </v-list-item>
-                <v-list-item prepend-icon="mdi-check-circle" class="px-0">
-                  <strong>Advanced Alert Engine:</strong> Define custom rules
-                  and conditions to receive alerts before critical failures
-                  occur.
-                </v-list-item>
-                <v-list-item prepend-icon="mdi-check-circle" class="px-0">
-                  <strong>Artificial Intelligence (AI):</strong> Analyze historical data across <strong>24 core metrics</strong> to predict resource exhaustion and <strong>automatically trigger incidents</strong> for pattern shifts.
-                </v-list-item>
-              </v-list>
+                <p class="text-body-1 mb-6">
+                  Pulse.ai is an enterprise-grade infrastructure monitoring platform that combines
+                  multi-protocol device monitoring, real-time WebSocket streaming, and a hybrid
+                  machine learning engine to give operations teams complete visibility into their
+                  infrastructure health — before issues escalate into outages.
+                </p>
+
+                <!-- Feature grid -->
+                <v-row class="mb-6">
+                  <v-col v-for="feat in [
+                    { icon: 'mdi-security-network', color: 'primary',  title: 'Multi-Protocol',      desc: 'Monitor via SNMP, WinRM, or Node Agent from a single interface.' },
+                    { icon: 'mdi-brain',             color: 'secondary',title: 'AI Prediction',       desc: 'TensorFlow.js + ONNX hybrid engine forecasting resource exhaustion.' },
+                    { icon: 'mdi-lightning-bolt',    color: 'warning',  title: 'Real-time Streaming', desc: 'Socket.IO WebSocket pushes live metric updates to the dashboard.' },
+                    { icon: 'mdi-shield-alert',      color: 'error',    title: 'Incident Engine',     desc: 'Configurable alert rules with automatic incident lifecycle tracking.' },
+                    { icon: 'mdi-database-search',   color: 'info',     title: 'Forensic Snapshots',  desc: 'Full process matrix + AI explainer captured at incident trigger time.' },
+                    { icon: 'mdi-account-group',     color: 'success',  title: 'Role-Based Access',   desc: 'Admin and operator roles with full user management from the UI.' },
+                  ]" :key="feat.title" cols="12" sm="6" md="4">
+                    <div class="border rounded-xl pa-4 h-100" style="background: rgba(var(--v-theme-on-surface), 0.01)">
+                      <v-icon :color="feat.color" class="mb-2" size="22">{{ feat.icon }}</v-icon>
+                      <div class="text-subtitle-2 font-weight-bold mb-1">{{ feat.title }}</div>
+                      <div class="text-caption text-medium-emphasis">{{ feat.desc }}</div>
+                    </div>
+                  </v-col>
+                </v-row>
+
+                <!-- Quick start checklist -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Quick Start Checklist</div>
+                <v-list density="compact" class="bg-transparent pa-0">
+                  <v-list-item v-for="(step, i) in [
+                    'Deploy the backend (AdonisJS) and run database migrations',
+                    'Build and serve the frontend (Vue 3 / Vite → Nginx)',
+                    'Log in with the seeded admin account and change the default password',
+                    'Add your first device via Devices → Add Device',
+                    'Configure at least one alert rule on the device',
+                    'Install the Node Agent on any servers requiring deep metrics (optional)',
+                    'Visit AI Insights after 5+ data points to enable predictive analysis',
+                  ]" :key="i" class="px-0 mb-1">
+                    <template #prepend>
+                      <v-avatar size="22" :color="'primary'" variant="tonal" class="mr-3 text-caption font-weight-bold">
+                        {{ i + 1 }}
+                      </v-avatar>
+                    </template>
+                    <v-list-item-title class="text-body-2">{{ step }}</v-list-item-title>
+                  </v-list-item>
+                </v-list>
+
+                <v-alert type="info" variant="tonal" class="mt-6" rounded="lg">
+                  <strong>Architecture:</strong> Backend is an AdonisJS v6 API server. Frontend is a Vue 3 SPA
+                  served statically. They communicate over REST + Socket.IO. The database is MySQL 8.
+                </v-alert>
+              </div>
             </v-window-item>
 
-            <!-- 2. Use Cases -->
-            <v-window-item value="use-cases">
-              <h2 class="text-h5 font-weight-bold mb-4">
-                Enterprise Use Cases
-              </h2>
-              <p class="text-body-1 mb-8">
-                This platform is engineered to empower system administrators and
-                enterprise IT teams with the data-driven insights necessary for
-                maintaining high-availability environments and optimizing
-                operational costs.
-              </p>
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  2. DASHBOARD                                      -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <v-window-item value="dashboard">
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">Dashboard</h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  The main control center. All critical health indicators are visible at a glance without
+                  navigating away from this page.
+                </p>
 
-              <v-row>
-                <v-col cols="12" md="6">
-                  <v-card
-                    variant="flat"
-                    border
-                    class="h-100 rounded-xl pa-6 bg-surface"
-                  >
-                    <div class="d-flex align-center mb-4">
-                      <v-avatar
-                        color="primary-lighten-5"
-                        rounded="lg"
-                        size="48"
-                      >
-                        <v-icon color="primary" size="28"
-                          >mdi-security-network</v-icon
-                        >
-                      </v-avatar>
-                      <h3 class="text-h6 font-weight-bold ml-4 text-primary">
-                        Full-Spectrum Visibility
-                      </h3>
+                <div class="text-subtitle-1 font-weight-bold mb-3">Global Stats Bar</div>
+                <p class="text-body-2 mb-4">
+                  The top row shows four counters that update in real-time via WebSocket:
+                </p>
+                <v-row class="mb-6">
+                  <v-col v-for="s in [
+                    { label: 'Total Devices',    color: 'primary', desc: 'All registered devices regardless of status.' },
+                    { label: 'Online',           color: 'success', desc: 'Devices responding within the last polling cycle.' },
+                    { label: 'Warning / Critical', color: 'warning', desc: 'Devices with at least one triggered alert rule.' },
+                    { label: 'Offline',          color: 'error',   desc: 'Devices that missed consecutive polling cycles.' },
+                  ]" :key="s.label" cols="12" sm="6">
+                    <div class="border rounded-lg pa-3 d-flex align-start ga-3">
+                      <v-icon :color="s.color" size="18" class="mt-1">mdi-circle</v-icon>
+                      <div>
+                        <div class="text-subtitle-2 font-weight-bold">{{ s.label }}</div>
+                        <div class="text-caption text-medium-emphasis">{{ s.desc }}</div>
+                      </div>
                     </div>
-                    <p class="text-body-2 text-medium-emphasis leading-relaxed">
-                      Bridge the gap between heterogeneous systems. By unifying
-                      metrics from <strong>SNMP</strong> (Network),
-                      <strong>WinRM</strong> (Windows), and
-                      <strong>Node Agents</strong> (Custom), you gain a
-                      single-pane-of-glass view across your entire
-                      infrastructure, eliminating blind spots in legacy and
-                      modern environments.
-                    </p>
-                  </v-card>
-                </v-col>
+                  </v-col>
+                </v-row>
 
-                <v-col cols="12" md="6">
-                  <v-card
-                    variant="flat"
-                    border
-                    class="h-100 rounded-xl pa-6 bg-surface"
-                  >
-                    <div class="d-flex align-center mb-4">
-                      <v-avatar
-                        color="secondary-lighten-5"
-                        rounded="lg"
-                        size="48"
-                      >
-                        <v-icon color="secondary" size="28">mdi-brain</v-icon>
-                      </v-avatar>
-                      <h3 class="text-h6 font-weight-bold ml-4 text-secondary">
-                        AI-Driven Proactivity
-                      </h3>
-                    </div>
-                    <p class="text-body-2 text-medium-emphasis leading-relaxed">
-                      Shift from reactive troubleshooting to predictive
-                      maintenance. Our hybrid <strong>TensorFlow.js</strong> and
-                      <strong>ONNX Runtime</strong> models analyze
-                      <strong>24 core performance features</strong>—including
-                      network I/O, hardware specs, and historical lags—to
-                      forecast resource exhaustion with up to 95% confidence,
-                      providing explainable insights and <strong>automated anomaly attribution</strong> before system degradation
-                      occurs.
-                    </p>
-                  </v-card>
-                </v-col>
+                <div class="text-subtitle-1 font-weight-bold mb-3">Device Health Cards</div>
+                <p class="text-body-2 mb-4">
+                  Each device card shows its current status badge (Online / Offline / Warning / Critical),
+                  live CPU, RAM, and Disk gauges, latest polling timestamp, and a sparkline of the last
+                  60 minutes. Clicking the card opens the full Device Detail view.
+                </p>
 
-                <v-col cols="12" md="6">
-                  <v-card
-                    variant="flat"
-                    border
-                    class="h-100 rounded-xl pa-6 bg-surface"
-                  >
-                    <div class="d-flex align-center mb-4">
-                      <v-avatar
-                        color="success-lighten-5"
-                        rounded="lg"
-                        size="48"
-                      >
-                        <v-icon color="success" size="28"
-                          >mdi-file-check-outline</v-icon
-                        >
-                      </v-avatar>
-                      <h3 class="text-h6 font-weight-bold ml-4 text-success">
-                        Compliance & Auditing
-                      </h3>
-                    </div>
-                    <p class="text-body-2 text-medium-emphasis leading-relaxed">
-                      Maintain a rigorous source of truth for internal SLAs and
-                      regulatory compliance. High-resolution historical data
-                      allows for precise
-                      <strong>Root Cause Analysis (RCA)</strong>, providing
-                      stakeholders with detailed reports on incident timelines
-                      and resource state during critical windows.
-                    </p>
-                  </v-card>
-                </v-col>
+                <div class="text-subtitle-1 font-weight-bold mb-3">Sidebar Incident Badge</div>
+                <p class="text-body-2 mb-4">
+                  The red counter next to <strong>Incidents</strong> in the sidebar reflects the number
+                  of currently <em>open</em> incidents. It increments immediately on a new
+                  <code>alert.triggered</code> WebSocket event and resets to the authoritative backend
+                  count on each <code>incident.updated</code> event. Navigating to the Incidents page
+                  automatically clears the badge.
+                </p>
 
-                <v-col cols="12" md="6">
-                  <v-card
-                    variant="flat"
-                    border
-                    class="h-100 rounded-xl pa-6 bg-surface"
-                  >
-                    <div class="d-flex align-center mb-4">
-                      <v-avatar
-                        color="warning-lighten-5"
-                        rounded="lg"
-                        size="48"
-                      >
-                        <v-icon color="warning" size="28"
-                          >mdi-chart-areaspline</v-icon
-                        >
-                      </v-avatar>
-                      <h3 class="text-h6 font-weight-bold ml-4 text-warning">
-                        Capacity Optimization
-                      </h3>
-                    </div>
-                    <p class="text-body-2 text-medium-emphasis leading-relaxed">
-                      Streamline infrastructure spend by identifying
-                      over-provisioned assets. Use longitudinal usage patterns
-                      to inform hardware procurement and license allocations,
-                      ensuring your budget is targeted towards high-impact
-                      scaling needs rather than idle resources.
-                    </p>
-                  </v-card>
-                </v-col>
-              </v-row>
+                <v-alert type="success" variant="tonal" rounded="lg">
+                  <strong>Real-time updates:</strong> No manual refresh is needed. The dashboard listens
+                  on a persistent Socket.IO connection. If the connection drops and reconnects, it
+                  automatically re-fetches the current incident count from the server.
+                </v-alert>
+              </div>
             </v-window-item>
 
-            <!-- 3. Managing Devices -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  3. MANAGING DEVICES                               -->
+            <!-- ══════════════════════════════════════════════════ -->
             <v-window-item value="devices">
-              <h2 class="text-h5 font-weight-bold mb-4">Managing Devices</h2>
-              <p class="text-body-1 mb-4">
-                This interface allows you to add new servers or devices for
-                monitoring, as well as manage their state or remove them.
-              </p>
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">Managing Devices</h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  Devices are the core monitored objects. Each device represents a physical or virtual
+                  machine, network appliance, or any host reachable by the server.
+                </p>
 
-              <h3 class="text-h6 font-weight-bold mt-6 mb-2">
-                Adding a New Device
-              </h3>
-              <p class="text-body-1 mb-4">
-                Go to <strong>Managing Devices &larr; Add Device</strong>. To
-                start, you must enter the Hostname or IP address, OS Family, and
-                select the connection protocol:
-              </p>
+                <!-- Adding a device -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Adding a Device</div>
+                <p class="text-body-2 mb-4">
+                  Navigate to <strong>Devices → Add Device</strong>. The wizard guides you through
+                  three steps: Basic Info → Protocol Config → Connection Test.
+                </p>
 
-              <v-table density="compact" class="border rounded-lg mb-6">
-                <thead>
-                  <tr>
-                    <th>Protocol</th>
-                    <th>Best For</th>
-                    <th>Required Details</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><strong>SNMP</strong></td>
-                    <td>Linux Servers & Network Gear</td>
-                    <td>Community String (e.g., <code>public</code>) & Port</td>
-                  </tr>
-                  <tr>
-                    <td><strong>WinRM</strong></td>
-                    <td>Windows OS Servers</td>
-                    <td>Username, Password, & Port</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Agent</strong></td>
-                    <td>Isolated or Closed Environments</td>
-                    <td>Requires installing Node Agent on target device</td>
-                  </tr>
-                </tbody>
-              </v-table>
+                <v-table density="compact" class="border rounded-lg mb-6">
+                  <thead>
+                    <tr>
+                      <th>Protocol</th>
+                      <th>Target</th>
+                      <th>Required Configuration</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><v-chip size="x-small" color="primary" variant="tonal">SNMP v1/v2c</v-chip></td>
+                      <td>Linux, routers, switches, NAS</td>
+                      <td>Community string (default: <code>public</code>), UDP port 161</td>
+                    </tr>
+                    <tr>
+                      <td><v-chip size="x-small" color="primary" variant="tonal">SNMP v3</v-chip></td>
+                      <td>Secure network devices</td>
+                      <td>Username, auth protocol (SHA), priv protocol (AES), security level</td>
+                    </tr>
+                    <tr>
+                      <td><v-chip size="x-small" color="secondary" variant="tonal">WinRM</v-chip></td>
+                      <td>Windows Server 2012+</td>
+                      <td>Domain/local username, password, port 5985 (HTTP) or 5986 (HTTPS)</td>
+                    </tr>
+                    <tr>
+                      <td><v-chip size="x-small" color="success" variant="tonal">Node Agent</v-chip></td>
+                      <td>Any OS with Node.js ≥ 18</td>
+                      <td>Agent port (default 3001), auth token matching the agent's <code>.env</code></td>
+                    </tr>
+                  </tbody>
+                </v-table>
 
-              <h3 class="text-h6 font-weight-bold mb-2">Device Details</h3>
-              <p class="text-body-1">
-                Clicking a specific device navigates you to its dedicated card
-                showing live gauges for CPU, memory, and disk usage, alongside
-                24-hour historical charts and system logs from the Agent.
-              </p>
+                <!-- Device Groups -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Device Groups</div>
+                <p class="text-body-2 mb-4">
+                  Devices can be assigned to logical groups (e.g., <em>Production</em>,
+                  <em>Staging</em>, <em>DMZ</em>). Groups are used to filter the device list
+                  and to apply alert rules to all members at once. Groups are managed from
+                  <strong>Devices → Manage Groups</strong>.
+                </p>
+
+                <!-- Custom OIDs -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Custom SNMP OIDs</div>
+                <p class="text-body-2 mb-4">
+                  For SNMP devices you can register additional OIDs beyond the built-in metrics.
+                  Each custom OID requires a <strong>Name</strong> (display label), the
+                  <strong>OID string</strong> (e.g., <code>1.3.6.1.4.1.9.9.48.1.1.1.5</code>),
+                  and an optional <strong>Unit</strong> (e.g., <code>%</code>, <code>ms</code>).
+                  Collected values appear in the device's Metrics History table under the custom label.
+                </p>
+
+                <!-- Device detail tabs -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Device Detail Tabs</div>
+                <v-expansion-panels variant="accordion" class="border rounded-lg" elevation="0">
+                  <v-expansion-panel v-for="tab in [
+                    { title: 'Overview', icon: 'mdi-speedometer', desc: 'Live gauges for CPU, RAM, Disk, and Uptime. Hardware spec summary (CPU model, core count, total RAM, OS). Latest 60-minute sparkline charts.' },
+                    { title: 'Metrics History', icon: 'mdi-chart-timeline-variant', desc: 'Full historical table with server-side pagination. Filter by metric type and time range. Area charts synchronized with table filters.' },
+                    { title: 'Network', icon: 'mdi-lan', desc: 'Network interface list with real-time TX/RX counters and error rates. Bandwidth trend charts for each active interface.' },
+                    { title: 'Processes', icon: 'mdi-format-list-bulleted', desc: 'Live process table showing PID, name, CPU%, and RAM%. Sortable columns. Refreshes on each polling cycle.' },
+                    { title: 'AI History', icon: 'mdi-brain', desc: 'Prediction trace chart, quality pie chart, user-impact projection, and anomaly cause breakdown — all from persisted AI model runs.' },
+                  ]" :key="tab.title">
+                    <v-expansion-panel-title>
+                      <v-icon :icon="tab.icon" start size="16" class="mr-2" />
+                      <span class="text-body-2 font-weight-medium">{{ tab.title }}</span>
+                    </v-expansion-panel-title>
+                    <v-expansion-panel-text>
+                      <p class="text-body-2 text-medium-emphasis mb-0">{{ tab.desc }}</p>
+                    </v-expansion-panel-text>
+                  </v-expansion-panel>
+                </v-expansion-panels>
+              </div>
             </v-window-item>
 
-            <!-- 4. Metrics History -->
-            <v-window-item value="metrics-history">
-              <h2 class="text-h5 font-weight-bold mb-4">Metrics History</h2>
-              <p class="text-body-1 mb-4">
-                The system stores all resource readings in the database over
-                periods, allowing you to review the historical performance of
-                your servers.
-              </p>
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  4. METRICS & HISTORY                              -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <v-window-item value="metrics">
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">Metrics &amp; History</h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  Every polling cycle produces a metric record stored in the database. The Metrics
+                  History page provides filtered access to the full dataset across all devices.
+                </p>
 
-              <v-alert type="info" variant="tonal" class="mb-6">
-                <strong>Fast & Smart Pagination:</strong> The table incorporates
-                advanced server-side pagination, ensuring smooth browsing even
-                through millions of records without lagging your browser.
-              </v-alert>
+                <div class="text-subtitle-1 font-weight-bold mb-3">Available Metric Types</div>
+                <v-row class="mb-6">
+                  <v-col v-for="m in [
+                    { label: 'CPU Usage',    unit: '%',   desc: 'Aggregate processor utilization across all cores.' },
+                    { label: 'Memory Usage', unit: '%',   desc: 'Physical RAM consumption (used/total).' },
+                    { label: 'Disk Usage',   unit: '%',   desc: 'Root filesystem or primary volume utilization.' },
+                    { label: 'Uptime',       unit: 'sec', desc: 'Continuous system uptime in seconds since last boot.' },
+                    { label: 'Network RX',   unit: 'B/s', desc: 'Incoming bytes per second on the primary interface.' },
+                    { label: 'Network TX',   unit: 'B/s', desc: 'Outgoing bytes per second on the primary interface.' },
+                  ]" :key="m.label" cols="12" sm="6" md="4">
+                    <div class="border rounded-lg pa-3">
+                      <div class="d-flex justify-space-between align-center mb-1">
+                        <span class="text-subtitle-2 font-weight-bold">{{ m.label }}</span>
+                        <v-chip size="x-small" variant="tonal">{{ m.unit }}</v-chip>
+                      </div>
+                      <div class="text-caption text-medium-emphasis">{{ m.desc }}</div>
+                    </div>
+                  </v-col>
+                </v-row>
 
-              <ul class="text-body-1 pl-4 mb-4">
-                <li class="mb-2">
-                  <strong>Data Filtering:</strong> You can filter by specific
-                  device, metric type (CPU, Memory, Disk), or set a fixed
-                  timeframe (e.g., last 6, 12, or 24 hours).
-                </li>
-                <li class="mb-2">
-                  <strong>Dynamic Charts:</strong> Charts automatically sync
-                  with selected filters, plotting data points accurately without
-                  limits to ensure full transparency on resource spikes.
-                </li>
-                <li class="mb-2">
-                  <strong>Exporting Data:</strong> You can easily view,
-                  orchestrate, and identify anomalies by sorting columns in
-                  ascending or descending order.
-                </li>
-              </ul>
+                <div class="text-subtitle-1 font-weight-bold mb-3">Filtering &amp; Pagination</div>
+                <v-list density="compact" class="bg-transparent pa-0 mb-4">
+                  <v-list-item v-for="f in [
+                    { title: 'Device filter',    desc: 'Scope results to a single device or view cross-device.' },
+                    { title: 'Metric type',      desc: 'Focus on CPU, Memory, Disk, Uptime, Network RX, or Network TX.' },
+                    { title: 'Time range',       desc: 'Preset options: Last 1h / 6h / 12h / 24h / 7d. Custom range picker available.' },
+                    { title: 'Server-side pages',desc: 'Pagination is handled by the backend. Browsing millions of rows does not impact browser performance.' },
+                  ]" :key="f.title" class="px-0 mb-2">
+                    <template #prepend>
+                      <v-icon color="primary" size="16" class="mr-2">mdi-filter-outline</v-icon>
+                    </template>
+                    <v-list-item-title class="text-body-2 font-weight-medium">{{ f.title }}</v-list-item-title>
+                    <v-list-item-subtitle class="text-caption">{{ f.desc }}</v-list-item-subtitle>
+                  </v-list-item>
+                </v-list>
+
+                <v-alert type="info" variant="tonal" rounded="lg">
+                  <strong>Data Retention:</strong> Raw metrics are stored for the number of days configured
+                  in <strong>Settings → Data Retention</strong> (default: 30 days). Records older than the
+                  retention period are automatically purged during the nightly cleanup job.
+                </v-alert>
+              </div>
             </v-window-item>
 
-            <!-- 5. AI Insights -->
-            <v-window-item value="ai-insights">
-              <h2 class="text-h5 font-weight-bold mb-4">AI Insights</h2>
-              <p class="text-body-1 mb-4">
-                The platform utilizes a state-of-the-art
-                <strong>Hybrid Machine Learning</strong> approach. Unlike simple
-                thresholds, our models are <strong>Stateful</strong>—predictions
-                are persisted in the database, ensuring stability and providing
-                longitudinal tracking of system health trends.
-              </p>
-              <v-row class="mb-6">
-                <v-col cols="12" md="6">
-                  <v-card
-                    variant="flat"
-                    border
-                    class="h-100 rounded-lg pa-4 bg-surface"
-                  >
-                    <h3
-                      class="text-subtitle-1 font-weight-bold text-primary mb-2"
-                    >
-                      AI Neural Baseline (Worker Threads)
-                    </h3>
-                    <p class="text-body-2">
-                      Deep Neural Network (TensorFlow.js) trained on
-                      <strong>24 core features</strong>: CPU/RAM/Disk,
-                      <strong>Network I/O</strong>, Process spikes, and
-                      <strong>Historical Lag</strong>. To maintain UI responsiveness, training is isolated in high-priority <strong>Node.js Worker Threads</strong>, providing non-blocking analytical power.
-                    </p>
-                  </v-card>
-                </v-col>
-                <v-col cols="12" md="6">
-                  <v-card
-                    variant="flat"
-                    border
-                    class="h-100 rounded-lg pa-4 bg-surface"
-                  >
-                    <h3
-                      class="text-subtitle-1 font-weight-bold text-secondary mb-2"
-                    >
-                      XAI Anomaly Engine (ONNX)
-                    </h3>
-                    <p class="text-body-2">
-                      Leverages the high-performance
-                      <strong>ONNX Runtime</strong> for real-time baseline
-                      monitoring. It provides <strong>Explainable AI (XAI)</strong> via the <strong>Anomaly Cause Widget</strong>, which identifies the exact system feature (e.g., a specific memory leak or CPU spike) contributing most to the risk profile.
-                    </p>
-                  </v-card>
-                </v-col>
-              </v-row>
-              <h3 class="text-h6 font-weight-bold mb-2">
-                Capacity Planning (Quadratic Model):
-              </h3>
-              <p class="text-body-1 mb-4">
-                Our capacity engine uses a
-                <strong>Polynomial Regression</strong>
-                (2nd-degree) to forecast user growth. By analyzing the
-                <strong>Dual-Constraint</strong> of CPU Cores and Physical RAM,
-                it provides a scientifically grounded limit for your scaling
-                needs.
-              </p>
-              <h3 class="text-h6 font-weight-bold mb-2">
-                Neural Trust & Indicators:
-              </h3>
-              <p class="text-body-1 mb-4">
-                Every prediction carries a <strong>Confidence Score</strong>.
-                The system requires at least 5 data points to start and reaches
-                peak accuracy (95%) after 30 days of continuous historical
-                context.
-              </p>
-              <v-list density="compact" class="bg-transparent text-body-1">
-                <v-list-item>
-                  <v-icon color="success" size="small" class="mr-2"
-                    >mdi-check-circle</v-icon
-                  >
-                  <strong>Stable:</strong> Healthy operation with predicted
-                  longevity > 1 week (168h+).
-                </v-list-item>
-                <v-list-item>
-                  <v-icon color="warning" size="small" class="mr-2"
-                    >mdi-alert-circle-outline</v-icon
-                  >
-                  <strong>Warning:</strong> Predicted failure within 3-7 days.
-                </v-list-item>
-                <v-list-item>
-                  <v-icon color="error" size="small" class="mr-2"
-                    >mdi-fire</v-icon
-                  >
-                  <strong>Critical:</strong> Imminent failure within 72 hours.
-                </v-list-item>
-                <v-list-item>
-                  <v-icon color="primary" size="small" class="mr-2"
-                    >mdi-sync</v-icon
-                  >
-                  <strong>Neural Reset:</strong> Use this to manually trigger a
-                  complete model re-training when you significantly change
-                  server hardware or workload types.
-                </v-list-item>
-              </v-list>
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  5. NETWORK MONITORING                             -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <v-window-item value="network">
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">Network Monitoring</h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  The Network tab inside each Device Detail view shows per-interface traffic metrics
+                  collected on every polling cycle.
+                </p>
+
+                <div class="text-subtitle-1 font-weight-bold mb-3">Collected Interface Metrics</div>
+                <v-table density="compact" class="border rounded-lg mb-6">
+                  <thead>
+                    <tr>
+                      <th>Field</th>
+                      <th>Source</th>
+                      <th>Description</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="row in [
+                      ['Interface Name', 'All protocols', 'Logical name (e.g. eth0, ens3, Ethernet0)'],
+                      ['RX Bytes/s', 'All protocols', 'Inbound throughput in bytes per second'],
+                      ['TX Bytes/s', 'All protocols', 'Outbound throughput in bytes per second'],
+                      ['RX Errors', 'SNMP / Agent', 'Receive error counter delta since last poll'],
+                      ['TX Errors', 'SNMP / Agent', 'Transmit error counter delta since last poll'],
+                      ['Operational Status', 'SNMP', 'Up / Down / Testing — from ifOperStatus OID'],
+                    ]" :key="row[0]">
+                      <td><strong>{{ row[0] }}</strong></td>
+                      <td><v-chip size="x-small" variant="outlined">{{ row[1] }}</v-chip></td>
+                      <td class="text-caption">{{ row[2] }}</td>
+                    </tr>
+                  </tbody>
+                </v-table>
+
+                <div class="text-subtitle-1 font-weight-bold mb-3">Bandwidth Charts</div>
+                <p class="text-body-2 mb-4">
+                  A dual-axis area chart plots RX (green) and TX (blue) over the selected time window.
+                  The chart is synchronized with the Metrics History filter — changing the time range
+                  updates both the table and the chart simultaneously.
+                </p>
+
+                <v-alert type="warning" variant="tonal" rounded="lg">
+                  <strong>SNMP Note:</strong> Counter-based OIDs (ifInOctets, ifOutOctets) can wrap at
+                  2³² on 32-bit counters. Pulse.ai detects and corrects counter rollovers automatically
+                  using the delta calculation engine.
+                </v-alert>
+              </div>
             </v-window-item>
 
-            <!-- 6. Node Agent Integration -->
-            <v-window-item value="agent">
-              <h2 class="text-h5 font-weight-bold mb-4">
-                Node Agent Integration
-              </h2>
-              <p class="text-body-1 mb-4">
-                Our bespoke Node Agent is a highly lightweight software tool
-                built with Node.js. It's locally installed on servers to gather
-                and securely transmit metrics over HTTP.
-              </p>
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  6. AI INSIGHTS                                    -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <v-window-item value="ai">
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">AI Insights</h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  The AI engine runs per device and produces four outputs: a health risk score,
+                  a time-to-exhaustion forecast, a capacity ceiling, and an anomaly explanation.
+                  All results are persisted so trends can be tracked longitudinally.
+                </p>
 
-              <v-alert type="info" variant="tonal" class="mb-6">
-                For complete installation and setup commands, please visit the
-                detailed
-                <a
-                  href="/agent-guide"
-                  class="font-weight-bold text-decoration-none"
-                  >Agent Guide</a
-                >
-                page.
-              </v-alert>
+                <!-- Two model cards -->
+                <v-row class="mb-6">
+                  <v-col cols="12" md="6">
+                    <v-card variant="flat" border class="h-100 rounded-xl pa-5">
+                      <div class="d-flex align-center ga-3 mb-3">
+                        <v-icon color="primary" size="22">mdi-neural-network</v-icon>
+                        <div class="text-subtitle-1 font-weight-bold text-primary">Neural Baseline (TensorFlow.js)</div>
+                      </div>
+                      <p class="text-body-2 mb-3">
+                        A Deep Neural Network trained on <strong>24 engineered features</strong> including
+                        raw CPU/RAM/Disk values, network I/O rates, process spike counts, hardware spec
+                        ratios, and 3-lag historical deltas. Training runs in a dedicated
+                        <strong>Node.js Worker Thread</strong> to avoid blocking the main event loop.
+                      </p>
+                      <div class="text-caption text-medium-emphasis">
+                        Outputs a continuous <strong>risk score</strong> (0–1) mapped to a health label.
+                        Minimum 5 data points to activate; optimal accuracy after 30 days of context.
+                      </div>
+                    </v-card>
+                  </v-col>
+                  <v-col cols="12" md="6">
+                    <v-card variant="flat" border class="h-100 rounded-xl pa-5">
+                      <div class="d-flex align-center ga-3 mb-3">
+                        <v-icon color="secondary" size="22">mdi-chart-scatter-plot</v-icon>
+                        <div class="text-subtitle-1 font-weight-bold text-secondary">XAI Anomaly Engine (ONNX)</div>
+                      </div>
+                      <p class="text-body-2 mb-3">
+                        Uses an <strong>ONNX Runtime</strong> model for fast, synchronous inference.
+                        Detects anomalies that haven't yet crossed static thresholds. Provides
+                        <strong>Explainable AI (XAI)</strong> output identifying which of the 24 features
+                        contributed most to the anomaly score via the <em>Anomaly Cause Widget</em>.
+                      </p>
+                      <div class="text-caption text-medium-emphasis">
+                        Automatically creates an <strong>"AI Anomaly"</strong> incident when the anomaly
+                        score exceeds the configured sensitivity threshold.
+                      </div>
+                    </v-card>
+                  </v-col>
+                </v-row>
 
-              <h3 class="text-h6 font-weight-bold mb-2">
-                New Feature: Continuous Background Operation
-              </h3>
-              <p class="text-body-1 mb-4">
-                Capability added to run the Agent persistently in the background
-                without termination when closing the terminal session.
-              </p>
+                <!-- Capacity Planning -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Capacity Planning</div>
+                <p class="text-body-2 mb-4">
+                  A <strong>Polynomial Regression (degree 2)</strong> model fits historical load data
+                  to project the number of concurrent users (or workload units) the device can sustain
+                  before hitting its hardware ceiling. The dual-constraint model accounts for both
+                  <strong>CPU core count</strong> and <strong>physical RAM</strong>, producing a
+                  minimum of the two projections as the authoritative capacity limit.
+                </p>
 
-              <ul class="text-body-1 pl-4 mb-4">
-                <li class="mb-2">
-                  <strong>Using PM2 (Recommended):</strong> Process manager for
-                  Node.js guaranteeing background operation and auto-restart
-                  upon server rebots. Run:
-                  <code>pm2 start server.js --name monitoring-agent</code>
-                </li>
-                <li class="mb-2">
-                  <strong>Using Systemd (Linux):</strong> Deploy the Agent as a native OS service for enterprise-grade stability. This allows the OS to manage the Agent lifecycle, including auto-start on boot and automatic restarts on service updates.
-                  <v-card variant="outlined" class="pa-4 mt-2 rounded-lg bg-grey-darken-4 font-monospace text-caption">
-                    <pre>
-[Unit]
-Description=Monitoring AI Agent
-After=network.target
+                <!-- Risk levels -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Risk Level Definitions</div>
+                <v-table density="compact" class="border rounded-lg mb-6">
+                  <thead>
+                    <tr>
+                      <th>Level</th>
+                      <th>Condition</th>
+                      <th>Recommended Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><v-chip color="success" size="x-small" variant="flat">Stable</v-chip></td>
+                      <td>Time-to-exhaustion &gt; 168 h (1 week)</td>
+                      <td>No action required. Continue monitoring.</td>
+                    </tr>
+                    <tr>
+                      <td><v-chip color="warning" size="x-small" variant="flat">Warning</v-chip></td>
+                      <td>Exhaustion predicted within 3 – 7 days</td>
+                      <td>Schedule capacity review and plan for scaling.</td>
+                    </tr>
+                    <tr>
+                      <td><v-chip color="error" size="x-small" variant="flat">Critical</v-chip></td>
+                      <td>Exhaustion predicted within 72 hours</td>
+                      <td>Immediate intervention — scale resources or reduce load.</td>
+                    </tr>
+                    <tr>
+                      <td><v-chip color="grey" size="x-small" variant="flat">Insufficient Data</v-chip></td>
+                      <td>Fewer than 5 historical data points</td>
+                      <td>Wait for more polling cycles to accumulate.</td>
+                    </tr>
+                  </tbody>
+                </v-table>
 
-[Service]
-Type=simple
-WorkingDirectory=/opt/monitoring-agent
-ExecStart=/usr/bin/node src/index.js
-Restart=always
-
-[Install]
-WantedBy=multi-user.target</pre>
-                  </v-card>
-                </li>
-                <li class="mb-2">
-                  <strong>Security & Auth:</strong> Every request from main
-                  server must be paired with an
-                  <code>AUTH_TOKEN</code> registered in the Agent's `.env` file
-                  to block unauthorized query attempts.
-                </li>
-              </ul>
+                <v-alert type="info" variant="tonal" rounded="lg">
+                  <strong>Neural Reset:</strong> If you significantly change hardware (e.g., add RAM or
+                  upgrade CPUs) or drastically change workload type, trigger a manual
+                  <strong>Neural Reset</strong> from the device's AI tab. This discards the stale model
+                  and starts fresh training from the current data window.
+                </v-alert>
+              </div>
             </v-window-item>
 
-            <!-- 7. Alerts & Incidents -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  7. ALERTS & INCIDENTS                             -->
+            <!-- ══════════════════════════════════════════════════ -->
             <v-window-item value="alerts">
-              <h2 class="text-h5 font-weight-bold mb-4">
-                Alerts & Incident Management
-              </h2>
-              <p class="text-body-1 mb-6">
-                The platform monitors system metrics against custom boundaries and <strong>AI-detected anomalies</strong> to proactively warn you of issues before causing system outages.
-              </p>
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">Alerts &amp; Incidents</h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  Alerts define the conditions under which an incident should be created.
+                  Incidents track the full lifecycle from detection through resolution.
+                </p>
 
-              <v-card variant="tonal" color="error" class="mb-6 rounded-lg">
-                <v-card-text>
-                  <h3 class="text-h6 mb-2 d-flex align-center">
-                    <v-icon start class="mr-2">mdi-robot-alert</v-icon>
-                    Automated AI Incidents
-                  </h3>
-                  <p class="mb-0">
-                    The AI engine automatically creates "AI Anomaly" incidents when it detects significant pattern shifts, even if traditional thresholds haven't been breached.
-                  </p>
-                </v-card-text>
-              </v-card>
+                <!-- Alert rule config -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Configuring an Alert Rule</div>
+                <p class="text-body-2 mb-3">
+                  Each rule is scoped to a <strong>Device</strong> (or all devices in a group),
+                  a <strong>Metric</strong>, a <strong>Threshold Operator</strong>, a
+                  <strong>Value</strong>, and a <strong>Duration</strong>.
+                </p>
 
-              <v-row class="mb-6">
-                <v-col cols="12" md="6">
-                  <v-card variant="flat" border class="h-100 rounded-lg pa-4">
-                    <h3
-                      class="text-h6 font-weight-bold mb-2 text-primary d-flex align-center"
-                    >
-                      <v-icon start class="mr-2" color="primary"
-                        >mdi-playlist-check</v-icon
-                      >
-                      1. Defining Alert Rules
-                    </h3>
-                    <p class="text-body-2 mb-3">
-                      An Alert Rule acts as the logic overseeing a specific
-                      performance metric.
-                    </p>
-                    <v-list density="compact" class="bg-transparent">
-                      <v-list-item class="px-0">
-                        <template v-slot:prepend
-                          ><v-icon
-                            icon="mdi-numeric-1-circle"
-                            color="primary"
-                          ></v-icon
-                        ></template>
-                        <v-list-item-title
-                          >Select Metric (e.g., CPU, Memory)</v-list-item-title
-                        >
-                      </v-list-item>
-                      <v-list-item class="px-0">
-                        <template v-slot:prepend
-                          ><v-icon
-                            icon="mdi-numeric-2-circle"
-                            color="primary"
-                          ></v-icon
-                        ></template>
-                        <v-list-item-title
-                          >Threshold Limit (e.g., > 90%)</v-list-item-title
-                        >
-                      </v-list-item>
-                      <v-list-item class="px-0">
-                        <template v-slot:prepend
-                          ><v-icon
-                            icon="mdi-numeric-3-circle"
-                            color="primary"
-                          ></v-icon
-                        ></template>
-                        <v-list-item-title
-                          >Duration (e.g., sustained for 5 continuous minutes
-                          before warning)</v-list-item-title
-                        >
-                      </v-list-item>
-                    </v-list>
-                  </v-card>
-                </v-col>
-
-                <v-col cols="12" md="6">
-                  <v-card variant="flat" border class="h-100 rounded-lg pa-4">
-                    <h3
-                      class="text-h6 font-weight-bold mb-2 text-error d-flex align-center"
-                    >
-                      <v-icon start class="mr-2" color="error">mdi-fire</v-icon>
-                      2. Incident Triggering
-                    </h3>
-                    <p class="text-body-2 mb-3">
-                      When a custom rule condition is fully met, the system
-                      opens a new incident.
-                    </p>
-                    <v-chip-group>
-                      <v-chip color="error" variant="flat" size="small"
-                        >CRITICAL</v-chip
-                      >
-                      <v-chip color="warning" variant="flat" size="small"
-                        >WARNING</v-chip
-                      >
-                      <v-chip color="info" variant="flat" size="small"
-                        >INFO</v-chip
-                      >
-                    </v-chip-group>
-                    <p class="text-caption mt-2 text-medium-emphasis">
-                      Severity relies on how drastically the metric distances
-                      from the safest line alongside metric's nature.
-                    </p>
-                  </v-card>
-                </v-col>
-              </v-row>
-
-              <h3 class="text-h6 font-weight-bold mb-3">Incident Lifecycle</h3>
-              <v-timeline
-                side="end"
-                align="start"
-                density="compact"
-                class="mb-6 mr-4"
-                truncate-line="start"
-              >
-                <v-timeline-item dot-color="error" size="small">
-                  <div class="d-flex justify-space-between">
-                    <div>
-                      <strong>Triggered</strong>
-                      <p class="text-caption">
-                        System has logged the breach or AI pattern shift.
-                      </p>
-                    </div>
+                <div class="border rounded-lg pa-4 mb-6" style="background: rgba(var(--v-theme-on-surface),0.01)">
+                  <div class="text-caption font-weight-bold text-medium-emphasis mb-3">EXAMPLE RULE</div>
+                  <div class="d-flex align-center flex-wrap ga-2">
+                    <v-chip size="small" variant="tonal" color="primary">Device: prod-db-01</v-chip>
+                    <v-icon size="14" color="medium-emphasis">mdi-arrow-right</v-icon>
+                    <v-chip size="small" variant="tonal" color="primary">Metric: CPU</v-chip>
+                    <v-icon size="14" color="medium-emphasis">mdi-arrow-right</v-icon>
+                    <v-chip size="small" variant="tonal" color="warning">Operator: &gt;</v-chip>
+                    <v-chip size="small" variant="tonal" color="warning">Value: 90%</v-chip>
+                    <v-icon size="14" color="medium-emphasis">mdi-arrow-right</v-icon>
+                    <v-chip size="small" variant="tonal" color="error">Duration: 5 min</v-chip>
+                    <v-icon size="14" color="medium-emphasis">mdi-arrow-right</v-icon>
+                    <v-chip size="small" variant="flat" color="error">Severity: CRITICAL</v-chip>
                   </div>
-                </v-timeline-item>
-                <v-timeline-item dot-color="warning" size="small">
-                  <div class="d-flex justify-space-between">
-                    <div>
-                      <strong>Acknowledged</strong>
-                      <p class="text-caption">
-                        A technician is investigating the root cause.
-                      </p>
-                    </div>
+                  <div class="text-caption text-medium-emphasis mt-3">
+                    This rule opens a Critical incident only after CPU has remained above 90% for
+                    5 continuous minutes — preventing false positives from momentary spikes.
                   </div>
-                </v-timeline-item>
-                <v-timeline-item dot-color="success" size="small">
-                  <div class="d-flex justify-space-between">
-                    <div>
-                      <strong>Resolved</strong>
-                      <p class="text-caption">
-                        Issue addressed and resource levels restored.
-                      </p>
-                    </div>
-                  </div>
-                </v-timeline-item>
-              </v-timeline>
+                </div>
 
-              <h3 class="text-h6 font-weight-bold mb-3 d-flex align-center">
-                <v-icon start color="primary">mdi-database-search</v-icon>
-                Forensic Diagnostics
-              </h3>
-              <p class="text-body-1 mb-4">
-                When an incident occurs, the platform captures a high-resolution <strong>Forensic Snapshot</strong> of the target system. This includes:
-              </p>
-              <v-row class="mb-4">
-                <v-col cols="12" md="4">
-                  <div class="text-subtitle-2 font-weight-bold mb-1">Process Matrix</div>
-                  <div class="text-caption">Real-time PID consumption matrix identifying resource-heavy processes at the moment of failure.</div>
-                </v-col>
-                <v-col cols="12" md="4">
-                  <div class="text-subtitle-2 font-weight-bold mb-1">Explainer Engine</div>
-                  <div class="text-caption">AI-driven root cause analysis identifying the most probable reason for the anomaly.</div>
-                </v-col>
-                <v-col cols="12" md="4">
-                  <div class="text-subtitle-2 font-weight-bold mb-1">JSON Deep Preview</div>
-                  <div class="text-caption">Interactive, searchable JSON tree for low-level inspection of raw metric signatures.</div>
-                </v-col>
-              </v-row>
+                <!-- Incident lifecycle -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Incident Lifecycle</div>
+                <v-timeline side="end" align="start" density="compact" class="mb-6" truncate-line="start">
+                  <v-timeline-item dot-color="error" size="small">
+                    <div class="text-body-2 font-weight-bold">Open</div>
+                    <div class="text-caption text-medium-emphasis">
+                      System detects a threshold breach or AI anomaly. Incident created automatically.
+                      Real-time notification pushed to all connected browser sessions via WebSocket.
+                    </div>
+                  </v-timeline-item>
+                  <v-timeline-item dot-color="warning" size="small">
+                    <div class="text-body-2 font-weight-bold">Acknowledged</div>
+                    <div class="text-caption text-medium-emphasis">
+                      An operator accepts the incident. Suppresses duplicate alert notifications for
+                      the same device + metric combination. Timestamp and operator name are recorded.
+                    </div>
+                  </v-timeline-item>
+                  <v-timeline-item dot-color="success" size="small">
+                    <div class="text-body-2 font-weight-bold">Resolved</div>
+                    <div class="text-caption text-medium-emphasis">
+                      Operator marks the incident as resolved with an optional resolution note.
+                      The incident is closed and counted toward MTTR (Mean Time to Resolve) analytics.
+                    </div>
+                  </v-timeline-item>
+                </v-timeline>
+
+                <!-- Forensic snapshot -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Forensic Snapshot</div>
+                <p class="text-body-2 mb-4">
+                  At the moment an incident is triggered, the platform captures a full system
+                  snapshot and attaches it to the incident record. The Forensic Report is accessible
+                  from the incident detail page.
+                </p>
+                <v-row class="mb-4">
+                  <v-col v-for="f in [
+                    { icon: 'mdi-view-list', color: 'error',   title: 'Process Matrix',    desc: 'All running processes with PID, CPU%, and RAM% at the exact trigger time.' },
+                    { icon: 'mdi-brain',     color: 'primary', title: 'AI Explainer',       desc: 'Feature importance breakdown showing which metric drove the anomaly score highest.' },
+                    { icon: 'mdi-code-json', color: 'secondary',title: 'Raw JSON Preview', desc: 'Full metric payload as a searchable, collapsible JSON tree for deep inspection.' },
+                  ]" :key="f.title" cols="12" md="4">
+                    <div class="border rounded-xl pa-4 h-100">
+                      <v-icon :color="f.color" class="mb-2" size="20">{{ f.icon }}</v-icon>
+                      <div class="text-subtitle-2 font-weight-bold mb-1">{{ f.title }}</div>
+                      <div class="text-caption text-medium-emphasis">{{ f.desc }}</div>
+                    </div>
+                  </v-col>
+                </v-row>
+              </div>
             </v-window-item>
 
-            <!-- 8. Server Requirements -->
-            <v-window-item value="requirements">
-              <h2 class="text-h5 font-weight-bold mb-4">Server Requirements</h2>
-              <p class="text-body-1 mb-6">
-                Before installing the platform (Backend & Frontend), verify the
-                following specifications are met on the host server to assure
-                processing speed and efficacy.
-              </p>
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  8. NODE AGENT                                     -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <v-window-item value="agent">
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">Node Agent</h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  The Node Agent is a lightweight Node.js service installed directly on a monitored
+                  host. It exposes a secured HTTP API that the backend polls on each cycle to
+                  collect deep OS-level metrics unavailable via SNMP.
+                </p>
 
-              <v-row>
-                <v-col cols="12" md="6">
-                  <h3
-                    class="text-subtitle-1 font-weight-bold mb-3 d-flex align-center"
-                  >
-                    <v-icon color="primary" start class="mr-2"
-                      >mdi-cpu-64-bit</v-icon
-                    >
-                    Hardware Requirements
-                  </h3>
-                  <v-list
-                    density="compact"
-                    class="bg-transparent border rounded-lg"
-                  >
-                    <v-list-item
-                      ><template v-slot:prepend
-                        ><v-icon size="small">mdi-check</v-icon></template
-                      ><v-list-item-title
-                        ><strong>CPU:</strong> Hexa-Core 2.5GHz+ (AVX/SIMD
-                        instruction set is required for TensorFlow.js & ONNX
-                        ops)</v-list-item-title
-                      ></v-list-item
-                    >
-                    <v-list-item
-                      ><template v-slot:prepend
-                        ><v-icon size="small">mdi-check</v-icon></template
-                      ><v-list-item-title
-                        ><strong>RAM:</strong> 8 GB minimum (16 GB Recommended
-                        for concurrent DNN training)</v-list-item-title
-                      ></v-list-item
-                    >
-                    <v-list-item
-                      ><template v-slot:prepend
-                        ><v-icon size="small">mdi-check</v-icon></template
-                      ><v-list-item-title
-                        ><strong>Storage:</strong> 100 GB NVMe SSD (High I/O for
-                        stateful model persistence & large history
-                        sets)</v-list-item-title
-                      ></v-list-item
-                    >
-                  </v-list>
-                </v-col>
-                <v-col cols="12" md="6">
-                  <h3
-                    class="text-subtitle-1 font-weight-bold mb-3 d-flex align-center"
-                  >
-                    <v-icon color="secondary" start class="mr-2"
-                      >mdi-application-brackets</v-icon
-                    >
-                    Software Stack
-                  </h3>
-                  <v-list
-                    density="compact"
-                    class="bg-transparent border rounded-lg"
-                  >
-                    <v-list-item
-                      ><template v-slot:prepend
-                        ><v-icon size="small">mdi-check</v-icon></template
-                      ><v-list-item-title
-                        ><strong>Runtime:</strong> Node.js version
-                        20+</v-list-item-title
-                      ></v-list-item
-                    >
-                    <v-list-item
-                      ><template v-slot:prepend
-                        ><v-icon size="small">mdi-check</v-icon></template
-                      ><v-list-item-title
-                        ><strong>Database:</strong> MySQL 8.0+ / MariaDB 10.6+
-                      </v-list-item-title></v-list-item
-                    >
-                    <v-list-item
-                      ><template v-slot:prepend
-                        ><v-icon size="small">mdi-check</v-icon></template
-                      ><v-list-item-title
-                        ><strong>Manager:</strong> PM2 assuring service
-                        survivability</v-list-item-title
-                      ></v-list-item
-                    >
-                  </v-list>
-                </v-col>
-              </v-row>
+                <v-alert type="info" variant="tonal" class="mb-6" rounded="lg">
+                  For the full download, installation commands, and token setup, visit the
+                  <strong>Agent Guide</strong> page in the sidebar.
+                </v-alert>
 
-              <h3
-                class="text-subtitle-1 font-weight-bold mt-6 mb-3 d-flex align-center"
-              >
-                <v-icon color="warning" start class="mr-2"
-                  >mdi-lan-connect</v-icon
-                >
-                Network Ports
-              </h3>
-              <v-table class="border rounded-lg">
-                <thead class="bg-surface-variant">
-                  <tr>
-                    <th>Component</th>
-                    <th>Port</th>
-                    <th>Direction</th>
-                    <th>Description</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><strong>Backend App Server</strong></td>
-                    <td><code>3333</code></td>
-                    <td>Inbound</td>
-                    <td>Accept requests & renders UI elements</td>
-                  </tr>
-                  <tr>
-                    <td><strong>SNMP Monitoring</strong></td>
-                    <td><code>161</code></td>
-                    <td>Outbound</td>
-                    <td>Queries isolated device data</td>
-                  </tr>
-                  <tr>
-                    <td><strong>WinRM Monitoring</strong></td>
-                    <td><code>5985/5986</code></td>
-                    <td>Outbound</td>
-                    <td>Queries logic executions on Windows instances</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Node Agent</strong></td>
-                    <td><code>3001</code></td>
-                    <td>Outbound</td>
-                    <td>Requests metric data from agent endpoints</td>
-                  </tr>
-                </tbody>
-              </v-table>
+                <!-- What it collects -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Metrics Collected by the Agent</div>
+                <v-row class="mb-6">
+                  <v-col v-for="m in [
+                    'CPU usage per core + aggregate',
+                    'Physical + virtual memory breakdown',
+                    'Per-mount-point disk usage',
+                    'Network interface TX/RX counters',
+                    'Full running process list (PID, name, CPU, RAM)',
+                    'System uptime (seconds)',
+                    'OS name, version, architecture',
+                    'CPU model, core count, clock speed',
+                  ]" :key="m" cols="12" sm="6">
+                    <div class="d-flex align-start ga-2">
+                      <v-icon color="success" size="14" class="mt-1">mdi-check-circle</v-icon>
+                      <span class="text-body-2">{{ m }}</span>
+                    </div>
+                  </v-col>
+                </v-row>
+
+                <!-- Auth -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Security &amp; Authentication</div>
+                <p class="text-body-2 mb-3">
+                  The agent requires a shared <strong>AUTH_TOKEN</strong> set in its
+                  <code>.env</code> file. The backend must send the same token in the
+                  <code>Authorization: Bearer &lt;token&gt;</code> header. Requests without a valid
+                  token are rejected with <code>401 Unauthorized</code>.
+                </p>
+
+                <!-- PM2 / Systemd -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Running as a Background Service</div>
+                <v-row>
+                  <v-col cols="12" md="6">
+                    <div class="text-subtitle-2 font-weight-bold mb-2">PM2 (Recommended)</div>
+                    <div class="rounded-lg pa-3 font-monospace text-caption mb-2"
+                      style="background: rgb(var(--v-theme-surface-variant)); border: 1px solid rgba(var(--v-theme-on-surface),0.1)">
+                      <div class="text-medium-emphasis"># Install PM2 globally</div>
+                      <div>npm install -g pm2</div>
+                      <div class="text-medium-emphasis mt-2"># Start agent with auto-restart</div>
+                      <div>pm2 start server.js --name monitoring-agent</div>
+                      <div class="text-medium-emphasis mt-2"># Persist across reboots</div>
+                      <div>pm2 startup && pm2 save</div>
+                    </div>
+                  </v-col>
+                  <v-col cols="12" md="6">
+                    <div class="text-subtitle-2 font-weight-bold mb-2">systemd (Linux)</div>
+                    <div class="rounded-lg pa-3 font-monospace text-caption"
+                      style="background: rgb(var(--v-theme-surface-variant)); border: 1px solid rgba(var(--v-theme-on-surface),0.1)">
+                      <div>[Unit]</div>
+                      <div>Description=Pulse.ai Node Agent</div>
+                      <div>After=network.target</div>
+                      <div class="mt-1">[Service]</div>
+                      <div>WorkingDirectory=/opt/monitoring-agent</div>
+                      <div>ExecStart=/usr/bin/node src/index.js</div>
+                      <div>Restart=always</div>
+                      <div>EnvironmentFile=/opt/monitoring-agent/.env</div>
+                      <div class="mt-1">[Install]</div>
+                      <div>WantedBy=multi-user.target</div>
+                    </div>
+                  </v-col>
+                </v-row>
+              </div>
             </v-window-item>
 
-            <!-- 9. Deployment & Setup -->
-            <v-window-item value="deployment">
-              <h2 class="text-h5 font-weight-bold mb-4">Deployment & Setup</h2>
-              <p class="text-body-1 mb-6">
-                Follow these commands to build and run all platform parts inside
-                a production space.
-              </p>
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  9. EMAIL NOTIFICATIONS                            -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <v-window-item value="notifications">
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">Email Notifications</h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  The platform can send email alerts whenever an incident is opened. Email delivery
+                  is powered by a configurable SMTP connection managed from the Settings page.
+                </p>
 
-              <!-- Backend Deployment -->
-              <v-card
-                variant="outlined"
-                class="mb-6 rounded-lg overflow-hidden border-primary"
-              >
-                <v-toolbar color="primary" density="compact">
-                  <v-toolbar-title class="text-subtitle-1 font-weight-bold"
-                    >1. Backend (AdonisJS)</v-toolbar-title
-                  >
-                </v-toolbar>
-                <v-card-text>
-                  <p class="mb-4">
-                    Backend receives monitoring metrics, powers AI prediction
-                    layers, and stores database sequences.
-                  </p>
-                  <v-alert
-                    density="compact"
-                    variant="tonal"
-                    color="warning"
-                    icon="mdi-alert-circle"
-                    class="mb-4"
-                    >Do not forget configuring `.env` utilizing corresponding
-                    MySQL User authentication codes.</v-alert
-                  >
-                  <div
-                    class="bg-grey-darken-4 pa-3 rounded font-monospace mb-4 text-left"
-                  >
-                    <div class="text-grey-lighten-1">
-                      # Install dependencies
-                    </div>
-                    <div class="text-white">npm install</div>
-                    <div class="text-grey-lighten-1 mt-2">
-                      # Build for production
-                    </div>
-                    <div class="text-white">node ace build</div>
-                    <div class="text-grey-lighten-1 mt-2">
-                      # Run migrations & Table setups
-                    </div>
-                    <div class="text-white">node ace migration:run --force</div>
-                    <div class="text-grey-lighten-1 mt-2">
-                      # Start production server (Use PM2 in prod)
-                    </div>
-                    <div class="text-white">node build/bin/server.js</div>
-                  </div>
-                </v-card-text>
-              </v-card>
+                <div class="text-subtitle-1 font-weight-bold mb-3">SMTP Configuration</div>
+                <v-table density="compact" class="border rounded-lg mb-6">
+                  <thead>
+                    <tr>
+                      <th>Field</th>
+                      <th>Example</th>
+                      <th>Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="row in [
+                      ['SMTP Host',     'smtp.gmail.com',   'Hostname of your mail relay server'],
+                      ['SMTP Port',     '587',              '465 for implicit TLS, 587 for STARTTLS'],
+                      ['Username',      'alerts@company.com', 'Authentication identity'],
+                      ['Password',      '••••••••',         'App password recommended for Gmail/Office 365'],
+                      ['Recipient',     'ops@company.com',  'Address that receives incident emails'],
+                      ['TLS',           'STARTTLS',         'Enabled by default on port 587'],
+                    ]" :key="row[0]">
+                      <td><strong>{{ row[0] }}</strong></td>
+                      <td><code>{{ row[1] }}</code></td>
+                      <td class="text-caption text-medium-emphasis">{{ row[2] }}</td>
+                    </tr>
+                  </tbody>
+                </v-table>
 
-              <!-- Frontend Deployment -->
-              <v-card
-                variant="outlined"
-                class="mb-6 rounded-lg overflow-hidden border-secondary"
-              >
-                <v-toolbar color="secondary" density="compact">
-                  <v-toolbar-title class="text-subtitle-1 font-weight-bold"
-                    >2. Frontend (Vue 3 / Vite)</v-toolbar-title
-                  >
-                </v-toolbar>
-                <v-card-text>
-                  <p class="mb-4">
-                    Web client represents a Single Page Application (SPA),
-                    operating statically by rendering code bundles optionally
-                    served utilizing Nginx or Apache tools.
-                  </p>
-                  <div
-                    class="bg-grey-darken-4 pa-3 rounded font-monospace mb-4 text-left"
-                  >
-                    <div class="text-grey-lighten-1">
-                      # Install dependencies
-                    </div>
-                    <div class="text-white">npm install</div>
-                    <div class="text-grey-lighten-1 mt-2">
-                      # Build for production
-                    </div>
-                    <div class="text-white">npm run build</div>
-                  </div>
-                  <p class="text-body-2 text-medium-emphasis mb-0">
-                    Upon execution, navigate into the created
-                    <code>dist/</code> folder yielding finalized Nginx host
-                    deliverables.
-                  </p>
-                </v-card-text>
-              </v-card>
+                <div class="text-subtitle-1 font-weight-bold mb-3">Test Connection</div>
+                <p class="text-body-2 mb-4">
+                  After entering SMTP credentials, click <strong>Test SMTP Connection</strong>
+                  on the Settings page. The backend will attempt to send a test message to the
+                  configured recipient address and report success or the exact SMTP error.
+                </p>
+
+                <v-alert type="warning" variant="tonal" rounded="lg">
+                  <strong>Gmail users:</strong> Standard Google account passwords will be rejected.
+                  Generate an <strong>App Password</strong> from your Google Account →
+                  Security → 2-Step Verification → App Passwords.
+                </v-alert>
+              </div>
             </v-window-item>
 
-            <!-- 10. Settings & Profile -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  10. RBAC & USERS                                  -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <v-window-item value="rbac">
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">Users &amp; Access Control</h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  Pulse.ai uses role-based access control with two built-in roles.
+                  User management is available to administrators from the <strong>Users</strong>
+                  page in the sidebar.
+                </p>
+
+                <!-- Roles -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Roles</div>
+                <v-row class="mb-6">
+                  <v-col cols="12" md="6">
+                    <div class="border rounded-xl pa-5 h-100">
+                      <div class="d-flex align-center ga-2 mb-3">
+                        <v-icon color="primary" size="20">mdi-shield-crown-outline</v-icon>
+                        <span class="text-subtitle-1 font-weight-bold">Administrator</span>
+                        <v-chip size="x-small" color="primary" variant="tonal">admin</v-chip>
+                      </div>
+                      <v-list density="compact" class="bg-transparent pa-0">
+                        <v-list-item v-for="p in [
+                          'Full read/write access to all resources',
+                          'Create, edit, and delete users',
+                          'Modify system-wide settings',
+                          'Access system logs',
+                          'Manage alert rules for any device',
+                          'Reset AI models',
+                        ]" :key="p" class="px-0">
+                          <template #prepend>
+                            <v-icon color="success" size="14" class="mr-2">mdi-check</v-icon>
+                          </template>
+                          <v-list-item-title class="text-caption">{{ p }}</v-list-item-title>
+                        </v-list-item>
+                      </v-list>
+                    </div>
+                  </v-col>
+                  <v-col cols="12" md="6">
+                    <div class="border rounded-xl pa-5 h-100">
+                      <div class="d-flex align-center ga-2 mb-3">
+                        <v-icon color="secondary" size="20">mdi-account-outline</v-icon>
+                        <span class="text-subtitle-1 font-weight-bold">Operator</span>
+                        <v-chip size="x-small" color="secondary" variant="tonal">user</v-chip>
+                      </div>
+                      <v-list density="compact" class="bg-transparent pa-0">
+                        <v-list-item v-for="p in [
+                          'View dashboard, devices, and metrics',
+                          'Acknowledge and resolve incidents',
+                          'View AI insights and forensic reports',
+                          'Edit their own profile and password',
+                        ]" :key="p" class="px-0">
+                          <template #prepend>
+                            <v-icon color="success" size="14" class="mr-2">mdi-check</v-icon>
+                          </template>
+                          <v-list-item-title class="text-caption">{{ p }}</v-list-item-title>
+                        </v-list-item>
+                        <v-list-item v-for="p in [
+                          'Cannot access Settings or System Logs',
+                          'Cannot manage other users',
+                        ]" :key="p" class="px-0">
+                          <template #prepend>
+                            <v-icon color="error" size="14" class="mr-2">mdi-close</v-icon>
+                          </template>
+                          <v-list-item-title class="text-caption">{{ p }}</v-list-item-title>
+                        </v-list-item>
+                      </v-list>
+                    </div>
+                  </v-col>
+                </v-row>
+
+                <!-- User management -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Managing Users</div>
+                <p class="text-body-2 mb-3">
+                  Administrators can perform full CRUD operations from <strong>Users</strong> in
+                  the sidebar:
+                </p>
+                <v-list density="compact" class="bg-transparent pa-0">
+                  <v-list-item v-for="op in [
+                    { icon: 'mdi-account-plus-outline', color: 'success', label: 'Create User', desc: 'Set name, email, password, and role. The account is immediately active.' },
+                    { icon: 'mdi-pencil-outline',       color: 'primary', label: 'Edit User',   desc: 'Update name, email, role, or reset password. Leave password blank to keep the existing one.' },
+                    { icon: 'mdi-delete-outline',       color: 'error',   label: 'Delete User', desc: 'Permanently removes the account. You cannot delete your own logged-in account.' },
+                  ]" :key="op.label" class="px-0 mb-2">
+                    <template #prepend>
+                      <v-icon :color="op.color" size="18" class="mr-3">{{ op.icon }}</v-icon>
+                    </template>
+                    <v-list-item-title class="text-body-2 font-weight-medium">{{ op.label }}</v-list-item-title>
+                    <v-list-item-subtitle class="text-caption">{{ op.desc }}</v-list-item-subtitle>
+                  </v-list-item>
+                </v-list>
+              </div>
+            </v-window-item>
+
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  11. SYSTEM SETTINGS                               -->
+            <!-- ══════════════════════════════════════════════════ -->
             <v-window-item value="settings">
-              <h2 class="text-h5 font-weight-bold mb-4">Settings & Profile</h2>
-              <p class="text-body-1 mb-4">
-                Access settings attributes controlling aesthetic and functional
-                personal preferences exclusively inside your account dashboard.
-              </p>
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">System Settings</h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  System-wide configuration accessible to administrators from
+                  <strong>Settings</strong> in the sidebar. Changes take effect immediately
+                  without restarting the server.
+                </p>
 
-              <v-list class="bg-transparent text-body-1">
-                <v-list-item class="px-0 mb-3">
-                  <template v-slot:prepend>
-                    <v-avatar
-                      color="primary"
-                      variant="tonal"
-                      size="40"
-                      class="mr-4"
-                    >
-                      <v-icon>mdi-theme-light-dark</v-icon>
-                    </v-avatar>
-                  </template>
-                  <v-list-item-title class="font-weight-bold mb-1"
-                    >Theme Mode</v-list-item-title
-                  >
-                  <v-list-item-subtitle class="text-wrap">
-                    Swap to Light / Dark themes by pressing the glowing
-                    celestial Sun/Moon icon housed over the main Navigation
-                    Header targeting ocular comfort constraints depending on
-                    surroundings.
-                  </v-list-item-subtitle>
-                </v-list-item>
+                <v-table density="compact" class="border rounded-lg mb-6">
+                  <thead>
+                    <tr>
+                      <th>Setting</th>
+                      <th>Default</th>
+                      <th>Description</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="s in [
+                      ['Polling Interval',       '60 s',       'How often the backend queries each device for new metrics.'],
+                      ['Data Retention',         '30 days',    'Number of days raw metric records are kept before automatic purge.'],
+                      ['Dashboard Refresh Rate', '5 s',        'How often the frontend polls for updated dashboard statistics.'],
+                      ['Chart Time Window',      '60 min',     'Default time range shown on live device metric charts.'],
+                      ['Email Notifications',    'Off',        'Enable/disable incident alert emails to the configured recipient.'],
+                      ['Notification Email',     '—',          'Recipient address for alert and incident emails.'],
+                      ['Sound Notifications',    'On',         'Plays an audio chime in the browser on new incident alerts.'],
+                      ['Theme',                  'Dark',       'Global UI theme. Can also be toggled per-session from the top bar.'],
+                      ['Primary Color',          '#2196F3',    'Accent color applied across buttons, charts, and active states.'],
+                      ['App Name',               'Pulse.ai',   'Displayed in the browser tab title and sidebar logo.'],
+                    ]" :key="s[0]">
+                      <td><strong>{{ s[0] }}</strong></td>
+                      <td><code>{{ s[1] }}</code></td>
+                      <td class="text-caption text-medium-emphasis">{{ s[2] }}</td>
+                    </tr>
+                  </tbody>
+                </v-table>
 
-                <v-list-item class="px-0 mb-3">
-                  <template v-slot:prepend>
-                    <v-avatar
-                      color="primary"
-                      variant="tonal"
-                      size="40"
-                      class="mr-4"
-                    >
-                      <v-icon>mdi-volume-high</v-icon>
-                    </v-avatar>
-                  </template>
-                  <v-list-item-title class="font-weight-bold mb-1"
-                    >Sound Notifications</v-list-item-title
-                  >
-                  <v-list-item-subtitle class="text-wrap">
-                    Audible incident chime signals can be activated or
-                    completely muted swiftly over navigating toward ringing Bell
-                    parameters allowing total absolute silence.
-                  </v-list-item-subtitle>
-                </v-list-item>
-
-                <v-list-item class="px-0">
-                  <template v-slot:prepend>
-                    <v-avatar
-                      color="primary"
-                      variant="tonal"
-                      size="40"
-                      class="mr-4"
-                    >
-                      <v-icon>mdi-account-edit</v-icon>
-                    </v-avatar>
-                  </template>
-                  <v-list-item-title class="font-weight-bold mb-1"
-                    >Profile Details</v-list-item-title
-                  >
-                  <v-list-item-subtitle class="text-wrap">
-                    Reach user dropdown configuration panel toward top
-                    boundaries to alter mail entries, assign username
-                    pseudonyms, or generate secured new credential passwords. <strong>AI Training Intervals</strong> now support decimal values (e.g., 1.5 hours) for granular collection control.
-                  </v-list-item-subtitle>
-                </v-list-item>
-              </v-list>
+                <div class="text-subtitle-1 font-weight-bold mb-3">Profile Settings</div>
+                <p class="text-body-2 mb-0">
+                  Each user can update their own <strong>display name</strong>, <strong>email address</strong>,
+                  and <strong>password</strong> from the user menu in the top-right corner →
+                  <em>Profile Settings</em>. Password changes require confirming the current password.
+                  All changes are saved per-user and do not affect other accounts.
+                </p>
+              </div>
             </v-window-item>
+
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  12. SERVER REQUIREMENTS                           -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <v-window-item value="requirements">
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">Server Requirements</h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  The following specifications apply to the host running the <strong>Pulse.ai backend</strong>.
+                  The frontend is served as a static SPA and has no dedicated server requirements beyond a
+                  web server (Nginx / Apache / Caddy).
+                </p>
+
+                <v-row class="mb-6">
+                  <v-col cols="12" md="4">
+                    <div class="text-subtitle-2 font-weight-bold mb-3 d-flex align-center ga-2">
+                      <v-icon color="primary" size="18">mdi-cpu-64-bit</v-icon> CPU
+                    </div>
+                    <div class="border rounded-lg pa-3">
+                      <div class="text-body-2 font-weight-medium">Minimum</div>
+                      <div class="text-caption text-medium-emphasis mb-2">4-core × 2.5 GHz</div>
+                      <div class="text-body-2 font-weight-medium">Recommended</div>
+                      <div class="text-caption text-medium-emphasis mb-2">6-core × 3.0 GHz+</div>
+                      <div class="text-caption text-warning">
+                        AVX/SIMD instructions required for TensorFlow.js &amp; ONNX operations.
+                      </div>
+                    </div>
+                  </v-col>
+                  <v-col cols="12" md="4">
+                    <div class="text-subtitle-2 font-weight-bold mb-3 d-flex align-center ga-2">
+                      <v-icon color="secondary" size="18">mdi-memory</v-icon> RAM
+                    </div>
+                    <div class="border rounded-lg pa-3">
+                      <div class="text-body-2 font-weight-medium">Minimum</div>
+                      <div class="text-caption text-medium-emphasis mb-2">8 GB</div>
+                      <div class="text-body-2 font-weight-medium">Recommended</div>
+                      <div class="text-caption text-medium-emphasis mb-2">16 GB</div>
+                      <div class="text-caption text-warning">
+                        16 GB enables concurrent DNN training without swapping.
+                      </div>
+                    </div>
+                  </v-col>
+                  <v-col cols="12" md="4">
+                    <div class="text-subtitle-2 font-weight-bold mb-3 d-flex align-center ga-2">
+                      <v-icon color="success" size="18">mdi-harddisk</v-icon> Storage
+                    </div>
+                    <div class="border rounded-lg pa-3">
+                      <div class="text-body-2 font-weight-medium">Minimum</div>
+                      <div class="text-caption text-medium-emphasis mb-2">50 GB SSD</div>
+                      <div class="text-body-2 font-weight-medium">Recommended</div>
+                      <div class="text-caption text-medium-emphasis mb-2">100 GB NVMe SSD</div>
+                      <div class="text-caption text-warning">
+                        High random I/O needed for metric writes and model persistence.
+                      </div>
+                    </div>
+                  </v-col>
+                </v-row>
+
+                <div class="text-subtitle-1 font-weight-bold mb-3">Software Stack</div>
+                <v-row class="mb-6">
+                  <v-col v-for="sw in [
+                    { label: 'Node.js',   version: '≥ 20 LTS',           note: 'Worker Threads require Node 12+; ONNX native bindings require Node 18+.' },
+                    { label: 'MySQL',     version: '8.0+ or MariaDB 10.6+', note: 'Uses JSON columns for metric metadata storage.' },
+                    { label: 'npm',       version: '≥ 9',                note: 'Required to install backend and frontend dependencies.' },
+                    { label: 'PM2',       version: 'Latest',             note: 'Recommended process manager for production deployments.' },
+                  ]" :key="sw.label" cols="12" sm="6">
+                    <div class="border rounded-lg pa-3">
+                      <div class="d-flex justify-space-between align-center mb-1">
+                        <span class="text-subtitle-2 font-weight-bold">{{ sw.label }}</span>
+                        <v-chip size="x-small" color="primary" variant="tonal">{{ sw.version }}</v-chip>
+                      </div>
+                      <div class="text-caption text-medium-emphasis">{{ sw.note }}</div>
+                    </div>
+                  </v-col>
+                </v-row>
+
+                <div class="text-subtitle-1 font-weight-bold mb-3">Required Network Ports</div>
+                <v-table class="border rounded-lg">
+                  <thead>
+                    <tr>
+                      <th>Component</th>
+                      <th>Port</th>
+                      <th>Protocol</th>
+                      <th>Direction</th>
+                      <th>Purpose</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="row in [
+                      ['API Server',      '3333',      'TCP',  'Inbound',  'REST API and Socket.IO WebSocket endpoint'],
+                      ['SNMP v1/v2c/v3',  '161',       'UDP',  'Outbound', 'Poll device metrics via SNMP GET/WALK'],
+                      ['WinRM (HTTP)',     '5985',      'TCP',  'Outbound', 'Execute WMI queries on Windows hosts'],
+                      ['WinRM (HTTPS)',    '5986',      'TCP',  'Outbound', 'Secure WinRM on TLS-enabled Windows hosts'],
+                      ['Node Agent',      '3001*',     'TCP',  'Outbound', 'HTTP poll to agent API (* configurable per device)'],
+                      ['SMTP Relay',      '587 / 465', 'TCP',  'Outbound', 'Send email incident notifications'],
+                      ['MySQL',           '3306',      'TCP',  'Loopback', 'Database connection (should NOT be public-facing)'],
+                    ]" :key="row[0]">
+                      <td><strong>{{ row[0] }}</strong></td>
+                      <td><code>{{ row[1] }}</code></td>
+                      <td><v-chip size="x-small" variant="outlined">{{ row[2] }}</v-chip></td>
+                      <td>{{ row[3] }}</td>
+                      <td class="text-caption text-medium-emphasis">{{ row[4] }}</td>
+                    </tr>
+                  </tbody>
+                </v-table>
+              </div>
+            </v-window-item>
+
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  13. DEPLOYMENT & SETUP                            -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <v-window-item value="deployment">
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">Deployment &amp; Setup</h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  Step-by-step instructions to deploy the platform in a production environment.
+                </p>
+
+                <!-- Backend -->
+                <div class="border rounded-xl overflow-hidden mb-5">
+                  <div class="pa-4 d-flex align-center ga-3 border-b"
+                    style="background: rgba(var(--v-theme-primary), 0.06)">
+                    <v-avatar color="primary" variant="tonal" size="28" class="text-caption font-weight-bold">1</v-avatar>
+                    <div>
+                      <div class="text-subtitle-2 font-weight-bold">Backend — AdonisJS API Server</div>
+                      <div class="text-caption text-medium-emphasis">Port 3333 · Node.js · MySQL</div>
+                    </div>
+                  </div>
+                  <div class="pa-4">
+                    <v-alert type="warning" variant="tonal" density="compact" class="mb-4" rounded="lg">
+                      Copy <code>.env.example</code> to <code>.env</code> and configure
+                      <code>DB_HOST</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code>, and
+                      <code>APP_KEY</code> before running migrations.
+                    </v-alert>
+                    <div class="rounded-lg pa-4 font-monospace text-caption"
+                      style="background: rgb(var(--v-theme-surface-variant)); border: 1px solid rgba(var(--v-theme-on-surface),0.1)">
+                      <div class="text-medium-emphasis"># 1. Install dependencies</div>
+                      <div class="mb-2">npm install</div>
+                      <div class="text-medium-emphasis"># 2. Run database migrations</div>
+                      <div class="mb-2">node ace migration:run --force</div>
+                      <div class="text-medium-emphasis"># 3. Seed default admin account (first run only)</div>
+                      <div class="mb-2">node ace db:seed</div>
+                      <div class="text-medium-emphasis"># 4. Build for production</div>
+                      <div class="mb-2">node ace build</div>
+                      <div class="text-medium-emphasis"># 5. Start with PM2</div>
+                      <div>pm2 start build/bin/server.js --name pulse-backend</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Frontend -->
+                <div class="border rounded-xl overflow-hidden mb-5">
+                  <div class="pa-4 d-flex align-center ga-3 border-b"
+                    style="background: rgba(var(--v-theme-secondary), 0.06)">
+                    <v-avatar color="secondary" variant="tonal" size="28" class="text-caption font-weight-bold">2</v-avatar>
+                    <div>
+                      <div class="text-subtitle-2 font-weight-bold">Frontend — Vue 3 SPA (Vite)</div>
+                      <div class="text-caption text-medium-emphasis">Static files served via Nginx / Apache</div>
+                    </div>
+                  </div>
+                  <div class="pa-4">
+                    <v-alert type="info" variant="tonal" density="compact" class="mb-4" rounded="lg">
+                      Set <code>VITE_API_URL=https://your-domain.com/api</code> in <code>.env.production</code>
+                      before building.
+                    </v-alert>
+                    <div class="rounded-lg pa-4 font-monospace text-caption mb-4"
+                      style="background: rgb(var(--v-theme-surface-variant)); border: 1px solid rgba(var(--v-theme-on-surface),0.1)">
+                      <div class="text-medium-emphasis"># Install dependencies</div>
+                      <div class="mb-2">npm install</div>
+                      <div class="text-medium-emphasis"># Build production bundle</div>
+                      <div>npm run build</div>
+                    </div>
+                    <p class="text-body-2 text-medium-emphasis mb-3">
+                      The <code>dist/</code> folder contains the compiled SPA. Point your web server
+                      root at this directory. All routes must fall back to <code>index.html</code>:
+                    </p>
+                    <div class="rounded-lg pa-4 font-monospace text-caption"
+                      style="background: rgb(var(--v-theme-surface-variant)); border: 1px solid rgba(var(--v-theme-on-surface),0.1)">
+                      <div class="text-medium-emphasis"># Nginx location block</div>
+                      <div>location / &#123;</div>
+                      <div>&nbsp;&nbsp;root /var/www/pulse-frontend/dist;</div>
+                      <div>&nbsp;&nbsp;try_files $uri $uri/ /index.html;</div>
+                      <div>&#125;</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Environment variables -->
+                <div class="text-subtitle-1 font-weight-bold mb-3">Key Environment Variables</div>
+                <v-table density="compact" class="border rounded-lg">
+                  <thead>
+                    <tr>
+                      <th>Variable</th>
+                      <th>Used In</th>
+                      <th>Description</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="row in [
+                      ['APP_KEY',          'Backend', 'Random 32-char secret used for encryption. Generate with: node ace generate:key'],
+                      ['DB_HOST / DB_PORT','Backend', 'MySQL server address and port'],
+                      ['DB_USER / DB_PASSWORD', 'Backend', 'MySQL credentials for the application database'],
+                      ['DB_DATABASE',      'Backend', 'Name of the MySQL database to use'],
+                      ['VITE_API_URL',     'Frontend', 'Full base URL of the backend API (e.g., https://api.company.com/api)'],
+                    ]" :key="row[0]">
+                      <td><code>{{ row[0] }}</code></td>
+                      <td><v-chip size="x-small" variant="outlined">{{ row[1] }}</v-chip></td>
+                      <td class="text-caption text-medium-emphasis">{{ row[2] }}</td>
+                    </tr>
+                  </tbody>
+                </v-table>
+              </div>
+            </v-window-item>
+
           </v-window>
         </v-col>
       </v-row>
@@ -1004,9 +1139,12 @@ WantedBy=multi-user.target</pre>
 </template>
 
 <style scoped>
-.manual-tabs :deep(.v-btn__content) {
-  text-transform: none;
-  font-weight: 500;
-  letter-spacing: normal;
+.font-monospace {
+  font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace;
+  line-height: 1.6;
+}
+
+.overflow-y-auto {
+  overflow-y: auto;
 }
 </style>

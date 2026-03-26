@@ -65,6 +65,28 @@ export default class PredictionHistory extends BaseModel {
   })
   declare solutions: any | null
 
+  @column({
+    prepare: (value: any) => (value ? JSON.stringify(value) : null),
+    consume: (value: any) => {
+      if (!value) return null
+      try {
+        return typeof value === 'string' ? JSON.parse(value) : value
+      } catch {
+        return null
+      }
+    },
+  })
+  declare reasons: string[] | null
+
+  @column()
+  declare forecast_anomaly_minutes: number | null
+
+  @column()
+  declare is_recurring: boolean
+
+  @column()
+  declare confidence_label: string | null
+
   @column.dateTime({ autoCreate: true })
   declare created_at: DateTime
 
