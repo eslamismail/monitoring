@@ -85,7 +85,7 @@ export function useChartOptions() {
       },
       y: {
         min: 0,
-        // max: 100,
+        max: 100,
         ticks: {
           color: isDark.value ? "#94A3B8" : "#64748B",
           callback: (val: string | number) => `${Number(val)}%`,
