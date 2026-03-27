@@ -30,7 +30,7 @@ export default class DevicesService {
    */
   async index(user: User, query: any = {}) {
     const page = query.page || 1
-    const limit = query.limit || 15
+    const limit = query.limit !== undefined ? Number(query.limit) : 15
 
     const qb = Device.query()
     if (!(await user.hasRole('admin'))) {
@@ -70,6 +70,58 @@ export default class DevicesService {
 
     if (query.group) {
       qb.where('device_group_id', query.group)
+    }
+
+    // limit=-1 means fetch all rows without pagination
+    if (limit === -1) {
+      const allDevices = await qb.orderBy('name', 'asc')
+
+      // Fetch latest uptime
+      const deviceIds = allDevices.map((d) => d.id)
+      if (deviceIds.length > 0) {
+        const uptimes = await Metric.query()
+          .whereIn('id', (q) => {
+            q.from('metrics')
+              .select(db.raw('MAX(id)'))
+              .whereIn('device_id', deviceIds)
+              .where('metric_type', 'uptime')
+              .groupBy('device_id')
+          })
+          .select('device_id', 'value', 'collected_at')
+
+        const uptimeMap: Record<number, any> = {}
+        for (const m of uptimes) {
+          uptimeMap[m.device_id] = {
+            value: Number(m.value),
+            collected_at: m.collected_at.toISO(),
+          }
+        }
+
+        for (const device of allDevices) {
+          device.$extras.uptime = uptimeMap[device.id] || null
+        }
+      }
+
+      const data = allDevices.map((device) => ({
+        ...device.serialize(),
+        uptime: device.$extras.uptime || null,
+        latest_forensic_id: device.$extras.latest_forensic_id || null,
+      }))
+
+      return {
+        data,
+        meta: {
+          total: data.length,
+          per_page: data.length,
+          current_page: 1,
+          last_page: 1,
+          first_page: 1,
+          first_page_url: '',
+          last_page_url: '',
+          next_page_url: null,
+          previous_page_url: null,
+        },
+      }
     }
 
     const result = await qb.orderBy('name', 'asc').paginate(page, limit)
@@ -587,7 +639,7 @@ export default class DevicesService {
     await this.show(id, user)
 
     const page = query.page || 1
-    const limit = query.limit || 25
+    const limit = query.limit !== undefined ? Number(query.limit) : 25
     const hours = query.hours || 24
     const since = DateTime.now().minus({ hours }).toJSDate()
 
@@ -598,6 +650,30 @@ export default class DevicesService {
 
     if (query.metric_type) {
       qb.where('metric_type', query.metric_type)
+    }
+
+    // limit=-1 means fetch all rows without pagination
+    if (limit === -1) {
+      const allRows = await qb.orderBy('collected_at', 'desc')
+      const data = allRows.map((m: any) => ({
+        ...m.serialize(),
+        collected_at: m.collected_at,
+        metric_type: m.metric_type,
+      }))
+      return {
+        data,
+        meta: {
+          total: data.length,
+          per_page: data.length,
+          current_page: 1,
+          last_page: 1,
+          first_page: 1,
+          first_page_url: '',
+          last_page_url: '',
+          next_page_url: null,
+          previous_page_url: null,
+        },
+      }
     }
 
     const result = await qb.orderBy('collected_at', 'desc').paginate(page, limit)
@@ -632,9 +708,15 @@ export default class DevicesService {
     // Verify device belongs to user
     await this.show(id, user)
 
-    return await PredictionHistory.query()
+    const qb = PredictionHistory.query()
       .where('device_id', id)
       .orderBy('created_at', 'desc')
-      .limit(limit)
+
+    // limit=-1 means fetch all rows
+    if (limit !== -1) {
+      qb.limit(limit)
+    }
+
+    return await qb
   }
 }
