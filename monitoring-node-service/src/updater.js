@@ -37,6 +37,7 @@ export async function handleUpdate(req, res) {
     execSync("npm install --omit=dev --prefer-offline", {
       cwd: targetDir,
       stdio: "pipe", // capture output; don't flood the service log
+      shell: true,   // use platform default shell (cmd.exe on Windows)
     });
     console.log("[Updater] npm install complete.");
 
