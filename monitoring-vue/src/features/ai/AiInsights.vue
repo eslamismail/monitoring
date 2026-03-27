@@ -24,7 +24,7 @@ const notification = ref({
   color: "success",
 });
 
-const { on, join, connect } = useSocket();
+const { on, connect } = useSocket();
 
 const fetchPredictions = async (isBackgroundRefresh = false) => {
   if (!isBackgroundRefresh) {
@@ -88,7 +88,6 @@ const trainModel = async (server: ServerPrediction) => {
 onMounted(() => {
   fetchPredictions();
   connect();
-  join("ai_insights");
   on("ai_insights.updated", (event: any) => {
     // If we have rich data, update in-place for a "WoW" effect
     if (event.device_id) {
