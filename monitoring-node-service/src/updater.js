@@ -1,5 +1,4 @@
 import fs from "fs";
-import { execSync } from "child_process";
 import AdmZip from "adm-zip";
 
 /**
@@ -30,16 +29,10 @@ export async function handleUpdate(req, res) {
     zip.extractAllTo(targetDir, /* overwrite */ true);
     console.log("[Updater] Files extracted successfully.");
 
-    // ── 2. Install / refresh dependencies ─────────────────────────
-    // --omit=dev  : skip devDependencies in production
-    // --prefer-offline : use local cache first for speed
-    console.log("[Updater] Running npm install...");
-    execSync("npm install --omit=dev --prefer-offline", {
-      cwd: targetDir,
-      stdio: "pipe", // capture output; don't flood the service log
-      shell: true,   // use platform default shell (cmd.exe on Windows)
-    });
-    console.log("[Updater] npm install complete.");
+    // ── 2. Dependencies ────────────────────────────────────────────
+    // node_modules is shipped inside the ZIP (copied from the server),
+    // so there is no need to run `npm install` on the agent machine.
+    console.log("[Updater] Dependencies included in ZIP — skipping npm install.");
 
     // ── 3. Clean up the temp ZIP ──────────────────────────────────
     fs.unlinkSync(zipPath);
