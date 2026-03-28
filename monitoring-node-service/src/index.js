@@ -165,6 +165,30 @@ app.post("/execute", async (req, res) => {
   }
 });
 
+app.get("/docker/containers", async (req, res) => {
+  try {
+    const data = await collector.getDockerContainers();
+    res.json(data);
+  } catch (error) {
+    console.error("Docker metrics error:", error);
+    res.status(500).json({ error: "Failed to collect docker containers" });
+  }
+});
+
+app.post("/docker/containers/:id/:action", async (req, res) => {
+  try {
+    const { id, action } = req.params;
+    if (!["start", "stop", "restart"].includes(action)) {
+      return res.status(400).json({ error: "Invalid action" });
+    }
+    const result = await collector.executeDockerAction(id, action);
+    res.json({ success: true, result });
+  } catch (error) {
+    console.error(`Docker action ${req.params.action} error:`, error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Aggregate endpoint for full snapshot
 app.get("/all", async (req, res) => {
   try {

@@ -14,6 +14,7 @@ import Setting from '#models/setting'
 import DeviceGroup from '#models/device_group'
 import PredictionHistory from '#models/prediction_history'
 import HeavyLoggingService from '#services/heavy_logging_service'
+import DockerService from '#services/docker_service'
 
 @inject()
 export default class DevicesService {
@@ -22,7 +23,8 @@ export default class DevicesService {
     private collectorService: MetricCollectorService,
     private mlPredictionService: MlPredictionService,
     private broadcast: BroadcastService,
-    private heavyLogging: HeavyLoggingService
+    private heavyLogging: HeavyLoggingService,
+    private dockerService: DockerService
   ) {}
 
   /**
@@ -425,6 +427,17 @@ export default class DevicesService {
       /* ignore */
     }
 
+    // --- Automatic Docker Detection ---
+    try {
+      const isDockerAvailable = await this.dockerService.checkAvailability(device)
+      if (isDockerAvailable) {
+        device.has_docker = true
+        await device.save()
+      }
+    } catch {
+      /* ignore */
+    }
+
     return this.show(device.id, user) // Pass userId to show
   }
 
@@ -454,6 +467,18 @@ export default class DevicesService {
     } catch {
       /* ignore */
     }
+
+    // --- Automatic Docker Detection ---
+    try {
+      const isDockerAvailable = await this.dockerService.checkAvailability(device)
+      if (isDockerAvailable) {
+        device.has_docker = true
+        await device.save()
+      }
+    } catch {
+      /* ignore */
+    }
+
     return this.show(id, user) // Pass userId to show
   }
 

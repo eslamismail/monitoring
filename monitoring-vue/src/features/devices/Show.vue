@@ -62,6 +62,7 @@ const isConnected = ref(false);
 const isPolling = ref(false);
 const updatingAgent = ref(false);
 const updateConfirmDialog = ref(false);
+const reScanningDocker = ref(false);
 
 const currentTime = ref(moment());
 let timer = null;
@@ -301,6 +302,26 @@ const deleteDevice = async () => {
   }
 };
 
+const reScanDocker = async () => {
+  reScanningDocker.value = true;
+  try {
+    const res = await axios.post(`/devices/${device.value.id}/docker/verify`);
+    // UnifiedResponse structure: { status, data: { hasDocker }, message }
+    if (res.data?.hasDocker) {
+      if (device.value) device.value.has_docker = true;
+    } else {
+      monitoringStore.showSnackbar("Docker still not detected.", "warning");
+    }
+  } catch (err) {
+    monitoringStore.showSnackbar(
+      err.response?.data?.message || "Failed to scan for Docker",
+      "error"
+    );
+  } finally {
+    reScanningDocker.value = false;
+  }
+};
+
 provide("deviceContext", {
   device,
   liveLatestMetrics,
@@ -472,11 +493,41 @@ provide("deviceContext", {
               <v-icon size="14">mdi-chart-timeline-variant</v-icon>
               History
             </router-link>
+            
+            <router-link
+              :to="{ name: 'devices.show.docker', params: { id: route.params.id } }"
+              class="device-tab"
+              :class="{ 'device-tab--active': route.name === 'devices.show.docker' }"
+            >
+              <v-icon size="14">mdi-docker</v-icon>
+              Docker
+              <v-chip v-if="!device?.has_docker" size="x-small" color="warning" class="ml-1" variant="flat">Not Found</v-chip>
+            </router-link>
           </div>
 
           <!-- Tab content -->
           <div class="device-tab-content">
-            <router-view />
+            <template v-if="route.name === 'devices.show.docker' && !device?.has_docker">
+              <div class="docker-empty-state">
+                <v-icon size="64" color="orange-lighten-3" class="mb-4">mdi-docker</v-icon>
+                <h3 class="text-h6 mb-2">Docker not detected on this host</h3>
+                <p class="text-body-2 text-medium-emphasis mb-6">
+                  We couldn't find a running Docker daemon on this server via {{ protocolLabel }}.
+                  If you just installed Docker, click the button below to re-scan.
+                </p>
+                <v-btn 
+                  color="primary" 
+                  variant="flat" 
+                  rounded="lg" 
+                  prepend-icon="mdi-magnify-scan"
+                  :loading="reScanningDocker"
+                  @click="reScanDocker"
+                >
+                  Re-scan for Docker
+                </v-btn>
+              </div>
+            </template>
+            <router-view v-else />
           </div>
         </div>
 
@@ -673,6 +724,19 @@ provide("deviceContext", {
 .device-hero__back:hover {
   background: rgba(var(--v-theme-on-surface), 0.09);
   color: rgba(var(--v-theme-on-surface), 0.9);
+}
+
+.docker-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 64px 24px;
+  text-align: center;
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  border: 1px dashed rgba(var(--v-theme-on-surface), 0.1);
+  border-radius: 16px;
+  margin: 24px;
 }
 
 /* Avatar with ping */

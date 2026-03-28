@@ -16,7 +16,7 @@ export class SystemCollector {
       connections: [],
       logs: [],
       processes: [],
-      lastUpdate: null
+      lastUpdate: null,
     };
 
     this.isWindows = process.platform === "win32";
@@ -26,7 +26,10 @@ export class SystemCollector {
 
   getCpuTicks() {
     const cpus = os.cpus();
-    let totalIdle = 0, totalTick = 0, totalUser = 0, totalSystem = 0;
+    let totalIdle = 0,
+      totalTick = 0,
+      totalUser = 0,
+      totalSystem = 0;
 
     cpus.forEach((cpu) => {
       for (const type in cpu.times) {
@@ -43,7 +46,7 @@ export class SystemCollector {
       user: totalUser,
       sys: totalSystem,
       count: cpus.length,
-      time: Date.now()
+      time: Date.now(),
     };
   }
 
@@ -56,7 +59,7 @@ export class SystemCollector {
     // Initial collection
     await Promise.allSettled([
       this.refreshCriticalMetrics(),
-      this.refreshSlowMetrics()
+      this.refreshSlowMetrics(),
     ]);
 
     // Fast loop: CPU, Memory, Processes (every 10 seconds)
@@ -71,12 +74,13 @@ export class SystemCollector {
       const [cpu, memory, processes] = await Promise.allSettled([
         this.fetchCpuMetrics(),
         this.fetchMemoryMetrics(),
-        this.fetchProcesses()
+        this.fetchProcesses(),
       ]);
 
       if (cpu.status === "fulfilled") this.state.cpu = cpu.value;
       if (memory.status === "fulfilled") this.state.memory = memory.value;
-      if (processes.status === "fulfilled") this.state.processes = processes.value;
+      if (processes.status === "fulfilled")
+        this.state.processes = processes.value;
 
       this.state.lastUpdate = new Date().toISOString();
     });
@@ -84,18 +88,20 @@ export class SystemCollector {
 
   async refreshSlowMetrics() {
     return this.trace("refreshSlowMetrics", async () => {
-      const [system, disk, network, connections, logs] = await Promise.allSettled([
-        this.fetchSystemInfo(),
-        this.fetchDiskMetrics(),
-        this.fetchNetworkMetrics(),
-        this.fetchNetworkConnections(),
-        this.fetchSystemLogs(50)
-      ]);
+      const [system, disk, network, connections, logs] =
+        await Promise.allSettled([
+          this.fetchSystemInfo(),
+          this.fetchDiskMetrics(),
+          this.fetchNetworkMetrics(),
+          this.fetchNetworkConnections(),
+          this.fetchSystemLogs(50),
+        ]);
 
       if (system.status === "fulfilled") this.state.systemInfo = system.value;
       if (disk.status === "fulfilled") this.state.disk = disk.value;
       if (network.status === "fulfilled") this.state.network = network.value;
-      if (connections.status === "fulfilled") this.state.connections = connections.value;
+      if (connections.status === "fulfilled")
+        this.state.connections = connections.value;
       if (logs.status === "fulfilled") this.state.logs = logs.value;
     });
   }
@@ -197,21 +203,35 @@ export class SystemCollector {
       let currentLoadSystem = 0;
 
       if (deltaTotal > 0) {
-        currentLoad = Math.max(0, Math.min(100, (1 - deltaIdle / deltaTotal) * 100));
-        currentLoadUser = Math.max(0, Math.min(100, (deltaUser / deltaTotal) * 100));
-        currentLoadSystem = Math.max(0, Math.min(100, (deltaSystem / deltaTotal) * 100));
+        currentLoad = Math.max(
+          0,
+          Math.min(100, (1 - deltaIdle / deltaTotal) * 100),
+        );
+        currentLoadUser = Math.max(
+          0,
+          Math.min(100, (deltaUser / deltaTotal) * 100),
+        );
+        currentLoadSystem = Math.max(
+          0,
+          Math.min(100, (deltaSystem / deltaTotal) * 100),
+        );
       }
 
       // We still try to get rich info from systeminformation but with short timeouts
       // and we don't let it override our calculated load if it fails or returns 0 unnecessarily.
-      let cpuInfo = { brand: "unknown", cores: currentTicks.count, physicalCores: currentTicks.count, speed: 0 };
+      let cpuInfo = {
+        brand: "unknown",
+        cores: currentTicks.count,
+        physicalCores: currentTicks.count,
+        speed: 0,
+      };
       try {
         const siCpu = await this.withTimeout(si.cpu(), 1000);
         cpuInfo = {
           brand: siCpu.brand,
           cores: siCpu.cores,
           physicalCores: siCpu.physicalCores,
-          speed: siCpu.speed
+          speed: siCpu.speed,
         };
       } catch (e) {
         const cpus = os.cpus();
@@ -353,7 +373,10 @@ export class SystemCollector {
 
   async fetchNetworkConnections() {
     try {
-      const connections = await this.withTimeout(si.networkConnections(), 10000);
+      const connections = await this.withTimeout(
+        si.networkConnections(),
+        10000,
+      );
       return connections.map((c) => ({
         local_address: c.localAddress,
         local_port: c.localPort,
@@ -460,5 +483,75 @@ export class SystemCollector {
       console.error("Log collection failed:", error.message);
     }
     return [];
+  }
+
+  // ---------------- DOCKER ----------------
+  async getDockerContainers() {
+    try {
+      const { stdout } = await execAsync(
+        `docker stats --no-stream --format "{{json .}}"`,
+        { timeout: 10000 },
+      );
+      if (!stdout) return [];
+
+      const lines = stdout.split("\n").filter((l) => l.trim().length > 0);
+      return lines
+        .map((line) => {
+          try {
+            const stats = JSON.parse(line);
+            const parsePercent = (val) => {
+              if (val === undefined || val === null) return null;
+              const parsed = parseFloat(String(val).replace("%", ""));
+              return isNaN(parsed) ? null : parsed;
+            };
+            const parseNetwork = (val, index) => {
+              if (!val) return null;
+              const parts = val.split("/");
+              if (parts.length < 2) return null;
+              const part = parts[index].trim();
+              const num = parseFloat(part.replace(/[a-zA-Z]/g, ""));
+              return isNaN(num) ? null : num;
+            };
+
+            // Docker stats JSON keys can vary by version, but usually:
+            // ID, Name, Container (ID), CPUPerc, MemUsage, MemPerc, NetIO, BlockIO, PIDs
+            return {
+              id: stats.ID || stats.Container,
+              name: stats.Name || stats.ID || "unknown",
+              image: stats.Image || "", // stats might not provide Image
+              state: "running", // docker stats only returns running containers by default
+              status: "Running",
+              cpu_percent: parsePercent(stats.CPUPerc),
+              memory_usage: stats.MemUsage || null,
+              memory_percent: parsePercent(stats.MemPerc),
+              network_rx: parseNetwork(stats.NetIO, 0),
+              network_tx: parseNetwork(stats.NetIO, 1),
+            };
+          } catch (e) {
+            console.error("[Docker] Failed to parse line:", line, e.message);
+            return null;
+          }
+        })
+        .filter(Boolean);
+    } catch (err) {
+      console.error("[ERROR] getDockerContainers:", err.message);
+      return [];
+    }
+  }
+
+  async executeDockerAction(id, action) {
+    return this.trace(`executeDockerAction ${action}`, async () => {
+      try {
+        const { stdout, stderr } = await execAsync(`docker ${action} ${id}`, {
+          timeout: 15000,
+        });
+        if (stderr && !stdout) {
+          throw new Error(stderr);
+        }
+        return stdout.trim();
+      } catch (error) {
+        throw new Error(`Docker ${action} failed: ${error.message}`);
+      }
+    });
   }
 }

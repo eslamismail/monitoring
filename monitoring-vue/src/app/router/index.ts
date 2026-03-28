@@ -67,6 +67,12 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import("@features/devices/tabs/History.vue"),
         meta: { feature: "device-details" },
       },
+      {
+        path: "docker",
+        name: "devices.show.docker",
+        component: () => import("@features/devices/tabs/Docker.vue"),
+        meta: { feature: "device-details" },
+      },
     ],
   },
   {

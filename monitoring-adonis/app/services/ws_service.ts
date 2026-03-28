@@ -5,6 +5,8 @@ import Device from '#models/device'
 import { Secret } from '@adonisjs/core/helpers'
 import env from '#start/env'
 import logger from '@adonisjs/core/services/logger'
+import app from '@adonisjs/core/services/app'
+import DockerService from '#services/docker_service'
 
 function resolveSocketCors(): boolean | string | string[] {
   const raw = env.get('SOCKET_CORS_ORIGINS')
@@ -47,6 +49,7 @@ async function isRoomJoinAllowed(user: User, room: string): Promise<boolean> {
 
 class WsService {
   public io: Server | undefined
+  private dockerPollers = new Map<number, NodeJS.Timeout>()
 
   public boot() {
     if (this.io) {
@@ -117,6 +120,14 @@ class WsService {
         }
         await socket.join(room)
         logger.debug(`Socket ${socket.id} joined room: ${room}`)
+
+        // Check if we need to start Docker polling
+        const deviceMatch = /^device\.(\d+)$/.exec(room)
+        if (deviceMatch) {
+          const deviceId = Number.parseInt(deviceMatch[1]!, 10)
+          this.startDockerPolling(deviceId)
+        }
+
         ack?.()
       })
 
@@ -127,13 +138,86 @@ class WsService {
         }
         const allowed = await isRoomJoinAllowed(user, room)
         if (!allowed) return
+
         await socket.leave(room)
+        logger.debug(`Socket ${socket.id} left room: ${room}`)
+
+        // Check if we can stop Docker polling
+        const deviceMatch = /^device\.(\d+)$/.exec(room)
+        if (deviceMatch) {
+          const deviceId = Number.parseInt(deviceMatch[1]!, 10)
+          await this.stopDockerPolling(deviceId)
+        }
+      })
+
+      socket.on('disconnecting', async () => {
+        // Rooms the socket is about to leave
+        const currentRooms = Array.from(socket.rooms)
+        for (const room of currentRooms) {
+          const deviceMatch = /^device\.(\d+)$/.exec(room)
+          if (deviceMatch) {
+            const deviceId = Number.parseInt(deviceMatch[1]!, 10)
+            // Use a short delay or process.nextTick to ensure the socket is counted as "gone" from the room
+            process.nextTick(async () => {
+              await this.stopDockerPolling(deviceId)
+            })
+          }
+        }
       })
 
       socket.on('disconnect', async () => {
         logger.info(`Client disconnected: ${socket.id}`)
       })
     })
+  }
+
+  private async startDockerPolling(deviceId: number) {
+    if (this.dockerPollers.has(deviceId)) {
+      return
+    }
+
+    const device = await Device.find(deviceId)
+    if (!device || !device.has_docker) {
+      return
+    }
+
+    logger.info(`Starting Docker polling for device ${deviceId}`)
+    
+    // Initial fetch
+    this.refreshDockerMetrics(deviceId)
+
+    const timer = setInterval(() => {
+      this.refreshDockerMetrics(deviceId)
+    }, 10000) // 10 seconds
+
+    this.dockerPollers.set(deviceId, timer)
+  }
+
+  private async stopDockerPolling(deviceId: number) {
+    const room = `device.${deviceId}`
+    const sockets = await this.io?.in(room).fetchSockets()
+    
+    // If no sockets left in the room, stop polling
+    if (!sockets || sockets.length === 0) {
+      const timer = this.dockerPollers.get(deviceId)
+      if (timer) {
+        clearInterval(timer)
+        this.dockerPollers.delete(deviceId)
+        logger.info(`Stopped Docker polling for device ${deviceId}`)
+      }
+    }
+  }
+
+  private async refreshDockerMetrics(deviceId: number) {
+    try {
+      const dockerService = await app.container.make(DockerService)
+      const device = await Device.find(deviceId)
+      if (device && device.has_docker) {
+        await dockerService.broadcastMetrics(device)
+      }
+    } catch (error) {
+      logger.error(`Error refreshing Docker metrics for device ${deviceId}: ${error.message}`)
+    }
   }
 }
 

@@ -92,6 +92,10 @@ export default class Device extends BaseModel {
   @column()
   declare status: string
 
+  @column()
+  declare has_docker: boolean
+
+
   @column({
     prepare: (value: any) => (value ? JSON.stringify(value) : null),
     consume: (value: any) => {

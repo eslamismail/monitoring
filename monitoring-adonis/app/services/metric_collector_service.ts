@@ -18,6 +18,7 @@ import pMap from 'p-map'
 import db from '@adonisjs/lucid/services/db'
 import Metric from '#models/metric'
 import DeviceSpec from '#models/device_spec'
+import DockerService from '#services/docker_service'
 
 @inject()
 export default class MetricCollectorService {
@@ -44,7 +45,8 @@ export default class MetricCollectorService {
     private settingsService: SettingsService,
     private dashboardService: DashboardService,
     private broadcastService: BroadcastService,
-    private protocol: ProtocolResolver
+    private protocol: ProtocolResolver,
+    private dockerService: DockerService
   ) {}
 
   /* ── Timeout helper ─────────────────────────────── */
@@ -365,6 +367,16 @@ export default class MetricCollectorService {
 
         if (metadataChanged) {
           await device.save()
+        }
+
+        // --- Automatic Docker Detection ---
+        if (!device.has_docker) {
+          const isDockerAvailable = await this.dockerService.checkAvailability(device)
+          if (isDockerAvailable) {
+            device.has_docker = true
+            await device.save()
+            logger.info(`Automatically enabled Docker monitoring for device ${device.id}`)
+          }
         }
 
         // Sync Specs
