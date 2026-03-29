@@ -74,31 +74,39 @@ async function runTraining() {
     const scaledSequences = sequences.map((seq) => scaler.transform(seq))
     const xs = tf.tensor3d(scaledSequences)
 
-    // 3. Train LSTM Crash Predictor ---
-    const model = tf.sequential()
-    model.add(
-      tf.layers.lstm({
+    // 3. Train LSTM Crash Predictor with Attention ---
+    const input = tf.input({ shape: [WINDOW_SIZE, FEATURE_COUNT] })
+    let x = tf.layers
+      .lstm({
         units: 32,
-        inputShape: [WINDOW_SIZE, FEATURE_COUNT],
         returnSequences: true,
         recurrentInitializer: 'glorotUniform',
       })
-    )
-    model.add(tf.layers.dropout({ rate: 0.1 }))
-    model.add(
-      tf.layers.lstm({
-        units: 16,
-        returnSequences: false,
-        recurrentInitializer: 'glorotUniform',
-      })
-    )
-    model.add(tf.layers.dropout({ rate: 0.1 }))
-    model.add(tf.layers.dense({ units: 8, activation: 'relu' }))
-    model.add(tf.layers.dense({ units: 1 }))
+      .apply(input) as tf.SymbolicTensor
+
+    // Simple Self-Attention Block
+    const attentionWeights = tf.layers
+      .dense({ units: 1, activation: 'tanh' })
+      .apply(x) as tf.SymbolicTensor
+    const attentionFlatten = tf.layers.flatten().apply(attentionWeights) as tf.SymbolicTensor
+    const attentionSoftmax = tf.layers
+      .activation({ activation: 'softmax' })
+      .apply(attentionFlatten) as tf.SymbolicTensor
+    const attentionRepeat = tf.layers.repeatVector({ n: 32 }).apply(attentionSoftmax) as tf.SymbolicTensor
+    const attentionPermute = tf.layers.permute({ dims: [2, 1] }).apply(attentionRepeat) as tf.SymbolicTensor
+
+    const weightedSeq = tf.layers.multiply().apply([x, attentionPermute]) as tf.SymbolicTensor
+    const context = tf.layers.globalAveragePooling1d().apply(weightedSeq) as tf.SymbolicTensor
+
+    const d1 = tf.layers.dropout({ rate: 0.1 }).apply(context) as tf.SymbolicTensor
+    const d2 = tf.layers.dense({ units: 16, activation: 'relu' }).apply(d1) as tf.SymbolicTensor
+    const output = tf.layers.dense({ units: 1 }).apply(d2) as tf.SymbolicTensor
+
+    const model = tf.model({ inputs: input, outputs: output })
 
     model.compile({
       optimizer: tf.train.adam(0.001),
-      loss: 'meanSquaredError',
+      loss: (yTrue, yPred) => tf.losses.huberLoss(yTrue, yPred, 1.0),
     })
 
     const ys = tf.tensor2d(logTargets)
@@ -224,7 +232,7 @@ async function runTraining() {
 
     aeModel.compile({
       optimizer: tf.train.adam(0.001),
-      loss: 'meanSquaredError',
+      loss: (yTrue, yPred) => tf.losses.huberLoss(yTrue, yPred, 1.0),
     })
 
     // MEMORY OPTIMIZATION: Use the same xs tensor as for the crash model

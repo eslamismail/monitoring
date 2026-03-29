@@ -41,12 +41,17 @@ export class ConfidenceScorer {
     reconstructionError: number,
     threshold: number = mlConfig.validation?.threshold || 0.1
   ): number {
+    if (isNaN(reconstructionError) || !Number.isFinite(reconstructionError)) {
+      return 0.5 // Default penalty for invalid data
+    }
+
     if (reconstructionError < threshold) {
       return 1.1 // Slight boost for stable data
     }
 
     // Penalize higher errors
-    return Math.max(0.5, 1 - reconstructionError / (threshold * 2))
+    const penalty = 1 - reconstructionError / (threshold * 2)
+    return isNaN(penalty) || !Number.isFinite(penalty) ? 0.5 : Math.max(0.5, penalty)
   }
 
   /**
@@ -121,11 +126,12 @@ export class ConfidenceScorer {
 
     // Calculate final score
     let score = baseConfidence + dataAgeWeight * 75
-    score *= stabilityFactor
-    score *= anomalyPenalty
-    score *= validationMultiplier
+    score *= isNaN(stabilityFactor) ? 0.5 : stabilityFactor
+    score *= isNaN(anomalyPenalty) ? 0.5 : anomalyPenalty
+    score *= isNaN(validationMultiplier) ? 0.5 : validationMultiplier
 
-    // Clamp to [5, 95]
+    // Clamp and check for NaN
+    if (isNaN(score) || !Number.isFinite(score)) score = 5
     return Math.min(95, Math.max(5, score))
   }
 

@@ -5,6 +5,7 @@ const props = defineProps({
   message: String,
   confirmText: { type: String, default: "Confirm" },
   confirmColor: { type: String, default: "primary" },
+  loading: { type: Boolean, default: false },
 });
 const emit = defineEmits(["update:modelValue", "confirm"]);
 </script>
@@ -12,8 +13,9 @@ const emit = defineEmits(["update:modelValue", "confirm"]);
 <template>
   <v-dialog
     :model-value="modelValue"
-    @update:model-value="(v) => emit('update:modelValue', v)"
+    @update:model-value="(v) => !loading && emit('update:modelValue', v)"
     max-width="420"
+    :persistent="loading"
   >
     <div class="confirm-dialog">
       <div class="confirm-dialog__header">
@@ -27,12 +29,15 @@ const emit = defineEmits(["update:modelValue", "confirm"]);
         <v-btn
           variant="text"
           class="confirm-dialog__cancel"
+          :disabled="loading"
           @click="emit('update:modelValue', false)"
         >Cancel</v-btn>
         <v-btn
           :color="confirmColor"
           variant="flat"
           class="confirm-dialog__confirm"
+          :loading="loading"
+          :disabled="loading"
           @click="emit('confirm')"
         >{{ confirmText }}</v-btn>
       </div>

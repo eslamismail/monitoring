@@ -25,6 +25,7 @@ export interface LatestMetricsMap {
   [MetricType.PROCESS_STATS]?: ProcessStats
   [MetricType.NETWORK_IN]?: MetricValue
   [MetricType.NETWORK_OUT]?: MetricValue
+  system_info?: MetricValue
 }
 
 export interface MetricValue {
@@ -110,6 +111,9 @@ export interface SequenceFeatures {
   hourCos: number
   dayOfWeekSin: number
   dayOfWeekCos: number
+  isWeekend: number
+  volatility: number
+  uptime: number
   storage_total_gb: number
   cpu_cores: number
   ram_total_gb: number
@@ -245,6 +249,7 @@ export interface TimeFeaturesInput {
   hourCos: number
   dayOfWeekSin: number
   dayOfWeekCos: number
+  isWeekend: number
 }
 
 // ============================================================================

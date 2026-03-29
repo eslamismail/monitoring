@@ -22,9 +22,26 @@ export interface MetricHistory {
 export { mlConfig }
 
 /**
+ * Calculates rolling standard deviation for a numeric array.
+ */
+export function calculateRollingStdDev(arr: number[]): number {
+  if (arr.length === 0) return 0
+  const mean = arr.reduce((a, b) => a + b, 0) / arr.length
+  const variance = arr.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / arr.length
+  return Math.sqrt(variance)
+}
+
+/**
  * Filters out obvious outliers and garbage data that can ruin model training.
  */
 export function sanitizeMetric(m: MetricHistory): boolean {
+  if (!m.collected_at) return false
+  const dt =
+    typeof m.collected_at === 'number'
+      ? DateTime.fromMillis(m.collected_at)
+      : DateTime.fromISO(m.collected_at)
+  if (!dt.isValid) return false
+
   const val = Number(m.value)
   if (isNaN(val)) return false
 
@@ -85,10 +102,14 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
   const grouped: Record<string, any> = {}
 
   for (const m of rawMetrics) {
-    const millis =
+    const dt =
       typeof m.collected_at === 'number'
-        ? m.collected_at
-        : DateTime.fromISO(m.collected_at).toMillis()
+        ? DateTime.fromMillis(m.collected_at)
+        : DateTime.fromISO(m.collected_at)
+
+    if (!dt.isValid) continue
+
+    const millis = dt.toMillis()
     const d = new Date(millis)
     const timeKey = Math.floor(millis / 300000).toString() // 5m intervals
     if (!grouped[timeKey]) {
@@ -112,6 +133,8 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
       grouped[timeKey].processes = val
       grouped[timeKey].maxCpuProc = m.metadata?.max_cpu || 0
       grouped[timeKey].maxMemProc = m.metadata?.max_mem || 0
+    } else if (type === 'system_info') {
+      grouped[timeKey].uptime = Number(m.metadata?.sysUpTime) || 0
     } else if (type === 'network_in') {
       grouped[timeKey].netInSum = (grouped[timeKey].netInSum || 0) + val
       grouped[timeKey].netInCount = (grouped[timeKey].netInCount || 0) + 1
@@ -125,17 +148,25 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
 
   let sortedVals = Object.values(grouped).sort((a, b) => a.timestamp - b.timestamp)
 
-  // Apply Rolling Average Smoothing
+  // Apply Rolling Average Smoothing and Volatility
   if (sortedVals.length >= rollingWindow) {
     sortedVals = sortedVals.map((val, i, arr) => {
-      if (i < rollingWindow - 1) return val
+      if (i < rollingWindow - 1) return { ...val, volatility: 0 }
       const window = arr.slice(i - rollingWindow + 1, i + 1)
+
+      // Calculate Rolling Averages
+      const avgCpu = window.reduce((a, b: any) => a + (b.cpu || mlConfig.defaults.cpu), 0) / rollingWindow
+      const avgMem = window.reduce((a, b: any) => a + (b.memory || mlConfig.defaults.memory), 0) / rollingWindow
+      
+      // Calculate Rolling Volatility (Std Dev of CPU over the window)
+      const cpuValues = window.map((w: any) => w.cpu || mlConfig.defaults.cpu)
+      const volatility = calculateRollingStdDev(cpuValues)
+
       return {
         ...val,
-        cpu: window.reduce((a, b: any) => a + (b.cpu || mlConfig.defaults.cpu), 0) / rollingWindow,
-        memory:
-          window.reduce((a, b: any) => a + (b.memory || mlConfig.defaults.memory), 0) /
-          rollingWindow,
+        cpu: avgCpu,
+        memory: avgMem,
+        volatility: volatility,
       }
     })
   }
@@ -188,6 +219,12 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const dayRad = (2 * Math.PI * g.dayOfWeek) / 7
     const hourSin = Math.sin(hourRad)
     const hourCos = Math.cos(hourRad)
+    const isWeekend = g.dayOfWeek === 5 || g.dayOfWeek === 6 ? 1 : 0
+
+    const rawUptime = g.uptime || 0
+    // Normalize uptime to days (float) to avoid huge integers in model
+    const uptimeDays = Math.min(365, rawUptime / (24 * 3600))
+    const volatility = g.volatility || 0
 
     const freeCpu = Math.max(100 - cpu, 0)
     const cpuPerUser = Math.max(
@@ -249,6 +286,9 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
       capacity,
       dayOfWeekSin: Math.sin(dayRad),
       dayOfWeekCos: Math.cos(dayRad),
+      isWeekend,
+      volatility,
+      uptime: uptimeDays,
       cpu_cores: specs.cpu_cores,
       ram_total_gb: specs.ram_total_gb,
       storage_total_gb: specs.storage_total_gb,
@@ -286,6 +326,9 @@ export function createSequences(data: any[], windowSize: number, specs: MlSpecs)
         d.hourCos,
         d.dayOfWeekSin || 0,
         d.dayOfWeekCos || 0,
+        d.isWeekend || 0,
+        d.volatility || 0,
+        d.uptime || 0,
         specs.storage_total_gb || 100,
         specs.cpu_cores || 4,
         specs.ram_total_gb || 8,

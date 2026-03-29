@@ -16,6 +16,7 @@ const formError = ref("");
 const createDialog = ref(false);
 const editDialog = ref(false);
 const deleteDialog = ref(false);
+const deleteLoading = ref(false);
 const userToDelete = ref<User | null>(null);
 const userToEdit = ref<User | null>(null);
 
@@ -150,6 +151,7 @@ const confirmDelete = (user: User) => {
 
 const deleteUser = async () => {
   if (!userToDelete.value) return;
+  deleteLoading.value = true;
   try {
     await userService.delete(userToDelete.value.id);
     deleteDialog.value = false;
@@ -157,6 +159,8 @@ const deleteUser = async () => {
     await fetchUsers();
   } catch {
     // ignore
+  } finally {
+    deleteLoading.value = false;
   }
 };
 </script>
@@ -390,6 +394,7 @@ const deleteUser = async () => {
       :message="`Permanently delete ${userToDelete?.name}? This cannot be undone.`"
       confirm-text="Delete"
       confirm-color="error"
+      :loading="deleteLoading"
       @confirm="deleteUser"
     />
   </div>

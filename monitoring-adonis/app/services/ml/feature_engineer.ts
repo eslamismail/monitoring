@@ -29,11 +29,15 @@ export class FeatureEngineer {
     const hourRad = (2 * Math.PI * hours) / 24
     const dayRad = (2 * Math.PI * dayOfWeek) / 7
 
+    // Saudi Arabia Weekend logic: Friday (5) and Saturday (6)
+    const isWeekend = dayOfWeek === 5 || dayOfWeek === 6 ? 1 : 0
+
     return {
       hourSin: Math.sin(hourRad),
       hourCos: Math.cos(hourRad),
       dayOfWeekSin: Math.sin(dayRad),
       dayOfWeekCos: Math.cos(dayRad),
+      isWeekend,
     }
   }
 
@@ -147,6 +151,10 @@ export class FeatureEngineer {
       cpuLag2: number
       memLag1: number
       memLag2: number
+    },
+    advanced: {
+      volatility: number
+      uptime: number
     }
   ): SequenceFeatures {
     // Extract individual features
@@ -180,6 +188,8 @@ export class FeatureEngineer {
       memLag2: lagValues.memLag2,
       cpuDiff,
       ...timeFeatures,
+      volatility: advanced.volatility,
+      uptime: advanced.uptime,
       storage_total_gb: specs.storage_total_gb,
       cpu_cores: specs.cpu_cores,
       ram_total_gb: specs.ram_total_gb,
@@ -212,6 +222,9 @@ export class FeatureEngineer {
       features.hourCos,
       features.dayOfWeekSin || 0,
       features.dayOfWeekCos || 0,
+      features.isWeekend || 0,
+      features.volatility || 0,
+      features.uptime || 0,
       features.storage_total_gb,
       features.cpu_cores,
       features.ram_total_gb,

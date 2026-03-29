@@ -30,6 +30,7 @@ const page = ref(1);
 const viewMode = ref("table");
 const loading = ref(false);
 const deleteDialog = ref(false);
+const deleteLoading = ref(false);
 const deviceToDelete = ref<Device | null>(null);
 
 const tableHeaders = [
@@ -100,8 +101,16 @@ watch(page, () => fetchData());
 const confirmDeleteDevice = (device: Device) => { deviceToDelete.value = device; deleteDialog.value = true; };
 const deleteDevice = async () => {
   if (deviceToDelete.value) {
-    try { await deviceService.delete(deviceToDelete.value.id); deleteDialog.value = false; deviceToDelete.value = null; fetchData(); }
-    catch (err) { }
+    deleteLoading.value = true;
+    try {
+      await deviceService.delete(deviceToDelete.value.id);
+      deleteDialog.value = false;
+      deviceToDelete.value = null;
+      fetchData();
+    } catch (err) {
+    } finally {
+      deleteLoading.value = false;
+    }
   }
 };
 const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ name: "devices.show", params: { id: item.id } }); };
@@ -290,6 +299,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ n
       :message="`Permanently delete ${deviceToDelete?.name}? This cannot be undone.`"
       confirm-text="Delete"
       confirm-color="error"
+      :loading="deleteLoading"
       @confirm="deleteDevice"
     />
   </div>

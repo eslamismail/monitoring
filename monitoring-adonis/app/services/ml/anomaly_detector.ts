@@ -11,21 +11,47 @@ import { mlConfig } from '../../../config/ml.js'
 
 export class AnomalyDetector {
   /**
-   * Calculate reconstruction error from autoencoder
+   * Calculate reconstruction error from autoencoder with feature weighting
    */
   static calculateReconstructionError(
     originalData: Float32Array,
-    reconstructedData: Float32Array
+    reconstructedData: Float32Array,
+    featureCount: number = 27
   ): number {
     if (originalData.length === 0) return 0
 
-    let sumSqDiff = 0
+    let totalWeight = 0
+    let weightedSumSqDiff = 0
+
+    // Feature weighting: Give more importance to CPU, Memory, and Volatility
+    // These weights should ideally match the feature array structure
     for (let i = 0; i < originalData.length; i++) {
-      const diff = originalData[i] - reconstructedData[i]
-      sumSqDiff += diff * diff
+      const featureIdx = i % featureCount
+      let weight = 1.0
+
+      // Identify critical features (CPU=0, Memory=1, Volatility=22)
+      if (featureIdx === 0 || featureIdx === 1 || featureIdx === 22) {
+        weight = 1.5
+      } else if (featureIdx === 4 || featureIdx === 5 || featureIdx === 8 || featureIdx === 9) {
+        // Boost forecasted and max values too as they are indicators of stress
+        weight = 1.2
+      }
+
+      const val1 = originalData[i]
+      const val2 = reconstructedData[i]
+
+      // Skip NaN values to prevent corruption
+      if (isNaN(val1) || isNaN(val2)) continue
+
+      const diff = val1 - val2
+      weightedSumSqDiff += diff * diff * weight
+      totalWeight += weight
     }
 
-    return sumSqDiff / originalData.length
+    if (totalWeight === 0) return 0
+    const error = weightedSumSqDiff / totalWeight
+
+    return isNaN(error) || !Number.isFinite(error) ? 100 : error
   }
 
   /**
@@ -36,7 +62,7 @@ export class AnomalyDetector {
     originalData: Float32Array,
     reconstructedData: Float32Array,
     windowSize: number = 24,
-    featureCount: number = 24
+    featureCount: number = 27
   ): Float32Array {
     const featureErrors = new Float32Array(featureCount)
 
@@ -65,7 +91,7 @@ export class AnomalyDetector {
   private static readonly FEATURE_CATEGORIES: Record<string, FeatureCategory> = {
     'CPU Activity': {
       name: 'CPU Activity',
-      featureIndices: [0, 4, 8, 12, 13, 16], // cpu, maxCP, forecastCpu, cpuLag1, cpuLag2, cpuDiff
+      featureIndices: [0, 4, 8, 12, 13, 16, 22], // cpu, maxCP, forecastCpu, cpuLag1, cpuLag2, cpuDiff, volatility
     },
     'Memory Usage': {
       name: 'Memory Usage',
@@ -73,7 +99,7 @@ export class AnomalyDetector {
     },
     'Disk Usage': {
       name: 'Disk Usage',
-      featureIndices: [2, 21], // disk, storage_total_gb
+      featureIndices: [2, 24], // disk, storage_total_gb
     },
     'Network Traffic': {
       name: 'Network Traffic',
@@ -81,11 +107,11 @@ export class AnomalyDetector {
     },
     'System Load': {
       name: 'System Load',
-      featureIndices: [3], // procs
+      featureIndices: [3, 23, 25, 26], // procs, uptime, cpu_cores, ram_total_gb
     },
     'Time Patterns': {
       name: 'Time Patterns',
-      featureIndices: [17, 18, 19, 20], // hourSin, hourCos, dayOfWeekSin, dayOfWeekCos
+      featureIndices: [17, 18, 19, 20, 21], // hourSin, hourCos, dayOfWeekSin, dayOfWeekCos, isWeekend
     },
   }
 

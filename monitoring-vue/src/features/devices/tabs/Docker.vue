@@ -3,6 +3,7 @@ import { ref, onMounted, inject, computed } from 'vue'
 import axios from '@utils/axios'
 import ConfirmDialog from '@base/ConfirmDialog.vue'
 import { useSocket } from '@composables/useSocket'
+import { useDeviceStatus } from '@composables/useDeviceStatus'
 
 const { device } = inject('deviceContext')
 const containers = ref([])
@@ -10,9 +11,10 @@ const loading = ref(true)
 const actionLoading = ref(null)
 const error = ref(null)
 const searchQuery = ref('')
-const confirmData = ref({ show: false, action: null, container: null })
+const confirmData = ref({ show: false, action: null, container: null, loading: false })
 
 const { on, join } = useSocket()
+const { getMetricColor } = useDeviceStatus()
 
 const fetchMetrics = async () => {
   if (!device.value?.id) return
@@ -27,18 +29,12 @@ const fetchMetrics = async () => {
   }
 }
 
-/**
- * Update containers only if data has changed to optimize rendering
- */
 const updateContainers = (newData) => {
   if (JSON.stringify(newData) !== JSON.stringify(containers.value)) {
     containers.value = newData
   }
 }
 
-/**
- * Handle instant status updates from socket
- */
 const handleStatusChange = ({ containerId, status }) => {
   const container = containers.value.find(c => c.id === containerId)
   if (container) {
@@ -47,58 +43,57 @@ const handleStatusChange = ({ containerId, status }) => {
 }
 
 const filteredContainers = computed(() => {
-  if (!searchQuery.value) return containers.value
-  const q = searchQuery.value.toLowerCase()
-  return containers.value.filter(c => 
-    c.name.toLowerCase().includes(q) || 
-    c.image.toLowerCase().includes(q)
-  )
+  let result = containers.value
+  if (searchQuery.value) {
+    const q = searchQuery.value.toLowerCase()
+    result = result.filter(c => 
+      c.name.toLowerCase().includes(q) || 
+      c.image.toLowerCase().includes(q)
+    )
+  }
+  return result
+})
+
+const stats = computed(() => {
+  const total = containers.value.length
+  return {
+    total,
+    running: containers.value.filter(c => c.state === 'running').length,
+    stopped: containers.value.filter(c => ['stopped', 'exited', 'dead'].includes(c.state)).length,
+    avgCpu: containers.value.reduce((acc, c) => acc + (c.cpu_percent || 0), 0) / (total || 1),
+    avgMem: containers.value.reduce((acc, c) => acc + (c.memory_percent || 0), 0) / (total || 1)
+  }
 })
 
 const parseStatusColor = (state) => {
-  if (state === 'running') return 'text-emerald-500 bg-emerald-500/10 border-emerald-500/20'
-  if (state === 'stopped' || state === 'exited') return 'text-red-500 bg-red-500/10 border-red-500/20'
-  return 'text-amber-500 bg-amber-500/10 border-amber-500/20'
-}
-
-const parseStatusDot = (state) => {
-  if (state === 'running') return 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]'
-  if (state === 'stopped' || state === 'exited') return 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]'
-  return 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]'
-}
-
-const confirmAction = (action, container) => {
-  confirmData.value = { show: true, action, container }
+  if (state === 'running') return 'success'
+  if (['stopped', 'exited', 'dead'].includes(state)) return 'error'
+  return 'warning'
 }
 
 const executeAction = async () => {
   const { action, container } = confirmData.value
   if (!container) return
-
-  confirmData.value.show = false
+  confirmData.value.loading = true
   actionLoading.value = container.id
-
-  // 1. Save previous state for rollback
   const previousState = container.state
-  
-  // 2. Optimistic Update
   const optimisticStatus = action === 'start' ? 'running' : action === 'stop' ? 'stopped' : 'restarting'
   container.state = optimisticStatus
 
   try {
-    const res = await axios.post(`/devices/${device.value.id}/docker/${container.id}/${action}`)
-    // Backend will trigger a socket broadcast to confirm the final state
+    await axios.post(`/devices/${device.value.id}/docker/${container.id}/${action}`)
+    confirmData.value.show = false
   } catch (err) {
-    // 3. Rollback on failure
     container.state = previousState
-    error.value = `Failed to ${action} container '${container.name}': ${err.message}`
+    error.value = `Failed to ${action}: ${err.message}`
   } finally {
     actionLoading.value = null
+    confirmData.value.loading = false
   }
 }
 
 const formatBytes = (bytes) => {
-  if (bytes === 0 || !bytes) return '0 B'
+  if (!bytes) return '0 B'
   const k = 1024
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
@@ -107,194 +102,389 @@ const formatBytes = (bytes) => {
 
 onMounted(() => {
   fetchMetrics()
-  
-  // Join device room for real-time updates
   if (device.value?.id) {
     join(`device.${device.value.id}`)
-    
-    // Periodic full updates
-    on('docker_metrics_update', (data) => {
-      updateContainers(data)
-    })
-    
-    // Instant status changes
+    on('docker_metrics_update', updateContainers)
     on('container:status_changed', handleStatusChange)
   }
 })
-
 </script>
 
 <template>
-  <div class="docker-dashboard max-w-7xl mx-auto py-2">
-    <!-- Header Controls -->
-    <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
-      <div class="relative w-full sm:w-80">
-        <input 
-          v-model="searchQuery" 
-          type="text" 
-          placeholder="Filter containers by name or image..."
-          class="w-full bg-surface-dark border border-surface-border rounded-lg pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:border-primary transition-colors text-white placeholder-gray-400"
-          style="background: rgba(var(--v-theme-surface), 0.5); border: 1px solid rgba(var(--v-theme-on-surface), 0.1);"
-        />
-        <v-icon size="18" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">mdi-magnify</v-icon>
-      </div>
-      <div class="flex items-center gap-2">
-        <span v-if="loading" class="text-sm text-gray-400 animate-pulse">Syncing...</span>
-        <button 
-          @click="fetchMetrics" 
-          class="p-2 rounded-lg bg-surface hover:bg-surface-hover transition-colors text-gray-300 border border-surface-border"
-          style="border: 1px solid rgba(var(--v-theme-on-surface), 0.1);"
+  <div class="docker-tab">
+    <!-- Toolbar -->
+    <div class="ov-toolbar">
+      <span class="ov-toolbar__title">
+        <v-icon size="15" class="mr-1">mdi-docker</v-icon>
+        Container Management
+      </span>
+      <div class="d-flex align-center gap-2">
+        <v-btn
+          variant="tonal"
+          size="small"
+          rounded="lg"
+          :loading="loading"
+          @click="fetchMetrics"
         >
-          <v-icon size="18" :class="{'animate-spin': loading}">mdi-refresh</v-icon>
-        </button>
+          <v-icon start size="13">mdi-refresh</v-icon>Refresh
+        </v-btn>
       </div>
     </div>
+
+    <!-- Aggregate Stats (System grid style) -->
+    <div class="metric-card mb-6">
+      <div class="custom-grid">
+        <div class="custom-tile">
+          <div class="custom-tile__label">Total</div>
+          <div class="custom-tile__value">{{ stats.total }}</div>
+        </div>
+        <div class="custom-tile">
+          <div class="custom-tile__label">Running</div>
+          <div class="custom-tile__value text-success">{{ stats.running }}</div>
+        </div>
+        <div class="custom-tile">
+          <div class="custom-tile__label">Stopped</div>
+          <div class="custom-tile__value text-error">{{ stats.stopped }}</div>
+        </div>
+        <div class="custom-tile">
+          <div class="custom-tile__label">Avg CPU</div>
+          <div class="custom-tile__value">{{ stats.avgCpu.toFixed(1) }}%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search / Filter -->
+    <v-text-field
+      v-model="searchQuery"
+      prepend-inner-icon="mdi-magnify"
+      placeholder="Search containers by name or image..."
+      variant="outlined"
+      density="comfortable"
+      rounded="lg"
+      class="mb-6 search-field"
+      hide-details
+    ></v-text-field>
 
     <!-- Error Banner -->
-    <div v-if="error" class="mb-6 p-4 rounded-lg bg-red-500/10 border border-red-500/20 flex items-start gap-3 text-red-400">
-      <v-icon size="20" class="mt-0.5">mdi-alert-circle-outline</v-icon>
-      <div class="text-sm font-medium">{{ error }}</div>
-    </div>
+    <v-alert
+      v-if="error"
+      type="error"
+      variant="tonal"
+      density="compact"
+      class="mb-6 rounded-lg text-xs"
+      closable
+      @click:close="error = null"
+    >
+      {{ error }}
+    </v-alert>
 
     <!-- Empty State -->
-    <div v-if="!loading && containers.length === 0" class="flex flex-col items-center justify-center py-20 text-center">
-      <v-icon size="64" color="rgba(255,255,255,0.1)" class="mb-4">mdi-docker</v-icon>
-      <h3 class="text-lg font-medium text-white mb-2">No Containers Found</h3>
-      <p class="text-sm text-gray-400 max-w-md mb-4">Docker doesn't seem to hold any containers or we couldn't fetch them via the current protocol.</p>
-      
-      <v-alert
-        v-if="device?.connection_type === 'snmp'"
-        type="info"
-        variant="tonal"
-        icon="mdi-information-outline"
-        class="max-w-md mx-auto py-2 text-left"
-        density="compact"
-      >
-        <div class="text-xs">
-          <strong>Protocol Limitation:</strong> SNMP only allows detecting the presence of the Docker daemon. Listing individual containers requires the <strong>Local Agent</strong> or <strong>WinRM</strong>.
-        </div>
-      </v-alert>
+    <div v-if="!loading && containers.length === 0" class="metric-card__empty py-16">
+      <v-icon size="48" class="mb-4 opacity-20">mdi-docker</v-icon>
+      <div class="text-h6 font-weight-bold opacity-60">No Containers Found</div>
+      <p class="text-caption opacity-40 max-w-xs mx-auto">
+        Docker engine is running but no containers were detected or we couldn't fetch them via the current protocol.
+      </p>
     </div>
 
-    <!-- Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-      <div 
+    <!-- Container Grid -->
+    <v-row class="container-grid">
+      <v-col 
         v-for="c in filteredContainers" 
-        :key="c.id"
-        class="container-card relative rounded-xl overflow-hidden transition-all duration-300 hover:shadow-[0_8px_24px_rgba(0,0,0,0.2)]"
-        style="background: rgba(var(--v-theme-surface), 1); border: 1px solid rgba(var(--v-theme-on-surface), 0.05);"
+        :key="c.id" 
+        cols="12" md="6" lg="4"
       >
-        <!-- Overlay Loader for actions -->
-        <div v-if="actionLoading === c.id" class="absolute inset-0 z-10 bg-black/50 backdrop-blur-sm flex items-center justify-center text-white">
-          <v-progress-circular indeterminate size="32" width="3" color="primary"></v-progress-circular>
-        </div>
-
-        <div class="p-5">
-          <!-- Card Header -->
-          <div class="flex justify-between items-start mb-4">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-lg flex items-center justify-center bg-blue-500/10 border border-blue-500/20 text-blue-400">
-                <v-icon size="24">mdi-docker</v-icon>
-              </div>
-              <div>
-                <h3 class="font-bold text-white text-base truncate w-40" :title="c.name.replace(/^\//,'')">
-                  {{ c.name.replace(/^\//, '') }}
-                </h3>
-                <p class="text-xs text-gray-500 truncate w-40" :title="c.image">{{ c.image }}</p>
+        <div class="metric-card h-100 container-item relative">
+          <!-- Card Header (matching overview header) -->
+          <div class="metric-card__header d-flex align-center">
+            <div class="metric-card__icon" :class="`metric-card__icon--${c.state === 'running' ? 'cpu' : 'memory'}`">
+              <v-icon size="14">mdi-docker</v-icon>
+            </div>
+            <div class="flex-grow-1 min-width-0">
+              <div class="metric-card__label truncate" :title="c.image">{{ c.image }}</div>
+              <div class="metric-card__value text-truncate d-block" :title="c.name.replace(/^\//,'')">
+                {{ c.name.replace(/^\//, '') }}
               </div>
             </div>
-            
-            <div class="flex flex-col items-end gap-1.5">
-              <span class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider rounded-md border flex items-center gap-1.5" :class="parseStatusColor(c.state)">
-                <span class="w-1.5 h-1.5 rounded-full" :class="parseStatusDot(c.state)"></span>
-                {{ c.state }}
+            <span class="inc-row__badge ml-2" :class="`inc-row__badge--${c.state === 'running' ? 'resolved' : 'open'}`">
+              {{ c.state }}
+            </span>
+          </div>
+
+          <!-- Progress Bars (Overview style) -->
+          <div class="px-5 py-4 border-bottom">
+            <div class="mb-4">
+              <div class="d-flex justify-space-between align-center mb-1">
+                <span class="custom-tile__label mb-0">CPU Load</span>
+                <span class="text-xs font-weight-bold" :class="`text-${getMetricColor(c.cpu_percent)}`">
+                  {{ c.cpu_percent !== null ? c.cpu_percent.toFixed(1) + '%' : '--' }}
+                </span>
+              </div>
+              <div class="metric-card__bar">
+                <div
+                  class="metric-card__bar-fill"
+                  :class="`metric-card__bar-fill--${getMetricColor(c.cpu_percent)}`"
+                  :style="{ width: `${Math.min(c.cpu_percent || 0, 100)}%` }"
+                ></div>
+              </div>
+            </div>
+
+            <div class="mb-1">
+              <div class="d-flex justify-space-between align-center mb-1">
+                <span class="custom-tile__label mb-0">Memory Usage</span>
+                <span class="text-xs font-weight-bold" :class="`text-${getMetricColor(c.memory_percent)}`">
+                  {{ c.memory_usage || '--' }}
+                </span>
+              </div>
+              <div class="metric-card__bar">
+                <div
+                  class="metric-card__bar-fill"
+                  :class="`metric-card__bar-fill--${getMetricColor(c.memory_percent)}`"
+                  :style="{ width: `${Math.min(c.memory_percent || 0, 100)}%` }"
+                ></div>
+              </div>
+              <div class="text-right mt-1">
+                <span class="custom-tile__unit text-[9px] uppercase tracking-tighter">{{ c.memory_percent !== null ? c.memory_percent.toFixed(1) + '%' : '0%' }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Network & ID (Partition style grid) -->
+          <div class="disk-grid">
+            <div class="disk-partition py-2 px-4 d-flex justify-space-between align-center">
+              <span class="disk-partition__name">
+                <v-icon size="10" class="mr-1">mdi-arrow-down</v-icon>RX
               </span>
+              <span class="disk-partition__space opacity-80 font-weight-bold">{{ formatBytes(c.network_rx) }}</span>
             </div>
-          </div>
-
-          <!-- Stats Grid -->
-          <div class="grid grid-cols-2 gap-3 mb-5">
-            <!-- CPU Mini Chart -->
-            <div class="bg-black/20 rounded-lg p-3 border border-white/5">
-              <div class="text-[10px] text-gray-400 uppercase font-semibold mb-1">CPU Usage</div>
-              <div class="flex items-end justify-between">
-                <span class="text-lg font-bold text-white">{{ c.cpu_percent !== null ? c.cpu_percent + '%' : '--' }}</span>
-                <v-icon size="16" class="text-emerald-400 mb-1" v-if="c.cpu_percent !== null && c.cpu_percent < 50">mdi-trending-up</v-icon>
-                <v-icon size="16" class="text-red-400 mb-1" v-else-if="c.cpu_percent !== null && c.cpu_percent >= 50">mdi-fire</v-icon>
-              </div>
-              <div class="w-full bg-white/10 h-1 mt-2 rounded-full overflow-hidden">
-                <div class="h-full bg-emerald-500 transition-all duration-500" :style="{ width: `${Math.min(c.cpu_percent||0, 100)}%` }"></div>
-              </div>
+            <div class="disk-partition py-2 px-4 d-flex justify-space-between align-center border-left">
+              <span class="disk-partition__name">
+                <v-icon size="10" class="mr-1">mdi-arrow-up</v-icon>TX
+              </span>
+              <span class="disk-partition__space opacity-80 font-weight-bold">{{ formatBytes(c.network_tx) }}</span>
             </div>
-
-            <!-- Memory Mini Chart -->
-            <div class="bg-black/20 rounded-lg p-3 border border-white/5">
-              <div class="text-[10px] text-gray-400 uppercase font-semibold mb-1">Memory</div>
-              <div class="flex items-end justify-between">
-                <span class="text-lg font-bold text-white">{{ c.memory_percent !== null ? c.memory_percent + '%' : '--' }}</span>
-              </div>
-              <div class="w-full bg-white/10 h-1 mt-2 rounded-full overflow-hidden">
-                <div class="h-full bg-blue-500 transition-all duration-500" :style="{ width: `${Math.min(c.memory_percent||0, 100)}%` }"></div>
-              </div>
-              <div class="text-[9px] text-gray-500 mt-1 truncate">{{ c.memory_usage || 'Unknown' }}</div>
-            </div>
-          </div>
-
-          <!-- Network Stats Footer -->
-          <div class="flex items-center justify-between mt-auto mb-4 border-t border-white/5 pt-3">
-            <div class="flex items-center gap-1.5 text-xs text-gray-400">
-              <v-icon size="14" class="text-emerald-500">mdi-arrow-down-thick</v-icon>
-              <span>{{ formatBytes(c.network_rx) }}</span>
-            </div>
-            <div class="flex items-center gap-1.5 text-xs text-gray-400">
-              <v-icon size="14" class="text-blue-500">mdi-arrow-up-thick</v-icon>
-              <span>{{ formatBytes(c.network_tx) }}</span>
-            </div>
-            <div class="text-[10px] text-gray-500 truncate max-w-[80px]" :title="c.id">{{ c.id.substring(0,8) }}</div>
-          </div>
-
-          <!-- Quick Actions -->
-          <div class="grid grid-cols-3 gap-2">
-            <button 
-              @click="confirmAction('start', c)"
-              :disabled="c.state === 'running'"
-              class="py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1 transition-colors disabled:opacity-30 disabled:cursor-not-allowed text-emerald-400 bg-emerald-400/10 hover:bg-emerald-400/20"
-            >
-              <v-icon size="14">mdi-play</v-icon> Start
-            </button>
-            <button 
-              @click="confirmAction('stop', c)"
-              :disabled="c.state !== 'running'"
-               class="py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1 transition-colors disabled:opacity-30 disabled:cursor-not-allowed text-red-400 bg-red-400/10 hover:bg-red-400/20"
-            >
-              <v-icon size="14">mdi-stop</v-icon> Stop
-            </button>
-            <button 
-              @click="confirmAction('restart', c)"
-              class="py-1.5 rounded text-xs font-semibold flex items-center justify-center gap-1 transition-colors text-amber-400 bg-amber-400/10 hover:bg-amber-400/20"
-            >
-              <v-icon size="14">mdi-restart</v-icon> Restart
-            </button>
           </div>
           
+          <div class="pa-4 pt-4 d-flex justify-space-between align-center border-top">
+             <span class="text-[10px] font-mono opacity-30 tracking-tighter">ID: {{ c.id.substring(0,12) }}</span>
+             <div class="d-flex gap-1">
+                <v-btn
+                  size="x-small"
+                  variant="tonal"
+                  color="success"
+                  icon
+                  rounded="lg"
+                  :disabled="c.state === 'running'"
+                  @click="confirmData = { show: true, action: 'start', container: c, loading: false }"
+                >
+                  <v-icon size="14">mdi-play</v-icon>
+                </v-btn>
+                <v-btn
+                  size="x-small"
+                  variant="tonal"
+                  color="error"
+                  icon
+                  rounded="lg"
+                  :disabled="c.state !== 'running'"
+                  @click="confirmData = { show: true, action: 'stop', container: c, loading: false }"
+                >
+                  <v-icon size="14">mdi-stop</v-icon>
+                </v-btn>
+                <v-btn
+                  size="x-small"
+                  variant="tonal"
+                  color="warning"
+                  icon
+                  rounded="lg"
+                  @click="confirmData = { show: true, action: 'restart', container: c, loading: false }"
+                >
+                  <v-icon size="14">mdi-restart</v-icon>
+                </v-btn>
+             </div>
+          </div>
+
+          <!-- Action Loader Overlay -->
+          <Transition name="fade">
+            <div v-if="actionLoading === c.id" class="loader-overlay">
+              <v-progress-circular indeterminate size="24" width="3" color="primary"></v-progress-circular>
+            </div>
+          </Transition>
         </div>
-      </div>
-    </div>
-    
+      </v-col>
+    </v-row>
+
     <!-- Confirm Dialog -->
     <ConfirmDialog
       v-model="confirmData.show"
       :title="`${confirmData.action} Container?`"
-      :message="`Are you sure you want to ${confirmData.action} the container '${confirmData.container?.name}'?`"
+      :message="`Are you sure you want to ${confirmData.action} '${confirmData.container?.name}'?`"
       :confirm-text="confirmData.action"
-      :confirm-color="confirmData.action === 'stop' ? 'error' : (confirmData.action === 'restart' ? 'warning' : 'success')"
+      :confirm-color="parseStatusColor(confirmData.action === 'start' ? 'running' : confirmData.action === 'stop' ? 'stopped' : 'warning')"
+      :loading="confirmData.loading"
       @confirm="executeAction"
     />
   </div>
 </template>
 
 <style scoped>
-.container-card {
-  backdrop-filter: blur(10px);
+.docker-tab { padding: 4px; }
+
+/* ─── Toolbar ─────────────────────────── */
+.ov-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
 }
+.ov-toolbar__title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  display: flex;
+  align-items: center;
+}
+
+/* ─── Metric Card Styling ──────────────── */
+.metric-card {
+  background: rgba(var(--v-theme-on-surface), 0.025);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+  border-radius: 14px;
+  overflow: hidden;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.metric-card__header {
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
+}
+
+.metric-card__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-right: 12px;
+}
+.metric-card__icon--cpu    { background: rgba(96,165,250,0.12); color: #60a5fa; }
+.metric-card__icon--memory { background: rgba(167,139,250,0.12); color: #a78bfa; }
+
+.metric-card__label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(var(--v-theme-on-surface), 0.35);
+  margin-bottom: 2px;
+}
+.metric-card__value {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: rgba(var(--v-theme-on-surface), 0.9);
+}
+
+.metric-card__bar {
+  height: 4px;
+  background: rgba(var(--v-theme-on-surface), 0.08);
+  border-radius: 100px;
+  overflow: hidden;
+}
+.metric-card__bar-fill {
+  height: 100%;
+  border-radius: 100px;
+  transition: width 0.6s ease;
+}
+.metric-card__bar-fill--success { background: #10b981; }
+.metric-card__bar-fill--warning { background: #f59e0b; }
+.metric-card__bar-fill--error   { background: #f87171; }
+
+.metric-card__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: rgba(var(--v-theme-on-surface), 0.3);
+}
+
+/* ─── Grid Systems ────────────────────── */
+.custom-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: rgba(var(--v-theme-on-surface), 0.06);
+}
+.custom-tile {
+  padding: 14px 16px;
+  background: rgba(var(--v-theme-on-surface), 0.015);
+  text-align: center;
+}
+.custom-tile__label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(var(--v-theme-on-surface), 0.35);
+  margin-bottom: 4px;
+}
+.custom-tile__value {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: rgba(var(--v-theme-on-surface), 0.85);
+}
+
+.disk-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: rgba(var(--v-theme-on-surface), 0.06);
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.06);
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
+}
+.disk-partition { background: rgba(var(--v-theme-on-surface), 0.015); }
+.disk-partition__name {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.3);
+  display: flex;
+  align-items: center;
+}
+.disk-partition__space { font-size: 0.75rem; color: rgba(var(--v-theme-on-surface), 0.7); }
+
+/* ─── Shared UI Elements ──────────────── */
+.inc-row__badge {
+  font-size: 0.6rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 5px;
+}
+.inc-row__badge--open     { background: rgba(248,113,113,0.1); color: #f87171; }
+.inc-row__badge--resolved { background: rgba(52,211,153,0.1); color: #34d399; }
+
+.loader-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: rgba(var(--v-theme-surface), 0.6);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.border-bottom { border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06); }
+.border-top { border-top: 1px solid rgba(var(--v-theme-on-surface), 0.06); }
+.border-left { border-left: 1px solid rgba(var(--v-theme-on-surface), 0.06); }
+
+.search-field :deep(.v-field__outline) { opacity: 0.2; }
+.search-field :deep(.v-field__input) { font-size: 0.85rem; }
+
+.fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 </style>

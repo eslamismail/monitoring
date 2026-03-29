@@ -18,6 +18,7 @@ const loading = ref(false);
 const filterSeverity = ref(null);
 const filterMetricType = ref(null);
 const deleteDialog = ref(false);
+const deleteLoading = ref(false);
 const alertToDelete = ref<any>(null);
 
 const fetchData = async () => {
@@ -43,11 +44,15 @@ const toggleAlert = async (alert: any) => {
 const confirmDeleteAlert = (alert: any) => { alertToDelete.value = alert; deleteDialog.value = true; };
 const deleteAlert = async () => {
   if (!alertToDelete.value) return;
+  deleteLoading.value = true;
   try {
     await alertService.delete(alertToDelete.value.id);
     alerts.value = alerts.value.filter((a: any) => a.id !== alertToDelete.value.id);
     deleteDialog.value = false;
   } catch (err: any) { }
+  finally {
+    deleteLoading.value = false;
+  }
 };
 </script>
 
@@ -121,7 +126,7 @@ const deleteAlert = async () => {
       </v-col>
     </v-row>
 
-    <ConfirmDialog v-model="deleteDialog" title="Delete Alert?" :message="`Delete alert '${alertToDelete?.name}'? This cannot be undone.`" confirm-text="Delete" confirm-color="error" @confirm="deleteAlert" />
+    <ConfirmDialog v-model="deleteDialog" title="Delete Alert?" :message="`Delete alert '${alertToDelete?.name}'? This cannot be undone.`" confirm-text="Delete" confirm-color="error" :loading="deleteLoading" @confirm="deleteAlert" />
   </div>
 </template>
 

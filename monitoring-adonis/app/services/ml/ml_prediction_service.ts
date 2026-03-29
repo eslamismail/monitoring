@@ -28,6 +28,7 @@ import {
   WINDOW_SIZE,
   FEATURE_COUNT,
   processMetrics,
+  calculateRollingStdDev,
   MlSpecs,
   MetricHistory,
   sanitizeMetric,
@@ -195,10 +196,17 @@ export default class MlPredictionService {
     return metricFetcher.getMetrics(deviceId, mlConfig.data.historyDays)
   }
 
-  private shouldRetrain(device: Device, anomalyScore: number): boolean {
+  private shouldRetrain(device: Device, anomalyScore: number, reconstructionError: number): boolean {
     if (!device.last_trained_at) return true
 
     const hoursSinceLastTrain = DateTime.now().diff(device.last_trained_at, 'hours').hours
+
+    // Concept Drift Detection: Force retrain if reconstruction error is high even if not a critical anomaly
+    const driftThreshold = (mlConfig.validation?.threshold || 0.15) * 2
+    if (reconstructionError > driftThreshold) {
+      logger.info(`[MlPredictionService] Concept drift detected (Error: ${reconstructionError.toFixed(4)}) for device ${device.id}. Triggering retraining.`)
+      return hoursSinceLastTrain >= 0.5 // Allow frequent retraining if drifting
+    }
 
     if (anomalyScore > 0.7) return hoursSinceLastTrain >= 1
     if (anomalyScore > 0.4) return hoursSinceLastTrain >= 4
@@ -446,6 +454,21 @@ export default class MlPredictionService {
         }
       }
 
+      // 2.3 Check for Model Architecture Mismatch (Migration Support)
+      if (crashModel) {
+        const requiredFeatures = (crashModel as tf.LayersModel).inputs[0].shape[2]
+        if (requiredFeatures !== FEATURE_COUNT) {
+          logger.info(
+            `[MlPredictionService] Model shape mismatch for device ${device.id}: old=${requiredFeatures}, new=${FEATURE_COUNT}. Invalidating old models.`
+          )
+          await this.deleteModels(device.id)
+          crashModel = null
+          aeModel = null
+          scaler = null
+          // This will trigger the loader below to train a new model
+        }
+      }
+
       if (!crashModel || !aeModel || !scaler || !capData) return null
 
       const now = new Date()
@@ -470,9 +493,17 @@ export default class MlPredictionService {
         return timeA - timeB
       })
 
+      const cpuValues = history.slice(-mlConfig.data.rollingAvgWindow).map((m) => Number(m.value))
+      const currentVolatility = calculateRollingStdDev(cpuValues)
+      const currentUptimeRaw = latestMap['system_info']?.metadata?.sysUpTime || 0
+      const currentUptimeDays = Math.min(365, currentUptimeRaw / (24 * 3600))
+
       const forecasted = forecaster.forecastMetrics(history, { cpu, memory, netIn, netOut })
       const lags = forecaster.calculateLags(sortedHist, cpu, memory)
-      const seqFeatures = FeatureEngineer.buildSequenceFeatures(latestMap, specs, forecasted, lags)
+      const seqFeatures = FeatureEngineer.buildSequenceFeatures(latestMap, specs, forecasted, lags, {
+        volatility: currentVolatility,
+        uptime: currentUptimeDays,
+      })
 
       const { forecastCpu, forecastMem } = forecasted
 
@@ -513,6 +544,9 @@ export default class MlPredictionService {
           d.hourCos,
           d.dayOfWeekSin || 0,
           d.dayOfWeekCos || 0,
+          d.isWeekend || 0,
+          d.volatility || 0,
+          d.uptime || 0,
           specs.storage_total_gb,
           specs.cpu_cores,
           specs.ram_total_gb,
@@ -539,7 +573,7 @@ export default class MlPredictionService {
         const orig32 =
           originalArr instanceof Float32Array ? originalArr : new Float32Array(originalArr)
         const dec32 = decodedArr instanceof Float32Array ? decodedArr : new Float32Array(decodedArr)
-        reconstructionError = AnomalyDetector.calculateReconstructionError(orig32, dec32)
+        reconstructionError = AnomalyDetector.calculateReconstructionError(orig32, dec32, FEATURE_COUNT)
         if (reconstructionError > 5.0) {
           logger.warn(
             `[MlPredictionService] Extreme reconstruction error (${reconstructionError.toFixed(
@@ -633,6 +667,13 @@ export default class MlPredictionService {
       // Dynamic weighting: Trust neural more if confidence is high, but always keep a statistical baseline
       const neuralWeight = Math.max(0.3, Math.min(0.9, ensembleConfidence / 100))
       predictedHours = neuralWeight * neuralPrediction + (1 - neuralWeight) * statisticalPrediction
+
+      // 5. Final validation and clamping to prevent "Invalid Date" errors
+      if (isNaN(predictedHours) || !Number.isFinite(predictedHours)) {
+        predictedHours = sanityPredictedHours || (mlConfig.longevity.baseLifeDays * 24)
+      }
+
+      predictedHours = Math.max(1, Math.min(predictedHours, mlConfig.longevity.baseLifeDays * 24))
 
       // --- ONNX Layer: Anomaly Detection (High-Performance Baseline) ---
       let anomalyScore = 0
@@ -781,25 +822,25 @@ export default class MlPredictionService {
       }
 
       const result = {
-        predicted_hours: Number(predictedHours.toFixed(2)),
-        predicted_days: Number((predictedHours / 24).toFixed(2)),
+        predicted_hours: this.safeNum(predictedHours, 0),
+        predicted_days: this.safeNum(predictedHours / 24, 0),
         predicted_date: predictedDate.toISOString(),
-        predicted_users: predictedCapacity,
+        predicted_users: this.safeNum(predictedCapacity, 0),
         status: this.calculateStatus(predictedHours, latestMetrics),
         quality_label: quality.qualityLabel,
         quality_message: quality.qualityMessage,
-        anomaly_score: Number(anomalyScore.toFixed(2)),
+        anomaly_score: this.safeNum(anomalyScore, 0),
         feature_importance: featureImportance,
         solutions: solutions.length > 0 ? solutions : undefined,
-        based_on_data_days: basedOnDays,
-        confidence_score: quality.confidenceScore,
+        based_on_data_days: this.safeNum(basedOnDays, 0),
+        confidence_score: this.safeNum(quality.confidenceScore, 5),
         consecutive_anomalies: device.consecutive_anomalies,
         trigger_heavy_logging:
           device.consecutive_anomalies >= 3 || (!isValidated && reconstructionError > 0.5),
         total_rows: history.length,
         is_validated: isValidated,
-        reconstruction_error: Number(Math.min(100, reconstructionError).toFixed(4)),
-        sanity_predicted_hours: Number(sanityPredictedHours.toFixed(2)),
+        reconstruction_error: this.safeNum(reconstructionError, 0),
+        sanity_predicted_hours: this.safeNum(sanityPredictedHours, 0),
         data_start_date:
           history.length > 0
             ? (history[0].collected_at as any)?.toISO
@@ -872,7 +913,7 @@ export default class MlPredictionService {
       }
 
       // Adaptive Retraining Schedule
-      if (this.shouldRetrain(device, anomalyScore)) {
+      if (this.shouldRetrain(device, anomalyScore, reconstructionError)) {
         // Run in background to not block current request
         this.trainForDevice(device.id).catch((err) =>
           logger.error(`Adaptive retraining failed for device ${device.id}: ${err.message}`)
@@ -1034,5 +1075,10 @@ export default class MlPredictionService {
         `[MlPredictionService] Error resolving AI incidents for device ${deviceId}: ${err.message}`
       )
     }
+  }
+
+  private safeNum(val: any, fallback: number = 0): number {
+    const num = Number(val)
+    return isNaN(num) || !Number.isFinite(num) ? fallback : num
   }
 }

@@ -23,11 +23,14 @@ export class WinRMDockerProvider implements IDockerProvider {
     
     try {
       // 1. Get all containers (running + stopped)
-      const psOutput = await winrm.executeForensicQuery(device, `docker ps -a --format "{{json .}}"`)
+      const dockerCmd = 'if (Get-Command docker -ErrorAction SilentlyContinue) { docker ps -a --format "{{json .}}" } else { & "${env:ProgramFiles}\Docker\Docker\resources\bin\docker.exe" ps -a --format "{{json .}}" }'
+      const psOutput = await winrm.executeForensicQuery(device, dockerCmd)
+      
       if (!psOutput || typeof psOutput !== 'string') return []
       
       const containers: DockerContainer[] = psOutput.split('\n')
-        .filter(l => l.trim().length > 0)
+        .map(l => l.trim())
+        .filter(l => l.startsWith('{')) // Only parse lines that look like JSON
         .map(line => {
           try {
             const data = JSON.parse(line)
@@ -47,9 +50,10 @@ export class WinRMDockerProvider implements IDockerProvider {
         }).filter(Boolean) as DockerContainer[]
 
       // 2. Supplement with stats for running ones
-      const statsOutput = await winrm.executeForensicQuery(device, `docker stats --no-stream --format "{{json .}}"`)
+      const statsCmd = 'if (Get-Command docker -ErrorAction SilentlyContinue) { docker stats --no-stream --format "{{json .}}" } else { & "${env:ProgramFiles}\Docker\Docker\resources\bin\docker.exe" stats --no-stream --format "{{json .}}" }'
+      const statsOutput = await winrm.executeForensicQuery(device, statsCmd)
       if (statsOutput && typeof statsOutput === 'string') {
-        const statsLines = statsOutput.split('\n').filter(l => l.trim().length > 0)
+        const statsLines = statsOutput.split('\n').map(l => l.trim()).filter(l => l.startsWith('{'))
         const statsMap = new Map<string, any>()
         
         for (const line of statsLines) {
@@ -129,10 +133,17 @@ export class WinRMDockerProvider implements IDockerProvider {
   async checkDockerPresence(device: Device): Promise<boolean> {
     const winrm = new WinrmService()
     try {
-      // Check if any service with 'docker' in name is running
-      const command = 'Get-Service *docker* | Where-Object { $_.Status -eq "Running" } | Select-Object -ExpandProperty Name'
-      const output = (await winrm.executeForensicQuery(device, command)) as string
-      return !!output && output.toLowerCase().includes('docker')
+      // 1. Check if Service is running
+      const serviceCmd = 'Get-Service *docker* | Where-Object { $_.Status -eq "Running" } | Select-Object -ExpandProperty Name'
+      const serviceOutput = (await winrm.executeForensicQuery(device, serviceCmd)) as string
+      const serviceRunning = !!serviceOutput && serviceOutput.toLowerCase().includes('docker')
+      
+      if (!serviceRunning) return false
+
+      // 2. Check if CLI is available
+      const cliCmd = 'if (Get-Command docker -ErrorAction SilentlyContinue) { docker --version } else { & "${env:ProgramFiles}\Docker\Docker\resources\bin\docker.exe" --version }'
+      const cliOutput = (await winrm.executeForensicQuery(device, cliCmd)) as string
+      return !!cliOutput && cliOutput.toLowerCase().includes('docker version')
     } catch {
       return false
     }

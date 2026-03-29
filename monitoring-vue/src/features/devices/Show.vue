@@ -68,6 +68,7 @@ const currentTime = ref(moment());
 let timer = null;
 
 const deleteDialog = ref(false);
+const deleteLoading = ref(false);
 
 const liveLatestMetrics = reactive({
   cpu: null,
@@ -281,11 +282,11 @@ const pollNow = async () => {
 };
 
 const updateAgent = async () => {
-  updateConfirmDialog.value = false;
   updatingAgent.value = true;
   try {
     const res = await axios.post(`/devices/${device.value.id}/agent-update`);
     monitoringStore.showSnackbar(res.message || "Agent update triggered successfully", "success");
+    updateConfirmDialog.value = false;
   } catch (err) {
     monitoringStore.showSnackbar(err.message || "Failed to update agent", "error");
   } finally {
@@ -294,11 +295,14 @@ const updateAgent = async () => {
 };
 
 const deleteDevice = async () => {
+  deleteLoading.value = true;
   try {
     await deviceService.delete(device.value.id);
     deleteDialog.value = false;
     router.push({ name: "devices.index" });
   } catch (err) {
+  } finally {
+    deleteLoading.value = false;
   }
 };
 
@@ -676,6 +680,7 @@ provide("deviceContext", {
       :message="`Delete '${device?.name}'? All historical data will be permanently lost.`"
       confirm-text="Delete"
       confirm-color="error"
+      :loading="deleteLoading"
       @confirm="deleteDevice"
     />
 
@@ -685,6 +690,7 @@ provide("deviceContext", {
       message="The agent service will restart and may be temporarily unavailable during the update."
       confirm-text="Update Now"
       confirm-color="warning"
+      :loading="updatingAgent"
       @confirm="updateAgent"
     />
   </div>
