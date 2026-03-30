@@ -5,13 +5,13 @@ export const WINDOW_SIZE = 10
 export const FEATURE_COUNT = 23
 
 export interface MlSpecs {
-  cpuCores: number
-  ramTotalGb: number
+  cpu_cores: number
+  ram_total_gb: number
 }
 
 export interface MetricHistory {
-  collectedAt: any // Normalized to millis or ISO for worker safety
-  metricType: string
+  collected_at: any // Normalized to millis or ISO for worker safety
+  metric_type: string
   value: number
   metadata: any
 }
@@ -90,35 +90,33 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
 
   for (const m of rawMetrics) {
     const millis =
-      typeof m.collectedAt === 'number' ? m.collectedAt : DateTime.fromISO(m.collectedAt).toMillis()
+      typeof m.collected_at === 'number'
+        ? m.collected_at
+        : DateTime.fromISO(m.collected_at).toMillis()
     const d = new Date(millis)
     const timeKey = Math.floor(millis / 300000).toString() // 5m intervals
     if (!grouped[timeKey]) {
       grouped[timeKey] = {
         timestamp: millis,
         hour: d.getHours(),
-        dayOfWeek: d.getDay(),
+        day_of_week: d.getDay(),
       }
     }
 
     const val = Number(m.value)
-    // Match MetricType.CPU etc. which are numbers 1, 2, 3... or strings 'cpu', 'memory'...
-    // Looking at the previous code, it used MetricType.CPU which is an enum.
-    // In rawMetrics serialization I should check what m.metricType is.
-
-    const type = m.metricType
+    const type = m.metric_type?.toLowerCase()
     if (type === 'cpu') grouped[timeKey].cpu = val
     else if (type === 'memory') grouped[timeKey].memory = val
     else if (type === 'disk') {
       grouped[timeKey].disk = (grouped[timeKey].disk || 0) + val
     } else if (type === 'process_stats') {
       grouped[timeKey].processes = val
-      grouped[timeKey].maxCpuProc = m.metadata?.max_cpu || 0
-      grouped[timeKey].maxMemProc = m.metadata?.max_mem || 0
+      grouped[timeKey].max_cpu_proc = m.metadata?.max_cpu || 0
+      grouped[timeKey].max_mem_proc = m.metadata?.max_mem || 0
     } else if (type === 'network_in') {
-      grouped[timeKey].netIn = (grouped[timeKey].netIn || 0) + val
+      grouped[timeKey].net_in = (grouped[timeKey].net_in || 0) + val
     } else if (type === 'network_out') {
-      grouped[timeKey].netOut = (grouped[timeKey].netOut || 0) + val
+      grouped[timeKey].net_out = (grouped[timeKey].net_out || 0) + val
     }
   }
 
@@ -151,72 +149,72 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const memory = g.memory || mlConfig.defaults.memory
     const disk = g.disk || mlConfig.defaults.disk
     const procs = g.processes || mlConfig.defaults.procs
-    const maxCP = g.maxCpuProc || mlConfig.defaults.maxCpuProc
-    const maxMP = g.maxMemProc || mlConfig.defaults.maxMemProc
-    const netIn = g.netIn || mlConfig.defaults.networkIn
-    const netOut = g.netOut || mlConfig.defaults.networkOut
+    const max_cp = g.max_cpu_proc || mlConfig.defaults.maxCpuProc
+    const max_mp = g.max_mem_proc || mlConfig.defaults.maxMemProc
+    const net_in = g.net_in || mlConfig.defaults.networkIn
+    const net_out = g.net_out || mlConfig.defaults.networkOut
 
-    const cpuLag1 = i > 0 ? sortedVals[i - 1].cpu || cpu : cpu
-    const cpuLag2 = i > 1 ? sortedVals[i - 2].cpu || cpuLag1 : cpuLag1
-    const memLag1 = i > 0 ? sortedVals[i - 1].memory || memory : memory
-    const memLag2 = i > 1 ? sortedVals[i - 2].memory || memLag1 : memLag1
+    const cpu_lag_1 = i > 0 ? sortedVals[i - 1].cpu || cpu : cpu
+    const cpu_lag_2 = i > 1 ? sortedVals[i - 2].cpu || cpu_lag_1 : cpu_lag_1
+    const mem_lag_1 = i > 0 ? sortedVals[i - 1].memory || memory : memory
+    const mem_lag_2 = i > 1 ? sortedVals[i - 2].memory || mem_lag_1 : mem_lag_1
 
     cpuTS.update(cpu)
     memTS.update(memory)
-    netInTS.update(netIn)
-    netOutTS.update(netOut)
+    netInTS.update(net_in)
+    netOutTS.update(net_out)
 
-    let forecastCpu = cpu
-    let forecastMem = memory
-    let forecastNetIn = netIn
-    let forecastNetOut = netOut
+    let forecast_cpu = cpu
+    let forecast_mem = memory
+    let forecast_net_in = net_in
+    let forecast_net_out = net_out
 
     if (i >= mlConfig.data.minHistoryForForecast) {
-      forecastCpu = Math.max(0, Math.min(100, cpuTS.predict(mlConfig.smoothing.forecastSteps)))
-      forecastMem = Math.max(0, Math.min(100, memTS.predict(mlConfig.smoothing.forecastSteps)))
-      forecastNetIn = Math.max(0, netInTS.predict(mlConfig.smoothing.forecastSteps))
-      forecastNetOut = Math.max(0, netOutTS.predict(mlConfig.smoothing.forecastSteps))
+      forecast_cpu = Math.max(0, Math.min(100, cpuTS.predict(mlConfig.smoothing.forecastSteps)))
+      forecast_mem = Math.max(0, Math.min(100, memTS.predict(mlConfig.smoothing.forecastSteps)))
+      forecast_net_in = Math.max(0, netInTS.predict(mlConfig.smoothing.forecastSteps))
+      forecast_net_out = Math.max(0, netOutTS.predict(mlConfig.smoothing.forecastSteps))
     }
 
-    const cpuDiff = cpu - forecastCpu
-    const hourRad = (2 * Math.PI * g.hour) / 24
-    const dayRad = (2 * Math.PI * g.dayOfWeek) / 7
-    const hourSin = Math.sin(hourRad)
-    const hourCos = Math.cos(hourRad)
+    const cpu_diff = cpu - forecast_cpu
+    const hour_rad = (2 * Math.PI * g.hour) / 24
+    const day_rad = (2 * Math.PI * g.day_of_week) / 7
+    const hour_sin = Math.sin(hour_rad)
+    const hour_cos = Math.cos(hour_rad)
 
-    const freeCpu = Math.max(100 - cpu, 0)
-    const cpuPerUser = Math.max(
-      mlConfig.capacity.cpuPerUserMultiplier * (mlConfig.capacity.baseCpuCores / specs.cpuCores),
+    const free_cpu = Math.max(100 - cpu, 0)
+    const cpu_per_user = Math.max(
+      mlConfig.capacity.cpuPerUserMultiplier * (mlConfig.capacity.baseCpuCores / specs.cpu_cores),
       mlConfig.capacity.minCpuPerUser
     )
 
-    const freeRamGb = Math.max(specs.ramTotalGb * (1 - memory / 100), 0)
-    const ramPerUserGb = mlConfig.capacity.ramPerUserGb
+    const free_ram_gb = Math.max(specs.ram_total_gb * (1 - memory / 100), 0)
+    const ram_per_user_gb = mlConfig.capacity.ramPerUserGb
 
-    const capacityFromCpu = Math.floor(freeCpu / cpuPerUser)
-    const capacityFromRam = Math.floor(freeRamGb / ramPerUserGb)
-    const capacity = Math.min(capacityFromCpu, capacityFromRam)
+    const capacity_from_cpu = Math.floor(free_cpu / cpu_per_user)
+    const capacity_from_ram = Math.floor(free_ram_gb / ram_per_user_gb)
+    const capacity = Math.min(capacity_from_cpu, capacity_from_ram)
 
-    const baseLife = mlConfig.longevity.baseLifeDays * 24
-    let penaltyMultiplier = 1.0
+    const base_life = mlConfig.longevity.baseLifeDays * 24
+    let penalty_multiplier = 1.0
     if (
-      forecastCpu > mlConfig.longevity.criticalCpuThreshold ||
-      forecastMem > mlConfig.longevity.criticalMemThreshold ||
+      forecast_cpu > mlConfig.longevity.criticalCpuThreshold ||
+      forecast_mem > mlConfig.longevity.criticalMemThreshold ||
       disk > mlConfig.longevity.criticalDiskThreshold
     ) {
-      const excessCpu = Math.max(0, forecastCpu - mlConfig.longevity.criticalCpuThreshold)
-      const excessMem = Math.max(0, forecastMem - mlConfig.longevity.criticalMemThreshold)
-      penaltyMultiplier = Math.pow(mlConfig.longevity.penaltyBase, Math.max(excessCpu, excessMem))
+      const excess_cpu = Math.max(0, forecast_cpu - mlConfig.longevity.criticalCpuThreshold)
+      const excess_mem = Math.max(0, forecast_mem - mlConfig.longevity.criticalMemThreshold)
+      penalty_multiplier = Math.pow(mlConfig.longevity.penaltyBase, Math.max(excess_cpu, excess_mem))
     }
 
     const stress =
       1 +
-      forecastCpu * mlConfig.longevity.stressCpuWeight +
-      forecastMem * mlConfig.longevity.stressMemWeight +
+      forecast_cpu * mlConfig.longevity.stressCpuWeight +
+      forecast_mem * mlConfig.longevity.stressMemWeight +
       disk * mlConfig.longevity.stressDiskWeight +
       procs * mlConfig.longevity.stressProcsWeight +
-      ((netIn + netOut) / mlConfig.defaults.netDivisor) * mlConfig.longevity.stressNetWeight
-    let hoursToFailure = baseLife / stress / penaltyMultiplier
+      ((net_in + net_out) / mlConfig.defaults.netDivisor) * mlConfig.longevity.stressNetWeight
+    let hours_to_failure = base_life / stress / penalty_multiplier
 
     results.push({
       ...g,
@@ -224,25 +222,25 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
       memory,
       disk,
       procs,
-      maxCP,
-      maxMP,
-      netIn,
-      netOut,
-      forecastCpu,
-      forecastMem,
-      forecastNetIn,
-      forecastNetOut,
-      cpuLag1,
-      cpuLag2,
-      memLag1,
-      memLag2,
-      cpuDiff,
-      hourSin,
-      hourCos,
+      max_cp: max_cp,
+      max_mp: max_mp,
+      net_in,
+      net_out,
+      forecast_cpu,
+      forecast_mem,
+      forecast_net_in,
+      forecast_net_out,
+      cpu_lag_1,
+      cpu_lag_2,
+      mem_lag_1,
+      mem_lag_2,
+      cpu_diff,
+      hour_sin,
+      hour_cos,
       capacity,
-      dayOfWeekSin: Math.sin(dayRad),
-      dayOfWeekCos: Math.cos(dayRad),
-      hoursToFailure: Math.max(hoursToFailure, 0),
+      day_of_week_sin: Math.sin(day_rad),
+      day_of_week_cos: Math.cos(day_rad),
+      hours_to_failure: Math.max(hours_to_failure, 0),
     })
   }
   return results
@@ -259,28 +257,28 @@ export function createSequences(data: any[], windowSize: number, specs: MlSpecs)
         d.memory,
         d.disk,
         d.procs,
-        d.maxCP,
-        d.maxMP,
-        d.netIn,
-        d.netOut,
-        d.forecastCpu,
-        d.forecastMem,
-        d.forecastNetIn,
-        d.forecastNetOut,
-        d.cpuLag1,
-        d.cpuLag2,
-        d.memLag1,
-        d.memLag2,
-        d.cpuDiff,
-        d.hourSin,
-        d.hourCos,
-        d.dayOfWeekSin || 0,
-        d.dayOfWeekCos || 0,
-        specs.cpuCores || 4,
-        specs.ramTotalGb || 8,
+        d.max_cp,
+        d.max_mp,
+        d.net_in,
+        d.net_out,
+        d.forecast_cpu,
+        d.forecast_mem,
+        d.forecast_net_in,
+        d.forecast_net_out,
+        d.cpu_lag_1,
+        d.cpu_lag_2,
+        d.mem_lag_1,
+        d.mem_lag_2,
+        d.cpu_diff,
+        d.hour_sin,
+        d.hour_cos,
+        d.day_of_week_sin || 0,
+        d.day_of_week_cos || 0,
+        specs.cpu_cores || 4,
+        specs.ram_total_gb || 8,
       ])
     )
-    targets.push([data[i + windowSize - 1].hoursToFailure])
+    targets.push([data[i + windowSize - 1].hours_to_failure])
   }
   return { sequences, targets }
 }

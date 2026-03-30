@@ -1,5 +1,5 @@
 import { test } from '@japa/runner'
-import { ConfidenceScorer } from '#services/ml/confidence_scorer'
+import { ConfidenceScorer } from '../../app/services/ml/confidence_scorer.js'
 
 test.group('ML Confidence Robustness', () => {
   test('calculateConfidenceScore handles NaN values safely', ({ assert }) => {
@@ -7,12 +7,12 @@ test.group('ML Confidence Robustness', () => {
     const score1 = ConfidenceScorer.calculateConfidenceScore(NaN, 0.1, true, 0)
     assert.isNotNaN(score1)
     assert.isAbove(score1, 0)
-    
+
     // NaN reconstruction error
     const score2 = ConfidenceScorer.calculateConfidenceScore(30, NaN, true, 0)
     assert.isNotNaN(score2)
     assert.isAbove(score2, 0)
-    
+
     // NaN anomaly score
     const score3 = ConfidenceScorer.calculateConfidenceScore(30, 0.1, true, NaN)
     assert.isNotNaN(score3)
@@ -25,7 +25,7 @@ test.group('ML Confidence Robustness', () => {
       ConfidenceScorer.calculateConfidenceScore(100, 100, false, 1.0),
       ConfidenceScorer.calculateConfidenceScore(-1, -1, true, -1),
     ]
-    
+
     for (const score of scores) {
       assert.isAtLeast(score, 5)
       assert.isAtMost(score, 95)

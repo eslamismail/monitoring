@@ -45,5 +45,6 @@ export default class ClearModels extends BaseCommand {
       'NOTE: Restart the monitoring server to clear the in-memory cache of the prediction service.'
     )
     this.logger.info('Done.')
+    return 1
   }
 }
