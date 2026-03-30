@@ -269,28 +269,22 @@ export default class DevicesService {
   }
 
   async getShowData(id: number, user: User) {
-    // Fetch device ensuring it belongs to the user
-    const device = await this.show(id, user)
+    const oneHourAgo = DateTime.now().minus({ hour: 1 }).toSQL()
 
-    // Limit metric history to the last hour for dashboard performance
-    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
-
-    // Trigger background metric collection (non-blocking)
-    this.collectorService.collectForDevice(device).catch(() => {})
-
-    // Fetch independent data in parallel
-    const [rawMetrics, incidents, forensicIncident] = await Promise.all([
+    // 1. Parallel Independent Data Fetching
+    const [device, rawMetrics, incidents, forensicIncident, latestMetrics] = await Promise.all([
+      this.show(id, user),
       Metric.query()
-        .where('device_id', device.id)
-        .where('collected_at', '>=', oneHourAgo)
+        .where('device_id', id)
+        .where('collected_at', '>=', oneHourAgo!)
         .orderBy('collected_at', 'asc'),
       Incident.query()
-        .where('device_id', device.id)
+        .where('device_id', id)
         .preload('alert')
         .orderBy('triggered_at', 'desc')
         .limit(10),
       Incident.query()
-        .where('device_id', device.id)
+        .where('device_id', id)
         .andWhere((q) => {
           q.where('message', 'like', '%validation failed%').orWhere(
             'message',
@@ -300,8 +294,13 @@ export default class DevicesService {
         })
         .orderBy('triggered_at', 'desc')
         .first(),
+      this.getLatestMetricsById(id),
     ])
 
+    // Trigger background collection (non-blocking)
+    this.collectorService.collectForDevice(device).catch(() => {})
+
+    // 2. Parallel Data Processing
     // Group raw metrics by type
     const metrics: Record<string, any[]> = {}
     for (const m of rawMetrics) {
@@ -312,9 +311,6 @@ export default class DevicesService {
         identifier: m.identifier,
       })
     }
-
-    // Get the latest metrics for AI prediction
-    const latestMetrics = await this.getLatestMetrics(device)
 
     // Determine AI prediction (reuse recent prediction if still fresh)
     let aiPrediction = null
@@ -332,6 +328,7 @@ export default class DevicesService {
       if (isFresh && device.latest_prediction) {
         aiPrediction = device.latest_prediction
       } else {
+        // Trigger prediction but follow user's non-blocking pattern if not fresh
         aiPrediction = this.mlPredictionService
           .predictForDevice(device, latestMetrics)
           .then()
@@ -356,24 +353,19 @@ export default class DevicesService {
   }
 
   async getLatestMetrics(device: Device): Promise<Record<string, any>> {
-    const latestBatches = await db
-      .from('metrics')
-      .where('device_id', device.id)
-      .groupBy('metric_type')
-      .select('metric_type')
-      .select(db.raw('MAX(collected_at) as latest_ts'))
+    return this.getLatestMetricsById(device.id)
+  }
 
-    if (latestBatches.length === 0) return {}
-
+  /**
+   * Optimized: Fetch latest metric for each type using a single subquery join
+   */
+  async getLatestMetricsById(id: number): Promise<Record<string, any>> {
     const rows = await Metric.query()
-      .where('device_id', device.id)
-      .andWhere((q) => {
-        for (const batch of latestBatches) {
-          q.orWhere((sq) => {
-            sq.where('metric_type', batch.metric_type).andWhere('collected_at', batch.latest_ts)
-          })
-        }
-      })
+      .where('device_id', id)
+      .whereRaw(
+        '(metric_type, collected_at) IN (SELECT metric_type, MAX(collected_at) FROM metrics WHERE device_id = ? GROUP BY metric_type)',
+        [id]
+      )
       .select('metric_type', 'value', 'unit', 'identifier', 'collected_at', 'metadata')
 
     const result: Record<string, any> = {}
@@ -385,14 +377,12 @@ export default class DevicesService {
         metadata: typeof m.metadata === 'string' ? JSON.parse(m.metadata) : m.metadata,
       }
 
-      if (m.metric_type === 'disk' && m.identifier) {
-        if (!result.disk) result.disk = {}
-        result.disk[m.identifier] = data
-      } else if (m.metric_type === 'custom' && m.identifier) {
-        if (!result.custom) result.custom = {}
-        result.custom[m.identifier] = data
+      const type = m.metric_type
+      if ((type === 'disk' || type === 'custom') && m.identifier) {
+        if (!result[type]) result[type] = {}
+        result[type][m.identifier] = data
       } else {
-        result[m.metric_type] = data
+        result[type] = data
       }
     }
     return result
