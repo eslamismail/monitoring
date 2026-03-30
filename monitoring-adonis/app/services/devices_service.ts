@@ -15,6 +15,7 @@ import DeviceGroup from '#models/device_group'
 import PredictionHistory from '#models/prediction_history'
 import HeavyLoggingService from '#services/heavy_logging_service'
 import DockerService from '#services/docker_service'
+import logger from '@adonisjs/core/services/logger'
 
 @inject()
 export default class DevicesService {
@@ -331,12 +332,15 @@ export default class DevicesService {
       if (isFresh && device.latest_prediction) {
         aiPrediction = device.latest_prediction
       } else {
-        aiPrediction = this.mlPredictionService.predictForDevice(device, latestMetrics).then().catch((err) => {
-          console.error(`Failed to get AI prediction for device ${device.id}`, err)
-        }
+        aiPrediction = this.mlPredictionService
+          .predictForDevice(device, latestMetrics)
+          .then()
+          .catch((err) => {
+            logger.error(`Failed to get AI prediction for device ${device.id}`, err)
+          })
       }
     } catch (err) {
-      console.error('Failed to get AI prediction:', err)
+      logger.error('Failed to get AI prediction:', err)
     }
 
     const latestForensicId = forensicIncident ? forensicIncident.id : null
