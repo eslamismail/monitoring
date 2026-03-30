@@ -1,100 +1,87 @@
 import { DateTime } from 'luxon'
 import { DoubleExponentialSmoothing } from './double_exponential_smoothing.js'
-import { MetricType } from '../../enums/metric_type.js'
-import { mlConfig } from '../../../config/ml.js'
 
-export const WINDOW_SIZE = 24
+export const WINDOW_SIZE = 10
+export const FEATURE_COUNT = 23
 
 export interface MlSpecs {
-  cpu_cores: number
-  ram_total_gb: number
-  storage_total_gb: number
+  cpuCores: number
+  ramTotalGb: number
 }
 
 export interface MetricHistory {
-  collected_at: any // Normalized to millis or ISO for worker safety
-  metric_type: string
+  collectedAt: any // Normalized to millis or ISO for worker safety
+  metricType: string
   value: number
   metadata: any
 }
 
-// Re-export mlConfig for backward compatibility with worker imports
-export { mlConfig }
-
-/**
- * Calculates rolling standard deviation for a numeric array.
- */
-export function calculateRollingStdDev(arr: number[]): number {
-  if (arr.length === 0) return 0
-  const mean = arr.reduce((a, b) => a + b, 0) / arr.length
-  const variance = arr.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / arr.length
-  return Math.sqrt(variance)
-}
-
-/**
- * Filters out obvious outliers and garbage data that can ruin model training.
- */
-export function sanitizeMetric(m: MetricHistory): boolean {
-  if (!m.collected_at) return false
-  const dt =
-    typeof m.collected_at === 'number'
-      ? DateTime.fromMillis(m.collected_at)
-      : DateTime.fromISO(m.collected_at)
-  if (!dt.isValid) return false
-
-  const val = Number(m.value)
-  if (isNaN(val)) return false
-
-  // 1. القواعد الصارمة (Hard Limits)
-  if (['cpu', 'memory', 'disk'].includes(m.metric_type)) {
-    if (val < 0 || val > 100) return false
-  }
-
-  // 2. التعامل مع الـ Network Spikes (الأهم في حالتك)
-  if (['network_in', 'network_out'].includes(m.metric_type)) {
-    // تجاهل الكروت المطفية
-    if (m.metadata?.status === 'down') return false
-
-    // إذا كانت القيمة ضخمة جداً فجأة (أكبر من 2GB/s مثلاً) قد تكون خطأ في القراءة
-    // سنستخدم حد 2048MB كحد أقصى منطقي
-    if (val < 0 || val > 2048 * 1024 * 1024) return false
-  }
-
-  // 3. فحص الـ Metadata (تحسين الـ Quality)
-  if (m.metric_type === 'process_stats' && (!m.metadata || val === 0)) {
-    return false
-  }
-
-  return true
-}
-
-/**
- * Normalizes metric values (like disk and memory) to percentages using metadata.
- */
-export function normalizeMetricValue(type: string | number, value: number, metadata?: any): number {
-  if (!metadata) return value
-
-  // Handle Disk
-  if (type === MetricType.DISK || type === 'disk') {
-    if (metadata.effective_percentage !== undefined) {
-      return Number(metadata.effective_percentage)
-    }
-    if (metadata.used_kb && metadata.total_kb && Number(metadata.total_kb) > 0) {
-      return (Number(metadata.used_kb) / Number(metadata.total_kb)) * 100
-    }
-  }
-
-  // Handle Memory
-  if (type === MetricType.MEMORY || type === 'memory') {
-    if (metadata.effective_percentage !== undefined) {
-      return Number(metadata.effective_percentage)
-    }
-    if (metadata.used_blocks && metadata.total_blocks && Number(metadata.total_blocks) > 0) {
-      return (Number(metadata.used_blocks) / Number(metadata.total_blocks)) * 100
-    }
-  }
-
-  return value
+export const mlConfig = {
+  smoothing: {
+    alpha: 0.6,
+    beta: 0.4,
+    forecastSteps: 2,
+  },
+  data: {
+    historyDays: 30,
+    minHistoryForForecast: 5,
+    rollingAvgWindow: 5,
+  },
+  defaults: {
+    cpu: 10,
+    memory: 20,
+    disk: 50,
+    procs: 50,
+    maxCpuProc: 5,
+    maxMemProc: 100,
+    networkIn: 0,
+    networkOut: 0,
+    netDivisor: 1024 * 1024,
+  },
+  capacity: {
+    cpuPerUserMultiplier: 0.5,
+    ramPerUserGb: 0.5,
+    baseCpuCores: 4,
+    minCpuPerUser: 0.1,
+    absoluteMaxUsers: 500,
+  },
+  longevity: {
+    baseLifeYears: 3,
+    baseLifeDays: 365 * 3,
+    criticalCpuThreshold: 85,
+    criticalMemThreshold: 85,
+    criticalDiskThreshold: 95,
+    criticalNetThreshold: 100,
+    penaltyBase: 1.5,
+    stressCpuWeight: 0.05,
+    stressMemWeight: 0.05,
+    stressDiskWeight: 0.02,
+    stressProcsWeight: 0.005,
+    stressNetWeight: 0.02,
+  },
+  xgboost: {
+    objective: 'reg:linear',
+    maxDepth: 6,
+    eta: 0.1,
+    subsample: 0.5,
+    iterations: 100,
+  },
+  status: {
+    criticalHours: 72,
+    warningHours: 168,
+    criticalCpuValue: 95,
+    warningCpuValue: 85,
+  },
+  solutions: {
+    cpuHigh: 80,
+    memHigh: 80,
+    diskHigh: 90,
+    procCountHigh: 500,
+    maxCpuProcHigh: 50,
+  },
+  validation: {
+    threshold: 0.15,
+  },
 }
 
 export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
@@ -102,14 +89,8 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
   const grouped: Record<string, any> = {}
 
   for (const m of rawMetrics) {
-    const dt =
-      typeof m.collected_at === 'number'
-        ? DateTime.fromMillis(m.collected_at)
-        : DateTime.fromISO(m.collected_at)
-
-    if (!dt.isValid) continue
-
-    const millis = dt.toMillis()
+    const millis =
+      typeof m.collectedAt === 'number' ? m.collectedAt : DateTime.fromISO(m.collectedAt).toMillis()
     const d = new Date(millis)
     const timeKey = Math.floor(millis / 300000).toString() // 5m intervals
     if (!grouped[timeKey]) {
@@ -121,52 +102,39 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     }
 
     const val = Number(m.value)
-    const type = m.metric_type
+    // Match MetricType.CPU etc. which are numbers 1, 2, 3... or strings 'cpu', 'memory'...
+    // Looking at the previous code, it used MetricType.CPU which is an enum.
+    // In rawMetrics serialization I should check what m.metricType is.
+
+    const type = m.metricType
     if (type === 'cpu') grouped[timeKey].cpu = val
-    else if (type === 'memory') {
-      grouped[timeKey].memory = normalizeMetricValue(MetricType.MEMORY, val, m.metadata)
-    } else if (type === 'disk') {
-      const normalizedDisk = normalizeMetricValue(MetricType.DISK, val, m.metadata)
-      grouped[timeKey].disk = (grouped[timeKey].disk || 0) + normalizedDisk
-      grouped[timeKey].diskCount = (grouped[timeKey].diskCount || 0) + 1
+    else if (type === 'memory') grouped[timeKey].memory = val
+    else if (type === 'disk') {
+      grouped[timeKey].disk = (grouped[timeKey].disk || 0) + val
     } else if (type === 'process_stats') {
       grouped[timeKey].processes = val
       grouped[timeKey].maxCpuProc = m.metadata?.max_cpu || 0
       grouped[timeKey].maxMemProc = m.metadata?.max_mem || 0
-    } else if (type === 'system_info') {
-      grouped[timeKey].uptime = Number(m.metadata?.sysUpTime) || 0
     } else if (type === 'network_in') {
-      grouped[timeKey].netInSum = (grouped[timeKey].netInSum || 0) + val
-      grouped[timeKey].netInCount = (grouped[timeKey].netInCount || 0) + 1
-      grouped[timeKey].netIn = grouped[timeKey].netInSum / grouped[timeKey].netInCount
+      grouped[timeKey].netIn = (grouped[timeKey].netIn || 0) + val
     } else if (type === 'network_out') {
-      grouped[timeKey].netOutSum = (grouped[timeKey].netOutSum || 0) + val
-      grouped[timeKey].netOutCount = (grouped[timeKey].netOutCount || 0) + 1
-      grouped[timeKey].netOut = grouped[timeKey].netOutSum / grouped[timeKey].netOutCount
+      grouped[timeKey].netOut = (grouped[timeKey].netOut || 0) + val
     }
   }
 
   let sortedVals = Object.values(grouped).sort((a, b) => a.timestamp - b.timestamp)
 
-  // Apply Rolling Average Smoothing and Volatility
+  // Apply Rolling Average Smoothing
   if (sortedVals.length >= rollingWindow) {
     sortedVals = sortedVals.map((val, i, arr) => {
-      if (i < rollingWindow - 1) return { ...val, volatility: 0 }
+      if (i < rollingWindow - 1) return val
       const window = arr.slice(i - rollingWindow + 1, i + 1)
-
-      // Calculate Rolling Averages
-      const avgCpu = window.reduce((a, b: any) => a + (b.cpu || mlConfig.defaults.cpu), 0) / rollingWindow
-      const avgMem = window.reduce((a, b: any) => a + (b.memory || mlConfig.defaults.memory), 0) / rollingWindow
-      
-      // Calculate Rolling Volatility (Std Dev of CPU over the window)
-      const cpuValues = window.map((w: any) => w.cpu || mlConfig.defaults.cpu)
-      const volatility = calculateRollingStdDev(cpuValues)
-
       return {
         ...val,
-        cpu: avgCpu,
-        memory: avgMem,
-        volatility: volatility,
+        cpu: window.reduce((a, b: any) => a + (b.cpu || mlConfig.defaults.cpu), 0) / rollingWindow,
+        memory:
+          window.reduce((a, b: any) => a + (b.memory || mlConfig.defaults.memory), 0) /
+          rollingWindow,
       }
     })
   }
@@ -181,16 +149,12 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const g = sortedVals[i]
     const cpu = g.cpu || mlConfig.defaults.cpu
     const memory = g.memory || mlConfig.defaults.memory
-    const disk =
-      g.diskCount > 1
-        ? (g.disk || mlConfig.defaults.disk) / g.diskCount
-        : g.disk || mlConfig.defaults.disk
+    const disk = g.disk || mlConfig.defaults.disk
     const procs = g.processes || mlConfig.defaults.procs
     const maxCP = g.maxCpuProc || mlConfig.defaults.maxCpuProc
     const maxMP = g.maxMemProc || mlConfig.defaults.maxMemProc
-    const divisor = mlConfig.defaults.netDivisor || 1048576
-    const netIn = (g.netIn || mlConfig.defaults.networkIn) / divisor
-    const netOut = (g.netOut || mlConfig.defaults.networkOut) / divisor
+    const netIn = g.netIn || mlConfig.defaults.networkIn
+    const netOut = g.netOut || mlConfig.defaults.networkOut
 
     const cpuLag1 = i > 0 ? sortedVals[i - 1].cpu || cpu : cpu
     const cpuLag2 = i > 1 ? sortedVals[i - 2].cpu || cpuLag1 : cpuLag1
@@ -219,20 +183,14 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const dayRad = (2 * Math.PI * g.dayOfWeek) / 7
     const hourSin = Math.sin(hourRad)
     const hourCos = Math.cos(hourRad)
-    const isWeekend = g.dayOfWeek === 5 || g.dayOfWeek === 6 ? 1 : 0
-
-    const rawUptime = g.uptime || 0
-    // Normalize uptime to days (float) to avoid huge integers in model
-    const uptimeDays = Math.min(365, rawUptime / (24 * 3600))
-    const volatility = g.volatility || 0
 
     const freeCpu = Math.max(100 - cpu, 0)
     const cpuPerUser = Math.max(
-      mlConfig.capacity.cpuPerUserMultiplier * (mlConfig.capacity.baseCpuCores / specs.cpu_cores),
+      mlConfig.capacity.cpuPerUserMultiplier * (mlConfig.capacity.baseCpuCores / specs.cpuCores),
       mlConfig.capacity.minCpuPerUser
     )
- 
-    const freeRamGb = Math.max(specs.ram_total_gb * (1 - memory / 100), 0)
+
+    const freeRamGb = Math.max(specs.ramTotalGb * (1 - memory / 100), 0)
     const ramPerUserGb = mlConfig.capacity.ramPerUserGb
 
     const capacityFromCpu = Math.floor(freeCpu / cpuPerUser)
@@ -248,9 +206,7 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     ) {
       const excessCpu = Math.max(0, forecastCpu - mlConfig.longevity.criticalCpuThreshold)
       const excessMem = Math.max(0, forecastMem - mlConfig.longevity.criticalMemThreshold)
-      // Logarithmic dampening instead of exponential to avoid crushing predictions
-      const rawPenalty = Math.log1p(Math.max(excessCpu, excessMem)) * 0.5
-      penaltyMultiplier = 1 + rawPenalty
+      penaltyMultiplier = Math.pow(mlConfig.longevity.penaltyBase, Math.max(excessCpu, excessMem))
     }
 
     const stress =
@@ -259,7 +215,7 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
       forecastMem * mlConfig.longevity.stressMemWeight +
       disk * mlConfig.longevity.stressDiskWeight +
       procs * mlConfig.longevity.stressProcsWeight +
-      (netIn + netOut) * mlConfig.longevity.stressNetWeight
+      ((netIn + netOut) / mlConfig.defaults.netDivisor) * mlConfig.longevity.stressNetWeight
     let hoursToFailure = baseLife / stress / penaltyMultiplier
 
     results.push({
@@ -286,12 +242,6 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
       capacity,
       dayOfWeekSin: Math.sin(dayRad),
       dayOfWeekCos: Math.cos(dayRad),
-      isWeekend,
-      volatility,
-      uptime: uptimeDays,
-      cpu_cores: specs.cpu_cores,
-      ram_total_gb: specs.ram_total_gb,
-      storage_total_gb: specs.storage_total_gb,
       hoursToFailure: Math.max(hoursToFailure, 0),
     })
   }
@@ -326,35 +276,11 @@ export function createSequences(data: any[], windowSize: number, specs: MlSpecs)
         d.hourCos,
         d.dayOfWeekSin || 0,
         d.dayOfWeekCos || 0,
-        d.isWeekend || 0,
-        d.volatility || 0,
-        d.uptime || 0,
-        specs.storage_total_gb || 100,
-        specs.cpu_cores || 4,
-        specs.ram_total_gb || 8,
+        specs.cpuCores || 4,
+        specs.ramTotalGb || 8,
       ])
     )
     targets.push([data[i + windowSize - 1].hoursToFailure])
   }
   return { sequences, targets }
 }
-
-/**
- * Dynamic Feature Count calculation helper.
- */
-export function getSequenceFeatureCount(): number {
-  const dummySpecs: MlSpecs = { cpu_cores: 1, ram_total_gb: 1, storage_total_gb: 1 }
-  const dummyData = [
-    {
-      collected_at: new Date().toISOString(),
-      metric_type: 'cpu',
-      value: 0,
-      metadata: {},
-    },
-  ]
-  const processed = processMetrics(dummyData, dummySpecs)
-  const { sequences } = createSequences(processed, 1, dummySpecs)
-  return sequences[0][0].length
-}
-
-export const FEATURE_COUNT = getSequenceFeatureCount()

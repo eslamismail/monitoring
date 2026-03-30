@@ -13,43 +13,27 @@ import {
 } from './ml_helpers.js'
 
 async function runTraining() {
-  const {
-    device_id,
-    specs,
-    raw_metrics,
-    model_path,
-    capacity_model_path,
-    ae_model_path,
-    existing_scaler,
-  } = workerData as {
-    device_id: number
+  const { deviceId, specs, rawMetrics, modelPath, capacityModelPath } = workerData as {
+    deviceId: number
     specs: MlSpecs
-    raw_metrics: MetricHistory[]
-    model_path: string
-    capacity_model_path: string
-    ae_model_path: string
-    existing_scaler: any
+    rawMetrics: MetricHistory[]
+    modelPath: string
+    capacityModelPath: string
   }
 
   // Use deviceId to avoid lint error and provide context
-  console.log(`[Worker] Starting training for device ${device_id}`)
+  console.log(`[Worker] Starting training for device ${deviceId}`)
 
   try {
-    // 1. Force CPU Backend for stability in worker threads (AdonisJS 4-core environment)
-    await tf.setBackend('cpu')
-
-    const groupedData = processMetrics(raw_metrics, specs)
+    const groupedData = processMetrics(rawMetrics, specs)
 
     if (groupedData.length < WINDOW_SIZE + 5) {
       parentPort?.postMessage({ success: false, error: 'Insufficient data' })
       return
     }
 
-    // 2. Prepare Data and Scaler ---
+    // 1. Train LSTM Crash Predictor ---
     const { sequences, targets } = createSequences(groupedData, WINDOW_SIZE, specs)
-
-    // Apply log1p transform to targets for better LSTM learning on wide ranges
-    const logTargets = targets.map((t) => [Math.log1p(t[0])])
 
     const flattenedSequences = new Float32Array(sequences.length * WINDOW_SIZE * FEATURE_COUNT)
     let offset = 0
@@ -60,61 +44,43 @@ async function runTraining() {
       }
     }
 
-    // Reuse existing scaler if available (persisted for 1 week by main service)
-    let scaler: DataScaler
-    if (existing_scaler) {
-      scaler = DataScaler.fromJSON(existing_scaler)
-      console.log(`[Worker] Reusing existing scaler for device ${device_id}`)
-    } else {
-      scaler = new DataScaler(FEATURE_COUNT)
-      scaler.fit(flattenedSequences)
-    }
+    const scaler = new DataScaler(FEATURE_COUNT)
+    scaler.fit(flattenedSequences)
 
-    // MEMORY OPTIMIZATION: Reuse this scaled array for all models
     const scaledSequences = sequences.map((seq) => scaler.transform(seq))
-    const xs = tf.tensor3d(scaledSequences)
 
-    // 3. Train LSTM Crash Predictor with Attention ---
-    const input = tf.input({ shape: [WINDOW_SIZE, FEATURE_COUNT] })
-    let x = tf.layers
-      .lstm({
+    const model = tf.sequential()
+    model.add(
+      tf.layers.lstm({
         units: 32,
+        inputShape: [WINDOW_SIZE, FEATURE_COUNT],
         returnSequences: true,
         recurrentInitializer: 'glorotUniform',
       })
-      .apply(input) as tf.SymbolicTensor
-
-    // Simple Self-Attention Block
-    const attentionWeights = tf.layers
-      .dense({ units: 1, activation: 'tanh' })
-      .apply(x) as tf.SymbolicTensor
-    const attentionFlatten = tf.layers.flatten().apply(attentionWeights) as tf.SymbolicTensor
-    const attentionSoftmax = tf.layers
-      .activation({ activation: 'softmax' })
-      .apply(attentionFlatten) as tf.SymbolicTensor
-    const attentionRepeat = tf.layers.repeatVector({ n: 32 }).apply(attentionSoftmax) as tf.SymbolicTensor
-    const attentionPermute = tf.layers.permute({ dims: [2, 1] }).apply(attentionRepeat) as tf.SymbolicTensor
-
-    const weightedSeq = tf.layers.multiply().apply([x, attentionPermute]) as tf.SymbolicTensor
-    const context = tf.layers.globalAveragePooling1d().apply(weightedSeq) as tf.SymbolicTensor
-
-    const d1 = tf.layers.dropout({ rate: 0.1 }).apply(context) as tf.SymbolicTensor
-    const d2 = tf.layers.dense({ units: 16, activation: 'relu' }).apply(d1) as tf.SymbolicTensor
-    const output = tf.layers.dense({ units: 1 }).apply(d2) as tf.SymbolicTensor
-
-    const model = tf.model({ inputs: input, outputs: output })
+    )
+    model.add(tf.layers.dropout({ rate: 0.1 }))
+    model.add(
+      tf.layers.lstm({
+        units: 16,
+        returnSequences: false,
+        recurrentInitializer: 'glorotUniform',
+      })
+    )
+    model.add(tf.layers.dropout({ rate: 0.1 }))
+    model.add(tf.layers.dense({ units: 8, activation: 'relu' }))
+    model.add(tf.layers.dense({ units: 1 }))
 
     model.compile({
       optimizer: tf.train.adam(0.001),
-      loss: (yTrue, yPred) => tf.losses.huberLoss(yTrue, yPred, 1.0),
+      loss: 'meanSquaredError',
     })
 
-    const ys = tf.tensor2d(logTargets)
+    const xs = tf.tensor3d(scaledSequences)
+    const ys = tf.tensor2d(targets)
 
     try {
       await model.fit(xs, ys, {
         epochs: 100,
-        batchSize: 128,
         verbose: 0,
         validationSplit: 0.1,
         callbacks: [
@@ -122,29 +88,21 @@ async function runTraining() {
             monitor: 'val_loss',
             patience: 10,
           }),
-          new tf.CustomCallback({
-            onEpochEnd: async (epoch: number) => {
-              if ((epoch + 1) % 25 === 0) {
-                await model.save(nodeFileSystem(model_path))
-              }
-            },
-          }),
         ],
         yieldEvery: 'epoch',
       })
     } finally {
-      // ys is only used for model training
+      xs.dispose()
       ys.dispose()
     }
 
-    // Final save
-    await model.save(nodeFileSystem(model_path))
-    model.dispose()
+    // Using custom Node.js IO handler for persistence
+    await model.save(nodeFileSystem(modelPath))
 
     // Save scaler too
-    await writeFile(`${model_path}/scaler.json`, JSON.stringify(scaler.toJSON()))
+    await writeFile(`${modelPath}/scaler.json`, JSON.stringify(scaler.toJSON()))
 
-    // --- 4. Capacity Model (2nd Degree Polynomial) ---
+    // --- 2. Capacity Model (2nd Degree Polynomial) ---
     const capX = groupedData.map((d: any) => d.timestamp - groupedData[0].timestamp)
     const capY = groupedData.map((d: any) => d.capacity)
 
@@ -195,22 +153,16 @@ async function runTraining() {
           sumX2 * (sumX3 * sumXY - sumX2 * sumX2Y)) /
         det
     } else {
-      const denom = n * sumX2 - sumX * sumX
-      if (Math.abs(denom) > 1e-12) {
-        b = (n * sumXY - sumX * sumY) / denom
-        c = (sumY - b * sumX) / n
-      } else {
-        b = 0
-        c = n > 0 ? sumY / n : 0
-      }
+      b = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX)
+      c = (sumY - b * sumX) / n
     }
 
     await writeFile(
-      capacity_model_path,
+      capacityModelPath,
       JSON.stringify({ a, b, c, firstTs: groupedData[0].timestamp })
     )
 
-    // --- 5. Train LSTM Autoencoder (The Critic) ---
+    // --- 3. Train LSTM Autoencoder (The Critic) ---
     const aeModel = tf.sequential()
     aeModel.add(
       tf.layers.lstm({
@@ -232,38 +184,23 @@ async function runTraining() {
 
     aeModel.compile({
       optimizer: tf.train.adam(0.001),
-      loss: (yTrue, yPred) => tf.losses.huberLoss(yTrue, yPred, 1.0),
+      loss: 'meanSquaredError',
     })
 
-    // MEMORY OPTIMIZATION: Use the same xs tensor as for the crash model
+    const allDataSequences = sequences.map((seq) => scaler.transform(seq))
+    const aeXs = tf.tensor3d(allDataSequences)
+
     try {
-      await aeModel.fit(xs, xs, {
+      await aeModel.fit(aeXs, aeXs, {
         epochs: 50,
-        batchSize: 128,
         verbose: 0,
-        validationSplit: 0.1,
         yieldEvery: 'epoch',
-        callbacks: [
-          tf.callbacks.earlyStopping({
-            monitor: 'val_loss',
-            patience: 5,
-          }),
-          new tf.CustomCallback({
-            onEpochEnd: async (epoch: number) => {
-              if ((epoch + 1) % 25 === 0) {
-                await aeModel.save(nodeFileSystem(ae_model_path))
-              }
-            },
-          }),
-        ],
       })
     } finally {
-      xs.dispose()
+      aeXs.dispose()
     }
 
-    // Path alignment: Use aeModelPath from main thread
-    await aeModel.save(nodeFileSystem(ae_model_path))
-    aeModel.dispose()
+    await aeModel.save(nodeFileSystem(`${modelPath}/autoencoder`))
 
     parentPort?.postMessage({ success: true, scaler: scaler.toJSON() })
   } catch (err: any) {
