@@ -177,9 +177,7 @@ export default class DevicesService {
     if (!(await user.hasRole('admin'))) {
       qb.where('user_id', user.id)
     }
-    const devices = await qb
-      .preload('group')
-      .preload('spec')
+    const devices = await qb.preload('group').preload('spec')
 
     // Retrieve AI training interval once
     const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
@@ -254,9 +252,9 @@ export default class DevicesService {
     // Sort results so the most critical servers (lowest predicted hours) appear first
     // Sort results so the most critical servers (lowest predicted hours) appear first
     return results.sort((a, b) => {
-      const aHours = a?.prediction?.predicted_hours ?? Number.MAX_SAFE_INTEGER;
-      const bHours = b?.prediction?.predicted_hours ?? Number.MAX_SAFE_INTEGER;
-      return aHours - bHours;
+      const aHours = a?.prediction?.predicted_hours ?? Number.MAX_SAFE_INTEGER
+      const bHours = b?.prediction?.predicted_hours ?? Number.MAX_SAFE_INTEGER
+      return aHours - bHours
     })
   }
 
@@ -265,11 +263,7 @@ export default class DevicesService {
     if (!(await user.hasRole('admin'))) {
       qb.where('user_id', user.id)
     }
-    const device = await qb
-      .preload('group')
-      .preload('custom_oids')
-      .preload('spec')
-      .firstOrFail()
+    const device = await qb.preload('group').preload('custom_oids').preload('spec').firstOrFail()
     return device
   }
 
@@ -337,7 +331,9 @@ export default class DevicesService {
       if (isFresh && device.latest_prediction) {
         aiPrediction = device.latest_prediction
       } else {
-        aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
+        aiPrediction = this.mlPredictionService.predictForDevice(device, latestMetrics).then().catch((err) => {
+          console.error(`Failed to get AI prediction for device ${device.id}`, err)
+        }
       }
     } catch (err) {
       console.error('Failed to get AI prediction:', err)
@@ -733,9 +729,7 @@ export default class DevicesService {
     // Verify device belongs to user
     await this.show(id, user)
 
-    const qb = PredictionHistory.query()
-      .where('device_id', id)
-      .orderBy('created_at', 'desc')
+    const qb = PredictionHistory.query().where('device_id', id).orderBy('created_at', 'desc')
 
     // limit=-1 means fetch all rows
     if (limit !== -1) {
