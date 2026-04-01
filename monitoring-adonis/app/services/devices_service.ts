@@ -242,7 +242,9 @@ export default class DevicesService {
           : null,
         metrics: {
           cpu: latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value).toFixed(2) : '0.00',
-          memory: latestMetrics.memory?.value ? Number(latestMetrics.memory.value).toFixed(2) : '0.00',
+          memory: latestMetrics.memory?.value
+            ? Number(latestMetrics.memory.value).toFixed(2)
+            : '0.00',
         },
         prediction: aiPrediction,
         last_trained_at: device.last_trained_at,
@@ -352,7 +354,7 @@ export default class DevicesService {
       metrics,
       latestMetrics,
       incidents,
-      aiPrediction,
+      aiPrediction: aiPrediction ?? device?.latest_prediction ?? null,
       latestForensicId,
       predictionHistory,
     }
