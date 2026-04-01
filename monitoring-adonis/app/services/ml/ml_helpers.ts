@@ -86,6 +86,9 @@ export const mlConfig = {
     maxConcurrent: 1, // Only one worker at a time to save CPU
     throttleDelayMs: 50, // Delay (in ms) between epochs to lower average CPU usage
     cpuPercentLimit: 30, // Targeted maximum CPU usage (30%)
+    retrainIntervalHours: 24, // Normal
+    retrainIntervalHoursMedium: 8, // Medium anomaly (>0.5)
+    retrainIntervalHoursHigh: 2, // High anomaly (>0.8)
   },
 }
 

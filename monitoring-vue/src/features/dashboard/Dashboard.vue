@@ -152,6 +152,11 @@ const onDisconnect = () => (isConnected.value = false);
 const onDashboardUpdated = (event: any) => {
   lastUpdated.value = moment();
 
+  if (event.refresh) {
+    fetchData();
+    return;
+  }
+
   if (event.global_stats) {
     const h = { ...statsHistory.value };
     if (event.global_stats.cpu !== undefined) {

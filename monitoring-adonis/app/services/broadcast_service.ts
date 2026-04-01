@@ -8,7 +8,8 @@ function internalBroadcastUrl(): string {
     return configured.replace(/\/$/, '')
   }
   const port = env.get('PORT')
-  return `http://127.0.0.1:${port}`
+  const host = env.get('HOST') || '127.0.0.1'
+  return `http://${host}:${port}`
 }
 
 function internalBroadcastHeaders(): Record<string, string> {
@@ -48,7 +49,11 @@ export default class BroadcastService {
         })
         logger.debug(`[BroadcastService] IPC relay → room: ${room}, event: ${event}`)
       } catch (err: any) {
-        logger.error(`[BroadcastService] IPC broadcast failed: ${err.message}`)
+        if (err.message.includes('fetch failed') || err.code === 'ECONNREFUSED') {
+          logger.debug(`[BroadcastService] Monitoring server offline; skipping real-time relay.`)
+        } else {
+          logger.error(`[BroadcastService] IPC broadcast failed: ${err.message}`)
+        }
       }
     } else {
       ws.io?.to(room).emit(event, payload)
@@ -76,7 +81,11 @@ export default class BroadcastService {
           body: JSON.stringify({ room: null, event, payload }),
         })
       } catch (err: any) {
-        logger.error(`[BroadcastService] IPC broadcast failed: ${err.message}`)
+        if (err.message.includes('fetch failed') || err.code === 'ECONNREFUSED') {
+          logger.debug(`[BroadcastService] Monitoring server offline; skipping real-time relay.`)
+        } else {
+          logger.error(`[BroadcastService] IPC broadcast failed: ${err.message}`)
+        }
       }
     } else {
       ws.io?.emit(event, payload)

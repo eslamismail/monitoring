@@ -25,16 +25,25 @@ export default class MlPredictionService {
   private static anomalySession: ort.InferenceSession | null = null
   private static modelCache: Map<string, tf.LayersModel> = new Map()
   private static scalerCache: Map<string, DataScaler> = new Map()
-  private static readonly MAX_CACHED_DEVICES = 20
+    private static readonly MAX_CACHED_DEVICES = 20
 
-  private static piscina = new Piscina({
-    filename: app.makePath('app/services/ml/training_worker.js'),
-    maxThreads: Math.floor(os.cpus().length * ((mlConfig.training.cpuPercentLimit || 30) / 100)) || 1,
-    execArgv: [
-      '--import',
-      'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("ts-node-maintained/esm", pathToFileURL("./"));',
-    ],
-  })
+  private static trainingLocks: Map<number, Promise<boolean>> = new Map()
+
+  private static _piscina: Piscina | null = null
+  private static get piscina(): Piscina {
+    if (!this._piscina) {
+      this._piscina = new Piscina({
+        filename: app.makePath('app/services/ml/training_worker.js'),
+        maxThreads:
+          Math.floor(os.cpus().length * ((mlConfig.training.cpuPercentLimit || 30) / 100)) || 1,
+        execArgv: [
+          '--import',
+          'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("ts-node-maintained/esm", pathToFileURL("./"));',
+        ],
+      })
+    }
+    return this._piscina
+  }
 
   constructor(private storage: StorageService, private heavyLogging: HeavyLoggingService) {}
 
@@ -109,63 +118,77 @@ export default class MlPredictionService {
 
     const hoursSinceLastTrain = DateTime.now().diff(device.last_trained_at, 'hours').hours
 
-    if (anomalyScore > 0.7) return hoursSinceLastTrain >= 1
-    if (anomalyScore > 0.4) return hoursSinceLastTrain >= 4
-    return hoursSinceLastTrain >= 12
+    if (anomalyScore > 0.8) return hoursSinceLastTrain >= mlConfig.training.retrainIntervalHoursHigh
+    if (anomalyScore > 0.5) return hoursSinceLastTrain >= mlConfig.training.retrainIntervalHoursMedium
+    return hoursSinceLastTrain >= mlConfig.training.retrainIntervalHours
   }
 
   async trainForDevice(deviceId: number) {
-    const device = await Device.query().where('id', deviceId).preload('spec').firstOrFail()
-    const specs: MlSpecs = {
-      cpu_cores: Number(device.spec?.cpu_cores) || 4,
-      ram_total_gb: Number(device.spec?.ram_total_gb) || 8,
+    if (MlPredictionService.trainingLocks.has(deviceId)) {
+      logger.info(
+        `[MlPredictionService] Training already in progress for device ${deviceId}, skipping redundant request.`
+      )
+      return MlPredictionService.trainingLocks.get(deviceId)
     }
 
-    const rawMetricsAtMain = await this.getMetrics(deviceId)
-    const serializableMetrics = rawMetricsAtMain.map((m) => ({
-      ...m,
-      collected_at: m.collected_at.toISO(),
-    }))
-
-    const modelPath = await this.getModelPath(deviceId)
-    const capModelPath = await this.getCapModelPath(deviceId)
-    
-    const absoluteModelPath = this.storage.makePath(modelPath)
-    const absoluteCapModelPath = this.storage.makePath(capModelPath)
-
-    logger.info(`[MlPredictionService] Offloading training for device ${deviceId} to Piscina...`)
-
-    try {
-      const result = await MlPredictionService.piscina.run({
-        deviceId,
-        specs,
-        rawMetrics: serializableMetrics,
-        modelPath: absoluteModelPath,
-        capacityModelPath: absoluteCapModelPath,
-        throttleDelayMs: mlConfig.training.throttleDelayMs,
-      })
-
-      if (result.success) {
-        logger.info(`[MlPredictionService] Pool worker completed training for device ${deviceId}`)
-
-        if (result.scaler) {
-          const scaler = DataScaler.fromJSON(result.scaler)
-          MlPredictionService.scalerCache.set(deviceId.toString(), scaler)
+    const trainingPromise = (async () => {
+      try {
+        const device = await Device.query().where('id', deviceId).preload('spec').firstOrFail()
+        const specs: MlSpecs = {
+          cpu_cores: Number(device.spec?.cpu_cores) || 4,
+          ram_total_gb: Number(device.spec?.ram_total_gb) || 8,
         }
 
-        device.last_trained_at = DateTime.now()
-        await device.save()
-        return true
-      } else {
-        logger.error(
-          `[MlPredictionService] Pool worker training failed for device ${deviceId}: ${result.error}`
-        )
-        throw new Error(result.error)
+        const rawMetricsAtMain = await this.getMetrics(deviceId)
+        const serializableMetrics = rawMetricsAtMain.map((m) => ({
+          ...m,
+          collected_at: m.collected_at.toISO(),
+        }))
+
+        const modelPath = await this.getModelPath(deviceId)
+        const capModelPath = await this.getCapModelPath(deviceId)
+
+        const absoluteModelPath = this.storage.makePath(modelPath)
+        const absoluteCapModelPath = this.storage.makePath(capModelPath)
+
+        logger.info(`[MlPredictionService] Offloading training for device ${deviceId} to Piscina...`)
+
+        const result = await MlPredictionService.piscina.run({
+          deviceId,
+          specs,
+          rawMetrics: serializableMetrics,
+          modelPath: absoluteModelPath,
+          capacityModelPath: absoluteCapModelPath,
+          throttleDelayMs: mlConfig.training.throttleDelayMs,
+        })
+
+        if (result.success) {
+          logger.info(`[MlPredictionService] Pool worker completed training for device ${deviceId}`)
+
+          if (result.scaler) {
+            const scaler = DataScaler.fromJSON(result.scaler)
+            MlPredictionService.scalerCache.set(deviceId.toString(), scaler)
+          }
+
+          device.last_trained_at = DateTime.now()
+          await device.save()
+          return true
+        } else {
+          logger.error(
+            `[MlPredictionService] Pool worker training failed for device ${deviceId}: ${result.error}`
+          )
+          throw new Error(result.error)
+        }
+      } catch (err: any) {
+        logger.error(`[MlPredictionService] Piscina Error for device ${deviceId}: ${err.message}`)
+        throw err
+      } finally {
+        MlPredictionService.trainingLocks.delete(deviceId)
       }
-    } catch (err: any) {
-      logger.error(`[MlPredictionService] Piscina Error for device ${deviceId}: ${err.message}`)
-      throw err
-    }
+    })()
+
+    MlPredictionService.trainingLocks.set(deviceId, trainingPromise)
+    return trainingPromise
   }
 
   async predictForDevice(device: Device, latestMetrics: Record<string, any>) {

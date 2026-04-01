@@ -120,6 +120,15 @@ onMounted(async () => {
     on("metrics.updated", (e: any) => {
       if (e.status === "offline") showGlobalStatusAlert(e);
     });
+ 
+    on("system.notification", (e: any) => {
+      monitoringStore.showSnackbar(
+        e.message,
+        e.type || "info",
+        e.timeout || 6000,
+        e.severity || e.type || "info",
+      );
+    });
   }
 });
 

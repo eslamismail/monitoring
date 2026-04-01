@@ -89,7 +89,22 @@ onMounted(() => {
   fetchPredictions();
   connect();
   on("ai_insights.updated", (event: any) => {
-    // If we have rich data, update in-place for a "WoW" effect
+    // 1. If we have a message, show it in the UI notification
+    if (event.message) {
+      notification.value = {
+        show: true,
+        message: event.message,
+        color: event.color || "success",
+      };
+    }
+
+    // 2. Handle refresh signal
+    if (event.refresh) {
+      fetchPredictions(true);
+      return;
+    }
+
+    // 3. If we have rich data for a specific device, update in-place for a "WoW" effect
     if (event.device_id) {
       const index = servers.value.findIndex((s) => s.id === event.device_id);
       if (index !== -1) {
