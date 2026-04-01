@@ -139,6 +139,12 @@ const showGlobalAlert = (event: any) => {
     8000,
     event.severity,
     event.device_name,
+    {
+      label: "View Details",
+      onClick: () => {
+        router.push({ name: "incidents.index" });
+      },
+    }
   );
   playNotificationSound();
 };
@@ -150,6 +156,12 @@ const showGlobalStatusAlert = (event: any) => {
     6000,
     "offline",
     event.device_name,
+    {
+      label: "Go to Dashboard",
+      onClick: () => {
+        router.push({ name: "dashboard" });
+      },
+    }
   );
 };
 
@@ -467,52 +479,6 @@ const routerViewKey = computed(() => {
 
     <!-- ─── Main Content ───────────────────────────────────────────── -->
     <v-main class="main-content">
-      <!-- Alert Snackbar -->
-      <v-snackbar
-        v-model="monitoringStore.snackbar.show"
-        :color="monitoringStore.snackbar.color"
-        :timeout="monitoringStore.snackbar.timeout"
-        location="top right"
-        multi-line
-        rounded="xl"
-        elevation="8"
-        class="snackbar-custom"
-      >
-        <div class="snackbar-inner">
-          <div
-            v-if="monitoringStore.snackbar.device"
-            class="snackbar-inner__header"
-          >
-            <v-icon size="16" class="mr-2">
-              {{
-                monitoringStore.snackbar.severity === "critical"
-                  ? "mdi-alert-octagon"
-                  : "mdi-alert"
-              }}
-            </v-icon>
-            <span class="snackbar-inner__device">{{
-              monitoringStore.snackbar.device
-            }}</span>
-            <v-chip size="x-small" variant="tonal" class="ml-auto">LIVE</v-chip>
-          </div>
-          <p class="snackbar-inner__msg">
-            {{ monitoringStore.snackbar.message }}
-          </p>
-          <v-btn
-            block
-            variant="tonal"
-            size="small"
-            rounded="lg"
-            class="mt-2"
-            @click="
-              monitoringStore.snackbar.show = false;
-              router.push({ name: 'incidents.index' });
-            "
-          >
-            View Details
-          </v-btn>
-        </div>
-      </v-snackbar>
 
       <div class="main-content__inner">
         <router-view v-slot="{ Component }">

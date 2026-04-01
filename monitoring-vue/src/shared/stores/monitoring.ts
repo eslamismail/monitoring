@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import { useNotificationStore, type NotificationType } from "./notification";
 import type { Device, DashboardStats, Incident } from "@types";
 
 export const useMonitoringStore = defineStore("monitoring", {
@@ -19,14 +20,6 @@ export const useMonitoringStore = defineStore("monitoring", {
     } as Record<string, number>,
     isConnected: false,
     openIncidentsCount: 0,
-    snackbar: {
-      show: false,
-      message: "",
-      color: "success",
-      timeout: 5000,
-      severity: "info",
-      device: "",
-    },
   }),
   actions: {
     /**
@@ -81,13 +74,22 @@ export const useMonitoringStore = defineStore("monitoring", {
       timeout: number = 5000,
       severity: string = "info",
       device: string = "",
+      action?: { label: string; onClick: () => void }
     ) {
-      this.snackbar.message = message;
-      this.snackbar.color = color;
-      this.snackbar.timeout = timeout;
-      this.snackbar.severity = severity;
-      this.snackbar.device = device;
-      this.snackbar.show = true;
+      // Map Vuetify colors/severity to our notification types
+      const typeMap: Record<string, NotificationType> = {
+        success: "success",
+        error: "error",
+        warning: "warning",
+        critical: "error",
+        info: "info",
+        grey: "info",
+      };
+
+      const type = typeMap[severity] || typeMap[color] || "info";
+      
+      const notificationStore = useNotificationStore();
+      notificationStore.show(message, type, timeout, device, action);
     },
   },
 });

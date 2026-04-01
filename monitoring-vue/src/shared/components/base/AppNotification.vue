@@ -54,17 +54,38 @@ onUnmounted(() => {
           class="app-notify-item"
           :class="`app-notify-item--${item.type}`"
         >
-          <div class="app-notify-item__icon">
-            <v-icon size="18" :color="item.type">{{ iconMap[item.type] }}</v-icon>
+          <div class="app-notify-item__main">
+            <div class="app-notify-item__icon">
+              <v-icon size="20" :color="item.type">{{ iconMap[item.type] }}</v-icon>
+            </div>
+            <div class="app-notify-item__content">
+              <div v-if="item.device" class="app-notify-item__device">
+                <v-icon size="12" class="mr-1">mdi-nas</v-icon>
+                {{ item.device }}
+                <v-chip size="x-small" variant="tonal" class="ml-auto" color="primary">LIVE</v-chip>
+              </div>
+              <p class="app-notify-item__message">{{ item.message }}</p>
+              
+              <v-btn
+                v-if="item.action"
+                block
+                variant="tonal"
+                size="x-small"
+                rounded="lg"
+                class="mt-2 text-none"
+                @click="item.action.onClick(); store.dismiss(item.id)"
+              >
+                {{ item.action.label }}
+              </v-btn>
+            </div>
+            <button
+              class="app-notify-item__close"
+              @click="store.dismiss(item.id)"
+              aria-label="Dismiss"
+            >
+              <v-icon size="14">mdi-close</v-icon>
+            </button>
           </div>
-          <p class="app-notify-item__message">{{ item.message }}</p>
-          <button
-            class="app-notify-item__close"
-            @click="store.dismiss(item.id)"
-            aria-label="Dismiss"
-          >
-            <v-icon size="14">mdi-close</v-icon>
-          </button>
           <div class="app-notify-item__progress">
             <div
               class="app-notify-item__progress-bar"
@@ -80,10 +101,10 @@ onUnmounted(() => {
 <style scoped>
 .app-notify-container {
   position: fixed;
-  top: 72px;
+  top: 16px;
   right: 16px;
   z-index: 10000;
-  width: 360px;
+  width: 320px;
   max-width: calc(100vw - 32px);
   pointer-events: none;
 }
@@ -91,63 +112,87 @@ onUnmounted(() => {
 .app-notify-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
 }
 
 .app-notify-item {
   position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px 16px;
-  border-radius: 10px;
+  border-radius: 16px;
   overflow: hidden;
   pointer-events: all;
-  backdrop-filter: blur(8px);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2), 0 1px 4px rgba(0, 0, 0, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgb(var(--v-theme-surface));
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  background: rgba(var(--v-theme-surface), 0.85);
+  transition: all 0.3s ease;
 }
 
-.app-notify-item--success { border-left: 3px solid rgb(var(--v-theme-success)); }
-.app-notify-item--error   { border-left: 3px solid rgb(var(--v-theme-error));   }
-.app-notify-item--warning { border-left: 3px solid rgb(var(--v-theme-warning)); }
-.app-notify-item--info    { border-left: 3px solid rgb(var(--v-theme-info));    }
+.app-notify-item--success { border-left: 4px solid rgb(var(--v-theme-success)); }
+.app-notify-item--error   { border-left: 4px solid rgb(var(--v-theme-error));   }
+.app-notify-item--warning { border-left: 4px solid rgb(var(--v-theme-warning)); }
+.app-notify-item--info    { border-left: 4px solid rgb(var(--v-theme-info));    }
+
+.app-notify-item__main {
+  display: flex;
+  padding: 14px;
+  gap: 12px;
+}
 
 .app-notify-item__icon {
   flex-shrink: 0;
-  margin-top: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  border-radius: 10px;
+}
+
+.app-notify-item__content {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-notify-item__device {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
 }
 
 .app-notify-item__message {
-  flex: 1;
   margin: 0;
-  font-size: 0.8375rem;
-  font-weight: 500;
-  line-height: 1.5;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
   color: rgba(var(--v-theme-on-surface), 0.9);
   word-break: break-word;
 }
 
 .app-notify-item__close {
   flex-shrink: 0;
+  width: 24px;
+  height: 24px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
+  border-radius: 8px;
   background: transparent;
   border: none;
   cursor: pointer;
-  opacity: 0.45;
-  transition: opacity 0.15s;
+  opacity: 0.3;
+  transition: all 0.2s;
   color: rgba(var(--v-theme-on-surface), 1);
-  margin-top: 1px;
 }
 
 .app-notify-item__close:hover {
   opacity: 1;
+  background: rgba(var(--v-theme-on-surface), 0.05);
 }
 
 /* Progress bar */
@@ -156,8 +201,8 @@ onUnmounted(() => {
   bottom: 0;
   left: 0;
   right: 0;
-  height: 2px;
-  background: rgba(var(--v-theme-on-surface), 0.06);
+  height: 3px;
+  background: rgba(var(--v-theme-on-surface), 0.05);
 }
 
 .app-notify-item__progress-bar {
@@ -178,14 +223,17 @@ onUnmounted(() => {
 /* Transition */
 .notify-enter-active,
 .notify-leave-active {
-  transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
-.notify-enter-from,
+.notify-enter-from {
+  opacity: 0;
+  transform: translateX(40px) scale(0.95);
+}
 .notify-leave-to {
   opacity: 0;
-  transform: translateX(calc(100% + 16px));
+  transform: scale(0.9);
 }
 .notify-move {
-  transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 </style>

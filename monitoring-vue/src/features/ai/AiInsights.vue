@@ -7,6 +7,7 @@ import {
   getCountdownParts,
 } from "@utils/format";
 import { useSocket } from "@composables/useSocket";
+import { useNotificationStore } from "@stores/notification";
 import moment from "moment";
 
 import type { ServerPrediction, Prediction } from "@types";
@@ -18,11 +19,7 @@ const trainingStates = ref<Record<number, boolean>>({});
 const highlightedServers = ref<Record<number, boolean>>({});
 const now = ref(moment());
 
-const notification = ref({
-  show: false,
-  message: "",
-  color: "success",
-});
+const notificationStore = useNotificationStore();
 
 const { on, connect } = useSocket();
 
@@ -91,11 +88,12 @@ onMounted(() => {
   on("ai_insights.updated", (event: any) => {
     // 1. If we have a message, show it in the UI notification
     if (event.message) {
-      notification.value = {
-        show: true,
-        message: event.message,
-        color: event.color || "success",
-      };
+      notificationStore.show(
+        event.message,
+        (event.color || "success") as any,
+        5000,
+        event.device_name
+      );
     }
 
     // 2. Handle refresh signal
@@ -132,13 +130,12 @@ onMounted(() => {
         }, 5000);
 
         if (!trainingStates.value[event.device_id]) {
-          notification.value = {
-            show: true,
-            message: `AI Model for ${
+          notificationStore.success(
+            `AI Model for ${
               event.name || servers.value[index].name || "Device"
             } freshly calibrated`,
-            color: "primary",
-          };
+            5000
+          );
         }
         return;
       }
@@ -1024,26 +1021,6 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
         ></v-empty-state>
       </v-col>
     </v-row>
-    <v-snackbar
-      v-model="notification.show"
-      :color="notification.color"
-      timeout="4000"
-      location="bottom right"
-      variant="flat"
-      class="neural-snackbar"
-    >
-      <div class="d-flex align-center">
-        <v-icon start class="mr-2">mdi-brain-check</v-icon>
-        <span class="font-weight-bold">{{ notification.message }}</span>
-      </div>
-      <template v-slot:actions>
-        <v-btn
-          variant="text"
-          icon="mdi-close"
-          @click="notification.show = false"
-        ></v-btn>
-      </template>
-    </v-snackbar>
   </div>
 </template>
 

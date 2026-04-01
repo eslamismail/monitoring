@@ -7,6 +7,11 @@ export interface NotificationItem {
   message: string
   type: NotificationType
   duration: number
+  device?: string
+  action?: {
+    label: string
+    onClick: () => void
+  }
 }
 
 let _id = 0
@@ -16,10 +21,16 @@ export const useNotificationStore = defineStore('notification', {
     items: [] as NotificationItem[],
   }),
   actions: {
-    show(message: string, type: NotificationType = 'info', duration = 4000) {
-      if (!message) return
-      this.items.push({ id: ++_id, message, type, duration })
-      if (this.items.length > 5) this.items.shift()
+    show(
+      message: string,
+      type: NotificationType = "info",
+      duration = 4000,
+      device?: string,
+      action?: { label: string; onClick: () => void }
+    ) {
+      if (!message) return;
+      this.items.push({ id: ++_id, message, type, duration, device, action });
+      if (this.items.length > 5) this.items.shift();
     },
     success(message: string, duration = 4000) {
       this.show(message, 'success', duration)
