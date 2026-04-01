@@ -150,41 +150,42 @@ const fetchData = async () => {
   device.value = null;
   try {
     const id = route.params.id;
-    const [devRes, metricsRes, incidentsRes, predHistRes] = await Promise.all([
-      deviceService.getById(id),
-      axios.get(`/devices/${id}/metrics?minutes=60`),
-      axios.get(`/incidents?device=${id}&status=open`),
-      deviceService.getPredictionHistory(id),
-    ]);
+    // consolidated fetch from backend getShowData
+    const data = await deviceService.getById(id);
 
-    device.value = devRes.device;
-    liveIncidents.value = devRes.incidents || incidentsRes.data;
-    predictionHistory.value = predHistRes;
+    device.value = data.device;
+    liveIncidents.value = data.incidents || [];
+    predictionHistory.value = data.predictionHistory || [];
+    latest_forensic_id.value = data.latestForensicId;
 
-    if (metricsRes.data) {
+    if (data.metrics) {
       history.cpu =
-        metricsRes.data.cpu?.map((m) => [moment(m.collected_at).valueOf(), m.value]) || [];
+        data.metrics.cpu?.map((m) => [m.collected_at, m.value]) || [];
       history.memory =
-        metricsRes.data.memory?.map((m) => [moment(m.collected_at).valueOf(), m.value]) || [];
-      if (metricsRes.data.latest) {
-        liveLatestMetrics.cpu = metricsRes.data.latest.cpu;
-        liveLatestMetrics.memory = metricsRes.data.latest.memory;
-        liveLatestMetrics.uptime = metricsRes.data.latest.uptime;
+        data.metrics.memory?.map((m) => [m.collected_at, m.value]) || [];
+      
+      if (data.latestMetrics) {
+        const latest = data.latestMetrics;
+        liveLatestMetrics.cpu = latest.cpu;
+        liveLatestMetrics.memory = latest.memory;
+        liveLatestMetrics.uptime = latest.uptime;
+        
         const latestTs =
-          metricsRes.data.latest.cpu?.collected_at ||
-          metricsRes.data.latest.memory?.collected_at ||
-          metricsRes.data.latest.uptime?.collected_at;
+          latest.cpu?.collected_at ||
+          latest.memory?.collected_at ||
+          latest.uptime?.collected_at;
+        
         if (latestTs) liveLatestMetrics.last_polled_at = latestTs;
-        if (metricsRes.data.latest.disk) Object.assign(liveLatestMetrics.disk, metricsRes.data.latest.disk);
-        if (metricsRes.data.latest.custom) Object.assign(liveLatestMetrics.custom, metricsRes.data.latest.custom);
+        if (latest.disk) Object.assign(liveLatestMetrics.disk, latest.disk);
+        if (latest.custom) Object.assign(liveLatestMetrics.custom, latest.custom);
       }
     }
-    latest_forensic_id.value = devRes.latest_forensic_id;
   } catch (err) {
     if (err.response?.status === 404) {
       router.push({ name: "devices.index" });
       return;
     }
+    console.error("Failed to fetch device data:", err);
   } finally {
     loading.value = false;
   }

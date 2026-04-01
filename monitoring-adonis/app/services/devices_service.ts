@@ -184,10 +184,14 @@ export default class DevicesService {
     const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
     const aiTrainInterval = aiIntervalSetting ? Number(aiIntervalSetting.value || '24') : 24
 
+    // Batch fetch latest metrics for all devices to avoid N+1 queries
+    const deviceIds = devices.map((d) => d.id)
+    const allLatestMetrics = await this.getLatestMetricsForDevices(deviceIds)
+
     // Process each device in parallel to reduce overall latency
     const devicePromises = devices.map(async (device) => {
-      // Get latest metrics for this device
-      const latestMetrics = await this.getLatestMetrics(device)
+      // Get pre-fetched metrics for this device
+      const latestMetrics = allLatestMetrics[device.id] || {}
 
       // Skip devices without any metrics
       if (Object.keys(latestMetrics).length === 0) return null
@@ -208,10 +212,8 @@ export default class DevicesService {
         if (isFresh && device.latest_prediction) {
           aiPrediction = device.latest_prediction
         } else {
-          // Run a fresh prediction using the ML service
-          aiPrediction = this.mlPredictionService
-            .predictForDevice(device, latestMetrics)
-            .then((ai) => ai)
+          // Run a fresh prediction using the ML service (properly await it)
+          aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
         }
       } catch (err) {
         console.error(`Failed to get AI prediction for device ${device.id}`, err)
@@ -239,8 +241,8 @@ export default class DevicesService {
             }
           : null,
         metrics: {
-          cpu: latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value).toFixed(2) : 0,
-          memory: latestMetrics.memory?.value ? Number(latestMetrics.memory.value).toFixed(2) : 0,
+          cpu: latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value).toFixed(2) : '0.00',
+          memory: latestMetrics.memory?.value ? Number(latestMetrics.memory.value).toFixed(2) : '0.00',
         },
         prediction: aiPrediction,
         last_trained_at: device.last_trained_at,
@@ -250,9 +252,8 @@ export default class DevicesService {
     })
 
     // Resolve all promises and filter out any null entries (devices without metrics)
-    const results = (await Promise.all(devicePromises)).filter(Boolean)
+    const results = (await Promise.all(devicePromises)).filter(Boolean) as any[]
 
-    // Sort results so the most critical servers (lowest predicted hours) appear first
     // Sort results so the most critical servers (lowest predicted hours) appear first
     return results.sort((a, b) => {
       const aHours = a?.prediction?.predicted_hours ?? Number.MAX_SAFE_INTEGER
@@ -274,30 +275,32 @@ export default class DevicesService {
     const oneHourAgo = DateTime.now().minus({ hour: 1 }).toSQL()
 
     // 1. Parallel Independent Data Fetching
-    const [device, rawMetrics, incidents, forensicIncident, latestMetrics] = await Promise.all([
-      this.show(id, user),
-      Metric.query()
-        .where('device_id', id)
-        .where('collected_at', '>=', oneHourAgo!)
-        .orderBy('collected_at', 'asc'),
-      Incident.query()
-        .where('device_id', id)
-        .preload('alert')
-        .orderBy('triggered_at', 'desc')
-        .limit(10),
-      Incident.query()
-        .where('device_id', id)
-        .andWhere((q) => {
-          q.where('message', 'like', '%validation failed%').orWhere(
-            'message',
-            'like',
-            '%anomaly detected%'
-          )
-        })
-        .orderBy('triggered_at', 'desc')
-        .first(),
-      this.getLatestMetricsById(id),
-    ])
+    const [device, rawMetrics, incidents, forensicIncident, latestMetrics, predictionHistory] =
+      await Promise.all([
+        this.show(id, user),
+        Metric.query()
+          .where('device_id', id)
+          .where('collected_at', '>=', oneHourAgo!)
+          .orderBy('collected_at', 'asc'),
+        Incident.query()
+          .where('device_id', id)
+          .preload('alert')
+          .orderBy('triggered_at', 'desc')
+          .limit(10),
+        Incident.query()
+          .where('device_id', id)
+          .andWhere((q) => {
+            q.where('message', 'like', '%validation failed%').orWhere(
+              'message',
+              'like',
+              '%anomaly detected%'
+            )
+          })
+          .orderBy('triggered_at', 'desc')
+          .first(),
+        this.getLatestMetricsById(id),
+        this.getPredictionHistory(id, user, 20),
+      ])
 
     // Trigger background collection (non-blocking)
     this.collectorService.collectForDevice(device).catch(() => {})
@@ -351,6 +354,7 @@ export default class DevicesService {
       incidents,
       aiPrediction,
       latestForensicId,
+      predictionHistory,
     }
   }
 
@@ -362,16 +366,30 @@ export default class DevicesService {
    * Optimized: Fetch latest metric for each type using a single subquery join
    */
   async getLatestMetricsById(id: number): Promise<Record<string, any>> {
-    const rows = await Metric.query()
-      .where('device_id', id)
-      .whereRaw(
-        '(metric_type, collected_at) IN (SELECT metric_type, MAX(collected_at) FROM metrics WHERE device_id = ? GROUP BY metric_type)',
-        [id]
-      )
-      .select('metric_type', 'value', 'unit', 'identifier', 'collected_at', 'metadata')
+    const data = await this.getLatestMetricsForDevices([id])
+    return data[id] || {}
+  }
 
-    const result: Record<string, any> = {}
+  /**
+   * Batch version of getLatestMetricsById to avoid N+1 queries
+   */
+  async getLatestMetricsForDevices(ids: number[]): Promise<Record<number, Record<string, any>>> {
+    if (ids.length === 0) return {}
+
+    const rows = await Metric.query()
+      .whereIn('device_id', ids)
+      .whereIn('id', (qb) => {
+        qb.from('metrics')
+          .select(db.raw('MAX(id)'))
+          .whereIn('device_id', ids)
+          .groupBy('device_id', 'metric_type', 'identifier')
+      })
+      .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at', 'metadata')
+
+    const result: Record<number, Record<string, any>> = {}
     for (const m of rows) {
+      if (!result[m.device_id]) result[m.device_id] = {}
+
       const data = {
         value: m.value,
         unit: m.unit,
@@ -381,10 +399,10 @@ export default class DevicesService {
 
       const type = m.metric_type
       if ((type === 'disk' || type === 'custom') && m.identifier) {
-        if (!result[type]) result[type] = {}
-        result[type][m.identifier] = data
+        if (!result[m.device_id][type]) result[m.device_id][type] = {}
+        result[m.device_id][type][m.identifier] = data
       } else {
-        result[type] = data
+        result[m.device_id][type] = data
       }
     }
     return result
