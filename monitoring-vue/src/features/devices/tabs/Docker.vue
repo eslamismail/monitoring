@@ -211,6 +211,13 @@ onMounted(() => {
             </span>
           </div>
 
+          <!-- Status / Uptime -->
+          <div class="px-5 py-2 border-bottom d-flex align-center gap-2" style="background: rgba(var(--v-theme-on-surface), 0.015)">
+            <v-icon size="12" class="opacity-50">mdi-clock-outline</v-icon>
+            <span style="font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: rgba(var(--v-theme-on-surface), 0.35)">Status:</span>
+            <span style="font-size: 0.75rem; font-weight: 600; color: rgba(var(--v-theme-on-surface), 0.7)">{{ c.status }}</span>
+          </div>
+
           <!-- Progress Bars (Overview style) -->
           <div class="px-5 py-4 border-bottom">
             <div class="mb-4">
@@ -266,7 +273,10 @@ onMounted(() => {
           </div>
           
           <div class="pa-4 pt-4 d-flex justify-space-between align-center border-top">
-             <span class="text-[10px] font-mono opacity-30 tracking-tighter">ID: {{ c.id.substring(0,12) }}</span>
+             <div class="d-flex flex-column">
+               <span style="font-size: 0.65rem; font-family: monospace; color: rgba(var(--v-theme-on-surface), 0.3); letter-spacing: -0.02em">ID: {{ c.id.substring(0,12) }}</span>
+               <span v-if="c.created_at" style="font-size: 0.55rem; color: rgba(var(--v-theme-on-surface), 0.2); margin-top: 4px">Created: {{ c.created_at }}</span>
+             </div>
              <div class="d-flex gap-1">
                 <v-btn
                   size="x-small"

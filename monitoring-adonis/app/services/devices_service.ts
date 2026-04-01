@@ -209,7 +209,9 @@ export default class DevicesService {
           aiPrediction = device.latest_prediction
         } else {
           // Run a fresh prediction using the ML service
-          aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
+          aiPrediction = this.mlPredictionService
+            .predictForDevice(device, latestMetrics)
+            .then((ai) => ai)
         }
       } catch (err) {
         console.error(`Failed to get AI prediction for device ${device.id}`, err)

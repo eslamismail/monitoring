@@ -11,6 +11,7 @@ export interface DockerContainer {
   memory_percent: number | null
   network_rx: number | null
   network_tx: number | null
+  created_at: string | null
 }
 
 export interface IDockerProvider {

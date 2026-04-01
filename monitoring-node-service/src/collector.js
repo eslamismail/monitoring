@@ -488,51 +488,85 @@ export class SystemCollector {
   // ---------------- DOCKER ----------------
   async getDockerContainers() {
     try {
-      const { stdout } = await execAsync(
-        `docker stats --no-stream --format "{{json .}}"`,
+      // 1. Get all containers with basic info
+      const { stdout: psStdout } = await execAsync(
+        `docker ps -a --format "{{json .}}"`,
         { timeout: 10000 },
       );
-      if (!stdout) return [];
-
-      const lines = stdout.split("\n").filter((l) => l.trim().length > 0);
-      return lines
+      
+      const containers = psStdout
+        .split("\n")
+        .filter((l) => l.trim().startsWith("{"))
         .map((line) => {
           try {
-            const stats = JSON.parse(line);
-            const parsePercent = (val) => {
-              if (val === undefined || val === null) return null;
-              const parsed = parseFloat(String(val).replace("%", ""));
-              return isNaN(parsed) ? null : parsed;
-            };
-            const parseNetwork = (val, index) => {
-              if (!val) return null;
-              const parts = val.split("/");
-              if (parts.length < 2) return null;
-              const part = parts[index].trim();
-              const num = parseFloat(part.replace(/[a-zA-Z]/g, ""));
-              return isNaN(num) ? null : num;
-            };
-
-            // Docker stats JSON keys can vary by version, but usually:
-            // ID, Name, Container (ID), CPUPerc, MemUsage, MemPerc, NetIO, BlockIO, PIDs
+            const data = JSON.parse(line);
             return {
-              id: stats.ID || stats.Container,
-              name: stats.Name || stats.ID || "unknown",
-              image: stats.Image || "", // stats might not provide Image
-              state: "running", // docker stats only returns running containers by default
-              status: "Running",
-              cpu_percent: parsePercent(stats.CPUPerc),
-              memory_usage: stats.MemUsage || null,
-              memory_percent: parsePercent(stats.MemPerc),
-              network_rx: parseNetwork(stats.NetIO, 0),
-              network_tx: parseNetwork(stats.NetIO, 1),
+              id: data.ID,
+              name: data.Names || "",
+              image: data.Image || "",
+              state: data.State || "unknown",
+              status: data.Status || "",
+              created_at: data.CreatedAt || null,
+              cpu_percent: null,
+              memory_usage: null,
+              memory_percent: null,
+              network_rx: null,
+              network_tx: null,
             };
-          } catch (e) {
-            console.error("[Docker] Failed to parse line:", line, e.message);
+          } catch {
             return null;
           }
         })
         .filter(Boolean);
+
+      // 2. Get stats for running containers
+      try {
+        const { stdout: statsStdout } = await execAsync(
+          `docker stats --no-stream --format "{{json .}}"`,
+          { timeout: 10000 },
+        );
+        
+        if (statsStdout) {
+          const statsLines = statsStdout.split("\n").filter((l) => l.trim().startsWith("{"));
+          const statsMap = new Map();
+          
+          for (const line of statsLines) {
+            try {
+              const s = JSON.parse(line);
+              statsMap.set(s.ID || s.Container, s);
+            } catch {}
+          }
+
+          const parsePercent = (val) => {
+            if (val === undefined || val === null) return null;
+            const parsed = parseFloat(String(val).replace("%", ""));
+            return isNaN(parsed) ? null : parsed;
+          };
+          const parseNetwork = (val, index) => {
+            if (!val) return null;
+            const parts = val.split("/");
+            if (parts.length < 2) return null;
+            const part = parts[index].trim();
+            const num = parseFloat(part.replace(/[a-zA-Z]/g, ""));
+            return isNaN(num) ? null : num;
+          };
+
+          for (const c of containers) {
+            const s = statsMap.get(c.id);
+            if (s) {
+              c.cpu_percent = parsePercent(s.CPUPerc);
+              c.memory_usage = s.MemUsage || null;
+              c.memory_percent = parsePercent(s.MemPerc);
+              c.network_rx = parseNetwork(s.NetIO, 0);
+              c.network_tx = parseNetwork(s.NetIO, 1);
+            }
+          }
+        }
+      } catch (err) {
+        console.error("[Docker] Stats collection failed:", err.message);
+      }
+
+      return containers;
     } catch (err) {
       console.error("[ERROR] getDockerContainers:", err.message);
       return [];
