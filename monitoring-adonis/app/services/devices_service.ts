@@ -599,6 +599,11 @@ export default class DevicesService {
       await this.broadcast.emitToUser(device.user_id, 'ai_insights.updated', payload)
     }
 
+    // Trigger training in background - DO NOT AWAIT
+    this.mlPredictionService.trainForDevice(device.id).catch((err) => {
+      logger.error(`[DevicesService] Background training trigger failed: ${err.message}`)
+    })
+
     return { success: true, ...payload }
   }
 

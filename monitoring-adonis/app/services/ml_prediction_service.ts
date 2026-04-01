@@ -236,8 +236,26 @@ export default class MlPredictionService {
       if (!model || !aeModel || !scaler) {
         try {
           if (!(await this.storage.exists(path.join(modelPath, 'model.json')))) {
-            logger.info(`[MlPredictionService] Triggering training for device ${device.id}...`)
-            await this.trainForDevice(device.id)
+            logger.info(`[MlPredictionService] Triggering background training for device ${device.id}...`)
+            // Trigger training in background - DO NOT AWAIT
+            this.trainForDevice(device.id).catch((err) => {
+              logger.error(`[MlPredictionService] Background training failed for device ${device.id}: ${err.message}`)
+            })
+
+            // Return a placeholder prediction indicating training is in progress
+            return {
+              status: 'training',
+              predicted_hours: 0,
+              predicted_days: 0,
+              predicted_date: DateTime.now().toISO(),
+              predicted_users: 0,
+              anomaly_score: 0,
+              feature_importance: { cpu: 0, memory: 0, disk: 0, network: 0 },
+              is_validated: true,
+              reconstruction_error: 0,
+              confidence_score: 0,
+              total_rows: 0,
+            } as any
           }
 
           // Reload from storage

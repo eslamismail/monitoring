@@ -156,6 +156,7 @@ const getStatusColor = (status: string | undefined) => {
   if (status === "warning") return "warning";
   if (status === "healthy") return "success";
   if (status === "insufficient_data") return "blue-grey";
+  if (status === "training") return "primary";
   return "grey";
 };
 
@@ -994,7 +995,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                 </div>
               </div>
 
-              <!-- INSUFFICIENT DATA -->
+              <!-- TRAINING OR INSUFFICIENT DATA -->
               <div
                 v-else
                 class="pa-10 text-center glass-inset rounded-xl border-dashed"
@@ -1002,8 +1003,12 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                 <v-icon size="40" color="primary" class="mb-4 opacity-20"
                   >mdi-loading mdi-spin</v-icon
                 >
-                <div class="text-caption font-black opacity-40 tracking-widest">
-                  ANALYZING NEURAL PATTERNS
+                <div class="text-caption font-black opacity-40 tracking-widest uppercase">
+                  {{
+                    server.prediction?.status === "training"
+                      ? "CALIBRATING NEURAL MODELS"
+                      : "ANALYZING NEURAL PATTERNS"
+                  }}
                 </div>
               </div>
             </div>

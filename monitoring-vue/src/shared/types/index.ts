@@ -108,7 +108,7 @@ export interface Prediction {
   predicted_days: number;
   predicted_date?: string;
   predicted_users: number;
-  status: "critical" | "warning" | "healthy" | "insufficient_data";
+  status: "critical" | "warning" | "healthy" | "insufficient_data" | "training";
   solutions?: { title: string; action: string; meta?: any }[];
   reasons?: string[];
   forecast_anomaly_minutes?: number | null;

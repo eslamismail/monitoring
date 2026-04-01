@@ -212,7 +212,10 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     ) {
       const excess_cpu = Math.max(0, forecast_cpu - mlConfig.longevity.criticalCpuThreshold)
       const excess_mem = Math.max(0, forecast_mem - mlConfig.longevity.criticalMemThreshold)
-      penalty_multiplier = Math.pow(mlConfig.longevity.penaltyBase, Math.max(excess_cpu, excess_mem))
+      penalty_multiplier = Math.pow(
+        mlConfig.longevity.penaltyBase,
+        Math.max(excess_cpu, excess_mem)
+      )
     }
 
     const stress =
