@@ -507,11 +507,15 @@ export class SystemCollector {
               state: data.State || "unknown",
               status: data.Status || "",
               created_at: data.CreatedAt || null,
+              ports: data.Ports || null,
               cpu_percent: null,
               memory_usage: null,
               memory_percent: null,
               network_rx: null,
               network_tx: null,
+              internal_ip: null,
+              subnet: null,
+              gateway: null,
             };
           } catch {
             return null;
@@ -519,7 +523,41 @@ export class SystemCollector {
         })
         .filter(Boolean);
 
-      // 2. Get stats for running containers
+      if (containers.length > 0) {
+        // 2. Get network details (IP/Subnet/Gateway) for all containers in one batch
+        try {
+          const ids = containers.map(c => c.id).join(' ');
+          const { stdout: netStdout } = await execAsync(
+            `docker inspect --format "{{.ID}} {{range .NetworkSettings.Networks}}{{.IPAddress}}/{{.IPPrefixLen}}|{{.Gateway}} {{end}}" ${ids}`,
+            { timeout: 5000 }
+          );
+
+          if (netStdout) {
+            const netLines = netStdout.split('\n').filter(l => l.trim());
+            for (const line of netLines) {
+              const [fullId, ...networkPairs] = line.trim().split(' ');
+              const shortId = fullId.substring(0, 12);
+              const container = containers.find(c => c.id === shortId || fullId.startsWith(c.id));
+              
+              if (container && networkPairs.length > 0) {
+                // Take the first network found as the "internal" one
+                const mainNet = networkPairs[0];
+                if (mainNet && mainNet.includes('/')) {
+                  const [ipSubnet, gateway] = mainNet.split('|');
+                  const [ip, prefix] = ipSubnet.split('/');
+                  container.internal_ip = ip || null;
+                  container.subnet = prefix ? `/${prefix}` : null;
+                  container.gateway = gateway || null;
+                }
+              }
+            }
+          }
+        } catch (err) {
+          console.error("[Docker] Network info collection failed:", err.message);
+        }
+      }
+
+      // 3. Get stats for running containers
       try {
         const { stdout: statsStdout } = await execAsync(
           `docker stats --no-stream --format "{{json .}}"`,
@@ -585,6 +623,25 @@ export class SystemCollector {
         return stdout.trim();
       } catch (error) {
         throw new Error(`Docker ${action} failed: ${error.message}`);
+      }
+    });
+  }
+
+  async getDockerLogs(id, tail = 100) {
+    return this.trace(`getDockerLogs ${id}`, async () => {
+      try {
+        const { stdout, stderr } = await execAsync(
+          `docker logs --tail ${tail} ${id}`,
+          { timeout: 15000 },
+        );
+        // Docker logs often go to stderr even if successful, so we combine stdout and stderr.
+        return (stdout || "") + (stderr || "");
+      } catch (error) {
+        // If it's a real error (not just stderr), catch it specifically.
+        if (error.stdout || error.stderr) {
+          return (error.stdout || "") + (error.stderr || "");
+        }
+        throw new Error(`Docker logs failed: ${error.message}`);
       }
     });
   }

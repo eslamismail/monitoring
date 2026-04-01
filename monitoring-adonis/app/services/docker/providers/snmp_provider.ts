@@ -16,18 +16,25 @@ export class SNMPDockerProvider implements IDockerProvider {
 
     // Since SNMP can't easily list individual containers, we show the Engine itself
     // to confirm Auto-Discovery is working and the service is up.
-    return [{
-      id: 'docker-daemon',
-      name: 'Docker Engine',
-      image: 'Internal',
-      state: 'running',
-      status: 'Detected via SNMP Process List',
-      cpu_percent: null,
-      memory_usage: null,
-      memory_percent: null,
-      network_rx: null,
-      network_tx: null,
-    }]
+    return [
+      {
+        id: 'docker-daemon',
+        name: 'Docker Engine',
+        image: 'Internal',
+        state: 'running',
+        status: 'Detected via SNMP Process List',
+        cpu_percent: null,
+        memory_usage: null,
+        memory_percent: null,
+        network_rx: null,
+        network_tx: null,
+        created_at: null,
+        ports: null,
+        internal_ip: null,
+        subnet: null,
+        gateway: null,
+      },
+    ]
   }
 
   async startContainer(_device: Device, _containerId: string): Promise<boolean> {
@@ -42,19 +49,44 @@ export class SNMPDockerProvider implements IDockerProvider {
     return false
   }
 
+  async getLogs(_device: Device, _containerId: string): Promise<string> {
+    return 'Logs are not supported via SNMP protocol.'
+  }
+
   async checkDockerPresence(device: Device): Promise<boolean> {
     try {
       const snmp = await app.container.make(SnmpService)
-      // Walk the process name table (hrSWRunName)
-      const processNames = await snmp.walk(device, STANDARD_OIDS.hrSWRunName)
-      
-      if (!processNames || !Array.isArray(processNames)) return false
- 
-      // Look for Docker daemon
-      return processNames.some(name => {
-        const lower = String(name).toLowerCase()
-        return lower === 'dockerd' || lower === 'docker' || lower.includes('docker-proxy')
-      })
+
+      // 1. First Signal: Process names (hrSWRunName)
+      // This is the cleanest detection but often missing on locked-down hosts.
+      const processNames = await snmp.walk(device, STANDARD_OIDS.hrSWRunName).catch(() => [])
+
+      if (processNames && processNames.length > 0) {
+        const foundProcess = processNames.some((name) => {
+          const lower = String(name).toLowerCase()
+          return (
+            lower === 'dockerd' ||
+            lower === 'docker' ||
+            lower.includes('docker-proxy') ||
+            lower.includes('docker desktop') ||
+            lower.includes('com.docker.backend')
+          )
+        })
+        if (foundProcess) return true
+      }
+
+      // 2. Second Signal (Fallback): Network interfaces (ifDescr)
+      // If we see 'docker0' or similar bridge interfaces, Docker Engine is almost certainly present.
+      const interfaces = await snmp.walk(device, STANDARD_OIDS.ifDescr).catch(() => [])
+      if (interfaces && interfaces.length > 0) {
+        const foundInterface = interfaces.some((desc) => {
+          const lower = String(desc).toLowerCase()
+          return lower === 'docker0' || lower.startsWith('br-')
+        })
+        if (foundInterface) return true
+      }
+
+      return false
     } catch (e: any) {
       logger.debug(`SNMP Docker availability check failed for device ${device.id}: ${e.message}`)
       return false

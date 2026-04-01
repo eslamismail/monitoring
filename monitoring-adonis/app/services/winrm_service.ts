@@ -488,8 +488,8 @@ export default class WinrmService implements DeviceProtocolService {
   public async executeForensicQuery(device: Device, query: string): Promise<any> {
     try {
       return await this.executePs(device, query)
-    } catch {
-      return null
+    } catch (e: any) {
+      return { error: e.message }
     }
   }
 

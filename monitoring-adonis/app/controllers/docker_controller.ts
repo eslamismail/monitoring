@@ -64,6 +64,23 @@ export default class DockerController extends BaseController {
     }
   }
 
+  async logs({ request, response }: HttpContext) {
+    const deviceId = request.param('id')
+    const containerId = request.param('containerId')
+    const device = await Device.findOrFail(deviceId)
+
+    if (!device.has_docker) {
+      return response.badRequest({ message: 'Device does not have docker support enabled.' })
+    }
+
+    try {
+      const logs = await this.dockerService.getLogs(device, containerId)
+      return this.success({ response } as any, { logs })
+    } catch (e: any) {
+      return this.error({ response } as any, 'Failed to fetch container logs', 500, e.message)
+    }
+  }
+
   async verify({ request, response }: HttpContext) {
     const deviceId = request.param('id')
     const device = await Device.findOrFail(deviceId)

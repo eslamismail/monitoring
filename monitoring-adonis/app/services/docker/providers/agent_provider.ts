@@ -38,6 +38,11 @@ export class AgentDockerProvider implements IDockerProvider {
         memory_percent: container.memory_percent ?? null,
         network_rx: container.network_rx ?? null,
         network_tx: container.network_tx ?? null,
+        created_at: container.created_at ?? null,
+        ports: container.ports ?? null,
+        internal_ip: container.internal_ip ?? null,
+        subnet: container.subnet ?? null,
+        gateway: container.gateway ?? null,
       }))
     } catch (e: any) {
       logger.error(`Docker agent metrics failed for device ${device.id}: ${e.message}`)
@@ -87,6 +92,22 @@ export class AgentDockerProvider implements IDockerProvider {
     } catch (e: any) {
       logger.error(`Failed to restart container ${containerId} via agent: ${e.message}`)
       return false
+    }
+  }
+
+  async getLogs(device: Device, containerId: string): Promise<string> {
+    if (!device.agent_token) return 'Agent token missing.'
+    try {
+      const url = `${this.getBaseUrl(device)}/docker/containers/${containerId}/logs?tail=100`
+      const resp = await got(url, {
+        headers: { 'x-auth-token': device.agent_token },
+        timeout: { request: 10000 },
+        https: { rejectUnauthorized: false }
+      })
+      return resp.body
+    } catch (e: any) {
+      logger.error(`Failed to fetch logs for container ${containerId} via agent: ${e.message}`)
+      return `Error: ${e.message}`
     }
   }
 

@@ -76,6 +76,11 @@ export default class DockerService {
     return provider.restartContainer(device, containerId)
   }
 
+  async getLogs(device: Device, containerId: string): Promise<string> {
+    const provider = this.getProvider(device)
+    return provider.getLogs(device, containerId)
+  }
+
   async verifyAndSavePresence(device: Device): Promise<boolean> {
     try {
       const provider = this.getProvider(device)

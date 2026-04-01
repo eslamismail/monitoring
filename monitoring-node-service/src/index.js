@@ -189,6 +189,18 @@ app.post("/docker/containers/:id/:action", async (req, res) => {
   }
 });
 
+app.get("/docker/containers/:id/logs", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { tail } = req.query;
+    const logs = await collector.getDockerLogs(id, tail);
+    res.send(logs);
+  } catch (error) {
+    console.error(`Docker logs error for ${req.params.id}:`, error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
 // Aggregate endpoint for full snapshot
 app.get("/all", async (req, res) => {
   try {

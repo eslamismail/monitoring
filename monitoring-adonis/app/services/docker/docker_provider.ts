@@ -12,6 +12,10 @@ export interface DockerContainer {
   network_rx: number | null
   network_tx: number | null
   created_at: string | null
+  ports: string | null
+  internal_ip: string | null
+  subnet: string | null
+  gateway: string | null
 }
 
 export interface IDockerProvider {
@@ -29,6 +33,9 @@ export interface IDockerProvider {
 
   /** Restart a container by its ID */
   restartContainer(device: Device, containerId: string): Promise<boolean>
+
+  /** Get logs for a specific container */
+  getLogs(device: Device, containerId: string): Promise<string>
 
   /** Check if Docker is installed and running on the target device */
   checkDockerPresence(device: Device): Promise<boolean>

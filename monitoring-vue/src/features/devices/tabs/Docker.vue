@@ -12,6 +12,7 @@ const actionLoading = ref(null)
 const error = ref(null)
 const searchQuery = ref('')
 const confirmData = ref({ show: false, action: null, container: null, loading: false })
+const logsDialog = ref({ show: false, container: null, content: '', loading: false })
 
 const { on, join } = useSocket()
 const { getMetricColor } = useDeviceStatus()
@@ -26,6 +27,18 @@ const fetchMetrics = async () => {
     error.value = err.response?.data?.message || 'Failed to fetch Docker metrics'
   } finally {
     loading.value = false
+  }
+}
+
+const fetchLogs = async (container) => {
+  logsDialog.value = { show: true, container, content: '', loading: true }
+  try {
+    const res = await axios.get(`/devices/${device.value.id}/docker/${container.id}/logs`)
+    logsDialog.value.content = res.data.logs || 'No logs found.'
+  } catch (err) {
+    logsDialog.value.content = `Error: ${err.response?.data?.message || err.message}`
+  } finally {
+    logsDialog.value.loading = false
   }
 }
 
@@ -98,6 +111,16 @@ const formatBytes = (bytes) => {
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+}
+
+const formatPorts = (ports) => {
+  if (!ports) return '--'
+  // 0.0.0.0:8080->80/tcp, :::8080->80/tcp -> 8080:80
+  return ports.split(',').map(p => {
+    const match = p.match(/:(\d+)->(\d+)\//)
+    if (match) return `${match[1]}:${match[2]}`
+    return p.trim()
+  }).filter((v, i, a) => a.indexOf(v) === i).join(', ')
 }
 
 onMounted(() => {
@@ -271,11 +294,43 @@ onMounted(() => {
               <span class="disk-partition__space opacity-80 font-weight-bold">{{ formatBytes(c.network_tx) }}</span>
             </div>
           </div>
+
+          <!-- Internal Network & Ports -->
+          <div class="px-5 py-3 border-bottom d-flex flex-column gap-1" style="background: rgba(var(--v-theme-on-surface), 0.005)">
+            <div class="d-flex justify-space-between align-center">
+              <span class="custom-tile__label mb-0" style="font-size: 0.6rem">Container ID</span>
+              <span class="text-xs font-mono font-weight-bold opacity-70 d-flex align-center gap-1">
+                {{ c.id.substring(0, 12) }}
+                <v-icon 
+                  size="10" 
+                  class="cursor-pointer hover:opacity-100 opacity-30"
+                  @click="navigator.clipboard.writeText(c.id)"
+                >mdi-content-copy</v-icon>
+              </span>
+            </div>
+            <div class="d-flex justify-space-between align-center">
+              <span class="custom-tile__label mb-0" style="font-size: 0.6rem">Internal IP</span>
+              <span class="text-xs font-weight-bold opacity-70">
+                {{ c.internal_ip || '--' }}{{ c.subnet }}
+              </span>
+            </div>
+            <div class="d-flex justify-space-between align-center">
+              <span class="custom-tile__label mb-0" style="font-size: 0.6rem">Gateway</span>
+              <span class="text-xs font-weight-bold opacity-70">
+                {{ c.gateway || '--' }}
+              </span>
+            </div>
+            <div class="d-flex justify-space-between align-center">
+              <span class="custom-tile__label mb-0" style="font-size: 0.6rem">Mapped Ports</span>
+              <span class="text-xs font-weight-bold opacity-70 truncate ml-4" :title="c.ports">
+                {{ formatPorts(c.ports) }}
+              </span>
+            </div>
+          </div>
           
           <div class="pa-4 pt-4 d-flex justify-space-between align-center border-top">
              <div class="d-flex flex-column">
-               <span style="font-size: 0.65rem; font-family: monospace; color: rgba(var(--v-theme-on-surface), 0.3); letter-spacing: -0.02em">ID: {{ c.id.substring(0,12) }}</span>
-               <span v-if="c.created_at" style="font-size: 0.55rem; color: rgba(var(--v-theme-on-surface), 0.2); margin-top: 4px">Created: {{ c.created_at }}</span>
+               <span v-if="c.created_at" style="font-size: 0.55rem; color: rgba(var(--v-theme-on-surface), 0.2)">Created: {{ c.created_at }}</span>
              </div>
              <div class="d-flex gap-1">
                 <v-btn
@@ -310,6 +365,17 @@ onMounted(() => {
                 >
                   <v-icon size="14">mdi-restart</v-icon>
                 </v-btn>
+                <v-btn
+                  size="x-small"
+                  variant="tonal"
+                  color="primary"
+                  icon
+                  rounded="lg"
+                  title="View Logs"
+                  @click="fetchLogs(c)"
+                >
+                  <v-icon size="14">mdi-text-box-outline</v-icon>
+                </v-btn>
              </div>
           </div>
 
@@ -333,6 +399,65 @@ onMounted(() => {
       :loading="confirmData.loading"
       @confirm="executeAction"
     />
+
+    <!-- Logs Dialog -->
+    <v-dialog
+      v-model="logsDialog.show"
+      max-width="1000px"
+      width="90%"
+    >
+      <v-card class="logs-card rounded-xl">
+        <v-card-title class="d-flex align-center pa-4 bg-surface">
+          <div class="metric-card__icon metric-card__icon--cpu mr-3">
+            <v-icon size="18">mdi-text-box-outline</v-icon>
+          </div>
+          <div>
+            <div class="text-caption font-weight-bold opacity-40 text-uppercase letter-spacing-1 mb-n1">
+              Container Logs
+            </div>
+            <div class="text-h6 font-weight-black">
+              {{ logsDialog.container?.name.replace(/^\//, '') }}
+            </div>
+          </div>
+          <v-spacer></v-spacer>
+          <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            rounded="lg"
+            @click="logsDialog.show = false"
+          ></v-btn>
+        </v-card-title>
+
+        <v-divider></v-divider>
+
+        <v-card-text class="pa-0 bg-black">
+          <div v-if="logsDialog.loading" class="pa-16 d-flex flex-column align-center justify-center opacity-40">
+            <v-progress-circular indeterminate color="primary" class="mb-4"></v-progress-circular>
+            <div class="text-caption font-weight-bold text-uppercase">Streaming logs...</div>
+          </div>
+          <pre
+            v-else
+            class="logs-content pa-4"
+          >{{ logsDialog.content }}</pre>
+        </v-card-text>
+
+        <v-divider></v-divider>
+
+        <v-card-actions class="pa-4 bg-surface">
+          <v-spacer></v-spacer>
+          <v-btn
+            variant="tonal"
+            rounded="lg"
+            size="small"
+            class="px-4 font-weight-bold"
+            @click="logsDialog.show = false"
+          >
+            Close
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
@@ -494,6 +619,27 @@ onMounted(() => {
 
 .search-field :deep(.v-field__outline) { opacity: 0.2; }
 .search-field :deep(.v-field__input) { font-size: 0.85rem; }
+
+.logs-content {
+  min-height: 400px;
+  max-height: 70vh;
+  overflow-y: auto;
+  margin: 0;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.8rem;
+  color: #fff;
+  background: #000;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255,255,255,0.1) transparent;
+}
+
+.logs-card {
+  background: var(--v-theme-surface) !important;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5) !important;
+}
 
 .fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
