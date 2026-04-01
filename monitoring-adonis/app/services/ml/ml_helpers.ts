@@ -82,6 +82,11 @@ export const mlConfig = {
   validation: {
     threshold: 0.15,
   },
+  training: {
+    maxConcurrent: 1, // Only one worker at a time to save CPU
+    throttleDelayMs: 50, // Delay (in ms) between epochs to lower average CPU usage
+    cpuPercentLimit: 30, // Targeted maximum CPU usage (30%)
+  },
 }
 
 export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {

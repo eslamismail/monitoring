@@ -1,4 +1,3 @@
-import { parentPort, workerData } from 'node:worker_threads'
 import * as tf from '@tensorflow/tfjs'
 import { writeFile } from 'node:fs/promises'
 import { DataScaler } from './data_scaler.js'
@@ -12,14 +11,15 @@ import {
   MetricHistory,
 } from './ml_helpers.js'
 
-async function runTraining() {
-  const { deviceId, specs, rawMetrics, modelPath, capacityModelPath } = workerData as {
-    deviceId: number
-    specs: MlSpecs
-    rawMetrics: MetricHistory[]
-    modelPath: string
-    capacityModelPath: string
-  }
+export default async function runTraining(workerData: {
+  deviceId: number
+  specs: MlSpecs
+  rawMetrics: MetricHistory[]
+  modelPath: string
+  capacityModelPath: string
+  throttleDelayMs?: number
+}) {
+  const { deviceId, specs, rawMetrics, modelPath, capacityModelPath, throttleDelayMs } = workerData
 
   // Use deviceId to avoid lint error and provide context
   console.log(`[Worker] Starting training for device ${deviceId}`)
@@ -28,8 +28,7 @@ async function runTraining() {
     const groupedData = processMetrics(rawMetrics, specs)
 
     if (groupedData.length < WINDOW_SIZE + 5) {
-      parentPort?.postMessage({ success: false, error: 'Insufficient data' })
-      return
+      return { success: false, error: 'Insufficient data' }
     }
 
     // 1. Train LSTM Crash Predictor ---
@@ -87,6 +86,13 @@ async function runTraining() {
           tf.callbacks.earlyStopping({
             monitor: 'val_loss',
             patience: 10,
+          }),
+          new (tf as any).CustomCallback({
+            onEpochEnd: async () => {
+              if (throttleDelayMs && throttleDelayMs > 0) {
+                await new Promise((r) => setTimeout(r, throttleDelayMs))
+              }
+            },
           }),
         ],
         yieldEvery: 'epoch',
@@ -195,6 +201,13 @@ async function runTraining() {
         epochs: 50,
         verbose: 0,
         yieldEvery: 'epoch',
+        callbacks: new (tf as any).CustomCallback({
+          onEpochEnd: async () => {
+            if (throttleDelayMs && throttleDelayMs > 0) {
+              await new Promise((r) => setTimeout(r, throttleDelayMs))
+            }
+          },
+        }),
       })
     } finally {
       aeXs.dispose()
@@ -202,10 +215,8 @@ async function runTraining() {
 
     await aeModel.save(nodeFileSystem(`${modelPath}/autoencoder`))
 
-    parentPort?.postMessage({ success: true, scaler: scaler.toJSON() })
+    return { success: true, scaler: scaler.toJSON() }
   } catch (err: any) {
-    parentPort?.postMessage({ success: false, error: err.message })
+    return { success: false, error: err.message }
   }
 }
-
-runTraining()

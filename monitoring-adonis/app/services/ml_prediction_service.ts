@@ -7,13 +7,14 @@ import Device from '#models/device'
 import { MetricType } from '../enums/metric_type.js'
 import * as tf from '@tensorflow/tfjs'
 import * as ort from 'onnxruntime-node'
-import { Worker } from 'node:worker_threads'
 import { DataScaler } from './ml/data_scaler.js'
 import { ConfidenceScorer } from './ml/confidence_scorer.js'
 import { storageFileSystem } from './ml/storage_io_handler.js'
 import { DoubleExponentialSmoothing } from './ml/double_exponential_smoothing.js'
 import { WINDOW_SIZE, mlConfig, processMetrics, MlSpecs, MetricHistory } from './ml/ml_helpers.js'
 import StorageService from './storage_service.js'
+import { Piscina } from 'piscina'
+import os from 'node:os'
 
 import db from '@adonisjs/lucid/services/db'
 import HeavyLoggingService from '#services/heavy_logging_service'
@@ -25,6 +26,15 @@ export default class MlPredictionService {
   private static modelCache: Map<string, tf.LayersModel> = new Map()
   private static scalerCache: Map<string, DataScaler> = new Map()
   private static readonly MAX_CACHED_DEVICES = 20
+
+  private static piscina = new Piscina({
+    filename: app.makePath('app/services/ml/training_worker.js'),
+    maxThreads: Math.floor(os.cpus().length * ((mlConfig.training.cpuPercentLimit || 30) / 100)) || 1,
+    execArgv: [
+      '--import',
+      'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("ts-node-maintained/esm", pathToFileURL("./"));',
+    ],
+  })
 
   constructor(private storage: StorageService, private heavyLogging: HeavyLoggingService) {}
 
@@ -123,59 +133,39 @@ export default class MlPredictionService {
     const absoluteModelPath = this.storage.makePath(modelPath)
     const absoluteCapModelPath = this.storage.makePath(capModelPath)
 
-    logger.info(
-      `[MlPredictionService] Offloading training for device ${deviceId} to Worker Thread...`
-    )
+    logger.info(`[MlPredictionService] Offloading training for device ${deviceId} to Piscina...`)
 
-    return new Promise((resolve, reject) => {
-      const worker = new Worker(app.makePath('app/services/ml/training_worker.js'), {
-        workerData: {
-          deviceId,
-          specs,
-          rawMetrics: serializableMetrics,
-          modelPath: absoluteModelPath,
-          capacityModelPath: absoluteCapModelPath,
-        },
-        execArgv: [
-          '--import',
-          'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("ts-node-maintained/esm", pathToFileURL("./"));',
-        ],
+    try {
+      const result = await MlPredictionService.piscina.run({
+        deviceId,
+        specs,
+        rawMetrics: serializableMetrics,
+        modelPath: absoluteModelPath,
+        capacityModelPath: absoluteCapModelPath,
+        throttleDelayMs: mlConfig.training.throttleDelayMs,
       })
 
-      worker.on('message', async (result) => {
-        if (result.success) {
-          logger.info(`[MlPredictionService] Worker completed training for device ${deviceId}`)
+      if (result.success) {
+        logger.info(`[MlPredictionService] Pool worker completed training for device ${deviceId}`)
 
-          if (result.scaler) {
-            const scaler = DataScaler.fromJSON(result.scaler)
-            MlPredictionService.scalerCache.set(deviceId.toString(), scaler)
-          }
-
-          device.last_trained_at = DateTime.now()
-          await device.save()
-          resolve(true)
-        } else {
-          logger.error(
-            `[MlPredictionService] Worker training failed for device ${deviceId}: ${result.error}`
-          )
-          reject(new Error(result.error))
+        if (result.scaler) {
+          const scaler = DataScaler.fromJSON(result.scaler)
+          MlPredictionService.scalerCache.set(deviceId.toString(), scaler)
         }
-      })
 
-      worker.on('error', (err) => {
+        device.last_trained_at = DateTime.now()
+        await device.save()
+        return true
+      } else {
         logger.error(
-          `[MlPredictionService] Worker Thread Error for device ${deviceId}: ${err.message}`
+          `[MlPredictionService] Pool worker training failed for device ${deviceId}: ${result.error}`
         )
-        reject(err)
-      })
-
-      worker.on('exit', (code) => {
-        if (code !== 0) {
-          logger.error(`[MlPredictionService] Worker Thread exited with code ${code}`)
-          reject(new Error(`Worker exited with code ${code}`))
-        }
-      })
-    })
+        throw new Error(result.error)
+      }
+    } catch (err: any) {
+      logger.error(`[MlPredictionService] Piscina Error for device ${deviceId}: ${err.message}`)
+      throw err
+    }
   }
 
   async predictForDevice(device: Device, latestMetrics: Record<string, any>) {
