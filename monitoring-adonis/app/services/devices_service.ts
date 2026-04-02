@@ -212,11 +212,49 @@ export default class DevicesService {
         if (isFresh && device.latest_prediction) {
           aiPrediction = device.latest_prediction
         } else {
-          // Run a fresh prediction using the ML service (properly await it)
-          aiPrediction = await this.mlPredictionService.predictForDevice(device, latestMetrics)
+          // Use previous prediction immediately to not block the frontend request
+          aiPrediction = device.latest_prediction || null
+          this.mlPredictionService.predictForDevice(device, latestMetrics)
+            .then(async (newPrediction) => {
+              if (newPrediction && device.user_id) {
+                const innerNextTrainAt = device.last_trained_at
+                  ? device.last_trained_at.plus({ hours: aiTrainInterval })
+                  : DateTime.now()
+
+                const payload = {
+                  id: device.id,
+                  name: device.name,
+                  ip_address: device.ip_address,
+                  status: device.status,
+                  connection_type: device.connection_type,
+                  device_group: device.group?.name || 'Unassigned',
+                  spec: device.spec
+                    ? {
+                        os_name: device.spec.os_name,
+                        os_version: device.spec.os_version,
+                        cpu_cores: device.spec.cpu_cores,
+                        ram_total_gb: device.spec.ram_total_gb,
+                        storage_total_gb: device.spec.storage_total_gb,
+                      }
+                    : null,
+                  metrics: {
+                    cpu: latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value).toFixed(2) : '0.00',
+                    memory: latestMetrics.memory?.value ? Number(latestMetrics.memory.value).toFixed(2) : '0.00',
+                  },
+                  prediction: newPrediction,
+                  last_trained_at: device.last_trained_at,
+                  next_train_at: innerNextTrainAt.toISO(),
+                  created_at: device.created_at,
+                }
+                await this.broadcast.emitToUser(device.user_id, 'ai_insights.updated', payload)
+              }
+            })
+            .catch((err) => {
+              logger.error(`Failed background AI prediction/training for device ${device.id}`, err)
+            })
         }
       } catch (err) {
-        console.error(`Failed to get AI prediction for device ${device.id}`, err)
+        logger.error(`Error initiating AI prediction for device ${device.id}`, err)
       }
 
       // Compute next training timestamp based on interval

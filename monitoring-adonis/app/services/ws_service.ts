@@ -6,6 +6,7 @@ import { Secret } from '@adonisjs/core/helpers'
 import env from '#start/env'
 import logger from '@adonisjs/core/services/logger'
 import app from '@adonisjs/core/services/app'
+import fs from 'node:fs'
 import DockerService from '#services/docker_service'
 
 function resolveSocketCors(): boolean | string | string[] {
@@ -34,6 +35,10 @@ async function isRoomJoinAllowed(user: User, room: string): Promise<boolean> {
     return true
   }
 
+  if (room === 'admin:logs') {
+    return true
+  }
+
   const deviceMatch = /^device\.(\d+)$/.exec(room)
   if (deviceMatch) {
     const deviceId = Number.parseInt(deviceMatch[1]!, 10)
@@ -50,6 +55,24 @@ async function isRoomJoinAllowed(user: User, room: string): Promise<boolean> {
 class WsService {
   public io: Server | undefined
   private dockerPollers = new Map<number, NodeJS.Timeout>()
+  private logPoller?: NodeJS.Timeout
+  private lastLogSize = 0
+
+  private mapPinoLevel(level: number): string {
+    switch (level) {
+      case 60:
+        return 'fatal'
+      case 50:
+        return 'error'
+      case 40:
+        return 'warning'
+      case 20:
+      case 10:
+        return 'debug'
+      default:
+        return 'info'
+    }
+  }
 
   public boot() {
     if (this.io) {
@@ -130,6 +153,10 @@ class WsService {
           this.startDockerPolling(deviceId)
         }
 
+        if (room === 'admin:logs') {
+          this.startLogPolling()
+        }
+
         ack?.()
       })
 
@@ -150,6 +177,10 @@ class WsService {
           const deviceId = Number.parseInt(deviceMatch[1]!, 10)
           await this.stopDockerPolling(deviceId)
         }
+        
+        if (room === 'admin:logs') {
+          await this.stopLogPolling()
+        }
       })
 
       socket.on('disconnecting', async () => {
@@ -162,6 +193,10 @@ class WsService {
             // Use a short delay or process.nextTick to ensure the socket is counted as "gone" from the room
             process.nextTick(async () => {
               await this.stopDockerPolling(deviceId)
+            })
+          } else if (room === 'admin:logs') {
+            process.nextTick(async () => {
+              await this.stopLogPolling()
             })
           }
         }
@@ -219,6 +254,79 @@ class WsService {
       }
     } catch (error) {
       logger.error(`Error refreshing Docker metrics for device ${deviceId}: ${error.message}`)
+    }
+  }
+
+  private startLogPolling() {
+    if (this.logPoller) return
+
+    const logPath = app.tmpPath('app.log')
+    try {
+      if (fs.existsSync(logPath)) {
+        this.lastLogSize = fs.statSync(logPath).size
+      }
+    } catch {}
+
+    logger.info('Starting system logs polling for WS')
+
+    this.logPoller = setInterval(() => {
+      try {
+        if (!fs.existsSync(logPath)) return
+        const stat = fs.statSync(logPath)
+        
+        if (stat.size > this.lastLogSize) {
+          const stream = fs.createReadStream(logPath, { start: this.lastLogSize, end: stat.size })
+          this.lastLogSize = stat.size
+          
+          let buffer = ''
+          stream.on('data', (chunk) => {
+            buffer += chunk.toString()
+          })
+          stream.on('end', () => {
+            const lines = buffer.split('\n')
+            for (const line of lines) {
+              if (!line.trim()) continue
+              try {
+                const parsed = JSON.parse(line)
+                const levelString = this.mapPinoLevel(parsed.level)
+                const logEntry = {
+                  id: Date.now() + Math.floor(Math.random() * 10000), // temp id
+                  time: parsed.time,
+                  level: levelString,
+                  message: parsed.msg || '',
+                  context: { ...parsed },
+                }
+                this.io?.to('admin:logs').emit('log.created', logEntry)
+              } catch (e) {
+                this.io?.to('admin:logs').emit('log.created', {
+                  id: Date.now() + Math.floor(Math.random() * 10000),
+                  time: Date.now(),
+                  level: 'info',
+                  message: line,
+                  context: {},
+                })
+              }
+            }
+          })
+        } else if (stat.size < this.lastLogSize) {
+          // Log was cleared or rotated
+          this.lastLogSize = stat.size
+        }
+      } catch (err: any) {
+        logger.error(`Error polling logs: ${err.message}`)
+      }
+    }, 1500)
+  }
+
+  private async stopLogPolling() {
+    const room = 'admin:logs'
+    const sockets = await this.io?.in(room).fetchSockets()
+    if (!sockets || sockets.length === 0) {
+      if (this.logPoller) {
+        clearInterval(this.logPoller)
+        this.logPoller = undefined
+        logger.info('Stopped system logs polling for WS')
+      }
     }
   }
 }

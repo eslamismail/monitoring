@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, onUnmounted } from "vue";
 import axios from "@utils/axios";
+import socket from "@utils/socket";
 import { formatPreciseDateTime } from "@utils/format";
 import type { UnifiedResponse } from "@types";
 
@@ -113,7 +114,31 @@ const levels = [
   { title: "DEBUG", value: "debug" },
 ];
 
-onMounted(fetchLogs);
+const handleNewLog = (log: LogEntry) => {
+  // Only add if it matches current filters and we're on the first page
+  if (options.value.page !== 1) return;
+  if (selectedLevel.value && log.level !== selectedLevel.value) return;
+  if (search.value && !log.message.toLowerCase().includes(search.value.toLowerCase())) return;
+
+  logs.value.unshift(log);
+  totalItems.value++;
+  
+  // Optional: keep array size manageable if it grows too large
+  if (logs.value.length > options.value.itemsPerPage) {
+    logs.value.pop();
+  }
+};
+
+onMounted(() => {
+  fetchLogs();
+  socket.emit("join", "admin:logs");
+  socket.on("log.created", handleNewLog);
+});
+
+onUnmounted(() => {
+  socket.emit("leave", "admin:logs");
+  socket.off("log.created", handleNewLog);
+});
 </script>
 
 <template>
