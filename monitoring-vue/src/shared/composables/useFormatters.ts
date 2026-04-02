@@ -13,5 +13,10 @@ export function useFormatters() {
     return operators[operator] || operator;
   };
 
-  return { getOperatorLabel, formatBytes, formatDuration: formatUptime, formatUptime };
+  return {
+    getOperatorLabel,
+    formatBytes,
+    formatDuration: formatUptime,
+    formatUptime,
+  };
 }

@@ -28,7 +28,6 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
   @column()
   declare name: string | null
 
-
   @column()
   declare email: string
 
@@ -55,5 +54,4 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
     serializeAs: 'roles',
   })
   declare userRoles: ManyToMany<typeof Role>
-
 }

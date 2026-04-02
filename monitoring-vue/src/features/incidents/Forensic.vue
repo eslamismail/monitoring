@@ -26,7 +26,8 @@ const fetchData = async () => {
   try {
     rawData.value = await incidentService.getForensic(incidentId.value);
   } catch (err: any) {
-    error.value = err.response?.data?.message || "Failed to load forensic report";
+    error.value =
+      err.response?.data?.message || "Failed to load forensic report";
   } finally {
     loading.value = false;
   }
@@ -49,7 +50,9 @@ const parsedProcesses = computed((): any[] => {
     return lines.slice(1).map((line) => {
       const values = line.split('","').map((v) => v.replace(/"/g, ""));
       const obj: any = {};
-      headers.forEach((h, i) => { obj[h] = values[i]; });
+      headers.forEach((h, i) => {
+        obj[h] = values[i];
+      });
       let memStr = obj["Mem Usage"] || "0";
       let memMB = parseInt(memStr.replace(/[^0-9]/g, "")) / 1024;
       return {
@@ -57,7 +60,10 @@ const parsedProcesses = computed((): any[] => {
         name: obj["Image Name"],
         memory_mb: Math.round(memMB * 100) / 100,
         status: obj["Status"],
-        command_line: obj["Window Title"] !== "N/A" ? obj["Window Title"] : obj["User Name"],
+        command_line:
+          obj["Window Title"] !== "N/A"
+            ? obj["Window Title"]
+            : obj["User Name"],
       };
     });
   }
@@ -81,7 +87,8 @@ const parsedProcesses = computed((): any[] => {
       process_id: p.process_id || p.ProcessId || p.pid || p.PID || "0",
       name: p.name || p.Name || p.ImageName || "Unknown",
       memory_mb: p.memory_mb || p.MemoryMB || p.memory || 0,
-      command_line: p.command_line || p.CommandLine || p.WindowTitle || p.UserName || "N/A",
+      command_line:
+        p.command_line || p.CommandLine || p.WindowTitle || p.UserName || "N/A",
       status: p.status || p.Status || "running",
     }));
   }
@@ -97,7 +104,8 @@ const parsedLogs = computed(() => {
   if (Array.isArray(logs)) {
     return logs.map((log) => ({
       message: log.message || log.Message || "",
-      level_display_name: log.level_display_name || log.LevelDisplayName || "Info",
+      level_display_name:
+        log.level_display_name || log.LevelDisplayName || "Info",
       time_created: log.time_created || log.TimeCreated || moment().toDate(),
       id: log.id || log.Id || 0,
     }));
@@ -114,7 +122,11 @@ const parsedLogs = computed(() => {
 
 const filteredLogs = computed(() => {
   return parsedLogs.value.filter((log: any) => {
-    const level = (log.level_display_name || log.LevelDisplayName || "").toLowerCase();
+    const level = (
+      log.level_display_name ||
+      log.LevelDisplayName ||
+      ""
+    ).toLowerCase();
     const msg = (log.message || log.Message || "").toLowerCase();
     return (
       level.includes("error") ||
@@ -127,11 +139,19 @@ const filteredLogs = computed(() => {
   });
 });
 
-const reconstructionError = computed(() => rawData.value?.ai_context?.reconstruction_error || 0);
-const anomalyScore = computed(() => rawData.value?.ai_context?.anomaly_score || 0);
-const isCritical = computed(() => reconstructionError.value > 1000 || anomalyScore.value > 0.8);
+const reconstructionError = computed(
+  () => rawData.value?.ai_context?.reconstruction_error || 0,
+);
+const anomalyScore = computed(
+  () => rawData.value?.ai_context?.anomaly_score || 0,
+);
+const isCritical = computed(
+  () => reconstructionError.value > 1000 || anomalyScore.value > 0.8,
+);
 
-const gaugePercent = computed(() => Math.min(100, (reconstructionError.value / 10000) * 100));
+const gaugePercent = computed(() =>
+  Math.min(100, (reconstructionError.value / 10000) * 100),
+);
 const gaugeColor = computed(() => {
   if (reconstructionError.value > 5000) return "#f87171";
   if (reconstructionError.value > 1000) return "#fbbf24";
@@ -167,7 +187,9 @@ const topRemoteIPs = computed(() => {
       counts[cleanIp] = (counts[cleanIp] || 0) + 1;
     }
   });
-  return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
 });
 
 const getLogColor = (level: string) => {
@@ -209,7 +231,13 @@ const discoveredData = computed(() => {
 });
 
 const isStandardKey = (key: string) => {
-  const standardPrefixes = ["system_diagnostics", "ai_context", "device_name", "timestamp", "incident_id"];
+  const standardPrefixes = [
+    "system_diagnostics",
+    "ai_context",
+    "device_name",
+    "timestamp",
+    "incident_id",
+  ];
   return standardPrefixes.some((p) => key.startsWith(p));
 };
 
@@ -231,19 +259,28 @@ const formatValue = (val: any) => {
 
 const getFriendlyLabel = (key: string) => {
   const lastPart = key.split(".").pop() || key;
-  return lastPart.replace(/_/g, " ").replace(/([A-Z])/g, " $1").trim().replace(/^\w/, (c) => c.toUpperCase());
+  return lastPart
+    .replace(/_/g, " ")
+    .replace(/([A-Z])/g, " $1")
+    .trim()
+    .replace(/^\w/, (c) => c.toUpperCase());
 };
 
 const getIconForKey = (key: string) => {
   const k = key.toLowerCase();
   if (k.includes("cpu")) return "mdi-cpu-64-bit";
   if (k.includes("mem") || k.includes("ram")) return "mdi-memory";
-  if (k.includes("disk") || k.includes("drive") || k.includes("storage")) return "mdi-harddisk";
-  if (k.includes("net") || k.includes("ip") || k.includes("addr")) return "mdi-lan";
+  if (k.includes("disk") || k.includes("drive") || k.includes("storage"))
+    return "mdi-harddisk";
+  if (k.includes("net") || k.includes("ip") || k.includes("addr"))
+    return "mdi-lan";
   if (k.includes("proc") || k.includes("task")) return "mdi-application-cog";
-  if (k.includes("time") || k.includes("date") || k.includes("at")) return "mdi-clock-outline";
-  if (k.includes("err") || k.includes("fail") || k.includes("warn")) return "mdi-alert-circle-outline";
-  if (k.includes("ai") || k.includes("anomaly") || k.includes("neural")) return "mdi-brain";
+  if (k.includes("time") || k.includes("date") || k.includes("at"))
+    return "mdi-clock-outline";
+  if (k.includes("err") || k.includes("fail") || k.includes("warn"))
+    return "mdi-alert-circle-outline";
+  if (k.includes("ai") || k.includes("anomaly") || k.includes("neural"))
+    return "mdi-brain";
   return "mdi-record-circle-outline";
 };
 
@@ -264,7 +301,9 @@ const groupedDiscoveredData = computed(() => {
   data.forEach((item) => {
     const parts = item.key.split(".");
     const groupName = parts.length > 1 ? parts[0] : "general_context";
-    const friendlyGroup = groupName.replace(/_/g, " ").replace(/^\w/, (c: string) => c.toUpperCase());
+    const friendlyGroup = groupName
+      .replace(/_/g, " ")
+      .replace(/^\w/, (c: string) => c.toUpperCase());
     if (!groups[friendlyGroup]) groups[friendlyGroup] = [];
     groups[friendlyGroup].push(item);
   });
@@ -293,10 +332,22 @@ const groupedDiscoveredData = computed(() => {
         {{ rawData.device_name }}
       </div>
       <div class="foren-nav__actions">
-        <button class="foren-nav__btn" @click="fetchData" :disabled="loading" title="Refresh">
-          <span class="mdi" :class="loading ? 'mdi-loading foren-spin' : 'mdi-refresh'"></span>
+        <button
+          class="foren-nav__btn"
+          @click="fetchData"
+          :disabled="loading"
+          title="Refresh"
+        >
+          <span
+            class="mdi"
+            :class="loading ? 'mdi-loading foren-spin' : 'mdi-refresh'"
+          ></span>
         </button>
-        <button class="foren-nav__btn" @click="copyToClipboard" title="Copy raw JSON">
+        <button
+          class="foren-nav__btn"
+          @click="copyToClipboard"
+          title="Copy raw JSON"
+        >
           <span class="mdi mdi-content-copy"></span>
         </button>
       </div>
@@ -323,15 +374,15 @@ const groupedDiscoveredData = computed(() => {
     <div v-else-if="error" class="foren-error">
       <span class="mdi mdi-alert-circle-outline foren-error__ico"></span>
       <p>{{ error }}</p>
-      <button class="foren-btn foren-btn--ghost" @click="fetchData">Try Again</button>
+      <button class="foren-btn foren-btn--ghost" @click="fetchData">
+        Try Again
+      </button>
     </div>
 
     <!-- Content -->
     <div v-else-if="rawData" class="foren-body">
-
       <!-- Section 1: AI Metrics -->
       <div class="foren-metrics-row">
-
         <!-- Gauge card -->
         <div class="foren-card foren-gauge-card">
           <div class="foren-card__hdr">
@@ -340,9 +391,18 @@ const groupedDiscoveredData = computed(() => {
           </div>
           <div class="foren-gauge-wrap">
             <svg class="foren-gauge-svg" viewBox="0 0 120 120">
-              <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="10"/>
               <circle
-                cx="60" cy="60" r="50"
+                cx="60"
+                cy="60"
+                r="50"
+                fill="none"
+                stroke="rgba(255,255,255,0.06)"
+                stroke-width="10"
+              />
+              <circle
+                cx="60"
+                cy="60"
+                r="50"
                 fill="none"
                 :stroke="gaugeColor"
                 stroke-width="10"
@@ -353,12 +413,22 @@ const groupedDiscoveredData = computed(() => {
               />
             </svg>
             <div class="foren-gauge-val">
-              <div class="foren-gauge-val__num" :style="{ color: gaugeColor }">{{ Math.round(reconstructionError) }}</div>
+              <div class="foren-gauge-val__num" :style="{ color: gaugeColor }">
+                {{ Math.round(reconstructionError) }}
+              </div>
               <div class="foren-gauge-val__lbl">REC ERR</div>
             </div>
           </div>
-          <div class="foren-gauge-status" :class="isCritical ? 'foren-gauge-status--crit' : 'foren-gauge-status--ok'">
-            <span class="mdi" :class="isCritical ? 'mdi-alert-decagram' : 'mdi-shield-check'"></span>
+          <div
+            class="foren-gauge-status"
+            :class="
+              isCritical ? 'foren-gauge-status--crit' : 'foren-gauge-status--ok'
+            "
+          >
+            <span
+              class="mdi"
+              :class="isCritical ? 'mdi-alert-decagram' : 'mdi-shield-check'"
+            ></span>
             {{ isCritical ? "Critical Risk" : "Stable" }}
           </div>
         </div>
@@ -367,26 +437,48 @@ const groupedDiscoveredData = computed(() => {
         <div class="foren-stat-col">
           <div class="foren-card foren-stat-card">
             <div class="foren-stat-card__label">Anomaly Factor</div>
-            <div class="foren-stat-card__val foren-stat-card__val--purple">{{ (anomalyScore * 100).toFixed(2) }}%</div>
+            <div class="foren-stat-card__val foren-stat-card__val--purple">
+              {{ (anomalyScore * 100).toFixed(2) }}%
+            </div>
             <div class="foren-bar">
-              <div class="foren-bar__fill" :style="{ width: `${anomalyScore * 100}%`, background: '#7c6af7' }"></div>
+              <div
+                class="foren-bar__fill"
+                :style="{
+                  width: `${anomalyScore * 100}%`,
+                  background: '#7c6af7',
+                }"
+              ></div>
             </div>
           </div>
 
           <div class="foren-card foren-stat-card">
             <div class="foren-stat-card__label">Forensic Source</div>
-            <div class="foren-stat-card__val">{{ rawData.system_diagnostics?.source || "Generic" }}</div>
-            <div class="foren-stat-card__sub">Captured: {{ formatDateTime(rawData.timestamp) }}</div>
+            <div class="foren-stat-card__val">
+              {{ rawData.system_diagnostics?.source || "Generic" }}
+            </div>
+            <div class="foren-stat-card__sub">
+              Captured: {{ formatDateTime(rawData.timestamp) }}
+            </div>
           </div>
 
           <div class="foren-card foren-stat-card">
             <div class="foren-stat-card__label">Network Sockets</div>
-            <div class="foren-stat-card__val foren-stat-card__val--amber">{{ connections.length }}</div>
+            <div class="foren-stat-card__val foren-stat-card__val--amber">
+              {{ connections.length }}
+            </div>
             <div class="foren-ip-chips">
-              <span v-for="[ip, hits] in topRemoteIPs" :key="ip" class="foren-ip-chip">
+              <span
+                v-for="[ip, hits] in topRemoteIPs"
+                :key="ip"
+                class="foren-ip-chip"
+              >
                 {{ ip }} ({{ hits }})
               </span>
-              <span v-if="topRemoteIPs.length === 0" class="foren-stat-card__sub">No external traffic</span>
+              <span
+                v-if="topRemoteIPs.length === 0"
+                class="foren-stat-card__sub"
+                >No external traffic</span
+              >
             </div>
           </div>
         </div>
@@ -401,7 +493,10 @@ const groupedDiscoveredData = computed(() => {
         </div>
 
         <!-- Critical alerts -->
-        <div v-if="rawData.treatment.critical_alerts?.length" class="foren-alerts">
+        <div
+          v-if="rawData.treatment.critical_alerts?.length"
+          class="foren-alerts"
+        >
           <div
             v-for="(alert, idx) in rawData.treatment.critical_alerts"
             :key="idx"
@@ -419,7 +514,9 @@ const groupedDiscoveredData = computed(() => {
               <span class="mdi mdi-text-search"></span>
               Root Cause
             </div>
-            <div class="foren-text-block">{{ rawData.treatment.root_cause_analysis }}</div>
+            <div class="foren-text-block">
+              {{ rawData.treatment.root_cause_analysis }}
+            </div>
 
             <div class="foren-section-label foren-section-label--mt">
               <span class="mdi mdi-playlist-check"></span>
@@ -427,7 +524,9 @@ const groupedDiscoveredData = computed(() => {
             </div>
             <div class="foren-recs">
               <div
-                v-for="(rec, idx) in rawData.treatment.final_recommendation?.split('\n')"
+                v-for="(
+                  rec, idx
+                ) in rawData.treatment.final_recommendation?.split('\n')"
                 :key="idx"
                 class="foren-rec"
               >
@@ -445,18 +544,39 @@ const groupedDiscoveredData = computed(() => {
             </div>
             <div class="foren-res-list">
               <div class="foren-res-row">
-                <span class="foren-res-row__lbl"><span class="mdi mdi-memory"></span> Total RAM</span>
-                <span class="foren-res-row__val">{{ rawData.treatment.resource_summary?.total_ram_usage_mb }} MB</span>
+                <span class="foren-res-row__lbl"
+                  ><span class="mdi mdi-memory"></span> Total RAM</span
+                >
+                <span class="foren-res-row__val"
+                  >{{
+                    rawData.treatment.resource_summary?.total_ram_usage_mb
+                  }}
+                  MB</span
+                >
               </div>
               <div class="foren-res-row">
-                <span class="foren-res-row__lbl"><span class="mdi mdi-compress"></span> Compression</span>
+                <span class="foren-res-row__lbl"
+                  ><span class="mdi mdi-compress"></span> Compression</span
+                >
                 <span
                   class="foren-res-row__val"
-                  :class="rawData.treatment.resource_summary?.memory_compression_mb > 1024 ? 'foren-res-row__val--warn' : ''"
-                >{{ rawData.treatment.resource_summary?.memory_compression_mb }} MB</span>
+                  :class="
+                    rawData.treatment.resource_summary?.memory_compression_mb >
+                    1024
+                      ? 'foren-res-row__val--warn'
+                      : ''
+                  "
+                  >{{
+                    rawData.treatment.resource_summary?.memory_compression_mb
+                  }}
+                  MB</span
+                >
               </div>
               <div class="foren-res-row">
-                <span class="foren-res-row__lbl"><span class="mdi mdi-application-browser"></span> Browser Load</span>
+                <span class="foren-res-row__lbl"
+                  ><span class="mdi mdi-application-browser"></span> Browser
+                  Load</span
+                >
                 <span class="foren-res-row__val">
                   {{ rawData.treatment.resource_summary?.browser_usage_mb }} MB
                   ({{ rawData.treatment.resource_summary?.browser_percentage }})
@@ -469,13 +589,31 @@ const groupedDiscoveredData = computed(() => {
               AI Validity
             </div>
             <div class="foren-validity">
-              <div class="foren-validity__box">{{ rawData.treatment.ai_validity?.analysis_linkage }}</div>
+              <div class="foren-validity__box">
+                {{ rawData.treatment.ai_validity?.analysis_linkage }}
+              </div>
               <div
                 class="foren-validity__chip"
-                :class="rawData.treatment.ai_validity?.retrain_recommendation?.startsWith('Yes') ? 'foren-validity__chip--warn' : 'foren-validity__chip--ok'"
+                :class="
+                  rawData.treatment.ai_validity?.retrain_recommendation?.startsWith(
+                    'Yes',
+                  )
+                    ? 'foren-validity__chip--warn'
+                    : 'foren-validity__chip--ok'
+                "
               >
-                <span class="mdi" :class="rawData.treatment.ai_validity?.retrain_recommendation?.startsWith('Yes') ? 'mdi-refresh' : 'mdi-check'"></span>
-                Retrain: {{ rawData.treatment.ai_validity?.retrain_recommendation }}
+                <span
+                  class="mdi"
+                  :class="
+                    rawData.treatment.ai_validity?.retrain_recommendation?.startsWith(
+                      'Yes',
+                    )
+                      ? 'mdi-refresh'
+                      : 'mdi-check'
+                  "
+                ></span>
+                Retrain:
+                {{ rawData.treatment.ai_validity?.retrain_recommendation }}
               </div>
             </div>
           </div>
@@ -484,7 +622,6 @@ const groupedDiscoveredData = computed(() => {
 
       <!-- Section 3: Processes + Logs -->
       <div class="foren-diag-row foren-card--mt">
-
         <!-- Process table -->
         <div class="foren-card">
           <div class="foren-card__hdr">
@@ -503,12 +640,22 @@ const groupedDiscoveredData = computed(() => {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="proc in parsedProcesses" :key="proc.process_id" class="foren-table__row">
+                <tr
+                  v-for="proc in parsedProcesses"
+                  :key="proc.process_id"
+                  class="foren-table__row"
+                >
                   <td class="foren-table__pid">{{ proc.process_id }}</td>
                   <td class="foren-table__name">{{ proc.name }}</td>
                   <td>
                     <div class="foren-proc-mem">
-                      <span :class="proc.memory_mb > 500 ? 'foren-proc-mem__val--high' : 'foren-proc-mem__val'">
+                      <span
+                        :class="
+                          proc.memory_mb > 500
+                            ? 'foren-proc-mem__val--high'
+                            : 'foren-proc-mem__val'
+                        "
+                      >
                         {{ proc.memory_mb }}MB
                       </span>
                       <div class="foren-bar foren-bar--sm">
@@ -516,16 +663,21 @@ const groupedDiscoveredData = computed(() => {
                           class="foren-bar__fill"
                           :style="{
                             width: `${Math.min(100, (proc.memory_mb / 2000) * 100)}%`,
-                            background: proc.memory_mb > 500 ? '#f87171' : '#7c6af7'
+                            background:
+                              proc.memory_mb > 500 ? '#f87171' : '#7c6af7',
                           }"
                         ></div>
                       </div>
                     </div>
                   </td>
-                  <td class="foren-table__meta">{{ proc.command_line || proc.status || "—" }}</td>
+                  <td class="foren-table__meta">
+                    {{ proc.command_line || proc.status || "—" }}
+                  </td>
                 </tr>
                 <tr v-if="parsedProcesses.length === 0">
-                  <td colspan="4" class="foren-table__empty">No process data available</td>
+                  <td colspan="4" class="foren-table__empty">
+                    No process data available
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -535,7 +687,9 @@ const groupedDiscoveredData = computed(() => {
         <!-- System logs -->
         <div class="foren-card">
           <div class="foren-card__hdr">
-            <span class="mdi mdi-alert-circle foren-card__ico foren-card__ico--red"></span>
+            <span
+              class="mdi mdi-alert-circle foren-card__ico foren-card__ico--red"
+            ></span>
             Critical Events
             <span class="foren-card__count">{{ filteredLogs.length }}</span>
           </div>
@@ -549,8 +703,11 @@ const groupedDiscoveredData = computed(() => {
                 <span
                   class="foren-log__level"
                   :style="{ color: getLogColor(log.level_display_name) }"
-                >{{ log.level_display_name || "Warning" }}</span>
-                <span class="foren-log__time">{{ formatTimeOnly(log.time_created) }}</span>
+                  >{{ log.level_display_name || "Warning" }}</span
+                >
+                <span class="foren-log__time">{{
+                  formatTimeOnly(log.time_created)
+                }}</span>
               </div>
               <div class="foren-log__msg">{{ log.message }}</div>
             </div>
@@ -577,7 +734,10 @@ const groupedDiscoveredData = computed(() => {
                 class="foren-search__input"
               />
             </div>
-            <button class="foren-btn foren-btn--ghost foren-btn--sm" @click="showDeepDiscovery = !showDeepDiscovery">
+            <button
+              class="foren-btn foren-btn--ghost foren-btn--sm"
+              @click="showDeepDiscovery = !showDeepDiscovery"
+            >
               {{ showDeepDiscovery ? "Collapse" : "Expand All" }}
             </button>
           </div>
@@ -595,7 +755,10 @@ const groupedDiscoveredData = computed(() => {
           :open="showDeepDiscovery || !group.isStandard"
         >
           <summary class="foren-panel__header">
-            <span class="mdi foren-panel__ico" :class="group.isStandard ? 'mdi-database' : 'mdi-brain'"></span>
+            <span
+              class="mdi foren-panel__ico"
+              :class="group.isStandard ? 'mdi-database' : 'mdi-brain'"
+            ></span>
             {{ group.name }}
             <span class="foren-panel__count">{{ group.items.length }}</span>
             <span class="mdi mdi-chevron-down foren-panel__chevron"></span>
@@ -604,26 +767,45 @@ const groupedDiscoveredData = computed(() => {
             <table class="foren-table foren-table--compact">
               <thead>
                 <tr>
-                  <th style="width:35%">Property</th>
+                  <th style="width: 35%">Property</th>
                   <th>Value</th>
-                  <th style="width:100px; text-align:right">Tags</th>
+                  <th style="width: 100px; text-align: right">Tags</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="item in group.items" :key="item.key" class="foren-table__row">
+                <tr
+                  v-for="item in group.items"
+                  :key="item.key"
+                  class="foren-table__row"
+                >
                   <td class="foren-table__key">
                     <div class="foren-key-row">
-                      <span class="mdi foren-key-ico" :class="getIconForKey(item.key)"></span>
+                      <span
+                        class="mdi foren-key-ico"
+                        :class="getIconForKey(item.key)"
+                      ></span>
                       {{ getFriendlyLabel(item.key) }}
                     </div>
                     <div class="foren-key-path">{{ item.key }}</div>
                   </td>
                   <td>
-                    <span class="foren-val" :class="getValueColor(item.value)">{{ formatValue(item.value) }}</span>
+                    <span
+                      class="foren-val"
+                      :class="getValueColor(item.value)"
+                      >{{ formatValue(item.value) }}</span
+                    >
                   </td>
-                  <td style="text-align:right">
-                    <span v-if="!isStandardKey(item.key)" class="foren-tag foren-tag--discovery">discovery</span>
-                    <span v-if="typeof item.value === 'number' && item.value > 1000" class="foren-tag foren-tag--stress">stress</span>
+                  <td style="text-align: right">
+                    <span
+                      v-if="!isStandardKey(item.key)"
+                      class="foren-tag foren-tag--discovery"
+                      >discovery</span
+                    >
+                    <span
+                      v-if="typeof item.value === 'number' && item.value > 1000"
+                      class="foren-tag foren-tag--stress"
+                      >stress</span
+                    >
                   </td>
                 </tr>
               </tbody>
@@ -677,7 +859,9 @@ const groupedDiscoveredData = computed(() => {
   flex-shrink: 0;
   transition: all 0.15s;
 }
-.foren-nav__back:hover { background: rgba(var(--v-theme-on-surface), 0.09); }
+.foren-nav__back:hover {
+  background: rgba(var(--v-theme-on-surface), 0.09);
+}
 
 .foren-nav__title {
   display: flex;
@@ -687,11 +871,14 @@ const groupedDiscoveredData = computed(() => {
   font-size: 0.9rem;
   color: rgba(var(--v-theme-on-surface), 0.9);
 }
-.foren-nav__ico { color: #7c6af7; font-size: 16px; }
+.foren-nav__ico {
+  color: #7c6af7;
+  font-size: 16px;
+}
 .foren-nav__id {
   color: #7c6af7;
   font-size: 0.8rem;
-  background: rgba(124,106,247,0.1);
+  background: rgba(124, 106, 247, 0.1);
   padding: 2px 8px;
   border-radius: 6px;
 }
@@ -726,27 +913,67 @@ const groupedDiscoveredData = computed(() => {
   font-size: 16px;
   transition: all 0.15s;
 }
-.foren-nav__btn:hover { background: rgba(var(--v-theme-on-surface), 0.07); color: rgba(var(--v-theme-on-surface), 0.9); }
-.foren-spin { animation: foren-spin 0.8s linear infinite; }
-@keyframes foren-spin { to { transform: rotate(360deg); } }
+.foren-nav__btn:hover {
+  background: rgba(var(--v-theme-on-surface), 0.07);
+  color: rgba(var(--v-theme-on-surface), 0.9);
+}
+.foren-spin {
+  animation: foren-spin 0.8s linear infinite;
+}
+@keyframes foren-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 /* Body */
-.foren-body { padding: 24px; display: flex; flex-direction: column; gap: 0; }
+.foren-body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
 
 /* Skeleton */
-.foren-skel-grid { display: grid; grid-template-columns: 240px 1fr; gap: 16px; }
-.foren-skel-col { display: flex; flex-direction: column; gap: 16px; }
-.foren-skel-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.foren-skel-grid {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 16px;
+}
+.foren-skel-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.foren-skel-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
 .foren-skel {
   border-radius: 12px;
   background: rgba(var(--v-theme-on-surface), 0.05);
   height: 100px;
   animation: foren-pulse 1.4s ease-in-out infinite;
 }
-.foren-skel--tall { height: 220px; }
-.foren-skel--wide { height: 140px; }
-.foren-skel--mt   { margin-top: 20px; }
-@keyframes foren-pulse { 0%,100% { opacity:0.4 } 50% { opacity:0.8 } }
+.foren-skel--tall {
+  height: 220px;
+}
+.foren-skel--wide {
+  height: 140px;
+}
+.foren-skel--mt {
+  margin-top: 20px;
+}
+@keyframes foren-pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
 
 /* Error / Empty */
 .foren-error {
@@ -758,8 +985,13 @@ const groupedDiscoveredData = computed(() => {
   gap: 14px;
   color: rgba(var(--v-theme-on-surface), 0.4);
 }
-.foren-error__ico { font-size: 48px; }
-.foren-error p   { font-size: 0.9rem; margin: 0; }
+.foren-error__ico {
+  font-size: 48px;
+}
+.foren-error p {
+  font-size: 0.9rem;
+  margin: 0;
+}
 
 /* Metrics row */
 .foren-metrics-row {
@@ -771,14 +1003,22 @@ const groupedDiscoveredData = computed(() => {
 }
 
 /* Gauge */
-.foren-gauge-card { display: flex; flex-direction: column; align-items: center; }
+.foren-gauge-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
 .foren-gauge-wrap {
   position: relative;
   width: 160px;
   height: 160px;
   margin: 16px auto 12px;
 }
-.foren-gauge-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.foren-gauge-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
 .foren-gauge-val {
   position: absolute;
   inset: 0;
@@ -788,8 +1028,17 @@ const groupedDiscoveredData = computed(() => {
   justify-content: center;
   transform: rotate(90deg);
 }
-.foren-gauge-val__num { font-size: 1.5rem; font-weight: 800; }
-.foren-gauge-val__lbl { font-size: 0.65rem; color: rgba(var(--v-theme-on-surface), 0.4); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2px; }
+.foren-gauge-val__num {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+.foren-gauge-val__lbl {
+  font-size: 0.65rem;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-top: 2px;
+}
 
 .foren-gauge-status {
   display: inline-flex;
@@ -803,12 +1052,24 @@ const groupedDiscoveredData = computed(() => {
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
-.foren-gauge-status--crit { background: rgba(248,113,113,0.12); color: #f87171; }
-.foren-gauge-status--ok   { background: rgba(52,211,153,0.12); color: #34d399; }
+.foren-gauge-status--crit {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+.foren-gauge-status--ok {
+  background: rgba(52, 211, 153, 0.12);
+  color: #34d399;
+}
 
 /* Stat cards */
-.foren-stat-col { display: flex; flex-direction: column; gap: 12px; }
-.foren-stat-card { padding: 16px 18px; }
+.foren-stat-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.foren-stat-card {
+  padding: 16px 18px;
+}
 .foren-stat-card__label {
   font-size: 0.7rem;
   text-transform: uppercase;
@@ -822,19 +1083,28 @@ const groupedDiscoveredData = computed(() => {
   color: rgba(var(--v-theme-on-surface), 0.9);
   margin-bottom: 6px;
 }
-.foren-stat-card__val--purple { color: #7c6af7; }
-.foren-stat-card__val--amber  { color: #fbbf24; }
+.foren-stat-card__val--purple {
+  color: #7c6af7;
+}
+.foren-stat-card__val--amber {
+  color: #fbbf24;
+}
 .foren-stat-card__sub {
   font-size: 0.75rem;
   color: rgba(var(--v-theme-on-surface), 0.35);
 }
 
-.foren-ip-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.foren-ip-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
 .foren-ip-chip {
   font-size: 0.65rem;
   padding: 2px 7px;
   border-radius: 5px;
-  background: rgba(251,191,36,0.1);
+  background: rgba(251, 191, 36, 0.1);
   color: #fbbf24;
   font-weight: 600;
 }
@@ -847,7 +1117,11 @@ const groupedDiscoveredData = computed(() => {
   overflow: hidden;
   margin-top: 6px;
 }
-.foren-bar--sm { height: 3px; width: 60px; margin-top: 3px; }
+.foren-bar--sm {
+  height: 3px;
+  width: 60px;
+  margin-top: 3px;
+}
 .foren-bar__fill {
   height: 100%;
   border-radius: 2px;
@@ -861,7 +1135,9 @@ const groupedDiscoveredData = computed(() => {
   border-radius: 12px;
   overflow: hidden;
 }
-.foren-card--mt { margin-top: 16px; }
+.foren-card--mt {
+  margin-top: 16px;
+}
 
 .foren-card__hdr {
   display: flex;
@@ -875,8 +1151,13 @@ const groupedDiscoveredData = computed(() => {
   letter-spacing: 0.07em;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
 }
-.foren-card__ico     { font-size: 15px; color: #7c6af7; }
-.foren-card__ico--red{ color: #f87171; }
+.foren-card__ico {
+  font-size: 15px;
+  color: #7c6af7;
+}
+.foren-card__ico--red {
+  color: #f87171;
+}
 
 .foren-card__count {
   margin-left: auto;
@@ -890,7 +1171,7 @@ const groupedDiscoveredData = computed(() => {
 .foren-hdr-chip {
   margin-left: auto;
   font-size: 0.62rem;
-  background: rgba(124,106,247,0.1);
+  background: rgba(124, 106, 247, 0.1);
   color: #7c6af7;
   padding: 2px 8px;
   border-radius: 6px;
@@ -900,20 +1181,28 @@ const groupedDiscoveredData = computed(() => {
 }
 
 /* Alerts */
-.foren-alerts { padding: 14px 18px 0; display: flex; flex-direction: column; gap: 8px; }
+.foren-alerts {
+  padding: 14px 18px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .foren-alert-banner {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
   border-radius: 8px;
-  background: rgba(248,113,113,0.08);
-  border: 1px solid rgba(248,113,113,0.15);
+  background: rgba(248, 113, 113, 0.08);
+  border: 1px solid rgba(248, 113, 113, 0.15);
   font-size: 0.85rem;
   font-weight: 600;
   color: #f87171;
 }
-.foren-alert-banner__ico { font-size: 16px; flex-shrink: 0; }
+.foren-alert-banner__ico {
+  font-size: 16px;
+  flex-shrink: 0;
+}
 
 /* Analysis grid */
 .foren-analysis-grid {
@@ -934,7 +1223,9 @@ const groupedDiscoveredData = computed(() => {
   color: rgba(var(--v-theme-on-surface), 0.45);
   margin-bottom: 10px;
 }
-.foren-section-label--mt { margin-top: 20px; }
+.foren-section-label--mt {
+  margin-top: 20px;
+}
 
 .foren-text-block {
   background: rgba(var(--v-theme-on-surface), 0.04);
@@ -946,7 +1237,11 @@ const groupedDiscoveredData = computed(() => {
   color: rgba(var(--v-theme-on-surface), 0.75);
 }
 
-.foren-recs { display: flex; flex-direction: column; gap: 6px; }
+.foren-recs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .foren-rec {
   display: flex;
   align-items: flex-start;
@@ -954,10 +1249,19 @@ const groupedDiscoveredData = computed(() => {
   font-size: 0.82rem;
   color: rgba(var(--v-theme-on-surface), 0.7);
 }
-.foren-rec__ico { color: #7c6af7; font-size: 14px; margin-top: 2px; flex-shrink: 0; }
+.foren-rec__ico {
+  color: #7c6af7;
+  font-size: 14px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
 
 /* Resource list */
-.foren-res-list { display: flex; flex-direction: column; gap: 4px; }
+.foren-res-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .foren-res-row {
   display: flex;
   align-items: center;
@@ -973,11 +1277,20 @@ const groupedDiscoveredData = computed(() => {
   gap: 7px;
   color: rgba(var(--v-theme-on-surface), 0.5);
 }
-.foren-res-row__val { font-weight: 600; color: rgba(var(--v-theme-on-surface), 0.85); }
-.foren-res-row__val--warn { color: #f87171; }
+.foren-res-row__val {
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.85);
+}
+.foren-res-row__val--warn {
+  color: #f87171;
+}
 
 /* Validity */
-.foren-validity { display: flex; flex-direction: column; gap: 8px; }
+.foren-validity {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .foren-validity__box {
   background: rgba(var(--v-theme-on-surface), 0.04);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
@@ -996,8 +1309,14 @@ const groupedDiscoveredData = computed(() => {
   padding: 5px 12px;
   border-radius: 7px;
 }
-.foren-validity__chip--warn { background: rgba(251,191,36,0.1); color: #fbbf24; }
-.foren-validity__chip--ok   { background: rgba(52,211,153,0.1); color: #34d399; }
+.foren-validity__chip--warn {
+  background: rgba(251, 191, 36, 0.1);
+  color: #fbbf24;
+}
+.foren-validity__chip--ok {
+  background: rgba(52, 211, 153, 0.1);
+  color: #34d399;
+}
 
 /* Diagnostics row */
 .foren-diag-row {
@@ -1007,7 +1326,11 @@ const groupedDiscoveredData = computed(() => {
 }
 
 /* Table */
-.foren-table-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+.foren-table-wrap {
+  overflow-x: auto;
+  max-height: 360px;
+  overflow-y: auto;
+}
 .foren-table {
   width: 100%;
   border-collapse: collapse;
@@ -1026,35 +1349,91 @@ const groupedDiscoveredData = computed(() => {
   position: sticky;
   top: 0;
 }
-.foren-table--compact th { padding: 7px 12px; }
+.foren-table--compact th {
+  padding: 7px 12px;
+}
 .foren-table__row td {
   padding: 8px 14px;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.04);
   vertical-align: middle;
 }
-.foren-table--compact .foren-table__row td { padding: 7px 12px; }
-.foren-table__row:last-child td { border-bottom: none; }
+.foren-table--compact .foren-table__row td {
+  padding: 7px 12px;
+}
+.foren-table__row:last-child td {
+  border-bottom: none;
+}
 
-.foren-table__pid  { color: #7c6af7; font-size: 0.75rem; white-space: nowrap; }
-.foren-table__name { font-weight: 600; color: rgba(var(--v-theme-on-surface), 0.9); }
-.foren-table__meta { color: rgba(var(--v-theme-on-surface), 0.35); font-size: 0.72rem; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.foren-table__empty { text-align: center; padding: 32px; color: rgba(var(--v-theme-on-surface), 0.3); font-size: 0.8rem; }
+.foren-table__pid {
+  color: #7c6af7;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.foren-table__name {
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.9);
+}
+.foren-table__meta {
+  color: rgba(var(--v-theme-on-surface), 0.35);
+  font-size: 0.72rem;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.foren-table__empty {
+  text-align: center;
+  padding: 32px;
+  color: rgba(var(--v-theme-on-surface), 0.3);
+  font-size: 0.8rem;
+}
 
-.foren-proc-mem { display: flex; flex-direction: column; }
-.foren-proc-mem__val { font-size: 0.75rem; color: rgba(var(--v-theme-on-surface), 0.6); }
-.foren-proc-mem__val--high { font-size: 0.75rem; color: #f87171; }
+.foren-proc-mem {
+  display: flex;
+  flex-direction: column;
+}
+.foren-proc-mem__val {
+  font-size: 0.75rem;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+.foren-proc-mem__val--high {
+  font-size: 0.75rem;
+  color: #f87171;
+}
 
 /* Logs */
-.foren-logs { overflow-y: auto; max-height: 360px; }
+.foren-logs {
+  overflow-y: auto;
+  max-height: 360px;
+}
 .foren-log {
   padding: 10px 16px;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.04);
 }
-.foren-log:last-child { border-bottom: none; }
-.foren-log__header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
-.foren-log__level { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
-.foren-log__time  { font-size: 0.7rem; color: rgba(var(--v-theme-on-surface), 0.35); }
-.foren-log__msg   { font-size: 0.78rem; color: rgba(var(--v-theme-on-surface), 0.65); line-height: 1.5; }
+.foren-log:last-child {
+  border-bottom: none;
+}
+.foren-log__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.foren-log__level {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.foren-log__time {
+  font-size: 0.7rem;
+  color: rgba(var(--v-theme-on-surface), 0.35);
+}
+.foren-log__msg {
+  font-size: 0.78rem;
+  color: rgba(var(--v-theme-on-surface), 0.65);
+  line-height: 1.5;
+}
 .foren-logs__empty {
   display: flex;
   flex-direction: column;
@@ -1065,7 +1444,9 @@ const groupedDiscoveredData = computed(() => {
   color: rgba(var(--v-theme-on-surface), 0.3);
   font-size: 0.8rem;
 }
-.foren-logs__empty .mdi { font-size: 36px; }
+.foren-logs__empty .mdi {
+  font-size: 36px;
+}
 
 /* Deep discovery */
 .foren-discovery-controls {
@@ -1084,7 +1465,10 @@ const groupedDiscoveredData = computed(() => {
   border-radius: 7px;
   padding: 4px 10px;
 }
-.foren-search__ico { font-size: 14px; color: rgba(var(--v-theme-on-surface), 0.4); }
+.foren-search__ico {
+  font-size: 14px;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+}
 .foren-search__input {
   background: none;
   border: none;
@@ -1093,7 +1477,9 @@ const groupedDiscoveredData = computed(() => {
   color: rgba(var(--v-theme-on-surface), 0.8);
   width: 180px;
 }
-.foren-search__input::placeholder { color: rgba(var(--v-theme-on-surface), 0.3); }
+.foren-search__input::placeholder {
+  color: rgba(var(--v-theme-on-surface), 0.3);
+}
 
 .foren-empty {
   padding: 32px;
@@ -1106,7 +1492,9 @@ const groupedDiscoveredData = computed(() => {
 .foren-panel {
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.05);
 }
-.foren-panel:last-child { border-bottom: none; }
+.foren-panel:last-child {
+  border-bottom: none;
+}
 
 .foren-panel__header {
   display: flex;
@@ -1121,11 +1509,20 @@ const groupedDiscoveredData = computed(() => {
   user-select: none;
   transition: background 0.12s;
 }
-.foren-panel__header:hover { background: rgba(var(--v-theme-on-surface), 0.03); }
-.foren-panel__header::-webkit-details-marker { display: none; }
+.foren-panel__header:hover {
+  background: rgba(var(--v-theme-on-surface), 0.03);
+}
+.foren-panel__header::-webkit-details-marker {
+  display: none;
+}
 
-.foren-panel__ico { font-size: 14px; color: rgba(var(--v-theme-on-surface), 0.4); }
-details[open] .foren-panel__ico { color: #7c6af7; }
+.foren-panel__ico {
+  font-size: 14px;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+}
+details[open] .foren-panel__ico {
+  color: #7c6af7;
+}
 
 .foren-panel__count {
   margin-left: auto;
@@ -1142,23 +1539,56 @@ details[open] .foren-panel__ico { color: #7c6af7; }
   transition: transform 0.2s;
   margin-left: 4px;
 }
-details[open] .foren-panel__chevron { transform: rotate(180deg); }
+details[open] .foren-panel__chevron {
+  transform: rotate(180deg);
+}
 
-.foren-panel__body { background: rgba(var(--v-theme-on-surface), 0.01); }
+.foren-panel__body {
+  background: rgba(var(--v-theme-on-surface), 0.01);
+}
 
 /* Key cell */
-.foren-key-row { display: flex; align-items: center; gap: 7px; font-size: 0.8rem; color: rgba(var(--v-theme-on-surface), 0.75); }
-.foren-key-ico { font-size: 12px; color: rgba(var(--v-theme-on-surface), 0.25); }
-.foren-key-path { font-size: 0.65rem; color: rgba(var(--v-theme-on-surface), 0.25); margin-top: 2px; padding-left: 19px; }
+.foren-key-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.8rem;
+  color: rgba(var(--v-theme-on-surface), 0.75);
+}
+.foren-key-ico {
+  font-size: 12px;
+  color: rgba(var(--v-theme-on-surface), 0.25);
+}
+.foren-key-path {
+  font-size: 0.65rem;
+  color: rgba(var(--v-theme-on-surface), 0.25);
+  margin-top: 2px;
+  padding-left: 19px;
+}
 
 /* Value colors */
-.foren-val { font-size: 0.8rem; font-weight: 600; }
-.fv--null      { color: rgba(var(--v-theme-on-surface), 0.25); }
-.fv--bool-true { color: #34d399; }
-.fv--bool-false{ color: #f87171; }
-.fv--number    { color: #7c6af7; }
-.fv--url       { color: #60a5fa; }
-.fv--string    { color: rgba(var(--v-theme-on-surface), 0.75); }
+.foren-val {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.fv--null {
+  color: rgba(var(--v-theme-on-surface), 0.25);
+}
+.fv--bool-true {
+  color: #34d399;
+}
+.fv--bool-false {
+  color: #f87171;
+}
+.fv--number {
+  color: #7c6af7;
+}
+.fv--url {
+  color: #60a5fa;
+}
+.fv--string {
+  color: rgba(var(--v-theme-on-surface), 0.75);
+}
 
 /* Tags */
 .foren-tag {
@@ -1171,8 +1601,14 @@ details[open] .foren-panel__chevron { transform: rotate(180deg); }
   letter-spacing: 0.05em;
   margin-left: 3px;
 }
-.foren-tag--discovery { background: rgba(96,165,250,0.1); color: #60a5fa; }
-.foren-tag--stress    { background: rgba(251,191,36,0.1); color: #fbbf24; }
+.foren-tag--discovery {
+  background: rgba(96, 165, 250, 0.1);
+  color: #60a5fa;
+}
+.foren-tag--stress {
+  background: rgba(251, 191, 36, 0.1);
+  color: #fbbf24;
+}
 
 /* Buttons */
 .foren-btn {
@@ -1187,20 +1623,31 @@ details[open] .foren-panel__chevron { transform: rotate(180deg); }
   border: 1px solid transparent;
   transition: all 0.15s;
 }
-.foren-btn--sm { padding: 5px 10px; font-size: 0.75rem; }
+.foren-btn--sm {
+  padding: 5px 10px;
+  font-size: 0.75rem;
+}
 .foren-btn--ghost {
   background: rgba(var(--v-theme-on-surface), 0.05);
   border-color: rgba(var(--v-theme-on-surface), 0.1);
   color: rgba(var(--v-theme-on-surface), 0.65);
 }
-.foren-btn--ghost:hover { background: rgba(var(--v-theme-on-surface), 0.09); }
+.foren-btn--ghost:hover {
+  background: rgba(var(--v-theme-on-surface), 0.09);
+}
 
 /* Responsive */
 @media (max-width: 1100px) {
-  .foren-diag-row { grid-template-columns: 1fr; }
+  .foren-diag-row {
+    grid-template-columns: 1fr;
+  }
 }
 @media (max-width: 900px) {
-  .foren-metrics-row  { grid-template-columns: 1fr; }
-  .foren-analysis-grid { grid-template-columns: 1fr; }
+  .foren-metrics-row {
+    grid-template-columns: 1fr;
+  }
+  .foren-analysis-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

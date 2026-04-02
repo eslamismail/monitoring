@@ -54,11 +54,9 @@ const tableHeaders = [
 ];
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-const getRoleSlug = (user: User): string =>
-  user.roles?.[0]?.slug ?? "user";
+const getRoleSlug = (user: User): string => user.roles?.[0]?.slug ?? "user";
 
-const roleColor = (slug: string) =>
-  slug === "admin" ? "primary" : "default";
+const roleColor = (slug: string) => (slug === "admin" ? "primary" : "default");
 
 const roleLabel = (user: User): string =>
   user.roles?.[0]?.title ?? user.roles?.[0]?.slug ?? "User";
@@ -84,7 +82,12 @@ onMounted(fetchUsers);
 
 // ── Create ────────────────────────────────────────────────────────────────────
 const openCreate = () => {
-  Object.assign(createForm, { name: "", email: "", password: "", role: "user" });
+  Object.assign(createForm, {
+    name: "",
+    email: "",
+    password: "",
+    role: "user",
+  });
   formError.value = "";
   createDialog.value = true;
 };
@@ -99,7 +102,9 @@ const submitCreate = async () => {
   } catch (err: any) {
     if (err.response?.status === 422) {
       const msgs = err.response?.data?.data;
-      formError.value = Array.isArray(msgs) ? msgs[0]?.message : (err.message || "Validation failed");
+      formError.value = Array.isArray(msgs)
+        ? msgs[0]?.message
+        : err.message || "Validation failed";
     }
   } finally {
     saving.value = false;
@@ -136,7 +141,9 @@ const submitEdit = async () => {
   } catch (err: any) {
     if (err.response?.status === 422) {
       const msgs = err.response?.data?.data;
-      formError.value = Array.isArray(msgs) ? msgs[0]?.message : (err.message || "Validation failed");
+      formError.value = Array.isArray(msgs)
+        ? msgs[0]?.message
+        : err.message || "Validation failed";
     }
   } finally {
     saving.value = false;
@@ -233,7 +240,11 @@ const deleteUser = async () => {
             >
               <v-icon size="16">mdi-delete-outline</v-icon>
               <v-tooltip activator="parent" location="top">
-                {{ item.id === currentUserId ? "Cannot delete yourself" : "Delete" }}
+                {{
+                  item.id === currentUserId
+                    ? "Cannot delete yourself"
+                    : "Delete"
+                }}
               </v-tooltip>
             </v-btn>
           </div>

@@ -62,7 +62,9 @@ const formatRelativeTime = (time) => moment(time).fromNow();
             <div
               class="metric-card__bar-fill"
               :class="`metric-card__bar-fill--${getMetricColor(parseFloat(liveLatestMetrics.cpu.value))}`"
-              :style="{ width: `${Math.min(parseFloat(liveLatestMetrics.cpu.value), 100)}%` }"
+              :style="{
+                width: `${Math.min(parseFloat(liveLatestMetrics.cpu.value), 100)}%`,
+              }"
             ></div>
           </div>
         </div>
@@ -92,7 +94,9 @@ const formatRelativeTime = (time) => moment(time).fromNow();
             <div
               class="metric-card__bar-fill"
               :class="`metric-card__bar-fill--${getMetricColor(parseFloat(liveLatestMetrics.memory.value))}`"
-              :style="{ width: `${Math.min(parseFloat(liveLatestMetrics.memory.value), 100)}%` }"
+              :style="{
+                width: `${Math.min(parseFloat(liveLatestMetrics.memory.value), 100)}%`,
+              }"
             ></div>
           </div>
         </div>
@@ -133,10 +137,15 @@ const formatRelativeTime = (time) => moment(time).fromNow();
             <div
               class="disk-partition__fill"
               :class="`disk-partition__fill--${getMetricColor(parseFloat(diskData.value))}`"
-              :style="{ width: `${Math.min(parseFloat(diskData.value), 100)}%` }"
+              :style="{
+                width: `${Math.min(parseFloat(diskData.value), 100)}%`,
+              }"
             ></div>
           </div>
-          <div class="disk-partition__space" v-if="formatDiskSpace(diskData.metadata)">
+          <div
+            class="disk-partition__space"
+            v-if="formatDiskSpace(diskData.metadata)"
+          >
             {{ formatDiskSpace(diskData.metadata) }}
           </div>
         </div>
@@ -188,7 +197,9 @@ const formatRelativeTime = (time) => moment(time).fromNow();
           </span>
           <div class="inc-row__body">
             <div class="inc-row__msg">{{ inc.message }}</div>
-            <div class="inc-row__time">{{ formatRelativeTime(inc.triggered_at) }}</div>
+            <div class="inc-row__time">
+              {{ formatRelativeTime(inc.triggered_at) }}
+            </div>
           </div>
           <span class="inc-row__badge" :class="`inc-row__badge--${inc.status}`">
             {{ inc.status }}
@@ -196,7 +207,9 @@ const formatRelativeTime = (time) => moment(time).fromNow();
         </div>
       </div>
       <div v-else class="metric-card__empty">
-        <v-icon size="20" class="mb-2" color="success">mdi-shield-check-outline</v-icon>
+        <v-icon size="20" class="mb-2" color="success"
+          >mdi-shield-check-outline</v-icon
+        >
         No active incidents
       </div>
     </div>
@@ -246,8 +259,14 @@ const formatRelativeTime = (time) => moment(time).fromNow();
   justify-content: center;
   flex-shrink: 0;
 }
-.metric-card__icon--cpu    { background: rgba(96,165,250,0.12); color: #60a5fa; }
-.metric-card__icon--memory { background: rgba(167,139,250,0.12); color: #a78bfa; }
+.metric-card__icon--cpu {
+  background: rgba(96, 165, 250, 0.12);
+  color: #60a5fa;
+}
+.metric-card__icon--memory {
+  background: rgba(167, 139, 250, 0.12);
+  color: #a78bfa;
+}
 
 .metric-card__label {
   font-size: 0.72rem;
@@ -262,11 +281,19 @@ const formatRelativeTime = (time) => moment(time).fromNow();
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.metric-card__value--success { color: #10b981; }
-.metric-card__value--warning { color: #f59e0b; }
-.metric-card__value--error   { color: #f87171; }
+.metric-card__value--success {
+  color: #10b981;
+}
+.metric-card__value--warning {
+  color: #f59e0b;
+}
+.metric-card__value--error {
+  color: #f87171;
+}
 
-.metric-card__bar-wrap { flex: 1; }
+.metric-card__bar-wrap {
+  flex: 1;
+}
 .metric-card__bar {
   height: 4px;
   background: rgba(var(--v-theme-on-surface), 0.08);
@@ -278,11 +305,20 @@ const formatRelativeTime = (time) => moment(time).fromNow();
   border-radius: 100px;
   transition: width 0.6s ease;
 }
-.metric-card__bar-fill--success { background: #10b981; }
-.metric-card__bar-fill--warning { background: #f59e0b; }
-.metric-card__bar-fill--error   { background: #f87171; }
+.metric-card__bar-fill--success {
+  background: #10b981;
+}
+.metric-card__bar-fill--warning {
+  background: #f59e0b;
+}
+.metric-card__bar-fill--error {
+  background: #f87171;
+}
 
-.metric-card__chart { padding: 16px 18px; height: 240px; }
+.metric-card__chart {
+  padding: 16px 18px;
+  height: 240px;
+}
 
 .metric-card__section-title {
   display: flex;
@@ -318,7 +354,9 @@ const formatRelativeTime = (time) => moment(time).fromNow();
   padding: 14px 18px;
   background: rgba(var(--v-theme-on-surface), 0.015);
 }
-.disk-partition:first-child { background: rgba(var(--v-theme-on-surface), 0.025); }
+.disk-partition:first-child {
+  background: rgba(var(--v-theme-on-surface), 0.025);
+}
 
 .disk-partition__top {
   display: flex;
@@ -339,9 +377,15 @@ const formatRelativeTime = (time) => moment(time).fromNow();
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.disk-partition__pct--success { color: #10b981; }
-.disk-partition__pct--warning { color: #f59e0b; }
-.disk-partition__pct--error   { color: #f87171; }
+.disk-partition__pct--success {
+  color: #10b981;
+}
+.disk-partition__pct--warning {
+  color: #f59e0b;
+}
+.disk-partition__pct--error {
+  color: #f87171;
+}
 
 .disk-partition__bar {
   height: 4px;
@@ -355,9 +399,15 @@ const formatRelativeTime = (time) => moment(time).fromNow();
   border-radius: 100px;
   transition: width 0.6s ease;
 }
-.disk-partition__fill--success { background: #10b981; }
-.disk-partition__fill--warning { background: #f59e0b; }
-.disk-partition__fill--error   { background: #f87171; }
+.disk-partition__fill--success {
+  background: #10b981;
+}
+.disk-partition__fill--warning {
+  background: #f59e0b;
+}
+.disk-partition__fill--error {
+  background: #f87171;
+}
 
 .disk-partition__space {
   font-size: 0.68rem;
@@ -399,7 +449,9 @@ const formatRelativeTime = (time) => moment(time).fromNow();
 }
 
 /* ─── Incidents ────────────────────────────────────────── */
-.incidents-list { padding: 8px 0; }
+.incidents-list {
+  padding: 8px 0;
+}
 
 .inc-row {
   display: flex;
@@ -409,8 +461,12 @@ const formatRelativeTime = (time) => moment(time).fromNow();
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.04);
   transition: background 0.12s;
 }
-.inc-row:last-child { border-bottom: none; }
-.inc-row:hover { background: rgba(var(--v-theme-on-surface), 0.03); }
+.inc-row:last-child {
+  border-bottom: none;
+}
+.inc-row:hover {
+  background: rgba(var(--v-theme-on-surface), 0.03);
+}
 
 .inc-row__icon {
   width: 24px;
@@ -421,11 +477,23 @@ const formatRelativeTime = (time) => moment(time).fromNow();
   justify-content: center;
   flex-shrink: 0;
 }
-.inc-row__icon--critical { background: rgba(248,113,113,0.12); color: #f87171; }
-.inc-row__icon--warning  { background: rgba(251,191,36,0.12); color: #fbbf24; }
-.inc-row__icon--info     { background: rgba(96,165,250,0.12); color: #60a5fa; }
+.inc-row__icon--critical {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+.inc-row__icon--warning {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+.inc-row__icon--info {
+  background: rgba(96, 165, 250, 0.12);
+  color: #60a5fa;
+}
 
-.inc-row__body { flex: 1; min-width: 0; }
+.inc-row__body {
+  flex: 1;
+  min-width: 0;
+}
 .inc-row__msg {
   font-size: 0.8rem;
   font-weight: 500;
@@ -449,7 +517,16 @@ const formatRelativeTime = (time) => moment(time).fromNow();
   border-radius: 5px;
   flex-shrink: 0;
 }
-.inc-row__badge--open         { background: rgba(248,113,113,0.1); color: #f87171; }
-.inc-row__badge--acknowledged { background: rgba(251,191,36,0.1); color: #fbbf24; }
-.inc-row__badge--resolved     { background: rgba(52,211,153,0.1); color: #34d399; }
+.inc-row__badge--open {
+  background: rgba(248, 113, 113, 0.1);
+  color: #f87171;
+}
+.inc-row__badge--acknowledged {
+  background: rgba(251, 191, 36, 0.1);
+  color: #fbbf24;
+}
+.inc-row__badge--resolved {
+  background: rgba(52, 211, 153, 0.1);
+  color: #34d399;
+}
 </style>

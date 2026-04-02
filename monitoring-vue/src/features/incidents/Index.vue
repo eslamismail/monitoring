@@ -19,7 +19,17 @@ const { on } = useSocket();
 
 const incidents = ref<PaginatedResponse<Incident>>({
   data: [],
-  meta: { total: 0, per_page: 15, current_page: 1, last_page: 1, first_page: 1, first_page_url: "", last_page_url: "", next_page_url: null, previous_page_url: null },
+  meta: {
+    total: 0,
+    per_page: 15,
+    current_page: 1,
+    last_page: 1,
+    first_page: 1,
+    first_page_url: "",
+    last_page_url: "",
+    next_page_url: null,
+    previous_page_url: null,
+  },
 });
 const stats = ref({ open: 0, acknowledged: 0, resolved: 0 });
 const devices = ref<any[]>([]);
@@ -39,17 +49,27 @@ const fetchData = async (page = 1) => {
       status: filterStatus.value || undefined,
       severity: filterSeverity.value || undefined,
       device_id: filterDevice.value || undefined,
-      metric_type: filterSource.value === "ai" ? "ai_anomaly" : filterMetricType.value || undefined,
-      exclude_metric_type: filterSource.value === "system" ? "ai_anomaly" : undefined,
+      metric_type:
+        filterSource.value === "ai"
+          ? "ai_anomaly"
+          : filterMetricType.value || undefined,
+      exclude_metric_type:
+        filterSource.value === "system" ? "ai_anomaly" : undefined,
     };
     const [incRes, statsRes, devicesRes] = await Promise.all([
       incidentService.getAll(params),
       incidentService.getStats(),
-      devices.value.length === 0 ? deviceService.getAll() : Promise.resolve(null),
+      devices.value.length === 0
+        ? deviceService.getAll()
+        : Promise.resolve(null),
     ]);
     if (incRes.data) incidents.value.data = incRes.data;
     if (incRes.meta) incidents.value.meta = incRes.meta;
-    stats.value = { open: statsRes.open, acknowledged: statsRes.acknowledged, resolved: statsRes.resolved_24h };
+    stats.value = {
+      open: statsRes.open,
+      acknowledged: statsRes.acknowledged,
+      resolved: statsRes.resolved_24h,
+    };
     if (devicesRes) devices.value = devicesRes.data || devicesRes;
   } catch (err) {
   } finally {
@@ -58,25 +78,41 @@ const fetchData = async (page = 1) => {
 };
 
 const onAlertTriggered = (event: any) => {
-  if (filterSource.value === "system" && event.metric_type === "ai_anomaly") return;
+  if (filterSource.value === "system" && event.metric_type === "ai_anomaly")
+    return;
   if (filterSource.value === "ai" && event.metric_type !== "ai_anomaly") return;
   const isViewingOpen = filterStatus.value === "open" || !filterStatus.value;
   const isFirstPage = incidents.value.meta?.current_page === 1;
   if (isViewingOpen && isFirstPage) {
     if (!incidents.value.data) incidents.value.data = [];
-    incidents.value.data.unshift({ id: event.incident_id, device_name: event.device_name, message: event.message, severity: event.severity, status: "open" as const, metric_type: event.metric_type, triggered_at: event.updated_at || moment().toISOString() } as unknown as Incident);
+    incidents.value.data.unshift({
+      id: event.incident_id,
+      device_name: event.device_name,
+      message: event.message,
+      severity: event.severity,
+      status: "open" as const,
+      metric_type: event.metric_type,
+      triggered_at: event.updated_at || moment().toISOString(),
+    } as unknown as Incident);
     if (incidents.value.data.length > 15) incidents.value.data.pop();
   }
   stats.value.open++;
 };
 
 const onIncidentUpdated = (event: any) => {
-  const idx = incidents.value.data.findIndex((inc) => inc.id === event.incident_id);
+  const idx = incidents.value.data.findIndex(
+    (inc) => inc.id === event.incident_id,
+  );
   if (idx !== -1) {
-    if (filterStatus.value && filterStatus.value !== event.status) incidents.value.data.splice(idx, 1);
+    if (filterStatus.value && filterStatus.value !== event.status)
+      incidents.value.data.splice(idx, 1);
     else incidents.value.data[idx].status = event.status;
   }
-  if (event.stats) { stats.value.open = event.stats.open; stats.value.acknowledged = event.stats.acknowledged; stats.value.resolved = event.stats.resolved_24h; }
+  if (event.stats) {
+    stats.value.open = event.stats.open;
+    stats.value.acknowledged = event.stats.acknowledged;
+    stats.value.resolved = event.stats.resolved_24h;
+  }
 };
 
 onMounted(() => {
@@ -87,25 +123,42 @@ onMounted(() => {
 });
 onUnmounted(() => {});
 
-watch([filterStatus, filterSeverity, filterDevice, filterMetricType, filterSource], () => {
-  router.push({ query: { ...route.query, page: "1" } });
-  fetchData(1);
-});
+watch(
+  [filterStatus, filterSeverity, filterDevice, filterMetricType, filterSource],
+  () => {
+    router.push({ query: { ...route.query, page: "1" } });
+    fetchData(1);
+  },
+);
 
-watch(() => route.query.page, (newPage) => {
-  const p = parseInt(newPage as string) || 1;
-  if (p !== incidents.value.meta?.current_page) fetchData(p);
-});
+watch(
+  () => route.query.page,
+  (newPage) => {
+    const p = parseInt(newPage as string) || 1;
+    if (p !== incidents.value.meta?.current_page) fetchData(p);
+  },
+);
 
 const acknowledgeIncident = async (id: number | string) => {
-  try { await incidentService.acknowledge(id); } catch (err: any) { }
+  try {
+    await incidentService.acknowledge(id);
+  } catch (err: any) {}
 };
 const resolveIncident = async (id: number | string) => {
-  try { await incidentService.resolve(id); } catch (err: any) { }
+  try {
+    await incidentService.resolve(id);
+  } catch (err: any) {}
 };
-const onPageChange = (page: number) => { router.push({ query: { ...route.query, page: page.toString() } }); };
-const isForensicAvailable = (item: Incident) => { const msg = item.message?.toLowerCase() || ""; return msg.includes("validation failed") || msg.includes("anomaly detected"); };
-const openAnalysis = (id: number) => { router.push({ name: "incidents.forensic", params: { id } }); };
+const onPageChange = (page: number) => {
+  router.push({ query: { ...route.query, page: page.toString() } });
+};
+const isForensicAvailable = (item: Incident) => {
+  const msg = item.message?.toLowerCase() || "";
+  return msg.includes("validation failed") || msg.includes("anomaly detected");
+};
+const openAnalysis = (id: number) => {
+  router.push({ name: "incidents.forensic", params: { id } });
+};
 
 const tableHeaders = [
   { title: "Source", key: "source", sortable: false },
@@ -120,41 +173,121 @@ const tableHeaders = [
 
 <template>
   <div>
-    <PageHeader title="System Incidents" subtitle="Monitor and resolve infrastructure alerts in real-time" />
+    <PageHeader
+      title="System Incidents"
+      subtitle="Monitor and resolve infrastructure alerts in real-time"
+    />
 
     <!-- Stats -->
     <v-row class="mb-5">
       <v-col cols="4">
-        <StatCard :value="stats.open" label="Open" icon="mdi-alert-circle-outline" color="error" clickable :loading="loading" @click="filterStatus = 'open'" />
+        <StatCard
+          :value="stats.open"
+          label="Open"
+          icon="mdi-alert-circle-outline"
+          color="error"
+          clickable
+          :loading="loading"
+          @click="filterStatus = 'open'"
+        />
       </v-col>
       <v-col cols="4">
-        <StatCard :value="stats.acknowledged" label="Acknowledged" icon="mdi-eye-check-outline" color="warning" clickable :loading="loading" @click="filterStatus = 'acknowledged'" />
+        <StatCard
+          :value="stats.acknowledged"
+          label="Acknowledged"
+          icon="mdi-eye-check-outline"
+          color="warning"
+          clickable
+          :loading="loading"
+          @click="filterStatus = 'acknowledged'"
+        />
       </v-col>
       <v-col cols="4">
-        <StatCard :value="stats.resolved" label="Resolved (24h)" icon="mdi-check-circle-outline" color="success" clickable :loading="loading" @click="filterStatus = 'resolved'" />
+        <StatCard
+          :value="stats.resolved"
+          label="Resolved (24h)"
+          icon="mdi-check-circle-outline"
+          color="success"
+          clickable
+          :loading="loading"
+          @click="filterStatus = 'resolved'"
+        />
       </v-col>
     </v-row>
 
     <!-- Filters -->
     <FilterBar>
       <v-col cols="12" sm="4" md="2">
-        <v-select v-model="filterStatus" label="Status" :items="['open', 'acknowledged', 'resolved']" clearable hide-details />
+        <v-select
+          v-model="filterStatus"
+          label="Status"
+          :items="['open', 'acknowledged', 'resolved']"
+          clearable
+          hide-details
+        />
       </v-col>
       <v-col cols="12" sm="4" md="2">
-        <v-select v-model="filterSeverity" label="Severity" :items="['critical', 'warning', 'info']" clearable hide-details />
+        <v-select
+          v-model="filterSeverity"
+          label="Severity"
+          :items="['critical', 'warning', 'info']"
+          clearable
+          hide-details
+        />
       </v-col>
       <v-col cols="12" sm="4" md="3">
-        <v-select v-model="filterDevice" label="Device" :items="devices" item-title="name" item-value="id" clearable hide-details />
+        <v-select
+          v-model="filterDevice"
+          label="Device"
+          :items="devices"
+          item-title="name"
+          item-value="id"
+          clearable
+          hide-details
+        />
       </v-col>
       <v-col cols="12" sm="6" md="2">
-        <v-select v-model="filterMetricType" label="Metric" :items="[{ title: 'CPU', value: 'cpu' }, { title: 'Memory', value: 'memory' }, { title: 'Disk', value: 'disk' }, { title: 'Uptime', value: 'uptime' }, { title: 'Offline', value: 'offline' }, { title: 'AI Anomaly', value: 'ai_anomaly' }]" item-title="title" item-value="value" clearable hide-details :disabled="filterSource === 'ai'" />
+        <v-select
+          v-model="filterMetricType"
+          label="Metric"
+          :items="[
+            { title: 'CPU', value: 'cpu' },
+            { title: 'Memory', value: 'memory' },
+            { title: 'Disk', value: 'disk' },
+            { title: 'Uptime', value: 'uptime' },
+            { title: 'Offline', value: 'offline' },
+            { title: 'AI Anomaly', value: 'ai_anomaly' },
+          ]"
+          item-title="title"
+          item-value="value"
+          clearable
+          hide-details
+          :disabled="filterSource === 'ai'"
+        />
       </v-col>
       <v-col cols="12" sm="6" md="3">
-        <v-select v-model="filterSource" label="Source" :items="[{ title: 'All Incidents', value: 'all' }, { title: 'System Only', value: 'system' }, { title: 'AI Insights Only', value: 'ai' }]" item-title="title" item-value="value" hide-details />
+        <v-select
+          v-model="filterSource"
+          label="Source"
+          :items="[
+            { title: 'All Incidents', value: 'all' },
+            { title: 'System Only', value: 'system' },
+            { title: 'AI Insights Only', value: 'ai' },
+          ]"
+          item-title="title"
+          item-value="value"
+          hide-details
+        />
       </v-col>
     </FilterBar>
 
-    <EmptyState v-if="!loading && incidents.data.length === 0" title="No Incidents" subtitle="All systems are nominal — no matching incidents found." icon="mdi-shield-check-outline" icon-color="success" />
+    <EmptyState
+      v-if="!loading && incidents.data.length === 0"
+      title="No Incidents"
+      subtitle="All systems are nominal — no matching incidents found."
+      icon="mdi-shield-check-outline"
+      icon-color="success"
+    />
 
     <div v-else class="incidents-table-wrap mt-4">
       <v-data-table
@@ -164,7 +297,10 @@ const tableHeaders = [
         hover
         hide-default-footer
         :items-per-page="15"
-        @click:row="(_e: any, { item }: any) => router.push({ name: 'incidents.show', params: { id: item.id } })"
+        @click:row="
+          (_e: any, { item }: any) =>
+            router.push({ name: 'incidents.show', params: { id: item.id } })
+        "
         class="incidents-table"
       >
         <template v-slot:loading>
@@ -172,21 +308,37 @@ const tableHeaders = [
         </template>
 
         <template v-slot:item.source="{ item }">
-          <span class="source-chip" :class="item.alert?.metric_type === 'ai_anomaly' ? 'source-chip--ai' : 'source-chip--system'">
-            <v-icon size="12">{{ item.alert?.metric_type === "ai_anomaly" ? "mdi-brain" : "mdi-lightning-bolt" }}</v-icon>
+          <span
+            class="source-chip"
+            :class="
+              item.alert?.metric_type === 'ai_anomaly'
+                ? 'source-chip--ai'
+                : 'source-chip--system'
+            "
+          >
+            <v-icon size="12">{{
+              item.alert?.metric_type === "ai_anomaly"
+                ? "mdi-brain"
+                : "mdi-lightning-bolt"
+            }}</v-icon>
             {{ item.alert?.metric_type === "ai_anomaly" ? "AI" : "System" }}
           </span>
         </template>
 
         <template v-slot:item.severity="{ item }">
-          <span class="severity-chip" :class="`severity-chip--${item.severity}`">
+          <span
+            class="severity-chip"
+            :class="`severity-chip--${item.severity}`"
+          >
             <v-icon size="12">{{ getSeverityIcon(item.severity) }}</v-icon>
             {{ item.severity }}
           </span>
         </template>
 
         <template v-slot:item.device="{ item }">
-          <span class="text-sm font-weight-medium">{{ item.device?.name || item.device_name }}</span>
+          <span class="text-sm font-weight-medium">{{
+            item.device?.name || item.device_name
+          }}</span>
         </template>
 
         <template v-slot:item.message="{ item }">
@@ -201,23 +353,45 @@ const tableHeaders = [
         </template>
 
         <template v-slot:item.triggered_at="{ item }">
-          <span class="text-caption" style="color: rgba(var(--v-theme-on-surface), 0.4)">
+          <span
+            class="text-caption"
+            style="color: rgba(var(--v-theme-on-surface), 0.4)"
+          >
             {{ formatRelativeTime(item.triggered_at) }}
           </span>
         </template>
 
         <template v-slot:item.actions="{ item }">
           <div class="d-flex justify-end align-center gap-1" @click.stop>
-            <v-btn v-if="isForensicAvailable(item)" color="error" variant="flat" size="x-small" rounded="lg"
-              class="pulse-btn" @click="openAnalysis(item.id)">
+            <v-btn
+              v-if="isForensicAvailable(item)"
+              color="error"
+              variant="flat"
+              size="x-small"
+              rounded="lg"
+              class="pulse-btn"
+              @click="openAnalysis(item.id)"
+            >
               <v-icon start size="11">mdi-magnify-scan</v-icon>Report
             </v-btn>
-            <v-btn v-if="item.status === 'open'" icon variant="text" color="warning" size="small"
-              @click="acknowledgeIncident(item.id)">
+            <v-btn
+              v-if="item.status === 'open'"
+              icon
+              variant="text"
+              color="warning"
+              size="small"
+              @click="acknowledgeIncident(item.id)"
+            >
               <v-icon size="16">mdi-eye</v-icon>
             </v-btn>
-            <v-btn v-if="item.status !== 'resolved'" icon variant="text" color="success" size="small"
-              @click="resolveIncident(item.id)">
+            <v-btn
+              v-if="item.status !== 'resolved'"
+              icon
+              variant="text"
+              color="success"
+              size="small"
+              @click="resolveIncident(item.id)"
+            >
               <v-icon size="16">mdi-check</v-icon>
             </v-btn>
           </div>
@@ -226,9 +400,19 @@ const tableHeaders = [
         <template #bottom></template>
       </v-data-table>
 
-      <div v-if="incidents.meta?.total > incidents.meta?.per_page" class="pa-4 d-flex justify-center border-t">
-        <v-pagination :model-value="incidents.meta.current_page" :length="incidents.meta.last_page"
-          @update:model-value="onPageChange" total-visible="7" rounded="lg" variant="flat" density="comfortable" />
+      <div
+        v-if="incidents.meta?.total > incidents.meta?.per_page"
+        class="pa-4 d-flex justify-center border-t"
+      >
+        <v-pagination
+          :model-value="incidents.meta.current_page"
+          :length="incidents.meta.last_page"
+          @update:model-value="onPageChange"
+          total-visible="7"
+          rounded="lg"
+          variant="flat"
+          density="comfortable"
+        />
       </div>
     </div>
   </div>
@@ -263,8 +447,14 @@ const tableHeaders = [
   letter-spacing: 0.04em;
 }
 
-.source-chip--ai     { background: rgba(167,139,250,0.12); color: #a78bfa; }
-.source-chip--system { background: rgba(96,165,250,0.1); color: #60a5fa; }
+.source-chip--ai {
+  background: rgba(167, 139, 250, 0.12);
+  color: #a78bfa;
+}
+.source-chip--system {
+  background: rgba(96, 165, 250, 0.1);
+  color: #60a5fa;
+}
 
 /* Severity chip */
 .severity-chip {
@@ -279,9 +469,18 @@ const tableHeaders = [
   letter-spacing: 0.04em;
 }
 
-.severity-chip--critical { background: rgba(248,113,113,0.12); color: #f87171; }
-.severity-chip--warning  { background: rgba(251,191,36,0.12); color: #fbbf24; }
-.severity-chip--info     { background: rgba(96,165,250,0.12); color: #60a5fa; }
+.severity-chip--critical {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+.severity-chip--warning {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+.severity-chip--info {
+  background: rgba(96, 165, 250, 0.12);
+  color: #60a5fa;
+}
 
 /* Status chip */
 .status-chip {
@@ -296,9 +495,18 @@ const tableHeaders = [
   letter-spacing: 0.04em;
 }
 
-.status-chip--open         { background: rgba(248,113,113,0.1); color: #f87171; }
-.status-chip--acknowledged { background: rgba(251,191,36,0.1); color: #fbbf24; }
-.status-chip--resolved     { background: rgba(52,211,153,0.1); color: #34d399; }
+.status-chip--open {
+  background: rgba(248, 113, 113, 0.1);
+  color: #f87171;
+}
+.status-chip--acknowledged {
+  background: rgba(251, 191, 36, 0.1);
+  color: #fbbf24;
+}
+.status-chip--resolved {
+  background: rgba(52, 211, 153, 0.1);
+  color: #34d399;
+}
 
 .incident-msg {
   font-size: 0.825rem;
@@ -315,8 +523,14 @@ const tableHeaders = [
 }
 
 @keyframes pulse-red {
-  0%   { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.5); }
-  70%  { box-shadow: 0 0 0 6px rgba(248, 113, 113, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(248, 113, 113, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0);
+  }
 }
 </style>

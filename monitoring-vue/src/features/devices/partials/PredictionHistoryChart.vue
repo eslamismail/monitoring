@@ -59,7 +59,7 @@ const chartData = computed(() => {
           y: Number(item.anomaly_score) * 100,
         })),
         "#FF5252",
-        "rgba(255, 82, 82, 0.1)"
+        "rgba(255, 82, 82, 0.1)",
       ),
       {
         label: "Prediction Quality",

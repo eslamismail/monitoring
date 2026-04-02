@@ -1,12 +1,7 @@
 <script setup>
 import { computed } from "vue";
 import { Pie } from "vue-chartjs";
-import {
-  Chart as ChartJS,
-  ArcElement,
-  Tooltip,
-  Legend,
-} from "chart.js";
+import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
 import { useChartOptions } from "@composables/useChartOptions";
 
 ChartJS.register(ArcElement, Tooltip, Legend);

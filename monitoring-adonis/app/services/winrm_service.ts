@@ -11,7 +11,7 @@ export default class WinrmService implements DeviceProtocolService {
     if (!device.ip_address) {
       throw new Error('Device IP address is missing')
     }
- 
+
     return {
       host: device.ip_address,
       username: device.winrm_username ?? '',
@@ -233,7 +233,6 @@ export default class WinrmService implements DeviceProtocolService {
       return null
     }
   }
-
 
   /** Memory Usage */
   public async getMemoryUsage(
@@ -488,7 +487,6 @@ export default class WinrmService implements DeviceProtocolService {
       return []
     }
   }
-
 
   /** Custom query - usually for numeric values */
   public async executeCustomQuery(device: Device, query: string): Promise<number | null> {

@@ -18,19 +18,38 @@ const headers = computed(() => {
   ];
 
   if (processes.value.length === 0) {
-    return [...base, { title: "CPU", key: "cpu", align: "end", sortable: true }, { title: "Memory", key: "memory", align: "end", sortable: true }];
+    return [
+      ...base,
+      { title: "CPU", key: "cpu", align: "end", sortable: true },
+      { title: "Memory", key: "memory", align: "end", sortable: true },
+    ];
   }
 
   const first = processes.value[0];
 
   if ("cpu_percent" in first) {
-    base.push({ title: "CPU %", key: "cpu_percent", align: "end", sortable: true });
+    base.push({
+      title: "CPU %",
+      key: "cpu_percent",
+      align: "end",
+      sortable: true,
+    });
   } else {
-    base.push({ title: "CPU Time", key: "cpu_time", align: "end", sortable: true });
+    base.push({
+      title: "CPU Time",
+      key: "cpu_time",
+      align: "end",
+      sortable: true,
+    });
   }
 
   if ("memory_mb" in first) {
-    base.push({ title: "Memory", key: "memory_mb", align: "end", sortable: true });
+    base.push({
+      title: "Memory",
+      key: "memory_mb",
+      align: "end",
+      sortable: true,
+    });
   } else {
     base.push({ title: "Memory", key: "memory", align: "end", sortable: true });
   }
@@ -53,7 +72,9 @@ const formatMemory = (value, unit = "KB") => {
   let kbytes = unit === "MB" ? value * 1024 : value;
   if (kbytes > 1024 * 1024) return (kbytes / (1024 * 1024)).toFixed(2) + " GB";
   if (kbytes > 1024) return (kbytes / 1024).toFixed(2) + " MB";
-  return typeof kbytes === "number" ? kbytes.toFixed(2) + " KB" : kbytes + " KB";
+  return typeof kbytes === "number"
+    ? kbytes.toFixed(2) + " KB"
+    : kbytes + " KB";
 };
 
 const formatCpuTime = (centiSeconds) => {
@@ -64,23 +85,37 @@ const formatCpuTime = (centiSeconds) => {
   return `${h}h ${m}m ${s}s`;
 };
 
-const getStatusColor = (status) => ({ running: "success", runnable: "info", stopped: "warning", invalid: "error" }[status] || "grey");
+const getStatusColor = (status) =>
+  ({
+    running: "success",
+    runnable: "info",
+    stopped: "warning",
+    invalid: "error",
+  })[status] || "grey";
 
 const toggleAutoRefresh = () => {
   autoRefresh.value = !autoRefresh.value;
-  if (autoRefresh.value) { fetchProcesses(); refreshInterval = setInterval(fetchProcesses, 5000); }
-  else { clearInterval(refreshInterval); }
+  if (autoRefresh.value) {
+    fetchProcesses();
+    refreshInterval = setInterval(fetchProcesses, 5000);
+  } else {
+    clearInterval(refreshInterval);
+  }
 };
 
 onMounted(() => fetchProcesses());
-onUnmounted(() => { if (refreshInterval) clearInterval(refreshInterval); });
+onUnmounted(() => {
+  if (refreshInterval) clearInterval(refreshInterval);
+});
 </script>
 
 <template>
   <div>
     <div class="processes-toolbar">
       <div class="processes-toolbar__left">
-        <v-icon color="primary" size="18" class="mr-2">mdi-format-list-bulleted</v-icon>
+        <v-icon color="primary" size="18" class="mr-2"
+          >mdi-format-list-bulleted</v-icon
+        >
         <span class="processes-toolbar__title">Processes</span>
         <span class="processes-toolbar__count">{{ processes.length }}</span>
       </div>
@@ -95,10 +130,24 @@ onUnmounted(() => { if (refreshInterval) clearInterval(refreshInterval); });
           rounded="lg"
           style="max-width: 220px"
         />
-        <v-btn :color="autoRefresh ? 'success' : undefined" icon variant="tonal" rounded="lg" size="small" @click="toggleAutoRefresh">
+        <v-btn
+          :color="autoRefresh ? 'success' : undefined"
+          icon
+          variant="tonal"
+          rounded="lg"
+          size="small"
+          @click="toggleAutoRefresh"
+        >
           <v-icon size="16">mdi-autorenew</v-icon>
         </v-btn>
-        <v-btn icon variant="tonal" rounded="lg" size="small" @click="fetchProcesses" :loading="loading">
+        <v-btn
+          icon
+          variant="tonal"
+          rounded="lg"
+          size="small"
+          @click="fetchProcesses"
+          :loading="loading"
+        >
           <v-icon size="16">mdi-refresh</v-icon>
         </v-btn>
       </div>
@@ -115,14 +164,25 @@ onUnmounted(() => { if (refreshInterval) clearInterval(refreshInterval); });
         class="processes-table"
       >
         <template v-slot:item.status="{ item }">
-          <span class="process-status-chip" :class="`process-status-chip--${item.status}`">
+          <span
+            class="process-status-chip"
+            :class="`process-status-chip--${item.status}`"
+          >
             {{ item.status }}
           </span>
         </template>
-        <template v-slot:item.memory="{ item }">{{ formatMemory(item.memory) }}</template>
-        <template v-slot:item.memory_mb="{ item }">{{ formatMemory(item.memory_mb, "MB") }}</template>
-        <template v-slot:item.cpu_time="{ item }">{{ formatCpuTime(item.cpu_time) }}</template>
-        <template v-slot:item.cpu_percent="{ item }">{{ item.cpu_percent }}%</template>
+        <template v-slot:item.memory="{ item }">{{
+          formatMemory(item.memory)
+        }}</template>
+        <template v-slot:item.memory_mb="{ item }">{{
+          formatMemory(item.memory_mb, "MB")
+        }}</template>
+        <template v-slot:item.cpu_time="{ item }">{{
+          formatCpuTime(item.cpu_time)
+        }}</template>
+        <template v-slot:item.cpu_percent="{ item }"
+          >{{ item.cpu_percent }}%</template
+        >
       </v-data-table>
     </div>
   </div>
@@ -184,8 +244,20 @@ onUnmounted(() => { if (refreshInterval) clearInterval(refreshInterval); });
   letter-spacing: 0.04em;
 }
 
-.process-status-chip--running  { background: rgba(52,211,153,0.12); color: #34d399; }
-.process-status-chip--runnable { background: rgba(96,165,250,0.12); color: #60a5fa; }
-.process-status-chip--stopped  { background: rgba(251,191,36,0.12); color: #fbbf24; }
-.process-status-chip--invalid  { background: rgba(248,113,113,0.12); color: #f87171; }
+.process-status-chip--running {
+  background: rgba(52, 211, 153, 0.12);
+  color: #34d399;
+}
+.process-status-chip--runnable {
+  background: rgba(96, 165, 250, 0.12);
+  color: #60a5fa;
+}
+.process-status-chip--stopped {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+.process-status-chip--invalid {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
 </style>

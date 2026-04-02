@@ -44,7 +44,9 @@ const isAnomaly = (score) => Number(score) > 0.5;
       </div>
       <div class="aih-chart-card aih-chart-card--half">
         <div class="aih-chart-card__header">
-          <span class="aih-chart-card__title">Trace (Reconstruction Error)</span>
+          <span class="aih-chart-card__title"
+            >Trace (Reconstruction Error)</span
+          >
         </div>
         <div class="aih-chart-card__body">
           <PredictionTraceChart :history="predictionHistory" />
@@ -66,7 +68,9 @@ const isAnomaly = (score) => Number(score) > 0.5;
       <div class="aih-table-card__header">
         <v-icon size="14" class="mr-1">mdi-table</v-icon>
         Historical Data Points
-        <span class="aih-badge aih-badge--primary ml-2">{{ predictionHistory.length }}</span>
+        <span class="aih-badge aih-badge--primary ml-2">{{
+          predictionHistory.length
+        }}</span>
       </div>
 
       <div v-if="predictionHistory.length === 0" class="aih-empty">
@@ -95,13 +99,23 @@ const isAnomaly = (score) => Number(score) > 0.5;
         <template #bottom></template>
 
         <template v-slot:item.created_at="{ item }">
-          <span class="aih-cell-time">{{ moment(item.created_at).format("YYYY-MM-DD HH:mm") }}</span>
+          <span class="aih-cell-time">{{
+            moment(item.created_at).format("YYYY-MM-DD HH:mm")
+          }}</span>
         </template>
 
         <template v-slot:item.predicted_hours="{ item }">
-          <span v-if="item.predicted_hours !== null && item.predicted_hours !== undefined" class="aih-cell-life">
+          <span
+            v-if="
+              item.predicted_hours !== null &&
+              item.predicted_hours !== undefined
+            "
+            class="aih-cell-life"
+          >
             {{ Number(item.predicted_hours).toFixed(1) }}h
-            <span class="aih-cell-life__days">({{ (Number(item.predicted_hours) / 24).toFixed(1) }}d)</span>
+            <span class="aih-cell-life__days"
+              >({{ (Number(item.predicted_hours) / 24).toFixed(1) }}d)</span
+            >
           </span>
           <span v-else class="aih-cell-muted">—</span>
         </template>
@@ -109,21 +123,34 @@ const isAnomaly = (score) => Number(score) > 0.5;
         <template v-slot:item.anomaly_score="{ item }">
           <span
             class="aih-score-badge"
-            :class="isAnomaly(item.anomaly_score) ? 'aih-score-badge--anomaly' : 'aih-score-badge--normal'"
+            :class="
+              isAnomaly(item.anomaly_score)
+                ? 'aih-score-badge--anomaly'
+                : 'aih-score-badge--normal'
+            "
           >
-            <v-icon size="10" class="mr-1">{{ isAnomaly(item.anomaly_score) ? 'mdi-alert' : 'mdi-check' }}</v-icon>
+            <v-icon size="10" class="mr-1">{{
+              isAnomaly(item.anomaly_score) ? "mdi-alert" : "mdi-check"
+            }}</v-icon>
             {{ anomalyPct(item.anomaly_score) }}%
           </span>
         </template>
 
         <template v-slot:item.confidence_score="{ item }">
           <span class="aih-cell-conf">
-            {{ item.confidence_score ? Number(item.confidence_score).toFixed(1) : "0.0" }}%
+            {{
+              item.confidence_score
+                ? Number(item.confidence_score).toFixed(1)
+                : "0.0"
+            }}%
           </span>
         </template>
 
         <template v-slot:item.status="{ item }">
-          <span class="aih-status-badge" :class="`aih-status-badge--${item.status}`">
+          <span
+            class="aih-status-badge"
+            :class="`aih-status-badge--${item.status}`"
+          >
             {{ item.status }}
           </span>
         </template>
@@ -153,7 +180,10 @@ const isAnomaly = (score) => Number(score) > 0.5;
   overflow: hidden;
   margin-bottom: 12px;
 }
-.aih-chart-card--half { flex: 1; min-width: 0; }
+.aih-chart-card--half {
+  flex: 1;
+  min-width: 0;
+}
 
 .aih-row {
   display: flex;
@@ -161,7 +191,9 @@ const isAnomaly = (score) => Number(score) > 0.5;
   margin-bottom: 12px;
 }
 @media (max-width: 640px) {
-  .aih-row { flex-direction: column; }
+  .aih-row {
+    flex-direction: column;
+  }
 }
 
 .aih-chart-card__header {
@@ -176,7 +208,9 @@ const isAnomaly = (score) => Number(score) > 0.5;
   font-weight: 700;
   color: rgba(var(--v-theme-on-surface), 0.75);
 }
-.aih-chart-card__body { padding: 16px 18px; }
+.aih-chart-card__body {
+  padding: 16px 18px;
+}
 
 /* ─── Badges ─────────────────────────────────────────────── */
 .aih-badge {
@@ -187,8 +221,14 @@ const isAnomaly = (score) => Number(score) > 0.5;
   padding: 2px 8px;
   border-radius: 6px;
 }
-.aih-badge--info    { background: rgba(96,165,250,0.12); color: #60a5fa; }
-.aih-badge--primary { background: rgba(var(--v-theme-primary), 0.12); color: rgb(var(--v-theme-primary)); }
+.aih-badge--info {
+  background: rgba(96, 165, 250, 0.12);
+  color: #60a5fa;
+}
+.aih-badge--primary {
+  background: rgba(var(--v-theme-primary), 0.12);
+  color: rgb(var(--v-theme-primary));
+}
 
 /* ─── Data table card ────────────────────────────────────── */
 .aih-table-card {
@@ -208,7 +248,9 @@ const isAnomaly = (score) => Number(score) > 0.5;
   padding: 12px 18px;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
 }
-.aih-table { background: transparent !important; }
+.aih-table {
+  background: transparent !important;
+}
 
 .aih-empty {
   display: flex;
@@ -244,7 +286,9 @@ const isAnomaly = (score) => Number(score) > 0.5;
   font-weight: 600;
   color: rgba(var(--v-theme-on-surface), 0.6);
 }
-.aih-cell-muted { color: rgba(var(--v-theme-on-surface), 0.25); }
+.aih-cell-muted {
+  color: rgba(var(--v-theme-on-surface), 0.25);
+}
 
 .aih-score-badge {
   display: inline-flex;
@@ -254,8 +298,14 @@ const isAnomaly = (score) => Number(score) > 0.5;
   padding: 2px 8px;
   border-radius: 6px;
 }
-.aih-score-badge--anomaly { background: rgba(248,113,113,0.12); color: #f87171; }
-.aih-score-badge--normal  { background: rgba(52,211,153,0.12); color: #34d399; }
+.aih-score-badge--anomaly {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+.aih-score-badge--normal {
+  background: rgba(52, 211, 153, 0.12);
+  color: #34d399;
+}
 
 .aih-status-badge {
   font-size: 0.65rem;
@@ -265,8 +315,20 @@ const isAnomaly = (score) => Number(score) > 0.5;
   padding: 2px 8px;
   border-radius: 6px;
 }
-.aih-status-badge--online   { background: rgba(16,185,129,0.12); color: #10b981; }
-.aih-status-badge--offline  { background: rgba(107,114,128,0.12); color: #9ca3af; }
-.aih-status-badge--warning  { background: rgba(245,158,11,0.12); color: #f59e0b; }
-.aih-status-badge--critical { background: rgba(248,113,113,0.12); color: #f87171; }
+.aih-status-badge--online {
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+}
+.aih-status-badge--offline {
+  background: rgba(107, 114, 128, 0.12);
+  color: #9ca3af;
+}
+.aih-status-badge--warning {
+  background: rgba(245, 158, 11, 0.12);
+  color: #f59e0b;
+}
+.aih-status-badge--critical {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
 </style>

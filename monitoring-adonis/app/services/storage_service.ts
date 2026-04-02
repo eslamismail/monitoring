@@ -17,7 +17,7 @@ export default class StorageService {
 
     const rootUrl = app.appRoot.toString()
     let rootPath = rootUrl
-    
+
     // Convert file URL to path if necessary (Windows/ESM)
     if (rootUrl.startsWith('file:')) {
       rootPath = fileURLToPath(rootUrl)
@@ -25,7 +25,7 @@ export default class StorageService {
 
     // Normalize path to remove trailing slash for consistent check
     const normalizedRoot = rootPath.replace(/[\\/]$/, '')
-    
+
     // If we are running inside 'build', storage should be in the parent project root
     if (normalizedRoot.endsWith('build')) {
       return path.join(path.dirname(normalizedRoot), 'storage')

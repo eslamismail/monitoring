@@ -15,7 +15,7 @@ export default class DockerService {
     this.providers = [
       new AgentDockerProvider(),
       new WinRMDockerProvider(),
-      new SNMPDockerProvider()
+      new SNMPDockerProvider(),
     ]
   }
 
@@ -25,7 +25,7 @@ export default class DockerService {
   }
 
   private getProvider(device: Device): IDockerProvider {
-    const provider = this.providers.find(p => p.supports(device))
+    const provider = this.providers.find((p) => p.supports(device))
     if (!provider) {
       throw new Error(`No Docker provider found for connection type: ${device.connection_type}`)
     }
@@ -57,7 +57,7 @@ export default class DockerService {
     const broadcast = await this.getBroadcastService()
     await broadcast.emit(`device.${device.id}`, 'container:status_changed', {
       containerId,
-      status
+      status,
     })
   }
 
@@ -81,15 +81,14 @@ export default class DockerService {
     return provider.getLogs(device, containerId)
   }
 
-
   async verifyAndSavePresence(device: Device): Promise<boolean> {
     try {
       const provider = this.getProvider(device)
       const hasDocker = await provider.checkDockerPresence(device)
-      
+
       device.has_docker = hasDocker
       await device.save()
-      
+
       return hasDocker
     } catch {
       return false

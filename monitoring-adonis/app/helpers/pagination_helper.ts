@@ -11,8 +11,8 @@ export function formatPaginatedResponse(paginator: any) {
     current_page: rawMeta.currentPage ?? rawMeta.current_page ?? 1,
     last_page: rawMeta.lastPage ?? rawMeta.last_page ?? 1,
     first_page: rawMeta.firstPage ?? rawMeta.first_page ?? 1,
-    first_page_url: rawMeta.firstPageUrl ?? rawMeta.first_page_url ?? "",
-    last_page_url: rawMeta.lastPageUrl ?? rawMeta.last_page_url ?? "",
+    first_page_url: rawMeta.firstPageUrl ?? rawMeta.first_page_url ?? '',
+    last_page_url: rawMeta.lastPageUrl ?? rawMeta.last_page_url ?? '',
     next_page_url: rawMeta.nextPageUrl ?? rawMeta.next_page_url ?? null,
     previous_page_url: rawMeta.previousPageUrl ?? rawMeta.previous_page_url ?? null,
   }

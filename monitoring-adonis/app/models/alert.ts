@@ -45,7 +45,6 @@ export default class Alert extends BaseModel {
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updated_at: DateTime | null
 
-
   // @ts-ignore
   @belongsTo(() => User, {
     foreignKey: 'user_id',

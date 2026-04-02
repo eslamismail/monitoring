@@ -35,7 +35,9 @@ export default class ClearModels extends BaseCommand {
         deletedCount++
       }
 
-      this.logger.success(`Models and heavy logs successfully cleared for ${deletedCount} device(s).`)
+      this.logger.success(
+        `Models and heavy logs successfully cleared for ${deletedCount} device(s).`
+      )
     } catch (error: any) {
       this.logger.error(`Failed to clear model files: ${error.message}`)
     }

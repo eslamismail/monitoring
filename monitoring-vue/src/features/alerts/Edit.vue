@@ -4,7 +4,6 @@ import { useRoute, useRouter } from "vue-router";
 import PageHeader from "@common/PageHeader.vue";
 import { alertService } from "@api";
 
-
 const route = useRoute();
 const router = useRouter();
 
@@ -56,7 +55,9 @@ onMounted(async () => {
     form.operator = alertData.operator;
     form.threshold = alertData.threshold;
     form.severity = alertData.severity;
-    form.is_active = Boolean(alertData.is_active ?? (alertData as any).isActive);
+    form.is_active = Boolean(
+      alertData.is_active ?? (alertData as any).isActive,
+    );
     form.description = alertData.description ?? "";
   } catch (err: any) {
   } finally {

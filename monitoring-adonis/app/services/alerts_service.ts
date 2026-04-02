@@ -38,7 +38,20 @@ export default class AlertsService {
     // limit=-1 means fetch all rows without pagination
     if (limit === -1) {
       const allRows = await qb.orderBy('created_at', 'desc')
-      return { data: allRows.map((r: any) => r.serialize ? r.serialize() : r), meta: { total: allRows.length, per_page: allRows.length, current_page: 1, last_page: 1, first_page: 1, first_page_url: '', last_page_url: '', next_page_url: null, previous_page_url: null } }
+      return {
+        data: allRows.map((r: any) => (r.serialize ? r.serialize() : r)),
+        meta: {
+          total: allRows.length,
+          per_page: allRows.length,
+          current_page: 1,
+          last_page: 1,
+          first_page: 1,
+          first_page_url: '',
+          last_page_url: '',
+          next_page_url: null,
+          previous_page_url: null,
+        },
+      }
     }
 
     const result = await qb.orderBy('created_at', 'desc').paginate(page, limit)

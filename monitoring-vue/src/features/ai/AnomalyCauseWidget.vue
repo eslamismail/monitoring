@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRouter } from 'vue-router'
-import type { Device } from '@types'
+import { computed } from "vue";
+import { useRouter } from "vue-router";
+import type { Device } from "@types";
 
 const props = defineProps<{
   devices: Device[];
@@ -24,8 +24,7 @@ const anomalousDevices = computed(() => {
       name: d.name,
       ip: d.ip_address,
       cause: d.latest_prediction.feature_importance.top_cause,
-      confidence:
-        d.latest_prediction.feature_importance.cause_confidence || 85,
+      confidence: d.latest_prediction.feature_importance.cause_confidence || 85,
       severity: d.latest_prediction.status || "warning",
     }));
 });
@@ -46,45 +45,69 @@ const goToAiInsights = () => {
 
 <template>
   <div v-if="loading" class="anomaly-widget-container">
-    <v-skeleton-loader type="list-item-avatar-two-line" class="bg-transparent"></v-skeleton-loader>
+    <v-skeleton-loader
+      type="list-item-avatar-two-line"
+      class="bg-transparent"
+    ></v-skeleton-loader>
   </div>
   <div v-else-if="anomalousDevices.length > 0" class="anomaly-widget-container">
     <div class="widget-header d-flex align-center justify-space-between mb-4">
       <div class="d-flex align-center">
-        <v-icon color="error" class="mr-2 pulse-icon">mdi-shield-alert-outline</v-icon>
-        <span class="text-caption font-weight-black tracking-widest text-uppercase opacity-60">Anomaly Root Cause</span>
+        <v-icon color="error" class="mr-2 pulse-icon"
+          >mdi-shield-alert-outline</v-icon
+        >
+        <span
+          class="text-caption font-weight-black tracking-widest text-uppercase opacity-60"
+          >Anomaly Root Cause</span
+        >
       </div>
-      <v-btn variant="text" size="x-small" color="primary" @click="goToAiInsights">
+      <v-btn
+        variant="text"
+        size="x-small"
+        color="primary"
+        @click="goToAiInsights"
+      >
         Details <v-icon end size="14">mdi-arrow-right</v-icon>
       </v-btn>
     </div>
 
     <div class="anomaly-scroll-area">
-      <div 
-        v-for="device in anomalousDevices" 
+      <div
+        v-for="device in anomalousDevices"
         :key="device.id"
         class="anomaly-card pa-4 mb-3 rounded-xl border-hover"
       >
         <div class="d-flex align-start gap-4">
-          <div class="cause-icon-box rounded-lg pa-2" :class="`is-${device.severity}`">
+          <div
+            class="cause-icon-box rounded-lg pa-2"
+            :class="`is-${device.severity}`"
+          >
             <v-icon :icon="getIcon(device.cause)" size="20"></v-icon>
           </div>
           <div class="flex-grow-1 min-width-0">
             <div class="d-flex justify-space-between align-center mb-1">
-              <span class="text-body-2 font-weight-bold text-truncate">{{ device.name }}</span>
-              <span class="text-[10px] font-mono opacity-40">{{ device.ip }}</span>
+              <span class="text-body-2 font-weight-bold text-truncate">{{
+                device.name
+              }}</span>
+              <span class="text-[10px] font-mono opacity-40">{{
+                device.ip
+              }}</span>
             </div>
             <div class="cause-label d-flex align-center gap-2">
-              <span class="text-error font-weight-black text-[11px]">{{ device.cause }}</span>
+              <span class="text-error font-weight-black text-[11px]">{{
+                device.cause
+              }}</span>
               <v-divider vertical length="10" class="opacity-20"></v-divider>
-              <span class="text-[10px] font-mono opacity-60">{{ device.confidence }}% Confidence</span>
+              <span class="text-[10px] font-mono opacity-60"
+                >{{ device.confidence }}% Confidence</span
+              >
             </div>
           </div>
         </div>
-        
+
         <div class="neural-progress-track mt-3">
-          <div 
-            class="neural-progress-fill" 
+          <div
+            class="neural-progress-fill"
             :style="{ width: `${device.confidence}%` }"
           ></div>
         </div>
@@ -104,19 +127,28 @@ const goToAiInsights = () => {
 }
 
 .anomaly-widget-container::before {
-  content: '';
+  content: "";
   position: absolute;
   top: 0;
   left: 0;
   width: 100%;
   height: 4px;
-  background: linear-gradient(90deg, transparent, rgb(var(--v-theme-error)), transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgb(var(--v-theme-error)),
+    transparent
+  );
   animation: scan-line 3s infinite linear;
 }
 
 @keyframes scan-line {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 .pulse-icon {
@@ -124,8 +156,15 @@ const goToAiInsights = () => {
 }
 
 @keyframes pulse-op {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.5; transform: scale(0.9); }
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(0.9);
+  }
 }
 
 .anomaly-card {
@@ -168,9 +207,17 @@ const goToAiInsights = () => {
   box-shadow: 0 0 10px rgba(var(--v-theme-error), 0.5);
 }
 
-.text-\[10px\] { font-size: 10px; }
-.text-\[11px\] { font-size: 11px; }
+.text-\[10px\] {
+  font-size: 10px;
+}
+.text-\[11px\] {
+  font-size: 11px;
+}
 
-.gap-4 { gap: 16px; }
-.gap-2 { gap: 8px; }
+.gap-4 {
+  gap: 16px;
+}
+.gap-2 {
+  gap: 8px;
+}
 </style>

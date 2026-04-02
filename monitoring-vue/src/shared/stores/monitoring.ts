@@ -74,7 +74,7 @@ export const useMonitoringStore = defineStore("monitoring", {
       timeout: number = 5000,
       severity: string = "info",
       device: string = "",
-      action?: { label: string; onClick: () => void }
+      action?: { label: string; onClick: () => void },
     ) {
       // Map Vuetify colors/severity to our notification types
       const typeMap: Record<string, NotificationType> = {
@@ -87,7 +87,7 @@ export const useMonitoringStore = defineStore("monitoring", {
       };
 
       const type = typeMap[severity] || typeMap[color] || "info";
-      
+
       const notificationStore = useNotificationStore();
       notificationStore.show(message, type, timeout, device, action);
     },

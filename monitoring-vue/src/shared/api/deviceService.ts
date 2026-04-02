@@ -52,7 +52,10 @@ export const deviceService = {
     const { data } = await axios.get(`/devices/${id}/metrics`, { params });
     return data;
   },
-  async getPredictionHistory(id: string | number, params?: any): Promise<any[]> {
+  async getPredictionHistory(
+    id: string | number,
+    params?: any,
+  ): Promise<any[]> {
     const { data } = await axios.get(`/devices/${id}/prediction-history`, {
       params,
     });

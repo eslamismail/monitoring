@@ -39,7 +39,7 @@ watch(
       monitoringStore.clearOpenIncidentsCount();
     }
   },
-  { immediate: true }
+  { immediate: true },
 );
 
 const drawer = ref(true);
@@ -55,7 +55,9 @@ const toggleTheme = () => {
   settingsStore.settings.theme = newTheme;
   settingsStore.applyTheme();
   // silent: true suppresses the success toast for background settings saves
-  axios.put("/settings", { settings: { theme: newTheme } }, { silent: true }).catch(() => {});
+  axios
+    .put("/settings", { settings: { theme: newTheme } }, { silent: true })
+    .catch(() => {});
   setTimeout(
     () => document.documentElement.classList.remove("theme-transitioning"),
     500,
@@ -66,7 +68,11 @@ const toggleSound = () => {
   soundEnabled.value = !soundEnabled.value;
   localStorage.setItem("sound_notifications", soundEnabled.value.toString());
   axios
-    .put("/settings", { settings: { sound_notifications: soundEnabled.value } }, { silent: true })
+    .put(
+      "/settings",
+      { settings: { sound_notifications: soundEnabled.value } },
+      { silent: true },
+    )
     .catch(() => {});
 };
 
@@ -120,7 +126,7 @@ onMounted(async () => {
     on("metrics.updated", (e: any) => {
       if (e.status === "offline") showGlobalStatusAlert(e);
     });
- 
+
     on("system.notification", (e: any) => {
       monitoringStore.showSnackbar(
         e.message,
@@ -144,7 +150,7 @@ const showGlobalAlert = (event: any) => {
       onClick: () => {
         router.push({ name: "incidents.index" });
       },
-    }
+    },
   );
   playNotificationSound();
 };
@@ -161,7 +167,7 @@ const showGlobalStatusAlert = (event: any) => {
       onClick: () => {
         router.push({ name: "dashboard" });
       },
-    }
+    },
   );
 };
 
@@ -236,13 +242,13 @@ const managementNavItems = computed(() => {
       activeIcon: "mdi-account-group",
       route: "users.index",
       role: "admin",
-    }
+    },
   ];
 
   // Filter items based on user roles
-  return items.filter(item => {
+  return items.filter((item) => {
     if (!item.role) return true;
-    if (item.role === 'admin') return auth.isAdmin;
+    if (item.role === "admin") return auth.isAdmin;
     return true; // Fallback for other roles if needed
   });
 });
@@ -479,7 +485,6 @@ const routerViewKey = computed(() => {
 
     <!-- ─── Main Content ───────────────────────────────────────────── -->
     <v-main class="main-content">
-
       <div class="main-content__inner">
         <router-view v-slot="{ Component }">
           <transition name="page" mode="out-in">

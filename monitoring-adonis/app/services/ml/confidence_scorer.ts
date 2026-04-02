@@ -5,7 +5,7 @@
 export class ConfidenceScorer {
   /**
    * Calculates a confidence score between 5 and 95.
-   * 
+   *
    * @param basedOnDays Number of days of historical data used for training.
    * @param reconstructionError The MSE from the autoencoder validation.
    * @param isValidated Whether the input passed the autoencoder's anomaly check.
@@ -25,7 +25,7 @@ export class ConfidenceScorer {
     // 2. Penalty from Reconstruction Error
     // If NaN, ignore penalty or use a small default
     const safeError = isNaN(reconstructionError) ? 0 : reconstructionError
-    
+
     // Apply Validation Penalties
     if (!isValidated || isNaN(isValidated as any) || safeError > 0.1) {
       // Reduce confidence by 15% to 40% based on reconstruction error severity

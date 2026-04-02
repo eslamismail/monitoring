@@ -1,47 +1,50 @@
 <script setup lang="ts">
-import { watch, onUnmounted } from 'vue'
-import { useNotificationStore, type NotificationType } from '@stores/notification'
+import { watch, onUnmounted } from "vue";
+import {
+  useNotificationStore,
+  type NotificationType,
+} from "@stores/notification";
 
-const store = useNotificationStore()
+const store = useNotificationStore();
 
-const timers = new Map<number, ReturnType<typeof setTimeout>>()
+const timers = new Map<number, ReturnType<typeof setTimeout>>();
 
 const iconMap: Record<NotificationType, string> = {
-  success: 'mdi-check-circle',
-  error: 'mdi-close-circle',
-  warning: 'mdi-alert',
-  info: 'mdi-information',
-}
+  success: "mdi-check-circle",
+  error: "mdi-close-circle",
+  warning: "mdi-alert",
+  info: "mdi-information",
+};
 
 watch(
   () => store.items.map((i) => i.id),
   (ids) => {
     ids.forEach((id) => {
       if (!timers.has(id)) {
-        const item = store.items.find((i) => i.id === id)
-        if (!item) return
+        const item = store.items.find((i) => i.id === id);
+        if (!item) return;
         const timer = setTimeout(() => {
-          store.dismiss(id)
-          timers.delete(id)
-        }, item.duration)
-        timers.set(id, timer)
+          store.dismiss(id);
+          timers.delete(id);
+        }, item.duration);
+        timers.set(id, timer);
       }
-    })
+    });
     // Clear timers for dismissed items
     timers.forEach((_, id) => {
       if (!ids.includes(id)) {
-        clearTimeout(timers.get(id))
-        timers.delete(id)
+        clearTimeout(timers.get(id));
+        timers.delete(id);
       }
-    })
+    });
   },
-  { immediate: true }
-)
+  { immediate: true },
+);
 
 onUnmounted(() => {
-  timers.forEach((timer) => clearTimeout(timer))
-  timers.clear()
-})
+  timers.forEach((timer) => clearTimeout(timer));
+  timers.clear();
+});
 </script>
 
 <template>
@@ -56,16 +59,24 @@ onUnmounted(() => {
         >
           <div class="app-notify-item__main">
             <div class="app-notify-item__icon">
-              <v-icon size="20" :color="item.type">{{ iconMap[item.type] }}</v-icon>
+              <v-icon size="20" :color="item.type">{{
+                iconMap[item.type]
+              }}</v-icon>
             </div>
             <div class="app-notify-item__content">
               <div v-if="item.device" class="app-notify-item__device">
                 <v-icon size="12" class="mr-1">mdi-nas</v-icon>
                 {{ item.device }}
-                <v-chip size="x-small" variant="tonal" class="ml-auto" color="primary">LIVE</v-chip>
+                <v-chip
+                  size="x-small"
+                  variant="tonal"
+                  class="ml-auto"
+                  color="primary"
+                  >LIVE</v-chip
+                >
               </div>
               <p class="app-notify-item__message">{{ item.message }}</p>
-              
+
               <v-btn
                 v-if="item.action"
                 block
@@ -73,7 +84,10 @@ onUnmounted(() => {
                 size="x-small"
                 rounded="lg"
                 class="mt-2 text-none"
-                @click="item.action.onClick(); store.dismiss(item.id)"
+                @click="
+                  item.action.onClick();
+                  store.dismiss(item.id);
+                "
               >
                 {{ item.action.label }}
               </v-btn>
@@ -121,16 +135,26 @@ onUnmounted(() => {
   overflow: hidden;
   pointer-events: all;
   backdrop-filter: blur(12px);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.1);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.15),
+    0 1px 2px rgba(0, 0, 0, 0.1);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   background: rgba(var(--v-theme-surface), 0.85);
   transition: all 0.3s ease;
 }
 
-.app-notify-item--success { border-left: 4px solid rgb(var(--v-theme-success)); }
-.app-notify-item--error   { border-left: 4px solid rgb(var(--v-theme-error));   }
-.app-notify-item--warning { border-left: 4px solid rgb(var(--v-theme-warning)); }
-.app-notify-item--info    { border-left: 4px solid rgb(var(--v-theme-info));    }
+.app-notify-item--success {
+  border-left: 4px solid rgb(var(--v-theme-success));
+}
+.app-notify-item--error {
+  border-left: 4px solid rgb(var(--v-theme-error));
+}
+.app-notify-item--warning {
+  border-left: 4px solid rgb(var(--v-theme-warning));
+}
+.app-notify-item--info {
+  border-left: 4px solid rgb(var(--v-theme-info));
+}
 
 .app-notify-item__main {
   display: flex;
@@ -210,14 +234,26 @@ onUnmounted(() => {
   animation: notify-progress linear forwards;
 }
 
-.app-notify-item--success .app-notify-item__progress-bar { background: rgb(var(--v-theme-success)); }
-.app-notify-item--error   .app-notify-item__progress-bar { background: rgb(var(--v-theme-error));   }
-.app-notify-item--warning .app-notify-item__progress-bar { background: rgb(var(--v-theme-warning)); }
-.app-notify-item--info    .app-notify-item__progress-bar { background: rgb(var(--v-theme-info));    }
+.app-notify-item--success .app-notify-item__progress-bar {
+  background: rgb(var(--v-theme-success));
+}
+.app-notify-item--error .app-notify-item__progress-bar {
+  background: rgb(var(--v-theme-error));
+}
+.app-notify-item--warning .app-notify-item__progress-bar {
+  background: rgb(var(--v-theme-warning));
+}
+.app-notify-item--info .app-notify-item__progress-bar {
+  background: rgb(var(--v-theme-info));
+}
 
 @keyframes notify-progress {
-  from { width: 100%; }
-  to   { width: 0%;   }
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
 }
 
 /* Transition */

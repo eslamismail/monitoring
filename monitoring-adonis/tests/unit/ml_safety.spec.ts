@@ -15,7 +15,7 @@ test.group('ML Service Safety', () => {
   test('profile update capping prevents outlier distortion', ({ assert }) => {
     const threshold = ML_THRESHOLD
     const cap = threshold * 5
-    
+
     const updateProfileLogic = (currentAvg: number, error: number) => {
       const cappedError = Math.min(error, cap)
       return currentAvg * 0.99 + cappedError * 0.01
@@ -25,8 +25,12 @@ test.group('ML Service Safety', () => {
     const normalAvg = 0.05
     const resultWithHugeError = updateProfileLogic(normalAvg, hugeError)
     const resultWithCappedError = updateProfileLogic(normalAvg, cap)
-    
-    assert.equal(resultWithHugeError, resultWithCappedError, 'Huge error is capped same as max threshold')
+
+    assert.equal(
+      resultWithHugeError,
+      resultWithCappedError,
+      'Huge error is capped same as max threshold'
+    )
     assert.isBelow(resultWithHugeError, 0.1, 'Capped update does not spike baseline too much')
   })
 
@@ -35,14 +39,25 @@ test.group('ML Service Safety', () => {
       return length > 0 ? sumSqDiff / length : 0
     }
 
-    assert.equal(calculateReconstructionError(10, 0), 0, 'Zero length returns 0 error instead of Infinity/NaN')
+    assert.equal(
+      calculateReconstructionError(10, 0),
+      0,
+      'Zero length returns 0 error instead of Infinity/NaN'
+    )
     assert.equal(calculateReconstructionError(10, 5), 2, 'Normal division works')
   })
 
   test('safety check for polynomial regression denominator', ({ assert }) => {
-    const calculatePolynomialParams = (n: number, sumX2: number, sumX: number, sumXY: number, sumY: number) => {
+    const calculatePolynomialParams = (
+      n: number,
+      sumX2: number,
+      sumX: number,
+      sumXY: number,
+      sumY: number
+    ) => {
       const denom = n * sumX2 - sumX * sumX
-      let b = 0, c = 0
+      let b = 0,
+        c = 0
       if (Math.abs(denom) > 1e-12) {
         b = (n * sumXY - sumX * sumY) / denom
         c = (sumY - b * sumX) / n

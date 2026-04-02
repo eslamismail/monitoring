@@ -51,7 +51,8 @@ const updatePassword = async () => {
     passwordForm.password_confirmation = "";
   } catch (err) {
     if (err.response?.status === 422) {
-      passwordErrors.value = err.response.data.data || err.response.data.errors || {};
+      passwordErrors.value =
+        err.response.data.data || err.response.data.errors || {};
     }
   } finally {
     passwordProcessing.value = false;
@@ -75,7 +76,9 @@ const updatePassword = async () => {
               <v-icon size="18">mdi-account-outline</v-icon>
             </v-avatar>
             <div>
-              <div class="text-body-1 font-weight-bold">Profile Information</div>
+              <div class="text-body-1 font-weight-bold">
+                Profile Information
+              </div>
               <div class="text-caption text-medium-emphasis">
                 Update your name and email address
               </div>
@@ -149,7 +152,9 @@ const updatePassword = async () => {
                 label="Confirm New Password"
                 :type="showConfirmPassword ? 'text' : 'password'"
                 prepend-inner-icon="mdi-lock-check-outline"
-                :append-inner-icon="showConfirmPassword ? 'mdi-eye-off' : 'mdi-eye'"
+                :append-inner-icon="
+                  showConfirmPassword ? 'mdi-eye-off' : 'mdi-eye'
+                "
                 @click:append-inner="showConfirmPassword = !showConfirmPassword"
                 :error-messages="passwordErrors.password_confirmation"
                 variant="outlined"
@@ -159,7 +164,10 @@ const updatePassword = async () => {
                   color="warning"
                   type="submit"
                   :loading="passwordProcessing"
-                  :disabled="!passwordForm.password || !passwordForm.password_confirmation"
+                  :disabled="
+                    !passwordForm.password ||
+                    !passwordForm.password_confirmation
+                  "
                   prepend-icon="mdi-lock-reset"
                 >
                   Update Password

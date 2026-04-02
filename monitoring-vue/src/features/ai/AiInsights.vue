@@ -92,7 +92,7 @@ onMounted(() => {
         event.message,
         (event.color || "success") as any,
         5000,
-        event.device_name
+        event.device_name,
       );
     }
 
@@ -134,7 +134,7 @@ onMounted(() => {
             `AI Model for ${
               event.name || servers.value[index].name || "Device"
             } freshly calibrated`,
-            5000
+            5000,
           );
         }
         return;
@@ -1003,7 +1003,9 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                 <v-icon size="40" color="primary" class="mb-4 opacity-20"
                   >mdi-loading mdi-spin</v-icon
                 >
-                <div class="text-caption font-black opacity-40 tracking-widest uppercase">
+                <div
+                  class="text-caption font-black opacity-40 tracking-widest uppercase"
+                >
                   {{
                     server.prediction?.status === "training"
                       ? "CALIBRATING NEURAL MODELS"

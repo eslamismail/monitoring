@@ -1,18 +1,36 @@
 <!DOCTYPE html>
 <html>
-<head>
-  <style>
-    body { font-family: sans-serif; padding: 20px; }
-    h2 { color: {{ severityColor }}; }
-  </style>
-</head>
-<body>
-  <h2>New Alert Triggered</h2>
-  <p><strong>Device:</strong> {{ deviceName }} ({{ deviceIp }})</p>
-  <p><strong>Severity:</strong> {{ severity }}</p>
-  <p><strong>Message:</strong> {{ message }}</p>
-  <p><strong>Time:</strong> {{ time }}</p>
-  <hr />
-  <p><small>This is an automated message from Pulse.ai.</small></p>
-</body>
+  <head>
+    <style>
+      body {
+        font-family: sans-serif;
+        padding: 20px;
+      }
+      
+      h2 {
+        color: {{ severityColor }}
+      }
+    </style>
+  </head>
+  <body>
+    <h2>
+      New Alert Triggered
+    </h2>
+    <p>
+      <strong>Device:</strong>{{ deviceName }} ({{ deviceIp }})
+    </p>
+    <p>
+      <strong>Severity:</strong>{{ severity }}
+    </p>
+    <p>
+      <strong>Message:</strong>{{ message }}
+    </p>
+    <p>
+      <strong>Time:</strong>{{ time }}
+    </p>
+    <hr />
+    <p>
+      <small>This is an automated message from Pulse.ai.</small>
+    </p>
+  </body>
 </html>

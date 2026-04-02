@@ -7,8 +7,8 @@ import { notificationPlugin } from "@plugins/notification";
 
 const app = createApp(App);
 
-app.use(createPinia());          // 1. Pinia first (stores depend on it)
-app.use(notificationPlugin);     // 2. Notification plugin (uses Pinia store)
+app.use(createPinia()); // 1. Pinia first (stores depend on it)
+app.use(notificationPlugin); // 2. Notification plugin (uses Pinia store)
 app.use(router);
 app.use(vuetify);
 

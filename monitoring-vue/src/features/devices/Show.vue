@@ -127,7 +127,8 @@ const protocolLabel = computed(() => {
 const protocolIcon = computed(() => {
   if (!device.value) return "mdi-server";
   if (device.value.connection_type === "winrm") return "mdi-microsoft-windows";
-  if (device.value.connection_type === "local_agent") return "mdi-robot-outline";
+  if (device.value.connection_type === "local_agent")
+    return "mdi-robot-outline";
   return "mdi-router-network";
 });
 
@@ -140,7 +141,8 @@ const statusClass = computed(() => {
 const osIcon = computed(() => {
   const os = device.value?.spec?.os_name?.toLowerCase() || "";
   if (os.includes("windows")) return "mdi-microsoft-windows";
-  if (os.includes("linux") || os.includes("ubuntu") || os.includes("debian")) return "mdi-linux";
+  if (os.includes("linux") || os.includes("ubuntu") || os.includes("debian"))
+    return "mdi-linux";
   return "mdi-server-outline";
 });
 
@@ -163,21 +165,22 @@ const fetchData = async () => {
         data.metrics.cpu?.map((m) => [m.collected_at, m.value]) || [];
       history.memory =
         data.metrics.memory?.map((m) => [m.collected_at, m.value]) || [];
-      
+
       if (data.latestMetrics) {
         const latest = data.latestMetrics;
         liveLatestMetrics.cpu = latest.cpu;
         liveLatestMetrics.memory = latest.memory;
         liveLatestMetrics.uptime = latest.uptime;
-        
+
         const latestTs =
           latest.cpu?.collected_at ||
           latest.memory?.collected_at ||
           latest.uptime?.collected_at;
-        
+
         if (latestTs) liveLatestMetrics.last_polled_at = latestTs;
         if (latest.disk) Object.assign(liveLatestMetrics.disk, latest.disk);
-        if (latest.custom) Object.assign(liveLatestMetrics.custom, latest.custom);
+        if (latest.custom)
+          Object.assign(liveLatestMetrics.custom, latest.custom);
       }
     }
   } catch (err) {
@@ -193,15 +196,23 @@ const fetchData = async () => {
 
 watch(
   () => route.params.id,
-  (newId) => { if (newId) fetchData(); },
+  (newId) => {
+    if (newId) fetchData();
+  },
   { immediate: true },
 );
 
 onMounted(() => {
-  timer = setInterval(() => { currentTime.value = moment(); }, 1000);
+  timer = setInterval(() => {
+    currentTime.value = moment();
+  }, 1000);
 
-  on("connect", () => { isConnected.value = true; });
-  on("disconnect", () => { isConnected.value = false; });
+  on("connect", () => {
+    isConnected.value = true;
+  });
+  on("disconnect", () => {
+    isConnected.value = false;
+  });
 
   const deviceId = route.params.id;
   join(`device.${deviceId}`);
@@ -210,21 +221,30 @@ onMounted(() => {
     isConnected.value = true;
     if (event.status && device.value) device.value.status = event.status;
     if (event.device_data && device.value) {
-      if (event.device_data.sys_name !== undefined) device.value.sys_name = event.device_data.sys_name;
-      if (event.device_data.sys_location !== undefined) device.value.sys_location = event.device_data.sys_location;
-      if (event.device_data.sys_descr !== undefined) device.value.sys_descr = event.device_data.sys_descr;
-      if (event.device_data.ip_address !== undefined) device.value.ip_address = event.device_data.ip_address;
-      if (event.device_data.spec !== undefined) device.value.spec = event.device_data.spec;
+      if (event.device_data.sys_name !== undefined)
+        device.value.sys_name = event.device_data.sys_name;
+      if (event.device_data.sys_location !== undefined)
+        device.value.sys_location = event.device_data.sys_location;
+      if (event.device_data.sys_descr !== undefined)
+        device.value.sys_descr = event.device_data.sys_descr;
+      if (event.device_data.ip_address !== undefined)
+        device.value.ip_address = event.device_data.ip_address;
+      if (event.device_data.spec !== undefined)
+        device.value.spec = event.device_data.spec;
     }
 
     const metricsArray = event.raw_metrics || event.metrics || [];
     if (Array.isArray(metricsArray) && metricsArray.length > 0) {
-      const ts = event.updated_at ? moment(event.updated_at).valueOf() : moment().valueOf();
+      const ts = event.updated_at
+        ? moment(event.updated_at).valueOf()
+        : moment().valueOf();
       liveLatestMetrics.last_polled_at = ts;
 
       const hasDisk = metricsArray.some((m) => m.metric_type === "disk");
       const hasCustom = metricsArray.some((m) => m.metric_type === "custom");
-      const hasNetwork = metricsArray.some((m) => m.metric_type?.startsWith("network"));
+      const hasNetwork = metricsArray.some((m) =>
+        m.metric_type?.startsWith("network"),
+      );
 
       const newDiskMetrics = hasDisk ? {} : { ...liveLatestMetrics.disk };
       const newCustomMetrics = hasCustom ? {} : { ...liveLatestMetrics.custom };
@@ -234,16 +254,20 @@ onMounted(() => {
 
       metricsArray.forEach((m) => {
         if (m.metadata && typeof m.metadata === "string") {
-          try { m.metadata = JSON.parse(m.metadata); } catch (e) {}
+          try {
+            m.metadata = JSON.parse(m.metadata);
+          } catch (e) {}
         }
         if (m.metric_type === "cpu") {
           liveLatestMetrics.cpu = m;
           history.cpu.push([ts, m.value]);
-          while (history.cpu.length > 0 && history.cpu[0][0] < oneHourAgo) history.cpu.shift();
+          while (history.cpu.length > 0 && history.cpu[0][0] < oneHourAgo)
+            history.cpu.shift();
         } else if (m.metric_type === "memory") {
           liveLatestMetrics.memory = m;
           history.memory.push([ts, m.value]);
-          while (history.memory.length > 0 && history.memory[0][0] < oneHourAgo) history.memory.shift();
+          while (history.memory.length > 0 && history.memory[0][0] < oneHourAgo)
+            history.memory.shift();
         } else if (m.metric_type === "disk" && m.identifier) {
           newDiskMetrics[m.identifier] = m;
         } else if (m.metric_type === "custom" && m.identifier) {
@@ -266,30 +290,43 @@ onMounted(() => {
       else Object.assign(liveLatestMetrics.custom, newCustomMetrics);
 
       if (networkChanged) {
-        if (hasNetwork) { for (const key in liveNetworkStats) delete liveNetworkStats[key]; }
+        if (hasNetwork) {
+          for (const key in liveNetworkStats) delete liveNetworkStats[key];
+        }
         Object.assign(liveNetworkStats, newNetworkStats);
       }
     }
   });
 });
 
-onUnmounted(() => { if (timer) clearInterval(timer); });
+onUnmounted(() => {
+  if (timer) clearInterval(timer);
+});
 
 const pollNow = async () => {
   isPolling.value = true;
-  try { await axios.post(`/devices/${device.value.id}/poll`); }
-  catch (err) { }
-  finally { isPolling.value = false; }
+  try {
+    await axios.post(`/devices/${device.value.id}/poll`);
+  } catch (err) {
+  } finally {
+    isPolling.value = false;
+  }
 };
 
 const updateAgent = async () => {
   updatingAgent.value = true;
   try {
     const res = await axios.post(`/devices/${device.value.id}/agent-update`);
-    monitoringStore.showSnackbar(res.message || "Agent update triggered successfully", "success");
+    monitoringStore.showSnackbar(
+      res.message || "Agent update triggered successfully",
+      "success",
+    );
     updateConfirmDialog.value = false;
   } catch (err) {
-    monitoringStore.showSnackbar(err.message || "Failed to update agent", "error");
+    monitoringStore.showSnackbar(
+      err.message || "Failed to update agent",
+      "error",
+    );
   } finally {
     updatingAgent.value = false;
   }
@@ -320,7 +357,7 @@ const reScanDocker = async () => {
   } catch (err) {
     monitoringStore.showSnackbar(
       err.response?.data?.message || "Failed to scan for Docker",
-      "error"
+      "error",
     );
   } finally {
     reScanningDocker.value = false;
@@ -347,17 +384,17 @@ provide("deviceContext", {
     <div v-if="loading" class="device-skeleton">
       <div class="device-skeleton__header">
         <v-skeleton-loader type="avatar" width="48" height="48" class="mr-4" />
-        <div style="flex:1">
+        <div style="flex: 1">
           <v-skeleton-loader type="heading" class="mb-2" />
           <v-skeleton-loader type="text" width="200" />
         </div>
       </div>
       <div class="device-skeleton__body">
-        <div style="flex:1">
+        <div style="flex: 1">
           <v-skeleton-loader type="card" class="mb-4" />
           <v-skeleton-loader type="card" />
         </div>
-        <div style="width:300px">
+        <div style="width: 300px">
           <v-skeleton-loader type="card" class="mb-4" height="280" />
           <v-skeleton-loader type="card" height="180" />
         </div>
@@ -366,24 +403,35 @@ provide("deviceContext", {
 
     <!-- ─── Main content ──────────────────────────────────────────── -->
     <div v-else-if="device">
-
       <!-- Hero header -->
       <div class="device-hero">
-        <button class="device-hero__back" @click="router.push({ name: 'devices.index' })">
+        <button
+          class="device-hero__back"
+          @click="router.push({ name: 'devices.index' })"
+        >
           <v-icon size="18">mdi-arrow-left</v-icon>
         </button>
 
         <!-- Avatar -->
-        <div class="device-hero__avatar" :class="`device-hero__avatar--${device.status}`">
+        <div
+          class="device-hero__avatar"
+          :class="`device-hero__avatar--${device.status}`"
+        >
           <v-icon size="22" color="white">{{ protocolIcon }}</v-icon>
-          <span class="device-hero__ping" :class="`device-hero__ping--${device.status}`"></span>
+          <span
+            class="device-hero__ping"
+            :class="`device-hero__ping--${device.status}`"
+          ></span>
         </div>
 
         <!-- Title block -->
         <div class="device-hero__info">
           <div class="device-hero__row">
             <h1 class="device-hero__name">{{ device.name }}</h1>
-            <span class="device-status-badge" :class="`device-status-badge--${device.status}`">
+            <span
+              class="device-status-badge"
+              :class="`device-status-badge--${device.status}`"
+            >
               {{ device.status }}
             </span>
             <span class="device-proto-badge">
@@ -396,13 +444,17 @@ provide("deviceContext", {
             </span>
           </div>
           <div class="device-hero__meta">
-            <span><v-icon size="13" class="mr-1">mdi-ip-network</v-icon>{{ device.ip_address }}</span>
+            <span
+              ><v-icon size="13" class="mr-1">mdi-ip-network</v-icon
+              >{{ device.ip_address }}</span
+            >
             <span v-if="liveLatestMetrics.last_polled_at" class="ml-3">
               <v-icon size="13" class="mr-1">mdi-clock-outline</v-icon>
               Polled {{ formatRelativeTime(liveLatestMetrics.last_polled_at) }}
             </span>
             <span v-if="device.sys_location" class="ml-3">
-              <v-icon size="13" class="mr-1">mdi-map-marker-outline</v-icon>{{ device.sys_location }}
+              <v-icon size="13" class="mr-1">mdi-map-marker-outline</v-icon
+              >{{ device.sys_location }}
             </span>
           </div>
         </div>
@@ -416,7 +468,12 @@ provide("deviceContext", {
             size="small"
             rounded="lg"
             class="pulse-btn"
-            @click="router.push({ name: 'incidents.forensic', params: { id: latest_forensic_id } })"
+            @click="
+              router.push({
+                name: 'incidents.forensic',
+                params: { id: latest_forensic_id },
+              })
+            "
           >
             <v-icon start size="14">mdi-magnify-scan</v-icon>Incident Report
           </v-btn>
@@ -435,7 +492,9 @@ provide("deviceContext", {
             variant="tonal"
             size="small"
             rounded="lg"
-            @click="router.push({ name: 'devices.edit', params: { id: device.id } })"
+            @click="
+              router.push({ name: 'devices.edit', params: { id: device.id } })
+            "
           >
             <v-icon start size="14">mdi-pencil-outline</v-icon>Edit
           </v-btn>
@@ -453,77 +512,118 @@ provide("deviceContext", {
 
       <!-- ─── Body: tabs + sidebar ─────────────────────────────────── -->
       <div class="device-body">
-
         <!-- Left: tabs + router-view -->
         <div class="device-body__main">
           <!-- Custom tab bar -->
           <div class="device-tabs">
             <router-link
-              :to="{ name: 'devices.show.overview', params: { id: route.params.id } }"
+              :to="{
+                name: 'devices.show.overview',
+                params: { id: route.params.id },
+              }"
               class="device-tab"
-              :class="{ 'device-tab--active': route.name === 'devices.show.overview' }"
+              :class="{
+                'device-tab--active': route.name === 'devices.show.overview',
+              }"
             >
               <v-icon size="14">mdi-view-dashboard-outline</v-icon>
               Overview
             </router-link>
             <router-link
-              :to="{ name: 'devices.show.network', params: { id: route.params.id } }"
+              :to="{
+                name: 'devices.show.network',
+                params: { id: route.params.id },
+              }"
               class="device-tab"
-              :class="{ 'device-tab--active': route.name === 'devices.show.network' }"
+              :class="{
+                'device-tab--active': route.name === 'devices.show.network',
+              }"
             >
               <v-icon size="14">mdi-lan</v-icon>
               Network
             </router-link>
             <router-link
-              :to="{ name: 'devices.show.processes', params: { id: route.params.id } }"
+              :to="{
+                name: 'devices.show.processes',
+                params: { id: route.params.id },
+              }"
               class="device-tab"
-              :class="{ 'device-tab--active': route.name === 'devices.show.processes' }"
+              :class="{
+                'device-tab--active': route.name === 'devices.show.processes',
+              }"
             >
               <v-icon size="14">mdi-application-cog-outline</v-icon>
               Processes
             </router-link>
             <router-link
-              :to="{ name: 'devices.show.ai-history', params: { id: route.params.id } }"
+              :to="{
+                name: 'devices.show.ai-history',
+                params: { id: route.params.id },
+              }"
               class="device-tab"
-              :class="{ 'device-tab--active': route.name === 'devices.show.ai-history' }"
+              :class="{
+                'device-tab--active': route.name === 'devices.show.ai-history',
+              }"
             >
               <v-icon size="14">mdi-robot-outline</v-icon>
               AI History
             </router-link>
             <router-link
-              :to="{ name: 'devices.show.history', params: { id: route.params.id } }"
+              :to="{
+                name: 'devices.show.history',
+                params: { id: route.params.id },
+              }"
               class="device-tab"
-              :class="{ 'device-tab--active': route.name === 'devices.show.history' }"
+              :class="{
+                'device-tab--active': route.name === 'devices.show.history',
+              }"
             >
               <v-icon size="14">mdi-chart-timeline-variant</v-icon>
               History
             </router-link>
-            
+
             <router-link
-              :to="{ name: 'devices.show.docker', params: { id: route.params.id } }"
+              :to="{
+                name: 'devices.show.docker',
+                params: { id: route.params.id },
+              }"
               class="device-tab"
-              :class="{ 'device-tab--active': route.name === 'devices.show.docker' }"
+              :class="{
+                'device-tab--active': route.name === 'devices.show.docker',
+              }"
             >
               <v-icon size="14">mdi-docker</v-icon>
               Docker
-              <v-chip v-if="!device?.has_docker" size="x-small" color="warning" class="ml-1" variant="flat">Not Found</v-chip>
+              <v-chip
+                v-if="!device?.has_docker"
+                size="x-small"
+                color="warning"
+                class="ml-1"
+                variant="flat"
+                >Not Found</v-chip
+              >
             </router-link>
           </div>
 
           <!-- Tab content -->
           <div class="device-tab-content">
-            <template v-if="route.name === 'devices.show.docker' && !device?.has_docker">
+            <template
+              v-if="route.name === 'devices.show.docker' && !device?.has_docker"
+            >
               <div class="docker-empty-state">
-                <v-icon size="64" color="orange-lighten-3" class="mb-4">mdi-docker</v-icon>
+                <v-icon size="64" color="orange-lighten-3" class="mb-4"
+                  >mdi-docker</v-icon
+                >
                 <h3 class="text-h6 mb-2">Docker not detected on this host</h3>
                 <p class="text-body-2 text-medium-emphasis mb-6">
-                  We couldn't find a running Docker daemon on this server via {{ protocolLabel }}.
-                  If you just installed Docker, click the button below to re-scan.
+                  We couldn't find a running Docker daemon on this server via
+                  {{ protocolLabel }}. If you just installed Docker, click the
+                  button below to re-scan.
                 </p>
-                <v-btn 
-                  color="primary" 
-                  variant="flat" 
-                  rounded="lg" 
+                <v-btn
+                  color="primary"
+                  variant="flat"
+                  rounded="lg"
                   prepend-icon="mdi-magnify-scan"
                   :loading="reScanningDocker"
                   @click="reScanDocker"
@@ -538,7 +638,6 @@ provide("deviceContext", {
 
         <!-- Right: sidebar -->
         <aside class="device-sidebar">
-
           <!-- System Info card -->
           <div class="dinfo-card">
             <div class="dinfo-card__header">
@@ -548,29 +647,46 @@ provide("deviceContext", {
             <div class="dinfo-card__body">
               <div class="dinfo-row">
                 <span class="dinfo-row__label">IP Address</span>
-                <span class="dinfo-row__value mono">{{ device.ip_address || "—" }}</span>
+                <span class="dinfo-row__value mono">{{
+                  device.ip_address || "—"
+                }}</span>
               </div>
               <div class="dinfo-row">
                 <span class="dinfo-row__label">System Name</span>
-                <span class="dinfo-row__value">{{ device.sys_name || "—" }}</span>
+                <span class="dinfo-row__value">{{
+                  device.sys_name || "—"
+                }}</span>
               </div>
               <div class="dinfo-row">
                 <span class="dinfo-row__label">Location</span>
-                <span class="dinfo-row__value">{{ device.sys_location || "—" }}</span>
+                <span class="dinfo-row__value">{{
+                  device.sys_location || "—"
+                }}</span>
               </div>
               <div class="dinfo-row">
                 <span class="dinfo-row__label">Uptime</span>
                 <span class="dinfo-row__value accent">
-                  {{ formatValue("uptime", null, liveLatestMetrics.uptime, currentTime) }}
+                  {{
+                    formatValue(
+                      "uptime",
+                      null,
+                      liveLatestMetrics.uptime,
+                      currentTime,
+                    )
+                  }}
                 </span>
               </div>
               <div class="dinfo-row dinfo-row--full" v-if="device.sys_descr">
                 <span class="dinfo-row__label">Description</span>
-                <span class="dinfo-row__value dinfo-row__value--descr">{{ device.sys_descr }}</span>
+                <span class="dinfo-row__value dinfo-row__value--descr">{{
+                  device.sys_descr
+                }}</span>
               </div>
               <div class="dinfo-row">
                 <span class="dinfo-row__label">Poll Interval</span>
-                <span class="dinfo-row__value">{{ device.polling_interval || 60 }}s</span>
+                <span class="dinfo-row__value"
+                  >{{ device.polling_interval || 60 }}s</span
+                >
               </div>
             </div>
           </div>
@@ -585,23 +701,31 @@ provide("deviceContext", {
               <!-- OS banner -->
               <div class="dinfo-os-banner" v-if="device.spec.os_name">
                 <v-icon size="16" class="mr-2">{{ osIcon }}</v-icon>
-                <span>{{ device.spec.os_name }} {{ device.spec.os_version }}</span>
+                <span
+                  >{{ device.spec.os_name }} {{ device.spec.os_version }}</span
+                >
               </div>
               <!-- Spec pills -->
               <div class="dinfo-spec-grid">
                 <div class="dinfo-spec" v-if="device.spec.cpu_cores">
                   <v-icon size="14">mdi-cpu-64-bit</v-icon>
-                  <span class="dinfo-spec__val">{{ device.spec.cpu_cores }}</span>
+                  <span class="dinfo-spec__val">{{
+                    device.spec.cpu_cores
+                  }}</span>
                   <span class="dinfo-spec__unit">cores</span>
                 </div>
                 <div class="dinfo-spec" v-if="device.spec.ram_total_gb">
                   <v-icon size="14">mdi-memory</v-icon>
-                  <span class="dinfo-spec__val">{{ device.spec.ram_total_gb }}</span>
+                  <span class="dinfo-spec__val">{{
+                    device.spec.ram_total_gb
+                  }}</span>
                   <span class="dinfo-spec__unit">GB RAM</span>
                 </div>
                 <div class="dinfo-spec" v-if="device.spec.storage_total_gb">
                   <v-icon size="14">mdi-harddisk</v-icon>
-                  <span class="dinfo-spec__val">{{ device.spec.storage_total_gb }}</span>
+                  <span class="dinfo-spec__val">{{
+                    device.spec.storage_total_gb
+                  }}</span>
                   <span class="dinfo-spec__unit">GB disk</span>
                 </div>
               </div>
@@ -621,7 +745,9 @@ provide("deviceContext", {
               </div>
               <div class="dinfo-row" v-if="device.connection_type === 'snmp'">
                 <span class="dinfo-row__label">SNMP Version</span>
-                <span class="dinfo-row__value mono">v{{ device.snmp_version }}</span>
+                <span class="dinfo-row__value mono"
+                  >v{{ device.snmp_version }}</span
+                >
               </div>
               <div class="dinfo-row" v-if="device.connection_type === 'snmp'">
                 <span class="dinfo-row__label">Community</span>
@@ -631,7 +757,10 @@ provide("deviceContext", {
           </div>
 
           <!-- Live metric pills -->
-          <div class="dinfo-card" v-if="liveLatestMetrics.cpu || liveLatestMetrics.memory">
+          <div
+            class="dinfo-card"
+            v-if="liveLatestMetrics.cpu || liveLatestMetrics.memory"
+          >
             <div class="dinfo-card__header">
               <v-icon size="15" color="primary">mdi-pulse</v-icon>
               Live Metrics
@@ -640,7 +769,10 @@ provide("deviceContext", {
               <div v-if="liveLatestMetrics.cpu" class="dinfo-metric">
                 <div class="dinfo-metric__top">
                   <span class="dinfo-metric__label">CPU</span>
-                  <span class="dinfo-metric__val" :class="`dinfo-metric__val--${getMetricColor(parseFloat(liveLatestMetrics.cpu.value))}`">
+                  <span
+                    class="dinfo-metric__val"
+                    :class="`dinfo-metric__val--${getMetricColor(parseFloat(liveLatestMetrics.cpu.value))}`"
+                  >
                     {{ parseFloat(liveLatestMetrics.cpu.value).toFixed(1) }}%
                   </span>
                 </div>
@@ -648,14 +780,19 @@ provide("deviceContext", {
                   <div
                     class="dinfo-metric__fill"
                     :class="`dinfo-metric__fill--${getMetricColor(parseFloat(liveLatestMetrics.cpu.value))}`"
-                    :style="{ width: `${Math.min(parseFloat(liveLatestMetrics.cpu.value), 100)}%` }"
+                    :style="{
+                      width: `${Math.min(parseFloat(liveLatestMetrics.cpu.value), 100)}%`,
+                    }"
                   ></div>
                 </div>
               </div>
               <div v-if="liveLatestMetrics.memory" class="dinfo-metric mt-3">
                 <div class="dinfo-metric__top">
                   <span class="dinfo-metric__label">Memory</span>
-                  <span class="dinfo-metric__val" :class="`dinfo-metric__val--${getMetricColor(parseFloat(liveLatestMetrics.memory.value))}`">
+                  <span
+                    class="dinfo-metric__val"
+                    :class="`dinfo-metric__val--${getMetricColor(parseFloat(liveLatestMetrics.memory.value))}`"
+                  >
                     {{ parseFloat(liveLatestMetrics.memory.value).toFixed(1) }}%
                   </span>
                 </div>
@@ -663,13 +800,14 @@ provide("deviceContext", {
                   <div
                     class="dinfo-metric__fill"
                     :class="`dinfo-metric__fill--${getMetricColor(parseFloat(liveLatestMetrics.memory.value))}`"
-                    :style="{ width: `${Math.min(parseFloat(liveLatestMetrics.memory.value), 100)}%` }"
+                    :style="{
+                      width: `${Math.min(parseFloat(liveLatestMetrics.memory.value), 100)}%`,
+                    }"
                   ></div>
                 </div>
               </div>
             </div>
           </div>
-
         </aside>
       </div>
     </div>
@@ -699,9 +837,18 @@ provide("deviceContext", {
 
 <style scoped>
 /* ─── Loading skeleton ─────────────────────────────────── */
-.device-skeleton { padding: 4px; }
-.device-skeleton__header { display: flex; align-items: center; margin-bottom: 32px; }
-.device-skeleton__body { display: flex; gap: 24px; }
+.device-skeleton {
+  padding: 4px;
+}
+.device-skeleton__header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 32px;
+}
+.device-skeleton__body {
+  display: flex;
+  gap: 24px;
+}
 
 /* ─── Hero header ──────────────────────────────────────── */
 .device-hero {
@@ -757,10 +904,18 @@ provide("deviceContext", {
   justify-content: center;
   flex-shrink: 0;
 }
-.device-hero__avatar--online   { background: linear-gradient(135deg, #059669 0%, #10b981 100%); }
-.device-hero__avatar--offline  { background: linear-gradient(135deg, #6b7280 0%, #9ca3af 100%); }
-.device-hero__avatar--warning  { background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%); }
-.device-hero__avatar--critical { background: linear-gradient(135deg, #dc2626 0%, #f87171 100%); }
+.device-hero__avatar--online {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+}
+.device-hero__avatar--offline {
+  background: linear-gradient(135deg, #6b7280 0%, #9ca3af 100%);
+}
+.device-hero__avatar--warning {
+  background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+}
+.device-hero__avatar--critical {
+  background: linear-gradient(135deg, #dc2626 0%, #f87171 100%);
+}
 
 .device-hero__ping {
   position: absolute;
@@ -771,13 +926,27 @@ provide("deviceContext", {
   border-radius: 50%;
   border: 2px solid rgb(var(--v-theme-background));
 }
-.device-hero__ping--online   { background: #10b981; animation: ping-green 2s infinite; }
-.device-hero__ping--offline  { background: #6b7280; }
-.device-hero__ping--warning  { background: #f59e0b; animation: ping-yellow 2s infinite; }
-.device-hero__ping--critical { background: #f87171; animation: ping-red 1.5s infinite; }
+.device-hero__ping--online {
+  background: #10b981;
+  animation: ping-green 2s infinite;
+}
+.device-hero__ping--offline {
+  background: #6b7280;
+}
+.device-hero__ping--warning {
+  background: #f59e0b;
+  animation: ping-yellow 2s infinite;
+}
+.device-hero__ping--critical {
+  background: #f87171;
+  animation: ping-red 1.5s infinite;
+}
 
 /* Info block */
-.device-hero__info { flex: 1; min-width: 0; }
+.device-hero__info {
+  flex: 1;
+  min-width: 0;
+}
 
 .device-hero__row {
   display: flex;
@@ -811,10 +980,22 @@ provide("deviceContext", {
   padding: 3px 9px;
   border-radius: 6px;
 }
-.device-status-badge--online   { background: rgba(16,185,129,0.12); color: #10b981; }
-.device-status-badge--offline  { background: rgba(107,114,128,0.12); color: #9ca3af; }
-.device-status-badge--warning  { background: rgba(245,158,11,0.12); color: #f59e0b; }
-.device-status-badge--critical { background: rgba(248,113,113,0.12); color: #f87171; }
+.device-status-badge--online {
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+}
+.device-status-badge--offline {
+  background: rgba(107, 114, 128, 0.12);
+  color: #9ca3af;
+}
+.device-status-badge--warning {
+  background: rgba(245, 158, 11, 0.12);
+  color: #f59e0b;
+}
+.device-status-badge--critical {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
 
 /* Protocol badge */
 .device-proto-badge {
@@ -842,7 +1023,7 @@ provide("deviceContext", {
   letter-spacing: 0.06em;
   padding: 3px 9px;
   border-radius: 6px;
-  background: rgba(16,185,129,0.1);
+  background: rgba(16, 185, 129, 0.1);
   color: #10b981;
 }
 .device-live-badge__dot {
@@ -862,7 +1043,9 @@ provide("deviceContext", {
 }
 
 /* Pulse button for incident report */
-.pulse-btn { animation: pulse-red 2s infinite; }
+.pulse-btn {
+  animation: pulse-red 2s infinite;
+}
 
 /* ─── Body layout ──────────────────────────────────────── */
 .device-body {
@@ -873,11 +1056,19 @@ provide("deviceContext", {
 }
 
 @media (max-width: 1100px) {
-  .device-body { grid-template-columns: 1fr; }
-  .device-sidebar { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .device-body {
+    grid-template-columns: 1fr;
+  }
+  .device-sidebar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
 }
 @media (max-width: 640px) {
-  .device-sidebar { grid-template-columns: 1fr; }
+  .device-sidebar {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ─── Custom tabs ──────────────────────────────────────── */
@@ -915,7 +1106,11 @@ provide("deviceContext", {
 }
 
 /* ─── Sidebar cards ────────────────────────────────────── */
-.device-sidebar { display: flex; flex-direction: column; gap: 16px; }
+.device-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
 
 .dinfo-card {
   background: rgba(var(--v-theme-on-surface), 0.025);
@@ -937,7 +1132,12 @@ provide("deviceContext", {
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
 }
 
-.dinfo-card__body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.dinfo-card__body {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 
 .dinfo-row {
   display: flex;
@@ -945,7 +1145,10 @@ provide("deviceContext", {
   justify-content: space-between;
   gap: 8px;
 }
-.dinfo-row--full { flex-direction: column; gap: 4px; }
+.dinfo-row--full {
+  flex-direction: column;
+  gap: 4px;
+}
 
 .dinfo-row__label {
   font-size: 0.75rem;
@@ -961,8 +1164,13 @@ provide("deviceContext", {
   text-align: right;
   word-break: break-word;
 }
-.dinfo-row__value.mono { font-family: monospace; font-size: 0.78rem; }
-.dinfo-row__value.accent { color: rgb(var(--v-theme-primary)); }
+.dinfo-row__value.mono {
+  font-family: monospace;
+  font-size: 0.78rem;
+}
+.dinfo-row__value.accent {
+  color: rgb(var(--v-theme-primary));
+}
 .dinfo-row__value--descr {
   text-align: left;
   font-size: 0.75rem;
@@ -1000,9 +1208,20 @@ provide("deviceContext", {
   padding: 10px 6px;
   text-align: center;
 }
-.dinfo-spec .v-icon { color: rgba(var(--v-theme-on-surface), 0.4); }
-.dinfo-spec__val { font-size: 0.9rem; font-weight: 800; color: rgba(var(--v-theme-on-surface), 0.85); }
-.dinfo-spec__unit { font-size: 0.62rem; font-weight: 600; color: rgba(var(--v-theme-on-surface), 0.35); text-transform: uppercase; }
+.dinfo-spec .v-icon {
+  color: rgba(var(--v-theme-on-surface), 0.4);
+}
+.dinfo-spec__val {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: rgba(var(--v-theme-on-surface), 0.85);
+}
+.dinfo-spec__unit {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.35);
+  text-transform: uppercase;
+}
 
 /* Live metric bars */
 .dinfo-metric__top {
@@ -1011,11 +1230,24 @@ provide("deviceContext", {
   align-items: center;
   margin-bottom: 6px;
 }
-.dinfo-metric__label { font-size: 0.75rem; color: rgba(var(--v-theme-on-surface), 0.45); font-weight: 600; }
-.dinfo-metric__val { font-size: 0.8rem; font-weight: 700; }
-.dinfo-metric__val--success { color: #10b981; }
-.dinfo-metric__val--warning { color: #f59e0b; }
-.dinfo-metric__val--error   { color: #f87171; }
+.dinfo-metric__label {
+  font-size: 0.75rem;
+  color: rgba(var(--v-theme-on-surface), 0.45);
+  font-weight: 600;
+}
+.dinfo-metric__val {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.dinfo-metric__val--success {
+  color: #10b981;
+}
+.dinfo-metric__val--warning {
+  color: #f59e0b;
+}
+.dinfo-metric__val--error {
+  color: #f87171;
+}
 
 .dinfo-metric__bar {
   height: 5px;
@@ -1028,26 +1260,53 @@ provide("deviceContext", {
   border-radius: 100px;
   transition: width 0.6s ease;
 }
-.dinfo-metric__fill--success { background: #10b981; }
-.dinfo-metric__fill--warning { background: #f59e0b; }
-.dinfo-metric__fill--error   { background: #f87171; }
+.dinfo-metric__fill--success {
+  background: #10b981;
+}
+.dinfo-metric__fill--warning {
+  background: #f59e0b;
+}
+.dinfo-metric__fill--error {
+  background: #f87171;
+}
 
 /* ─── Animations ───────────────────────────────────────── */
 @keyframes ping-green {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0.5); }
-  50%       { box-shadow: 0 0 0 5px rgba(16,185,129,0); }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(16, 185, 129, 0);
+  }
 }
 @keyframes ping-yellow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.5); }
-  50%       { box-shadow: 0 0 0 5px rgba(245,158,11,0); }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(245, 158, 11, 0);
+  }
 }
 @keyframes ping-red {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(248,113,113,0.5); }
-  50%       { box-shadow: 0 0 0 5px rgba(248,113,113,0); }
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(248, 113, 113, 0);
+  }
 }
 @keyframes pulse-red {
-  0%   { box-shadow: 0 0 0 0 rgba(248,113,113,0.5); }
-  70%  { box-shadow: 0 0 0 8px rgba(248,113,113,0); }
-  100% { box-shadow: 0 0 0 0 rgba(248,113,113,0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(248, 113, 113, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0);
+  }
 }
 </style>

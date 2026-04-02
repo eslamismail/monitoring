@@ -62,7 +62,7 @@ export default class MailService {
     const transport = await this.createTransport()
 
     const html = await this.edge.render('emails/test', {
-      time: new Date().toISOString()
+      time: new Date().toISOString(),
     })
 
     await transport.sendMail({

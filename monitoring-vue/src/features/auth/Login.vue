@@ -6,14 +6,23 @@
         <div class="auth-page__brand-logo">
           <v-icon color="white" size="28">mdi-pulse</v-icon>
         </div>
-        <h1 class="auth-page__brand-title">Infrastructure<br/>at a Glance</h1>
+        <h1 class="auth-page__brand-title">Infrastructure<br />at a Glance</h1>
         <p class="auth-page__brand-desc">
-          Real-time SNMP monitoring, AI-powered anomaly detection, and instant incident response.
+          Real-time SNMP monitoring, AI-powered anomaly detection, and instant
+          incident response.
         </p>
         <div class="auth-page__brand-pills">
-          <div class="auth-pill"><v-icon size="14" class="mr-1">mdi-pulse</v-icon>Real-time metrics</div>
-          <div class="auth-pill"><v-icon size="14" class="mr-1">mdi-brain</v-icon>AI anomaly detection</div>
-          <div class="auth-pill"><v-icon size="14" class="mr-1">mdi-shield-check</v-icon>Incident response</div>
+          <div class="auth-pill">
+            <v-icon size="14" class="mr-1">mdi-pulse</v-icon>Real-time metrics
+          </div>
+          <div class="auth-pill">
+            <v-icon size="14" class="mr-1">mdi-brain</v-icon>AI anomaly
+            detection
+          </div>
+          <div class="auth-pill">
+            <v-icon size="14" class="mr-1">mdi-shield-check</v-icon>Incident
+            response
+          </div>
         </div>
       </div>
       <div class="auth-page__brand-grid"></div>
@@ -72,7 +81,9 @@
 
         <div class="auth-form__footer">
           <span class="auth-form__footer-text">Don't have an account?</span>
-          <router-link to="/register" class="auth-form__footer-link">Create account</router-link>
+          <router-link to="/register" class="auth-form__footer-link"
+            >Create account</router-link
+          >
         </div>
       </div>
     </div>
@@ -123,8 +134,8 @@ const handleLogin = async () => {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(124,106,247,0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(124,106,247,0.06) 1px, transparent 1px);
+    linear-gradient(rgba(124, 106, 247, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(124, 106, 247, 0.06) 1px, transparent 1px);
   background-size: 40px 40px;
   mask-image: radial-gradient(ellipse at center, black 40%, transparent 80%);
 }
@@ -158,7 +169,7 @@ const handleLogin = async () => {
 
 .auth-page__brand-desc {
   font-size: 0.95rem;
-  color: rgba(255,255,255,0.45);
+  color: rgba(255, 255, 255, 0.45);
   line-height: 1.7;
   margin-bottom: 36px;
 }
@@ -172,9 +183,9 @@ const handleLogin = async () => {
 .auth-pill {
   display: inline-flex;
   align-items: center;
-  background: rgba(255,255,255,0.06);
-  border: 1px solid rgba(255,255,255,0.1);
-  color: rgba(255,255,255,0.6);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.6);
   font-size: 0.8rem;
   font-weight: 500;
   padding: 7px 14px;

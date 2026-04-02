@@ -19,7 +19,16 @@ import { deviceService } from "@api";
 import { useChartOptions } from "@composables/useChartOptions";
 import { formatDateTime, formatUptime } from "@utils/format";
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, TimeScale, Filler, Tooltip, Legend);
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  TimeScale,
+  Filler,
+  Tooltip,
+  Legend,
+);
 
 const route = useRoute();
 const { baseLineOptions, createLineDataset, metricColors } = useChartOptions();
@@ -68,9 +77,13 @@ const iconMap: Record<string, string> = {
   custom: "mdi-tune-variant",
 };
 const labelMap: Record<string, string> = {
-  cpu: "CPU", memory: "RAM", disk: "Disk",
-  network_in: "Net In", network_out: "Net Out",
-  uptime: "Uptime", custom: "Custom",
+  cpu: "CPU",
+  memory: "RAM",
+  disk: "Disk",
+  network_in: "Net In",
+  network_out: "Net Out",
+  uptime: "Uptime",
+  custom: "Custom",
 };
 
 const showChart = (type: string) =>
@@ -81,7 +94,12 @@ const metricTypeCounts = computed(() => {
   if (!data || typeof data !== "object") return [];
   return Object.keys(data)
     .filter((k) => Array.isArray(data[k]) && k !== "offline")
-    .map((k) => ({ type: k, label: labelMap[k] || k, icon: iconMap[k] || "mdi-chart-line", count: data[k].length }))
+    .map((k) => ({
+      type: k,
+      label: labelMap[k] || k,
+      icon: iconMap[k] || "mdi-chart-line",
+      count: data[k].length,
+    }))
     .sort((a, b) => b.count - a.count);
 });
 
@@ -102,7 +120,11 @@ const chartOptions = computed(() => ({
       ...baseLineOptions.value.scales.x,
       type: "time" as const,
       time: {
-        unit: (timeframe.value <= 60 ? "minute" : timeframe.value <= 1440 ? "hour" : "day") as "minute" | "hour" | "day",
+        unit: (timeframe.value <= 60
+          ? "minute"
+          : timeframe.value <= 1440
+            ? "hour"
+            : "day") as "minute" | "hour" | "day",
       },
     },
   },
@@ -114,7 +136,10 @@ const getProcessedChartData = (type: string) => {
   raw.forEach((m: any) => {
     const ts = m.collected_at;
     const existing = grouped.get(ts) || { sum: 0, count: 0 };
-    grouped.set(ts, { sum: existing.sum + Number(m.value), count: existing.count + 1 });
+    grouped.set(ts, {
+      sum: existing.sum + Number(m.value),
+      count: existing.count + 1,
+    });
   });
   return Array.from(grouped.entries())
     .map(([ts, data]) => ({ x: ts, y: data.sum / data.count }))
@@ -122,10 +147,24 @@ const getProcessedChartData = (type: string) => {
 };
 
 const cpuChartData = computed(() => ({
-  datasets: [createLineDataset("CPU Load", getProcessedChartData("cpu"), metricColors.cpu.light, metricColors.cpu.dark)],
+  datasets: [
+    createLineDataset(
+      "CPU Load",
+      getProcessedChartData("cpu"),
+      metricColors.cpu.light,
+      metricColors.cpu.dark,
+    ),
+  ],
 }));
 const memoryChartData = computed(() => ({
-  datasets: [createLineDataset("RAM Usage", getProcessedChartData("memory"), metricColors.memory.light, metricColors.memory.dark)],
+  datasets: [
+    createLineDataset(
+      "RAM Usage",
+      getProcessedChartData("memory"),
+      metricColors.memory.light,
+      metricColors.memory.dark,
+    ),
+  ],
 }));
 
 const formatValue = (value: any, unit: string | null) => {
@@ -147,7 +186,8 @@ const fetchChartData = async () => {
   loading.value = true;
   try {
     const hours = Math.ceil(timeframe.value / 60);
-    const metricType = selectedMetricType.value !== "all" ? selectedMetricType.value : undefined;
+    const metricType =
+      selectedMetricType.value !== "all" ? selectedMetricType.value : undefined;
     const [devRes, chartRes] = await Promise.all([
       deviceService.getById(deviceId),
       deviceService.getMetrics(deviceId, { hours, metric_type: metricType }),
@@ -164,9 +204,13 @@ const fetchTableData = async () => {
   tableLoading.value = true;
   try {
     const hours = Math.ceil(timeframe.value / 60);
-    const metricType = selectedMetricType.value !== "all" ? selectedMetricType.value : undefined;
+    const metricType =
+      selectedMetricType.value !== "all" ? selectedMetricType.value : undefined;
     const tableRes = await deviceService.getMetricsHistory(deviceId, {
-      hours, limit: tableOptions.value.itemsPerPage, page: tableOptions.value.page, metric_type: metricType,
+      hours,
+      limit: tableOptions.value.itemsPerPage,
+      page: tableOptions.value.page,
+      metric_type: metricType,
     });
     historyResponse.value = tableRes;
     totalItems.value = tableRes.meta?.total || tableRes.data?.length || 0;
@@ -182,7 +226,10 @@ const handleFilterChange = () => {
   fetchTableData();
 };
 
-const refresh = () => { fetchChartData(); fetchTableData(); };
+const refresh = () => {
+  fetchChartData();
+  fetchTableData();
+};
 
 onMounted(() => fetchChartData());
 </script>
@@ -243,15 +290,24 @@ onMounted(() => fetchChartData());
             :key="m.type"
             class="hist-chip"
             :class="{ 'hist-chip--active': selectedMetricType === m.type }"
-            @click="selectedMetricType = m.type; handleFilterChange()"
+            @click="
+              selectedMetricType = m.type;
+              handleFilterChange();
+            "
           >
             <v-icon size="11" class="mr-1">{{ m.icon }}</v-icon>
             {{ m.label }}
             <span class="hist-chip__count">{{ m.count.toLocaleString() }}</span>
           </span>
-          <span v-if="metricTypeCounts.length > 1" class="hist-chip hist-chip--total">
+          <span
+            v-if="metricTypeCounts.length > 1"
+            class="hist-chip hist-chip--total"
+          >
             <v-icon size="11" class="mr-1">mdi-sigma</v-icon>
-            Total <span class="hist-chip__count">{{ totalDataPoints.toLocaleString() }}</span>
+            Total
+            <span class="hist-chip__count">{{
+              totalDataPoints.toLocaleString()
+            }}</span>
           </span>
         </div>
       </div>
@@ -305,13 +361,17 @@ onMounted(() => fetchChartData());
           class="hist-table"
         >
           <template v-slot:item.collected_at="{ item }">
-            <span class="hist-cell-time">{{ formatDateTime(item.collected_at) }}</span>
+            <span class="hist-cell-time">{{
+              formatDateTime(item.collected_at)
+            }}</span>
           </template>
           <template v-slot:item.metric_type="{ item }">
             <span class="hist-metric-badge">{{ item.metric_type }}</span>
           </template>
           <template v-slot:item.value="{ value, item }">
-            <span class="hist-cell-value">{{ formatValue(value, item?.unit) }}</span>
+            <span class="hist-cell-value">{{
+              formatValue(value, item?.unit)
+            }}</span>
           </template>
           <template v-slot:item.identifier="{ item }">
             <span class="hist-cell-id">{{ item.identifier || "—" }}</span>
@@ -338,7 +398,11 @@ onMounted(() => fetchChartData());
   flex-wrap: wrap;
   margin-bottom: 14px;
 }
-.hist-toolbar__selects { display: flex; gap: 8px; flex-wrap: wrap; }
+.hist-toolbar__selects {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 
 /* ─── Summary bar ──────────────────────────────────────── */
 .hist-summary {
@@ -355,7 +419,11 @@ onMounted(() => fetchChartData());
   align-items: center;
   margin-bottom: 10px;
 }
-.hist-summary__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hist-summary__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 
 .hist-chip {
   display: inline-flex;
@@ -370,7 +438,9 @@ onMounted(() => fetchChartData());
   transition: all 0.12s;
   border: 1px solid transparent;
 }
-.hist-chip:hover { color: rgba(var(--v-theme-on-surface), 0.8); }
+.hist-chip:hover {
+  color: rgba(var(--v-theme-on-surface), 0.8);
+}
 .hist-chip--active {
   background: rgba(var(--v-theme-primary), 0.1);
   color: rgb(var(--v-theme-primary));
@@ -411,9 +481,18 @@ onMounted(() => fetchChartData());
   align-items: center;
   justify-content: center;
 }
-.hist-chart-card__icon--cpu    { background: rgba(96,165,250,0.12); color: #60a5fa; }
-.hist-chart-card__icon--memory { background: rgba(167,139,250,0.12); color: #a78bfa; }
-.hist-chart-card__body { padding: 16px 18px; height: 240px; }
+.hist-chart-card__icon--cpu {
+  background: rgba(96, 165, 250, 0.12);
+  color: #60a5fa;
+}
+.hist-chart-card__icon--memory {
+  background: rgba(167, 139, 250, 0.12);
+  color: #a78bfa;
+}
+.hist-chart-card__body {
+  padding: 16px 18px;
+  height: 240px;
+}
 
 /* ─── Table card ───────────────────────────────────────── */
 .hist-table-card {
@@ -433,7 +512,9 @@ onMounted(() => fetchChartData());
   padding: 12px 18px;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
 }
-.hist-table { background: transparent !important; }
+.hist-table {
+  background: transparent !important;
+}
 
 .hist-cell-time {
   font-family: monospace;

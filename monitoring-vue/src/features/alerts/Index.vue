@@ -24,9 +24,15 @@ const alertToDelete = ref<any>(null);
 const fetchData = async () => {
   loading.value = true;
   try {
-    const alertsRes = await alertService.getAll({ severity: filterSeverity.value, metric_type: filterMetricType.value });
+    const alertsRes = await alertService.getAll({
+      severity: filterSeverity.value,
+      metric_type: filterMetricType.value,
+    });
     const rawAlerts = (alertsRes as any).data || alertsRes;
-    alerts.value = rawAlerts.map((a: any) => ({ ...a, is_active: Boolean(a.is_active ?? a.isActive) }));
+    alerts.value = rawAlerts.map((a: any) => ({
+      ...a,
+      is_active: Boolean(a.is_active ?? a.isActive),
+    }));
   } catch (err: any) {
   } finally {
     loading.value = false;
@@ -37,20 +43,28 @@ onMounted(() => fetchData());
 watch([filterSeverity, filterMetricType], () => fetchData());
 
 const toggleAlert = async (alert: any) => {
-  try { await alertService.toggle(alert.id, alert.is_active); }
-  catch (err: any) { alert.is_active = !alert.is_active; }
+  try {
+    await alertService.toggle(alert.id, alert.is_active);
+  } catch (err: any) {
+    alert.is_active = !alert.is_active;
+  }
 };
 
-const confirmDeleteAlert = (alert: any) => { alertToDelete.value = alert; deleteDialog.value = true; };
+const confirmDeleteAlert = (alert: any) => {
+  alertToDelete.value = alert;
+  deleteDialog.value = true;
+};
 const deleteAlert = async () => {
   if (!alertToDelete.value) return;
   deleteLoading.value = true;
   try {
     await alertService.delete(alertToDelete.value.id);
-    alerts.value = alerts.value.filter((a: any) => a.id !== alertToDelete.value.id);
+    alerts.value = alerts.value.filter(
+      (a: any) => a.id !== alertToDelete.value.id,
+    );
     deleteDialog.value = false;
-  } catch (err: any) { }
-  finally {
+  } catch (err: any) {
+  } finally {
     deleteLoading.value = false;
   }
 };
@@ -58,19 +72,49 @@ const deleteAlert = async () => {
 
 <template>
   <div>
-    <PageHeader title="Alerts" subtitle="Configure monitoring thresholds and notification rules">
+    <PageHeader
+      title="Alerts"
+      subtitle="Configure monitoring thresholds and notification rules"
+    >
       <template #actions>
-        <v-btn color="primary" prepend-icon="mdi-plus" rounded="lg" elevation="0"
-          @click="router.push({ name: 'alerts.create' })">Create Alert</v-btn>
+        <v-btn
+          color="primary"
+          prepend-icon="mdi-plus"
+          rounded="lg"
+          elevation="0"
+          @click="router.push({ name: 'alerts.create' })"
+          >Create Alert</v-btn
+        >
       </template>
     </PageHeader>
 
     <FilterBar>
       <v-col cols="12" sm="6">
-        <v-select v-model="filterSeverity" label="Severity" :items="['critical', 'warning', 'info']" clearable hide-details />
+        <v-select
+          v-model="filterSeverity"
+          label="Severity"
+          :items="['critical', 'warning', 'info']"
+          clearable
+          hide-details
+        />
       </v-col>
       <v-col cols="12" sm="6">
-        <v-select v-model="filterMetricType" label="Metric Type" :items="[{ title: 'CPU', value: 'cpu' }, { title: 'Memory', value: 'memory' }, { title: 'Disk', value: 'disk' }, { title: 'Uptime', value: 'uptime' }, { title: 'Offline', value: 'offline' }, { title: 'AI Anomaly', value: 'ai_anomaly' }]" item-title="title" item-value="value" clearable hide-details />
+        <v-select
+          v-model="filterMetricType"
+          label="Metric Type"
+          :items="[
+            { title: 'CPU', value: 'cpu' },
+            { title: 'Memory', value: 'memory' },
+            { title: 'Disk', value: 'disk' },
+            { title: 'Uptime', value: 'uptime' },
+            { title: 'Offline', value: 'offline' },
+            { title: 'AI Anomaly', value: 'ai_anomaly' },
+          ]"
+          item-title="title"
+          item-value="value"
+          clearable
+          hide-details
+        />
       </v-col>
     </FilterBar>
 
@@ -81,44 +125,84 @@ const deleteAlert = async () => {
       </v-col>
     </v-row>
 
-    <EmptyState v-else-if="alerts.length === 0" title="No Alerts Configured" subtitle="Create your first alert to start receiving notifications when thresholds are breached." icon="mdi-bell-off-outline" />
+    <EmptyState
+      v-else-if="alerts.length === 0"
+      title="No Alerts Configured"
+      subtitle="Create your first alert to start receiving notifications when thresholds are breached."
+      icon="mdi-bell-off-outline"
+    />
 
     <v-row v-else class="mt-4">
       <v-col v-for="alert in alerts" :key="alert.id" cols="12" md="6" lg="4">
-        <div class="alert-card" :class="{ 'alert-card--inactive': !alert.is_active }">
+        <div
+          class="alert-card"
+          :class="{ 'alert-card--inactive': !alert.is_active }"
+        >
           <!-- Card header -->
           <div class="alert-card__header">
-            <div class="alert-card__icon-wrap" :class="`alert-card__icon-wrap--${alert.severity}`">
-              <v-icon size="18" :color="getSeverityColor(alert.severity)">{{ getSeverityIcon(alert.severity) }}</v-icon>
+            <div
+              class="alert-card__icon-wrap"
+              :class="`alert-card__icon-wrap--${alert.severity}`"
+            >
+              <v-icon size="18" :color="getSeverityColor(alert.severity)">{{
+                getSeverityIcon(alert.severity)
+              }}</v-icon>
             </div>
             <div class="alert-card__info">
               <div class="alert-card__name">{{ alert.name }}</div>
               <div class="alert-card__scope">Global — All Devices</div>
             </div>
-            <v-switch v-model="alert.is_active" @change="toggleAlert(alert)" @click.stop color="success" hide-details density="compact" class="flex-shrink-0" />
+            <v-switch
+              v-model="alert.is_active"
+              @change="toggleAlert(alert)"
+              @click.stop
+              color="success"
+              hide-details
+              density="compact"
+              class="flex-shrink-0"
+            />
           </div>
 
           <!-- Rule display -->
           <div class="alert-card__rule">
             <span class="alert-card__metric">{{ alert.metric_type }}</span>
-            <span class="alert-card__operator">{{ getOperatorLabel(alert.operator) }}</span>
+            <span class="alert-card__operator">{{
+              getOperatorLabel(alert.operator)
+            }}</span>
             <span class="alert-card__threshold">
-              {{ alert.metric_type === "uptime"
-                ? alert.threshold >= 60 ? (alert.threshold / 60).toFixed(1) + "h" : alert.threshold + "m"
-                : alert.metric_type === "offline" ? alert.threshold : alert.threshold + "%" }}
+              {{
+                alert.metric_type === "uptime"
+                  ? alert.threshold >= 60
+                    ? (alert.threshold / 60).toFixed(1) + "h"
+                    : alert.threshold + "m"
+                  : alert.metric_type === "offline"
+                    ? alert.threshold
+                    : alert.threshold + "%"
+              }}
             </span>
-            <span class="alert-card__severity-tag" :class="`alert-card__severity-tag--${alert.severity}`">
+            <span
+              class="alert-card__severity-tag"
+              :class="`alert-card__severity-tag--${alert.severity}`"
+            >
               {{ alert.severity }}
             </span>
           </div>
 
           <!-- Actions -->
           <div class="alert-card__footer">
-            <button class="alert-card__edit-btn" @click="router.push({ name: 'alerts.edit', params: { id: alert.id } })">
+            <button
+              class="alert-card__edit-btn"
+              @click="
+                router.push({ name: 'alerts.edit', params: { id: alert.id } })
+              "
+            >
               <v-icon size="14" class="mr-1">mdi-pencil-outline</v-icon>
               Edit
             </button>
-            <button class="alert-card__delete-btn" @click="confirmDeleteAlert(alert)">
+            <button
+              class="alert-card__delete-btn"
+              @click="confirmDeleteAlert(alert)"
+            >
               <v-icon size="14">mdi-delete-outline</v-icon>
             </button>
           </div>
@@ -126,7 +210,15 @@ const deleteAlert = async () => {
       </v-col>
     </v-row>
 
-    <ConfirmDialog v-model="deleteDialog" title="Delete Alert?" :message="`Delete alert '${alertToDelete?.name}'? This cannot be undone.`" confirm-text="Delete" confirm-color="error" :loading="deleteLoading" @confirm="deleteAlert" />
+    <ConfirmDialog
+      v-model="deleteDialog"
+      title="Delete Alert?"
+      :message="`Delete alert '${alertToDelete?.name}'? This cannot be undone.`"
+      confirm-text="Delete"
+      confirm-color="error"
+      :loading="deleteLoading"
+      @confirm="deleteAlert"
+    />
   </div>
 </template>
 
@@ -168,9 +260,15 @@ const deleteAlert = async () => {
   flex-shrink: 0;
 }
 
-.alert-card__icon-wrap--critical { background: rgba(248,113,113,0.12); }
-.alert-card__icon-wrap--warning  { background: rgba(251,191,36,0.12); }
-.alert-card__icon-wrap--info     { background: rgba(96,165,250,0.12); }
+.alert-card__icon-wrap--critical {
+  background: rgba(248, 113, 113, 0.12);
+}
+.alert-card__icon-wrap--warning {
+  background: rgba(251, 191, 36, 0.12);
+}
+.alert-card__icon-wrap--info {
+  background: rgba(96, 165, 250, 0.12);
+}
 
 .alert-card__info {
   flex: 1;
@@ -233,9 +331,18 @@ const deleteAlert = async () => {
   border-radius: 6px;
 }
 
-.alert-card__severity-tag--critical { background: rgba(248,113,113,0.12); color: #f87171; }
-.alert-card__severity-tag--warning  { background: rgba(251,191,36,0.12); color: #fbbf24; }
-.alert-card__severity-tag--info     { background: rgba(96,165,250,0.12); color: #60a5fa; }
+.alert-card__severity-tag--critical {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+.alert-card__severity-tag--warning {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+.alert-card__severity-tag--info {
+  background: rgba(96, 165, 250, 0.12);
+  color: #60a5fa;
+}
 
 /* Footer */
 .alert-card__footer {

@@ -274,9 +274,7 @@ export class WinRMDockerProvider implements IDockerProvider {
     try {
       const output = await winrm.executeForensicQuery(device, cmd)
       if (typeof output === 'string') {
-        return output
-          .replace(/\0/g, '')
-          .replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F-\x9F]/g, '')
+        return output.replace(/\0/g, '').replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F-\x9F]/g, '')
       }
       return Array.isArray(output) ? output.join('\n') : String(output || '')
     } catch (e: any) {
@@ -284,7 +282,6 @@ export class WinRMDockerProvider implements IDockerProvider {
       return `Error fetching logs: ${e.message}`
     }
   }
-
 
   async checkDockerPresence(device: Device): Promise<boolean> {
     const winrm = new WinrmService()

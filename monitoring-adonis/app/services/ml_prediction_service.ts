@@ -15,7 +15,6 @@ import { WINDOW_SIZE, mlConfig, processMetrics, MlSpecs, MetricHistory } from '.
 import StorageService from './storage_service.js'
 import { Piscina } from 'piscina'
 
-
 import db from '@adonisjs/lucid/services/db'
 import HeavyLoggingService from '#services/heavy_logging_service'
 import Metric from '#models/metric'
@@ -25,7 +24,7 @@ export default class MlPredictionService {
   private static anomalySession: ort.InferenceSession | null = null
   private static modelCache: Map<string, tf.LayersModel> = new Map()
   private static scalerCache: Map<string, DataScaler> = new Map()
-    private static readonly MAX_CACHED_DEVICES = 20
+  private static readonly MAX_CACHED_DEVICES = 20
 
   private static trainingLocks: Map<number, Promise<boolean>> = new Map()
 
@@ -44,7 +43,10 @@ export default class MlPredictionService {
     return this._piscina
   }
 
-  constructor(private storage: StorageService, private heavyLogging: HeavyLoggingService) {}
+  constructor(
+    private storage: StorageService,
+    private heavyLogging: HeavyLoggingService
+  ) {}
 
   private async getModelPath(deviceId: number): Promise<string> {
     return path.join('models', deviceId.toString())
@@ -118,7 +120,8 @@ export default class MlPredictionService {
     const hoursSinceLastTrain = DateTime.now().diff(device.last_trained_at, 'hours').hours
 
     if (anomalyScore > 0.8) return hoursSinceLastTrain >= mlConfig.training.retrainIntervalHoursHigh
-    if (anomalyScore > 0.5) return hoursSinceLastTrain >= mlConfig.training.retrainIntervalHoursMedium
+    if (anomalyScore > 0.5)
+      return hoursSinceLastTrain >= mlConfig.training.retrainIntervalHoursMedium
     return hoursSinceLastTrain >= mlConfig.training.retrainIntervalHours
   }
 
@@ -157,7 +160,9 @@ export default class MlPredictionService {
         const absoluteModelPath = this.storage.makePath(modelPath)
         const absoluteCapModelPath = this.storage.makePath(capModelPath)
 
-        logger.info(`[MlPredictionService] Offloading training for device ${deviceId} to Piscina...`)
+        logger.info(
+          `[MlPredictionService] Offloading training for device ${deviceId} to Piscina...`
+        )
 
         const result = await MlPredictionService.piscina.run({
           deviceId,
@@ -242,10 +247,14 @@ export default class MlPredictionService {
       if (!model || !aeModel || !scaler) {
         try {
           if (!(await this.storage.exists(path.join(modelPath, 'model.json')))) {
-            logger.info(`[MlPredictionService] Triggering background training for device ${device.id}...`)
+            logger.info(
+              `[MlPredictionService] Triggering background training for device ${device.id}...`
+            )
             // Trigger training in background - DO NOT AWAIT
             this.trainForDevice(device.id).catch((err) => {
-              logger.error(`[MlPredictionService] Background training failed for device ${device.id}: ${err.message}`)
+              logger.error(
+                `[MlPredictionService] Background training failed for device ${device.id}: ${err.message}`
+              )
             })
 
             // Return a placeholder prediction indicating training is in progress
@@ -545,14 +554,15 @@ export default class MlPredictionService {
         if (await this.storage.exists(anomalyModelRelPath)) {
           const absoluteAnomalyPath = this.storage.makePath(anomalyModelRelPath)
           if (!MlPredictionService.anomalySession) {
-            MlPredictionService.anomalySession = await ort.InferenceSession.create(absoluteAnomalyPath)
+            MlPredictionService.anomalySession =
+              await ort.InferenceSession.create(absoluteAnomalyPath)
           }
           const session = MlPredictionService.anomalySession
           const feeds: any = {}
           // Use current features (last point of the sequence) for single-point ONNX model
           const current_features = recentSequence[recentSequence.length - 1]
           const scaled_features = scaler.transform([current_features])[0]
-          
+
           // ONNX model expects 21 features (excluding cores/ram specs)
           const onnx_input = new Float32Array(scaled_features.slice(0, 21))
           const inputTensor = new ort.Tensor('float32', onnx_input, [1, 21])

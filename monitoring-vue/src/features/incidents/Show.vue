@@ -35,8 +35,7 @@ const acknowledge = async () => {
     if (!incident.value) return;
     await incidentService.acknowledge(incident.value.id);
     fetchData();
-  } catch (err: any) {
-  }
+  } catch (err: any) {}
 };
 
 const resolve = async () => {
@@ -44,8 +43,7 @@ const resolve = async () => {
     if (!incident.value) return;
     await incidentService.resolve(incident.value.id);
     fetchData();
-  } catch (err: any) {
-  }
+  } catch (err: any) {}
 };
 
 const isForensicAvailable = (msg: string) => {
@@ -70,7 +68,10 @@ const isForensicAvailable = (msg: string) => {
     <div v-else-if="incident" class="inc-content">
       <!-- Page header -->
       <div class="inc-header">
-        <button class="inc-back" @click="router.push({ name: 'incidents.index' })">
+        <button
+          class="inc-back"
+          @click="router.push({ name: 'incidents.index' })"
+        >
           <span class="mdi mdi-arrow-left"></span>
         </button>
         <div class="inc-header__body">
@@ -79,11 +80,32 @@ const isForensicAvailable = (msg: string) => {
               Incident <span class="inc-title__num">#{{ incident.id }}</span>
             </h1>
             <span class="inc-badge" :class="`inc-badge--${incident.status}`">
-              <span class="mdi" :class="incident.status === 'open' ? 'mdi-alert-circle' : incident.status === 'acknowledged' ? 'mdi-eye-check' : 'mdi-check-circle'"></span>
+              <span
+                class="mdi"
+                :class="
+                  incident.status === 'open'
+                    ? 'mdi-alert-circle'
+                    : incident.status === 'acknowledged'
+                      ? 'mdi-eye-check'
+                      : 'mdi-check-circle'
+                "
+              ></span>
               {{ incident.status }}
             </span>
-            <span class="inc-badge inc-badge--sev" :class="`inc-badge--${incident.severity}`">
-              <span class="mdi" :class="incident.severity === 'critical' ? 'mdi-alert-decagram' : incident.severity === 'warning' ? 'mdi-alert' : 'mdi-information'"></span>
+            <span
+              class="inc-badge inc-badge--sev"
+              :class="`inc-badge--${incident.severity}`"
+            >
+              <span
+                class="mdi"
+                :class="
+                  incident.severity === 'critical'
+                    ? 'mdi-alert-decagram'
+                    : incident.severity === 'warning'
+                      ? 'mdi-alert'
+                      : 'mdi-information'
+                "
+              ></span>
               {{ incident.severity }}
             </span>
           </div>
@@ -95,7 +117,6 @@ const isForensicAvailable = (msg: string) => {
       <div class="inc-layout">
         <!-- Main column -->
         <div class="inc-main">
-
           <!-- Details card -->
           <div class="inc-card">
             <div class="inc-card__hdr">
@@ -105,23 +126,33 @@ const isForensicAvailable = (msg: string) => {
             <div class="inc-details">
               <div class="inc-detail">
                 <span class="inc-detail__label">Triggered</span>
-                <span class="inc-detail__value">{{ formatDateTime(incident.triggered_at) }}</span>
+                <span class="inc-detail__value">{{
+                  formatDateTime(incident.triggered_at)
+                }}</span>
               </div>
               <div v-if="incident.acknowledged_at" class="inc-detail">
                 <span class="inc-detail__label">Acknowledged</span>
-                <span class="inc-detail__value">{{ formatDateTime(incident.acknowledged_at) }}</span>
+                <span class="inc-detail__value">{{
+                  formatDateTime(incident.acknowledged_at)
+                }}</span>
               </div>
               <div v-if="incident.resolved_at" class="inc-detail">
                 <span class="inc-detail__label">Resolved</span>
-                <span class="inc-detail__value">{{ formatDateTime(incident.resolved_at) }}</span>
+                <span class="inc-detail__value">{{
+                  formatDateTime(incident.resolved_at)
+                }}</span>
               </div>
               <div v-if="incident.triggered_value" class="inc-detail">
                 <span class="inc-detail__label">Triggered Value</span>
-                <span class="inc-detail__value inc-detail__value--accent">{{ incident.triggered_value }}</span>
+                <span class="inc-detail__value inc-detail__value--accent">{{
+                  incident.triggered_value
+                }}</span>
               </div>
               <div v-if="incident.alert?.metric_type" class="inc-detail">
                 <span class="inc-detail__label">Metric Type</span>
-                <span class="inc-detail__value">{{ incident.alert.metric_type }}</span>
+                <span class="inc-detail__value">{{
+                  incident.alert.metric_type
+                }}</span>
               </div>
               <div v-if="incident.notes" class="inc-detail">
                 <span class="inc-detail__label">Notes</span>
@@ -151,15 +182,30 @@ const isForensicAvailable = (msg: string) => {
                   v-for="ticket in history"
                   :key="ticket.id"
                   class="inc-table__row"
-                  @click="router.push({ name: 'incidents.show', params: { id: ticket.id } })"
+                  @click="
+                    router.push({
+                      name: 'incidents.show',
+                      params: { id: ticket.id },
+                    })
+                  "
                 >
                   <td>
-                    <span class="inc-badge inc-badge--sm" :class="`inc-badge--${ticket.status}`">{{ ticket.status }}</span>
+                    <span
+                      class="inc-badge inc-badge--sm"
+                      :class="`inc-badge--${ticket.status}`"
+                      >{{ ticket.status }}</span
+                    >
                   </td>
                   <td>
-                    <span class="inc-badge inc-badge--sm" :class="`inc-badge--${ticket.severity}`">{{ ticket.severity }}</span>
+                    <span
+                      class="inc-badge inc-badge--sm"
+                      :class="`inc-badge--${ticket.severity}`"
+                      >{{ ticket.severity }}</span
+                    >
                   </td>
-                  <td class="inc-table__date">{{ formatRelativeTime(ticket.triggered_at) }}</td>
+                  <td class="inc-table__date">
+                    {{ formatRelativeTime(ticket.triggered_at) }}
+                  </td>
                   <td class="inc-table__msg">{{ ticket.message }}</td>
                 </tr>
               </tbody>
@@ -169,7 +215,6 @@ const isForensicAvailable = (msg: string) => {
 
         <!-- Sidebar -->
         <div class="inc-side">
-
           <!-- Device card -->
           <div v-if="incident.device" class="inc-card">
             <div class="inc-card__hdr">
@@ -182,12 +227,19 @@ const isForensicAvailable = (msg: string) => {
               </div>
               <div>
                 <div class="inc-device__name">{{ incident.device.name }}</div>
-                <div class="inc-device__ip">{{ incident.device.ip_address }}</div>
+                <div class="inc-device__ip">
+                  {{ incident.device.ip_address }}
+                </div>
               </div>
             </div>
             <button
               class="inc-btn inc-btn--ghost inc-btn--block"
-              @click="router.push({ name: 'devices.show', params: { id: incident.device.id } })"
+              @click="
+                router.push({
+                  name: 'devices.show',
+                  params: { id: incident.device.id },
+                })
+              "
             >
               <span class="mdi mdi-arrow-top-right"></span>
               View Device
@@ -230,7 +282,9 @@ const isForensicAvailable = (msg: string) => {
             class="inc-card inc-card--gap inc-card--forensic"
           >
             <div class="inc-card__hdr">
-              <span class="mdi mdi-magnify-scan inc-card__ico inc-card__ico--danger"></span>
+              <span
+                class="mdi mdi-magnify-scan inc-card__ico inc-card__ico--danger"
+              ></span>
               Forensic Report
             </div>
             <p class="inc-forensic__desc">
@@ -238,7 +292,12 @@ const isForensicAvailable = (msg: string) => {
             </p>
             <button
               class="inc-btn inc-btn--danger inc-btn--block"
-              @click="router.push({ name: 'incidents.forensic', params: { id: incident.id } })"
+              @click="
+                router.push({
+                  name: 'incidents.forensic',
+                  params: { id: incident.id },
+                })
+              "
             >
               <span class="mdi mdi-magnify-scan"></span>
               Open Analysis
@@ -252,7 +311,10 @@ const isForensicAvailable = (msg: string) => {
     <div v-else class="inc-empty">
       <span class="mdi mdi-alert-circle-outline inc-empty__ico"></span>
       <p>Incident not found.</p>
-      <button class="inc-btn inc-btn--ghost" @click="router.push({ name: 'incidents.index' })">
+      <button
+        class="inc-btn inc-btn--ghost"
+        @click="router.push({ name: 'incidents.index' })"
+      >
         Back to Incidents
       </button>
     </div>
@@ -265,18 +327,43 @@ const isForensicAvailable = (msg: string) => {
 }
 
 /* Skeleton */
-.inc-skeleton { display: flex; flex-direction: column; gap: 20px; }
-.inc-skel-row { display: flex; }
-.inc-skel-grid { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+.inc-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.inc-skel-row {
+  display: flex;
+}
+.inc-skel-grid {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 20px;
+}
 .inc-skel-block {
   border-radius: 12px;
   background: rgba(var(--v-theme-on-surface), 0.05);
   animation: inc-pulse 1.4s ease-in-out infinite;
 }
-.inc-skel-block--header { height: 72px; width: 100%; }
-.inc-skel-block--main   { height: 320px; }
-.inc-skel-block--side   { height: 260px; }
-@keyframes inc-pulse { 0%,100% { opacity: 0.4 } 50% { opacity: 0.8 } }
+.inc-skel-block--header {
+  height: 72px;
+  width: 100%;
+}
+.inc-skel-block--main {
+  height: 320px;
+}
+.inc-skel-block--side {
+  height: 260px;
+}
+@keyframes inc-pulse {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
 
 /* Header */
 .inc-header {
@@ -302,9 +389,14 @@ const isForensicAvailable = (msg: string) => {
   transition: all 0.15s;
   font-size: 18px;
 }
-.inc-back:hover { background: rgba(var(--v-theme-on-surface), 0.09); color: rgba(var(--v-theme-on-surface), 1); }
+.inc-back:hover {
+  background: rgba(var(--v-theme-on-surface), 0.09);
+  color: rgba(var(--v-theme-on-surface), 1);
+}
 
-.inc-header__body { flex: 1; }
+.inc-header__body {
+  flex: 1;
+}
 .inc-header__row {
   display: flex;
   align-items: center;
@@ -319,7 +411,9 @@ const isForensicAvailable = (msg: string) => {
   color: rgba(var(--v-theme-on-surface), 0.95);
   margin: 0;
 }
-.inc-title__num { color: #7c6af7; }
+.inc-title__num {
+  color: #7c6af7;
+}
 
 .inc-header__msg {
   font-size: 0.875rem;
@@ -339,14 +433,35 @@ const isForensicAvailable = (msg: string) => {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.inc-badge--sm { font-size: 0.65rem; padding: 2px 7px; }
+.inc-badge--sm {
+  font-size: 0.65rem;
+  padding: 2px 7px;
+}
 
-.inc-badge--open         { background: rgba(248,113,113,0.12); color: #f87171; }
-.inc-badge--acknowledged { background: rgba(251,191,36,0.12); color: #fbbf24; }
-.inc-badge--resolved     { background: rgba(52,211,153,0.12); color: #34d399; }
-.inc-badge--critical     { background: rgba(248,113,113,0.12); color: #f87171; }
-.inc-badge--warning      { background: rgba(251,191,36,0.12); color: #fbbf24; }
-.inc-badge--info         { background: rgba(96,165,250,0.12); color: #60a5fa; }
+.inc-badge--open {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+.inc-badge--acknowledged {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+.inc-badge--resolved {
+  background: rgba(52, 211, 153, 0.12);
+  color: #34d399;
+}
+.inc-badge--critical {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+.inc-badge--warning {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+.inc-badge--info {
+  background: rgba(96, 165, 250, 0.12);
+  color: #60a5fa;
+}
 
 /* Layout */
 .inc-layout {
@@ -363,7 +478,9 @@ const isForensicAvailable = (msg: string) => {
   border-radius: 12px;
   overflow: hidden;
 }
-.inc-card--gap { margin-top: 16px; }
+.inc-card--gap {
+  margin-top: 16px;
+}
 .inc-card--forensic {
   border-color: rgba(248, 113, 113, 0.2);
   background: rgba(248, 113, 113, 0.03);
@@ -382,8 +499,13 @@ const isForensicAvailable = (msg: string) => {
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
 }
 
-.inc-card__ico { font-size: 15px; color: #7c6af7; }
-.inc-card__ico--danger { color: #f87171; }
+.inc-card__ico {
+  font-size: 15px;
+  color: #7c6af7;
+}
+.inc-card__ico--danger {
+  color: #f87171;
+}
 
 .inc-card__count {
   margin-left: auto;
@@ -395,7 +517,9 @@ const isForensicAvailable = (msg: string) => {
 }
 
 /* Details grid */
-.inc-details { padding: 4px 0; }
+.inc-details {
+  padding: 4px 0;
+}
 .inc-detail {
   display: flex;
   align-items: baseline;
@@ -403,7 +527,9 @@ const isForensicAvailable = (msg: string) => {
   padding: 10px 18px;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.04);
 }
-.inc-detail:last-child { border-bottom: none; }
+.inc-detail:last-child {
+  border-bottom: none;
+}
 .inc-detail__label {
   font-size: 0.8rem;
   color: rgba(var(--v-theme-on-surface), 0.45);
@@ -439,13 +565,17 @@ const isForensicAvailable = (msg: string) => {
   cursor: pointer;
   transition: background 0.12s;
 }
-.inc-table__row:hover { background: rgba(var(--v-theme-on-surface), 0.04); }
+.inc-table__row:hover {
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
 .inc-table__row td {
   padding: 9px 14px;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.04);
   vertical-align: middle;
 }
-.inc-table__row:last-child td { border-bottom: none; }
+.inc-table__row:last-child td {
+  border-bottom: none;
+}
 .inc-table__date {
   color: rgba(var(--v-theme-on-surface), 0.4);
   font-size: 0.75rem;
@@ -470,7 +600,7 @@ const isForensicAvailable = (msg: string) => {
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background: rgba(124,106,247,0.12);
+  background: rgba(124, 106, 247, 0.12);
   color: #7c6af7;
   display: flex;
   align-items: center;
@@ -478,11 +608,23 @@ const isForensicAvailable = (msg: string) => {
   font-size: 18px;
   flex-shrink: 0;
 }
-.inc-device__name { font-weight: 600; font-size: 0.9rem; }
-.inc-device__ip { font-size: 0.75rem; color: rgba(var(--v-theme-on-surface), 0.4); margin-top: 2px; }
+.inc-device__name {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.inc-device__ip {
+  font-size: 0.75rem;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  margin-top: 2px;
+}
 
 /* Actions */
-.inc-actions { padding: 14px 18px; display: flex; flex-direction: column; gap: 9px; }
+.inc-actions {
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
 .inc-resolved {
   display: flex;
   align-items: center;
@@ -514,7 +656,9 @@ const isForensicAvailable = (msg: string) => {
   border: 1px solid transparent;
   transition: all 0.15s;
 }
-.inc-btn--block { width: 100%; }
+.inc-btn--block {
+  width: 100%;
+}
 .inc-btn--ghost {
   background: rgba(var(--v-theme-on-surface), 0.05);
   border-color: rgba(var(--v-theme-on-surface), 0.1);
@@ -522,13 +666,35 @@ const isForensicAvailable = (msg: string) => {
   margin: 0 18px 16px;
   width: calc(100% - 36px);
 }
-.inc-btn--ghost:hover { background: rgba(var(--v-theme-on-surface), 0.09); }
-.inc-btn--warn    { background: rgba(251,191,36,0.12); border-color: rgba(251,191,36,0.2); color: #fbbf24; }
-.inc-btn--warn:hover { background: rgba(251,191,36,0.2); }
-.inc-btn--success { background: rgba(52,211,153,0.12); border-color: rgba(52,211,153,0.2); color: #34d399; }
-.inc-btn--success:hover { background: rgba(52,211,153,0.2); }
-.inc-btn--danger  { background: rgba(248,113,113,0.12); border-color: rgba(248,113,113,0.2); color: #f87171; margin: 12px 18px 16px; width: calc(100% - 36px); }
-.inc-btn--danger:hover { background: rgba(248,113,113,0.2); }
+.inc-btn--ghost:hover {
+  background: rgba(var(--v-theme-on-surface), 0.09);
+}
+.inc-btn--warn {
+  background: rgba(251, 191, 36, 0.12);
+  border-color: rgba(251, 191, 36, 0.2);
+  color: #fbbf24;
+}
+.inc-btn--warn:hover {
+  background: rgba(251, 191, 36, 0.2);
+}
+.inc-btn--success {
+  background: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.2);
+  color: #34d399;
+}
+.inc-btn--success:hover {
+  background: rgba(52, 211, 153, 0.2);
+}
+.inc-btn--danger {
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.2);
+  color: #f87171;
+  margin: 12px 18px 16px;
+  width: calc(100% - 36px);
+}
+.inc-btn--danger:hover {
+  background: rgba(248, 113, 113, 0.2);
+}
 
 /* Empty */
 .inc-empty {
@@ -540,12 +706,21 @@ const isForensicAvailable = (msg: string) => {
   gap: 14px;
   color: rgba(var(--v-theme-on-surface), 0.4);
 }
-.inc-empty__ico { font-size: 48px; }
-.inc-empty p { font-size: 0.9rem; margin: 0; }
+.inc-empty__ico {
+  font-size: 48px;
+}
+.inc-empty p {
+  font-size: 0.9rem;
+  margin: 0;
+}
 
 /* Responsive */
 @media (max-width: 900px) {
-  .inc-layout { grid-template-columns: 1fr; }
-  .inc-skel-grid { grid-template-columns: 1fr; }
+  .inc-layout {
+    grid-template-columns: 1fr;
+  }
+  .inc-skel-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

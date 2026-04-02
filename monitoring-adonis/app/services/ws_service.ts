@@ -42,10 +42,7 @@ async function isRoomJoinAllowed(user: User, room: string): Promise<boolean> {
   const deviceMatch = /^device\.(\d+)$/.exec(room)
   if (deviceMatch) {
     const deviceId = Number.parseInt(deviceMatch[1]!, 10)
-    const owned = await Device.query()
-      .where('id', deviceId)
-      .where('user_id', user.id)
-      .first()
+    const owned = await Device.query().where('id', deviceId).where('user_id', user.id).first()
     return !!owned
   }
 
@@ -86,7 +83,7 @@ class WsService {
       },
       transports: ['websocket', 'polling'],
       pingInterval: 25000, // Send ping every 25 seconds to keep proxies (like Nginx) alive
-      pingTimeout: 60000,  // Wait 60 seconds for a pong to tolerate event loop delays during heavy tasks
+      pingTimeout: 60000, // Wait 60 seconds for a pong to tolerate event loop delays during heavy tasks
       connectionStateRecovery: {
         maxDisconnectionDuration: 2 * 60 * 1000,
         skipMiddlewares: true,
@@ -177,7 +174,7 @@ class WsService {
           const deviceId = Number.parseInt(deviceMatch[1]!, 10)
           await this.stopDockerPolling(deviceId)
         }
-        
+
         if (room === 'admin:logs') {
           await this.stopLogPolling()
         }
@@ -219,7 +216,7 @@ class WsService {
     }
 
     logger.info(`Starting Docker polling for device ${deviceId}`)
-    
+
     // Initial fetch
     this.refreshDockerMetrics(deviceId)
 
@@ -233,7 +230,7 @@ class WsService {
   private async stopDockerPolling(deviceId: number) {
     const room = `device.${deviceId}`
     const sockets = await this.io?.in(room).fetchSockets()
-    
+
     // If no sockets left in the room, stop polling
     if (!sockets || sockets.length === 0) {
       const timer = this.dockerPollers.get(deviceId)
@@ -267,17 +264,15 @@ class WsService {
       }
     } catch {}
 
-    logger.info('Starting system logs polling for WS')
-
     this.logPoller = setInterval(() => {
       try {
         if (!fs.existsSync(logPath)) return
         const stat = fs.statSync(logPath)
-        
+
         if (stat.size > this.lastLogSize) {
           const stream = fs.createReadStream(logPath, { start: this.lastLogSize, end: stat.size })
           this.lastLogSize = stat.size
-          
+
           let buffer = ''
           stream.on('data', (chunk) => {
             buffer += chunk.toString()

@@ -6,12 +6,7 @@ export default class extends BaseSchema {
   async up() {
     this.schema.createTable(this.tableName, (table) => {
       table.increments('id')
-      table
-        .integer('device_id')
-        .unsigned()
-        .references('id')
-        .inTable('devices')
-        .onDelete('CASCADE')
+      table.integer('device_id').unsigned().references('id').inTable('devices').onDelete('CASCADE')
       table.string('container_id').notNullable()
       table.string('container_name').notNullable()
       table.decimal('cpu_percent', 5, 2).nullable()

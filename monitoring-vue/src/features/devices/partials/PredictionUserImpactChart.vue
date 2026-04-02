@@ -23,7 +23,7 @@ ChartJS.register(
   Title,
   Tooltip,
   Legend,
-  TimeScale
+  TimeScale,
 );
 
 const props = defineProps({
@@ -37,7 +37,7 @@ const { baseLineOptions, createLineDataset } = useChartOptions();
 
 const chartData = computed(() => {
   const sorted = [...props.history].sort(
-    (a, b) => new Date(a.created_at) - new Date(b.created_at)
+    (a, b) => new Date(a.created_at) - new Date(b.created_at),
   );
 
   return {
@@ -49,7 +49,7 @@ const chartData = computed(() => {
           y: Number(item.predicted_users),
         })),
         "#FF9800",
-        "#FFB74D"
+        "#FFB74D",
       ),
     ],
   };

@@ -31,7 +31,8 @@ const emit = defineEmits(["update:modelValue", "confirm"]);
           class="confirm-dialog__cancel"
           :disabled="loading"
           @click="emit('update:modelValue', false)"
-        >Cancel</v-btn>
+          >Cancel</v-btn
+        >
         <v-btn
           :color="confirmColor"
           variant="flat"
@@ -39,7 +40,8 @@ const emit = defineEmits(["update:modelValue", "confirm"]);
           :loading="loading"
           :disabled="loading"
           @click="emit('confirm')"
-        >{{ confirmText }}</v-btn>
+          >{{ confirmText }}</v-btn
+        >
       </div>
     </div>
   </v-dialog>

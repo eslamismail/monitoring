@@ -14,7 +14,10 @@ export default class SnmpService implements DeviceProtocolService {
   private readonly SESSION_TTL_MS = 30_000 // 30 seconds
 
   private static cpuHistory = new Map<number, Map<number, { cpuTime: number; timestamp: number }>>()
-  private static netHistory = new Map<number, Map<string, { rx: number; tx: number; timestamp: number }>>()
+  private static netHistory = new Map<
+    number,
+    Map<string, { rx: number; tx: number; timestamp: number }>
+  >()
 
   constructor() {
     // Periodic sweep: close sessions that haven't been used in > TTL
@@ -98,7 +101,7 @@ export default class SnmpService implements DeviceProtocolService {
       const v3Options: any = {
         ...options,
       }
- 
+
       // Determine effective security level — fall back if priv fields are missing
       let effectiveLevel = device.snmp_security_level?.toLowerCase() || 'noauthnopriv'
       if (effectiveLevel === 'authpriv' && !device.snmp_priv_password) {
@@ -116,12 +119,12 @@ export default class SnmpService implements DeviceProtocolService {
           `Device ${device.id}: auth required but no auth password — falling back to noAuthNoPriv`
         )
       }
- 
+
       const userOptions: any = {
         name: device.snmp_username || '',
         level: this.mapSecurityLevel(effectiveLevel),
       }
- 
+
       if (device.snmp_auth_password && effectiveLevel !== 'noauthnopriv') {
         userOptions.authProtocol =
           device.snmp_auth_protocol?.toLowerCase() === 'sha'
@@ -129,7 +132,7 @@ export default class SnmpService implements DeviceProtocolService {
             : snmp.AuthProtocols.md5
         userOptions.authKey = device.snmp_auth_password
       }
- 
+
       if (device.snmp_priv_password && effectiveLevel === 'authpriv') {
         userOptions.privProtocol =
           device.snmp_priv_protocol?.toLowerCase() === 'aes'
@@ -137,7 +140,7 @@ export default class SnmpService implements DeviceProtocolService {
             : snmp.PrivProtocols.des
         userOptions.privKey = device.snmp_priv_password
       }
- 
+
       return snmp.createV3Session(device.ip_address!, userOptions, v3Options)
     }
 
@@ -711,7 +714,7 @@ export default class SnmpService implements DeviceProtocolService {
       // Try to get a more specific version from sysDescr first
       const buildMatch = sysDescr.match(/build\s+(\d+)/i)
       const versionMatch = sysDescr.match(/version\s+([\d\.]+)/i)
- 
+
       if (buildMatch) {
         os_version = versionMatch
           ? `${versionMatch[1]} (Build ${buildMatch[1]})`
@@ -719,7 +722,7 @@ export default class SnmpService implements DeviceProtocolService {
       } else {
         os_version = versionMatch ? versionMatch[1].trim() : null
       }
- 
+
       // If it's just reporting 6.3 (NT version), try to find "Windows 11" or "Windows 10" etc.
       const marketingMatch = sysDescr.match(/Windows\s+([\d\.\w\s]+?)(?=\s|$|version|build)/i)
       if (marketingMatch && (!os_version || os_version === '6.3')) {
@@ -729,7 +732,7 @@ export default class SnmpService implements DeviceProtocolService {
       os_name = 'Linux'
       const match = sysDescr.match(/linux\s+version\s+([\d\.-]+)/i) || sysDescr.match(/#(\d+.*?) /)
       os_version = match ? match[1].trim() : null
- 
+
       if (desc.includes('ubuntu')) os_name = 'Ubuntu'
       else if (desc.includes('debian')) os_name = 'Debian'
       else if (desc.includes('centos')) os_name = 'CentOS'
@@ -812,7 +815,7 @@ export default class SnmpService implements DeviceProtocolService {
     }
 
     const { os_name, os_version } = this.identifyOs(device.sys_descr || '')
- 
+
     return {
       cpu_cores: cpu_cores || null,
       ram_total_gb: ram_total_gb || null,

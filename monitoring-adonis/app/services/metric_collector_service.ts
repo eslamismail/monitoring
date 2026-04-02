@@ -324,7 +324,8 @@ export default class MetricCollectorService {
       !device.spec || !device.spec.cpu_cores || !device.spec.ram_total_gb || !device.spec.os_name
 
     const isTimeForSync =
-      !device.last_successful_poll_at || now.diff(device.last_successful_poll_at, 'hours').hours >= 1
+      !device.last_successful_poll_at ||
+      now.diff(device.last_successful_poll_at, 'hours').hours >= 1
 
     const shouldSyncMetadata =
       !device.sys_name || !device.sys_descr || hasMissingSpecs || isTimeForSync

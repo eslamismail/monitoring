@@ -23,7 +23,7 @@ const options = ref({
   page: 1,
   itemsPerPage: 15,
 });
-// 
+//
 const totalItems = ref(0);
 
 const headers = [
@@ -118,11 +118,15 @@ const handleNewLog = (log: LogEntry) => {
   // Only add if it matches current filters and we're on the first page
   if (options.value.page !== 1) return;
   if (selectedLevel.value && log.level !== selectedLevel.value) return;
-  if (search.value && !log.message.toLowerCase().includes(search.value.toLowerCase())) return;
+  if (
+    search.value &&
+    !log.message.toLowerCase().includes(search.value.toLowerCase())
+  )
+    return;
 
   logs.value.unshift(log);
   totalItems.value++;
-  
+
   // Optional: keep array size manageable if it grows too large
   if (logs.value.length > options.value.itemsPerPage) {
     logs.value.pop();
@@ -210,9 +214,9 @@ onUnmounted(() => {
             </v-list-item>
           </template>
         </v-select>
-        
+
         <v-spacer></v-spacer>
-        
+
         <div class="text-caption text-medium-emphasis">
           Total {{ totalItems }} entrie(s)
         </div>
@@ -258,8 +262,8 @@ onUnmounted(() => {
 
         <!-- Message Column -->
         <template v-slot:item.message="{ item }">
-          <div class="font-monospace text-body-2" style="word-break: break-all;">
-            {{ item.message || '<No Message>' }}
+          <div class="font-monospace text-body-2" style="word-break: break-all">
+            {{ item.message || "[No Message]" }}
           </div>
         </template>
 
@@ -283,16 +287,20 @@ onUnmounted(() => {
             </template>
             <v-card min-width="400" max-width="600" class="pa-0 border">
               <v-toolbar color="surface-variant" density="compact">
-                <v-toolbar-title class="text-subtitle-2 font-monospace">Log Context</v-toolbar-title>
+                <v-toolbar-title class="text-subtitle-2 font-monospace"
+                  >Log Context</v-toolbar-title
+                >
               </v-toolbar>
               <v-card-text class="pa-0">
-                <pre class="bg-grey-darken-4 text-green-lighten-2 pa-3 text-caption overflow-auto" style="max-height: 400px; margin: 0;">{{ JSON.stringify(item.context, null, 2) }}</pre>
+                <pre
+                  class="bg-grey-darken-4 text-green-lighten-2 pa-3 text-caption overflow-auto"
+                  style="max-height: 400px; margin: 0"
+                  >{{ JSON.stringify(item.context, null, 2) }}</pre
+                >
               </v-card-text>
             </v-card>
           </v-menu>
-          <div v-else class="text-caption text-medium-emphasis">
-            -
-          </div>
+          <div v-else class="text-caption text-medium-emphasis">-</div>
         </template>
       </v-data-table-server>
     </v-card>

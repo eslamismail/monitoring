@@ -44,8 +44,14 @@ watch(
           return diff / timeDiff;
         };
         if (!newBandwidths[ifaceName]) newBandwidths[ifaceName] = {};
-        newBandwidths[ifaceName].in = calculateRate(stats.in?.value, prev.in?.value);
-        newBandwidths[ifaceName].out = calculateRate(stats.out?.value, prev.out?.value);
+        newBandwidths[ifaceName].in = calculateRate(
+          stats.in?.value,
+          prev.in?.value,
+        );
+        newBandwidths[ifaceName].out = calculateRate(
+          stats.out?.value,
+          prev.out?.value,
+        );
       }
     });
 
@@ -82,7 +88,11 @@ const interfaces = computed(() => Object.keys(props.networkMetrics).sort());
         v-for="iface in interfaces"
         :key="iface"
         class="net-card"
-        :class="networkMetrics[iface].in?.metadata?.status === 'up' ? 'net-card--up' : 'net-card--down'"
+        :class="
+          networkMetrics[iface].in?.metadata?.status === 'up'
+            ? 'net-card--up'
+            : 'net-card--down'
+        "
       >
         <!-- Card header row -->
         <div class="net-card__head">
@@ -92,7 +102,11 @@ const interfaces = computed(() => Object.keys(props.networkMetrics).sort());
           <span class="net-card__name">{{ iface }}</span>
           <span
             class="net-card__status"
-            :class="networkMetrics[iface].in?.metadata?.status === 'up' ? 'net-card__status--up' : 'net-card__status--down'"
+            :class="
+              networkMetrics[iface].in?.metadata?.status === 'up'
+                ? 'net-card__status--up'
+                : 'net-card__status--down'
+            "
           >
             <span class="net-card__status-dot"></span>
             {{ networkMetrics[iface].in?.metadata?.status || "unknown" }}
@@ -104,7 +118,9 @@ const interfaces = computed(() => Object.keys(props.networkMetrics).sort());
           <!-- RX -->
           <div class="net-stat">
             <div class="net-stat__label">
-              <v-icon size="12" class="mr-1" color="success">mdi-arrow-down</v-icon>
+              <v-icon size="12" class="mr-1" color="success"
+                >mdi-arrow-down</v-icon
+              >
               Incoming (RX)
             </div>
             <div class="net-stat__rate">
@@ -120,7 +136,9 @@ const interfaces = computed(() => Object.keys(props.networkMetrics).sort());
           <!-- TX -->
           <div class="net-stat">
             <div class="net-stat__label">
-              <v-icon size="12" class="mr-1" color="warning">mdi-arrow-up</v-icon>
+              <v-icon size="12" class="mr-1" color="warning"
+                >mdi-arrow-up</v-icon
+              >
               Outgoing (TX)
             </div>
             <div class="net-stat__rate">
@@ -187,9 +205,15 @@ const interfaces = computed(() => Object.keys(props.networkMetrics).sort());
   overflow: hidden;
   transition: border-color 0.15s;
 }
-.net-card--up   { border-left: 3px solid #10b981; }
-.net-card--down { border-left: 3px solid #f87171; }
-.net-card:hover { border-color: rgba(var(--v-theme-primary), 0.2); }
+.net-card--up {
+  border-left: 3px solid #10b981;
+}
+.net-card--down {
+  border-left: 3px solid #f87171;
+}
+.net-card:hover {
+  border-color: rgba(var(--v-theme-primary), 0.2);
+}
 
 .net-card__head {
   display: flex;
@@ -230,8 +254,14 @@ const interfaces = computed(() => Object.keys(props.networkMetrics).sort());
   padding: 2px 8px;
   border-radius: 6px;
 }
-.net-card__status--up   { background: rgba(16,185,129,0.12); color: #10b981; }
-.net-card__status--down { background: rgba(248,113,113,0.12); color: #f87171; }
+.net-card__status--up {
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+}
+.net-card__status--down {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
 
 .net-card__status-dot {
   width: 5px;
@@ -247,7 +277,9 @@ const interfaces = computed(() => Object.keys(props.networkMetrics).sort());
   gap: 0;
 }
 
-.net-stat { flex: 1; }
+.net-stat {
+  flex: 1;
+}
 
 .net-stat-divider {
   width: 1px;

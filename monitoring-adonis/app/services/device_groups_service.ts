@@ -23,7 +23,7 @@ export default class DeviceGroupsService {
   async create(user: User, data: any) {
     return DeviceGroup.create({
       ...data,
-      user_id: user.id
+      user_id: user.id,
     })
   }
 

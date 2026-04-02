@@ -20,7 +20,17 @@ let timer: any = null;
 
 const devices = ref<PaginatedResponse<Device>>({
   data: [],
-  meta: { total: 0, per_page: 15, current_page: 1, last_page: 1, first_page: 1, first_page_url: "", last_page_url: "", next_page_url: null, previous_page_url: null },
+  meta: {
+    total: 0,
+    per_page: 15,
+    current_page: 1,
+    last_page: 1,
+    first_page: 1,
+    first_page_url: "",
+    last_page_url: "",
+    next_page_url: null,
+    previous_page_url: null,
+  },
 });
 const groups = ref<DeviceGroup[]>([]);
 const search = ref("");
@@ -41,17 +51,32 @@ const tableHeaders = [
   { title: "Uptime", key: "uptime", align: "center" as const },
   { title: "OS", key: "spec.os_name" },
   { title: "Polling", key: "polling_interval", align: "center" as const },
-  { title: "IP Address", key: "ip_address", align: "end" as const, class: "d-none d-md-table-cell" },
+  {
+    title: "IP Address",
+    key: "ip_address",
+    align: "end" as const,
+    class: "d-none d-md-table-cell",
+  },
   { title: "Added", key: "created_at", align: "end" as const },
   { title: "", key: "actions", align: "end" as const, sortable: false },
 ];
 
 const statusOptions = [
   { title: "All Status", value: null },
-  { title: "Online", value: "online", icon: "mdi-check-circle", color: "success" },
+  {
+    title: "Online",
+    value: "online",
+    icon: "mdi-check-circle",
+    color: "success",
+  },
   { title: "Offline", value: "offline", icon: "mdi-power-off", color: "grey" },
   { title: "Warning", value: "warning", icon: "mdi-alert", color: "warning" },
-  { title: "Critical", value: "critical", icon: "mdi-alert-octagon", color: "error" },
+  {
+    title: "Critical",
+    value: "critical",
+    icon: "mdi-alert-octagon",
+    color: "error",
+  },
 ];
 
 const getUptimeValue = (device: any) => {
@@ -59,7 +84,9 @@ const getUptimeValue = (device: any) => {
   if (!uptimeData) return null;
   const baseValue = Number(uptimeData.value);
   const collectedAt = moment(uptimeData.collected_at).valueOf();
-  const elapsed = Math.floor((currentTime.value.valueOf() - collectedAt) / 1000);
+  const elapsed = Math.floor(
+    (currentTime.value.valueOf() - collectedAt) / 1000,
+  );
   return Math.max(0, baseValue + elapsed);
 };
 
@@ -67,10 +94,20 @@ const fetchData = async (p = page.value) => {
   loading.value = true;
   page.value = p;
   try {
-    const params = { page: page.value, search: search.value || undefined, status: status.value || undefined, group: group.value || undefined };
-    const [devRes, groupRes] = await Promise.all([deviceService.getAll(params), deviceService.getGroups()]);
+    const params = {
+      page: page.value,
+      search: search.value || undefined,
+      status: status.value || undefined,
+      group: group.value || undefined,
+    };
+    const [devRes, groupRes] = await Promise.all([
+      deviceService.getAll(params),
+      deviceService.getGroups(),
+    ]);
     devices.value = devRes;
-    groups.value = Array.isArray(groupRes) ? groupRes : (groupRes as any).data || [];
+    groups.value = Array.isArray(groupRes)
+      ? groupRes
+      : (groupRes as any).data || [];
   } catch (err) {
   } finally {
     loading.value = false;
@@ -79,11 +116,16 @@ const fetchData = async (p = page.value) => {
 
 onMounted(() => {
   fetchData();
-  timer = setInterval(() => { currentTime.value = moment(); }, 1000);
+  timer = setInterval(() => {
+    currentTime.value = moment();
+  }, 1000);
   on("dashboard.updated", (event: any) => {
     if (event.devices && Array.isArray(event.devices)) {
       const deviceMap = new Map(event.devices.map((d: any) => [d.id, d]));
-      devices.value.data = devices.value.data.map((d) => { const updated = deviceMap.get(d.id); return updated ? { ...d, ...updated } : d; });
+      devices.value.data = devices.value.data.map((d) => {
+        const updated = deviceMap.get(d.id);
+        return updated ? { ...d, ...updated } : d;
+      });
     }
   });
   on("metrics.updated", (event: any) => {
@@ -94,11 +136,19 @@ onMounted(() => {
   });
 });
 
-onUnmounted(() => { if (timer) clearInterval(timer); });
-watch([status, group], () => { page.value = 1; fetchData(); });
+onUnmounted(() => {
+  if (timer) clearInterval(timer);
+});
+watch([status, group], () => {
+  page.value = 1;
+  fetchData();
+});
 watch(page, () => fetchData());
 
-const confirmDeleteDevice = (device: Device) => { deviceToDelete.value = device; deleteDialog.value = true; };
+const confirmDeleteDevice = (device: Device) => {
+  deviceToDelete.value = device;
+  deleteDialog.value = true;
+};
 const deleteDevice = async () => {
   if (deviceToDelete.value) {
     deleteLoading.value = true;
@@ -113,62 +163,161 @@ const deleteDevice = async () => {
     }
   }
 };
-const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ name: "devices.show", params: { id: item.id } }); };
+const handleRowClick = (_: any, { item }: { item: Device }) => {
+  router.push({ name: "devices.show", params: { id: item.id } });
+};
 </script>
 
 <template>
   <div>
-    <PageHeader title="Devices" subtitle="Monitor and manage your SNMP-enabled infrastructure">
+    <PageHeader
+      title="Devices"
+      subtitle="Monitor and manage your SNMP-enabled infrastructure"
+    >
       <template #actions>
-        <v-btn-toggle v-model="viewMode" mandatory variant="outlined" divided density="comfortable" rounded="lg">
-          <v-btn value="table" size="small"><v-icon>mdi-format-list-bulleted</v-icon></v-btn>
-          <v-btn value="grid" size="small"><v-icon>mdi-view-grid</v-icon></v-btn>
+        <v-btn-toggle
+          v-model="viewMode"
+          mandatory
+          variant="outlined"
+          divided
+          density="comfortable"
+          rounded="lg"
+        >
+          <v-btn value="table" size="small"
+            ><v-icon>mdi-format-list-bulleted</v-icon></v-btn
+          >
+          <v-btn value="grid" size="small"
+            ><v-icon>mdi-view-grid</v-icon></v-btn
+          >
         </v-btn-toggle>
-        <v-btn color="primary" prepend-icon="mdi-plus" rounded="lg" elevation="0"
-          @click="router.push({ name: 'devices.create' })">Add Device</v-btn>
+        <v-btn
+          color="primary"
+          prepend-icon="mdi-plus"
+          rounded="lg"
+          elevation="0"
+          @click="router.push({ name: 'devices.create' })"
+          >Add Device</v-btn
+        >
       </template>
     </PageHeader>
 
     <!-- Stats row -->
     <v-row class="mb-5">
       <v-col cols="6" sm="3">
-        <StatCard :value="devices.meta.total || 0" label="Total" icon="mdi-devices" color="primary" :loading="loading" />
+        <StatCard
+          :value="devices.meta.total || 0"
+          label="Total"
+          icon="mdi-devices"
+          color="primary"
+          :loading="loading"
+        />
       </v-col>
       <v-col cols="6" sm="3">
-        <StatCard :value="devices.data.filter((d) => d.status === 'online').length" label="Online" icon="mdi-check-circle-outline" color="success" :loading="loading" />
+        <StatCard
+          :value="devices.data.filter((d) => d.status === 'online').length"
+          label="Online"
+          icon="mdi-check-circle-outline"
+          color="success"
+          :loading="loading"
+        />
       </v-col>
       <v-col cols="6" sm="3">
-        <StatCard :value="devices.data.filter((d) => d.status === 'warning').length" label="Warning" icon="mdi-alert-outline" color="warning" :loading="loading" />
+        <StatCard
+          :value="devices.data.filter((d) => d.status === 'warning').length"
+          label="Warning"
+          icon="mdi-alert-outline"
+          color="warning"
+          :loading="loading"
+        />
       </v-col>
       <v-col cols="6" sm="3">
-        <StatCard :value="devices.data.filter((d) => ['critical','offline'].includes(d.status)).length" label="Issues" icon="mdi-close-circle-outline" color="error" :loading="loading" />
+        <StatCard
+          :value="
+            devices.data.filter((d) =>
+              ['critical', 'offline'].includes(d.status),
+            ).length
+          "
+          label="Issues"
+          icon="mdi-close-circle-outline"
+          color="error"
+          :loading="loading"
+        />
       </v-col>
     </v-row>
 
     <!-- Filters -->
     <FilterBar>
       <v-col cols="12" md="5">
-        <v-text-field v-model="search" label="Search devices..." prepend-inner-icon="mdi-magnify" clearable hide-details
-          @keyup.enter="page = 1; fetchData();" @click:clear="search = ''; page = 1; fetchData();" />
+        <v-text-field
+          v-model="search"
+          label="Search devices..."
+          prepend-inner-icon="mdi-magnify"
+          clearable
+          hide-details
+          @keyup.enter="
+            page = 1;
+            fetchData();
+          "
+          @click:clear="
+            search = '';
+            page = 1;
+            fetchData();
+          "
+        />
       </v-col>
       <v-col cols="12" sm="6" md="3">
-        <v-select v-model="status" label="Status" :items="statusOptions" item-title="title" item-value="value" hide-details />
+        <v-select
+          v-model="status"
+          label="Status"
+          :items="statusOptions"
+          item-title="title"
+          item-value="value"
+          hide-details
+        />
       </v-col>
       <v-col cols="12" sm="6" md="3">
-        <v-select v-model="group" label="Group" :items="[{ name: 'All Groups', id: null }, ...groups]" item-title="name" item-value="id" hide-details />
+        <v-select
+          v-model="group"
+          label="Group"
+          :items="[{ name: 'All Groups', id: null }, ...groups]"
+          item-title="name"
+          item-value="id"
+          hide-details
+        />
       </v-col>
       <v-col cols="12" md="1" class="d-flex justify-end">
-        <v-btn variant="tonal" :loading="loading" @click="page = 1; fetchData();" icon rounded="lg">
+        <v-btn
+          variant="tonal"
+          :loading="loading"
+          @click="
+            page = 1;
+            fetchData();
+          "
+          icon
+          rounded="lg"
+        >
           <v-icon>mdi-magnify</v-icon>
         </v-btn>
       </v-col>
     </FilterBar>
 
     <!-- Empty state -->
-    <EmptyState v-if="!loading && !devices.data.length" icon="mdi-server-plus" title="No Devices Found" subtitle="Add your first device to start monitoring your infrastructure.">
+    <EmptyState
+      v-if="!loading && !devices.data.length"
+      icon="mdi-server-plus"
+      title="No Devices Found"
+      subtitle="Add your first device to start monitoring your infrastructure."
+    >
       <template #action>
-        <v-btn color="primary" size="large" prepend-icon="mdi-plus" rounded="lg" elevation="0"
-          @click="router.push({ name: 'devices.create' })">Add Device</v-btn>
+        <v-btn
+          color="primary"
+          size="large"
+          prepend-icon="mdi-plus"
+          rounded="lg"
+          elevation="0"
+          @click="router.push({ name: 'devices.create' })"
+          >Add Device</v-btn
+        >
       </template>
     </EmptyState>
 
@@ -201,11 +350,15 @@ const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ n
           <code class="device-ip">{{ item.ip_address }}</code>
         </template>
         <template v-slot:item.spec.cpu_cores="{ item }">
-          <span v-if="item.spec?.cpu_cores" class="text-caption">{{ item.spec.cpu_cores }} cores</span>
+          <span v-if="item.spec?.cpu_cores" class="text-caption"
+            >{{ item.spec.cpu_cores }} cores</span
+          >
           <span v-else class="text-medium-emphasis">—</span>
         </template>
         <template v-slot:item.spec.ram_total_gb="{ item }">
-          <span v-if="item.spec?.ram_total_gb" class="text-caption">{{ item.spec.ram_total_gb }} GB</span>
+          <span v-if="item.spec?.ram_total_gb" class="text-caption"
+            >{{ item.spec.ram_total_gb }} GB</span
+          >
           <span v-else class="text-medium-emphasis">—</span>
         </template>
         <template v-slot:item.uptime="{ item }">
@@ -216,27 +369,51 @@ const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ n
         <template v-slot:item.spec.os_name="{ item }">
           <div class="d-flex align-center" v-if="item.spec?.os_name">
             <v-icon size="13" class="mr-1" color="medium-emphasis">
-              {{ (item.spec.os_name || "").toLowerCase().includes("windows") ? "mdi-microsoft-windows" : "mdi-linux" }}
+              {{
+                (item.spec.os_name || "").toLowerCase().includes("windows")
+                  ? "mdi-microsoft-windows"
+                  : "mdi-linux"
+              }}
             </v-icon>
             <span class="text-caption">{{ item.spec.os_name }}</span>
           </div>
           <span v-else class="text-medium-emphasis">—</span>
         </template>
         <template v-slot:item.polling_interval="{ item }">
-          <v-chip size="x-small" label variant="tonal" color="secondary" rounded="lg">
+          <v-chip
+            size="x-small"
+            label
+            variant="tonal"
+            color="secondary"
+            rounded="lg"
+          >
             {{ formatUptime(item.polling_interval || 0) }}
           </v-chip>
         </template>
         <template v-slot:item.created_at="{ item }">
-          <span class="text-caption text-medium-emphasis">{{ formatDateTime(item.created_at) }}</span>
+          <span class="text-caption text-medium-emphasis">{{
+            formatDateTime(item.created_at)
+          }}</span>
         </template>
         <template v-slot:item.actions="{ item }">
           <div @click.stop class="d-flex gap-1">
-            <v-btn icon size="small" variant="text"
-              @click="router.push({ name: 'devices.show', params: { id: item.id } })">
+            <v-btn
+              icon
+              size="small"
+              variant="text"
+              @click="
+                router.push({ name: 'devices.show', params: { id: item.id } })
+              "
+            >
               <v-icon size="16">mdi-eye-outline</v-icon>
             </v-btn>
-            <v-btn icon size="small" variant="text" color="error" @click="confirmDeleteDevice(item)">
+            <v-btn
+              icon
+              size="small"
+              variant="text"
+              color="error"
+              @click="confirmDeleteDevice(item)"
+            >
               <v-icon size="16">mdi-delete-outline</v-icon>
             </v-btn>
           </div>
@@ -247,39 +424,83 @@ const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ n
 
     <!-- Grid view -->
     <v-row v-else-if="viewMode === 'grid'" class="mt-2">
-      <v-col v-for="device in devices.data" :key="device.id" cols="12" sm="6" md="4" lg="3">
-        <div class="device-card" @click="router.push({ name: 'devices.show', params: { id: device.id } })">
+      <v-col
+        v-for="device in devices.data"
+        :key="device.id"
+        cols="12"
+        sm="6"
+        md="4"
+        lg="3"
+      >
+        <div
+          class="device-card"
+          @click="
+            router.push({ name: 'devices.show', params: { id: device.id } })
+          "
+        >
           <div class="device-card__top">
-            <div class="device-card__icon" :class="`device-card__icon--${device.status}`">
+            <div
+              class="device-card__icon"
+              :class="`device-card__icon--${device.status}`"
+            >
               <v-icon size="20">mdi-server</v-icon>
             </div>
-            <div class="device-card__status-badge" :class="`device-card__status-badge--${device.status}`">
+            <div
+              class="device-card__status-badge"
+              :class="`device-card__status-badge--${device.status}`"
+            >
               {{ device.status }}
             </div>
           </div>
-          <div class="device-card__name" :title="device.name">{{ device.name }}</div>
+          <div class="device-card__name" :title="device.name">
+            {{ device.name }}
+          </div>
           <div class="device-card__ip">
-            <v-icon size="12" class="mr-1">mdi-ip-network</v-icon>{{ device.ip_address }}
+            <v-icon size="12" class="mr-1">mdi-ip-network</v-icon
+            >{{ device.ip_address }}
           </div>
           <div class="device-card__chips" v-if="device.spec">
             <span class="device-chip device-chip--info">
-              <v-icon size="11">mdi-cpu-64-bit</v-icon> {{ device.spec.cpu_cores }}
+              <v-icon size="11">mdi-cpu-64-bit</v-icon>
+              {{ device.spec.cpu_cores }}
             </span>
             <span class="device-chip device-chip--secondary">
-              <v-icon size="11">mdi-memory</v-icon> {{ device.spec.ram_total_gb }}G
+              <v-icon size="11">mdi-memory</v-icon>
+              {{ device.spec.ram_total_gb }}G
             </span>
             <span class="device-chip device-chip--info">
-              <v-icon size="11">mdi-clock-outline</v-icon> {{ formatUptime(getUptimeValue(device) || 0) }}
+              <v-icon size="11">mdi-clock-outline</v-icon>
+              {{ formatUptime(getUptimeValue(device) || 0) }}
             </span>
           </div>
           <div class="device-card__footer">
-            <span class="device-card__date">{{ formatDate(device.created_at) }}</span>
+            <span class="device-card__date">{{
+              formatDate(device.created_at)
+            }}</span>
             <div class="d-flex gap-1" @click.stop>
-              <v-btn v-if="device.latest_forensic_id" variant="flat" color="error" size="x-small" rounded="lg"
-                @click.stop="router.push({ name: 'incidents.forensic', params: { id: device.latest_forensic_id } })" class="pulse-btn">
+              <v-btn
+                v-if="device.latest_forensic_id"
+                variant="flat"
+                color="error"
+                size="x-small"
+                rounded="lg"
+                @click.stop="
+                  router.push({
+                    name: 'incidents.forensic',
+                    params: { id: device.latest_forensic_id },
+                  })
+                "
+                class="pulse-btn"
+              >
                 <v-icon start size="11">mdi-magnify-scan</v-icon>Report
               </v-btn>
-              <v-btn icon size="x-small" variant="tonal" color="error" @click.stop="confirmDeleteDevice(device)">
+              <v-btn
+                icon
+                size="x-small"
+                variant="tonal"
+                color="error"
+                @click.stop="confirmDeleteDevice(device)"
+              >
                 <v-icon size="12">mdi-delete-outline</v-icon>
               </v-btn>
             </div>
@@ -290,7 +511,14 @@ const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ n
 
     <!-- Pagination -->
     <div class="d-flex justify-center mt-6" v-if="devices.meta?.last_page > 1">
-      <v-pagination v-model="page" :length="devices.meta?.last_page" total-visible="7" rounded="lg" variant="flat" density="comfortable" />
+      <v-pagination
+        v-model="page"
+        :length="devices.meta?.last_page"
+        total-visible="7"
+        rounded="lg"
+        variant="flat"
+        density="comfortable"
+      />
     </div>
 
     <ConfirmDialog
@@ -325,11 +553,22 @@ const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ n
   border-radius: 50%;
 }
 
-.device-dot--online   { background: #34d399; box-shadow: 0 0 6px rgba(52,211,153,0.4); }
-.device-dot--offline  { background: rgba(var(--v-theme-on-surface), 0.2); }
-.device-dot--warning  { background: #fbbf24; }
-.device-dot--critical { background: #f87171; }
-.device-dot--unknown  { background: rgba(var(--v-theme-on-surface), 0.15); }
+.device-dot--online {
+  background: #34d399;
+  box-shadow: 0 0 6px rgba(52, 211, 153, 0.4);
+}
+.device-dot--offline {
+  background: rgba(var(--v-theme-on-surface), 0.2);
+}
+.device-dot--warning {
+  background: #fbbf24;
+}
+.device-dot--critical {
+  background: #f87171;
+}
+.device-dot--unknown {
+  background: rgba(var(--v-theme-on-surface), 0.15);
+}
 
 .device-avatar {
   width: 30px;
@@ -341,11 +580,26 @@ const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ n
   flex-shrink: 0;
 }
 
-.device-avatar--online   { background: rgba(52,211,153,0.12); color: #34d399; }
-.device-avatar--offline  { background: rgba(var(--v-theme-on-surface), 0.07); color: rgba(var(--v-theme-on-surface), 0.3); }
-.device-avatar--warning  { background: rgba(251,191,36,0.12); color: #fbbf24; }
-.device-avatar--critical { background: rgba(248,113,113,0.12); color: #f87171; }
-.device-avatar--unknown  { background: rgba(var(--v-theme-on-surface), 0.07); color: rgba(var(--v-theme-on-surface), 0.3); }
+.device-avatar--online {
+  background: rgba(52, 211, 153, 0.12);
+  color: #34d399;
+}
+.device-avatar--offline {
+  background: rgba(var(--v-theme-on-surface), 0.07);
+  color: rgba(var(--v-theme-on-surface), 0.3);
+}
+.device-avatar--warning {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+.device-avatar--critical {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+.device-avatar--unknown {
+  background: rgba(var(--v-theme-on-surface), 0.07);
+  color: rgba(var(--v-theme-on-surface), 0.3);
+}
 
 .device-name {
   font-size: 0.875rem;
@@ -397,11 +651,26 @@ const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ n
   justify-content: center;
 }
 
-.device-card__icon--online   { background: rgba(52,211,153,0.12); color: #34d399; }
-.device-card__icon--offline  { background: rgba(var(--v-theme-on-surface), 0.07); color: rgba(var(--v-theme-on-surface), 0.3); }
-.device-card__icon--warning  { background: rgba(251,191,36,0.12); color: #fbbf24; }
-.device-card__icon--critical { background: rgba(248,113,113,0.12); color: #f87171; }
-.device-card__icon--unknown  { background: rgba(var(--v-theme-on-surface), 0.07); color: rgba(var(--v-theme-on-surface), 0.3); }
+.device-card__icon--online {
+  background: rgba(52, 211, 153, 0.12);
+  color: #34d399;
+}
+.device-card__icon--offline {
+  background: rgba(var(--v-theme-on-surface), 0.07);
+  color: rgba(var(--v-theme-on-surface), 0.3);
+}
+.device-card__icon--warning {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+.device-card__icon--critical {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+.device-card__icon--unknown {
+  background: rgba(var(--v-theme-on-surface), 0.07);
+  color: rgba(var(--v-theme-on-surface), 0.3);
+}
 
 .device-card__status-badge {
   font-size: 0.65rem;
@@ -412,11 +681,26 @@ const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ n
   letter-spacing: 0.05em;
 }
 
-.device-card__status-badge--online   { background: rgba(52,211,153,0.1); color: #34d399; }
-.device-card__status-badge--offline  { background: rgba(var(--v-theme-on-surface), 0.07); color: rgba(var(--v-theme-on-surface), 0.3); }
-.device-card__status-badge--warning  { background: rgba(251,191,36,0.1); color: #fbbf24; }
-.device-card__status-badge--critical { background: rgba(248,113,113,0.1); color: #f87171; }
-.device-card__status-badge--unknown  { background: rgba(var(--v-theme-on-surface), 0.07); color: rgba(var(--v-theme-on-surface), 0.3); }
+.device-card__status-badge--online {
+  background: rgba(52, 211, 153, 0.1);
+  color: #34d399;
+}
+.device-card__status-badge--offline {
+  background: rgba(var(--v-theme-on-surface), 0.07);
+  color: rgba(var(--v-theme-on-surface), 0.3);
+}
+.device-card__status-badge--warning {
+  background: rgba(251, 191, 36, 0.1);
+  color: #fbbf24;
+}
+.device-card__status-badge--critical {
+  background: rgba(248, 113, 113, 0.1);
+  color: #f87171;
+}
+.device-card__status-badge--unknown {
+  background: rgba(var(--v-theme-on-surface), 0.07);
+  color: rgba(var(--v-theme-on-surface), 0.3);
+}
 
 .device-card__name {
   font-size: 0.95rem;
@@ -451,8 +735,14 @@ const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ n
   border-radius: 6px;
 }
 
-.device-chip--info      { background: rgba(96,165,250,0.1); color: #60a5fa; }
-.device-chip--secondary { background: rgba(167,139,250,0.1); color: #a78bfa; }
+.device-chip--info {
+  background: rgba(96, 165, 250, 0.1);
+  color: #60a5fa;
+}
+.device-chip--secondary {
+  background: rgba(167, 139, 250, 0.1);
+  color: #a78bfa;
+}
 
 .device-card__footer {
   display: flex;
@@ -473,8 +763,14 @@ const handleRowClick = (_: any, { item }: { item: Device }) => { router.push({ n
 }
 
 @keyframes pulse-red {
-  0%   { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.5); }
-  70%  { box-shadow: 0 0 0 6px rgba(248, 113, 113, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(248, 113, 113, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(248, 113, 113, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(248, 113, 113, 0);
+  }
 }
 </style>

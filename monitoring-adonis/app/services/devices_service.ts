@@ -214,7 +214,8 @@ export default class DevicesService {
         } else {
           // Use previous prediction immediately to not block the frontend request
           aiPrediction = device.latest_prediction || null
-          this.mlPredictionService.predictForDevice(device, latestMetrics)
+          this.mlPredictionService
+            .predictForDevice(device, latestMetrics)
             .then(async (newPrediction) => {
               if (newPrediction && device.user_id) {
                 const innerNextTrainAt = device.last_trained_at
@@ -238,8 +239,12 @@ export default class DevicesService {
                       }
                     : null,
                   metrics: {
-                    cpu: latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value).toFixed(2) : '0.00',
-                    memory: latestMetrics.memory?.value ? Number(latestMetrics.memory.value).toFixed(2) : '0.00',
+                    cpu: latestMetrics.cpu?.value
+                      ? Number(latestMetrics.cpu.value).toFixed(2)
+                      : '0.00',
+                    memory: latestMetrics.memory?.value
+                      ? Number(latestMetrics.memory.value).toFixed(2)
+                      : '0.00',
                   },
                   prediction: newPrediction,
                   last_trained_at: device.last_trained_at,

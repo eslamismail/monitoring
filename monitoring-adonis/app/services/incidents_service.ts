@@ -34,7 +34,9 @@ export default class IncidentsService {
     const stats = await qb
       .select(
         db.raw(`SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as open_count`, [IncidentStatus.OPEN]),
-        db.raw(`SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as ack_count`, [IncidentStatus.ACKNOWLEDGED]),
+        db.raw(`SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as ack_count`, [
+          IncidentStatus.ACKNOWLEDGED,
+        ]),
         db.raw(
           `SUM(CASE WHEN status = ? AND resolved_at >= ? THEN 1 ELSE 0 END) as resolved_24h_count`,
           [IncidentStatus.RESOLVED, twentyFourHoursAgo]
@@ -115,7 +117,20 @@ export default class IncidentsService {
     // limit=-1 means fetch all rows without pagination
     if (limit === -1) {
       const allRows = await qb.orderBy('triggered_at', 'desc')
-      return { data: allRows.map((r: any) => r.serialize ? r.serialize() : r), meta: { total: allRows.length, per_page: allRows.length, current_page: 1, last_page: 1, first_page: 1, first_page_url: '', last_page_url: '', next_page_url: null, previous_page_url: null } }
+      return {
+        data: allRows.map((r: any) => (r.serialize ? r.serialize() : r)),
+        meta: {
+          total: allRows.length,
+          per_page: allRows.length,
+          current_page: 1,
+          last_page: 1,
+          first_page: 1,
+          first_page_url: '',
+          last_page_url: '',
+          next_page_url: null,
+          previous_page_url: null,
+        },
+      }
     }
 
     const result = await qb.orderBy('triggered_at', 'desc').paginate(page, limit)

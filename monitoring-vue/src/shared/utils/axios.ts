@@ -36,7 +36,7 @@ instance.interceptors.request.use(
     if (token) config.headers.Authorization = `Bearer ${token}`;
     return config;
   },
-  (error) => Promise.reject(error)
+  (error) => Promise.reject(error),
 );
 
 // ── Response: unwrap unified format + global notifications ─────────────────
@@ -80,12 +80,11 @@ instance.interceptors.response.use(
     if (error.response?.data?.message) {
       error.message = error.response.data.message;
     } else if (Array.isArray(error.response?.data?.data)) {
-      error.message =
-        error.response.data.data[0]?.message || error.message;
+      error.message = error.response.data.data[0]?.message || error.message;
     }
 
     return Promise.reject(error);
-  }
+  },
 );
 
 export default instance;

@@ -6,14 +6,24 @@
         <div class="auth-page__brand-logo">
           <v-icon color="white" size="28">mdi-pulse</v-icon>
         </div>
-        <h1 class="auth-page__brand-title">Join the<br/>Network</h1>
+        <h1 class="auth-page__brand-title">Join the<br />Network</h1>
         <p class="auth-page__brand-desc">
-          Start monitoring your infrastructure with intelligent SNMP tracking and AI-powered insights.
+          Start monitoring your infrastructure with intelligent SNMP tracking
+          and AI-powered insights.
         </p>
         <div class="auth-page__brand-pills">
-          <div class="auth-pill"><v-icon size="14" class="mr-1">mdi-server-network</v-icon>SNMP v2 & v3 support</div>
-          <div class="auth-pill"><v-icon size="14" class="mr-1">mdi-chart-timeline-variant</v-icon>Historical metrics</div>
-          <div class="auth-pill"><v-icon size="14" class="mr-1">mdi-bell-ring-outline</v-icon>Threshold alerts</div>
+          <div class="auth-pill">
+            <v-icon size="14" class="mr-1">mdi-server-network</v-icon>SNMP v2 &
+            v3 support
+          </div>
+          <div class="auth-pill">
+            <v-icon size="14" class="mr-1">mdi-chart-timeline-variant</v-icon
+            >Historical metrics
+          </div>
+          <div class="auth-pill">
+            <v-icon size="14" class="mr-1">mdi-bell-ring-outline</v-icon
+            >Threshold alerts
+          </div>
         </div>
       </div>
       <div class="auth-page__brand-grid"></div>
@@ -94,7 +104,9 @@
 
         <div class="auth-form__footer">
           <span class="auth-form__footer-text">Already have an account?</span>
-          <router-link to="/login" class="auth-form__footer-link">Sign in</router-link>
+          <router-link to="/login" class="auth-form__footer-link"
+            >Sign in</router-link
+          >
         </div>
       </div>
     </div>
@@ -157,8 +169,8 @@ const handleRegister = async () => {
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(124,106,247,0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(124,106,247,0.06) 1px, transparent 1px);
+    linear-gradient(rgba(124, 106, 247, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(124, 106, 247, 0.06) 1px, transparent 1px);
   background-size: 40px 40px;
   mask-image: radial-gradient(ellipse at center, black 40%, transparent 80%);
 }
@@ -192,7 +204,7 @@ const handleRegister = async () => {
 
 .auth-page__brand-desc {
   font-size: 0.95rem;
-  color: rgba(255,255,255,0.45);
+  color: rgba(255, 255, 255, 0.45);
   line-height: 1.7;
   margin-bottom: 36px;
 }
@@ -206,9 +218,9 @@ const handleRegister = async () => {
 .auth-pill {
   display: inline-flex;
   align-items: center;
-  background: rgba(255,255,255,0.06);
-  border: 1px solid rgba(255,255,255,0.1);
-  color: rgba(255,255,255,0.6);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.6);
   font-size: 0.8rem;
   font-weight: 500;
   padding: 7px 14px;
@@ -226,7 +238,9 @@ const handleRegister = async () => {
 }
 
 @media (max-width: 960px) {
-  .auth-page__form-panel { max-width: 100%; }
+  .auth-page__form-panel {
+    max-width: 100%;
+  }
 }
 
 .auth-form {
@@ -263,7 +277,9 @@ const handleRegister = async () => {
   color: rgba(var(--v-theme-on-surface), 0.4);
 }
 
-.auth-form__field-group { margin-bottom: 4px; }
+.auth-form__field-group {
+  margin-bottom: 4px;
+}
 
 .auth-form__submit {
   font-weight: 700 !important;
@@ -293,5 +309,7 @@ const handleRegister = async () => {
   text-decoration: none;
 }
 
-.auth-form__footer-link:hover { text-decoration: underline; }
+.auth-form__footer-link:hover {
+  text-decoration: underline;
+}
 </style>

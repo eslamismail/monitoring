@@ -9,7 +9,10 @@
     </div>
     <div v-else class="stat-card__inner">
       <div class="stat-card__top">
-        <div class="stat-card__icon-wrap" :class="`stat-card__icon-wrap--${color}`">
+        <div
+          class="stat-card__icon-wrap"
+          :class="`stat-card__icon-wrap--${color}`"
+        >
           <v-icon :color="color" size="18">{{ icon }}</v-icon>
         </div>
         <span class="stat-card__label">{{ label }}</span>
@@ -19,7 +22,10 @@
           <span class="stat-card__value">{{ value }}</span>
           <span v-if="suffix" class="stat-card__suffix">{{ suffix }}</span>
         </div>
-        <div v-if="sparklineData && sparklineData.length > 0" class="stat-card__sparkline">
+        <div
+          v-if="sparklineData && sparklineData.length > 0"
+          class="stat-card__sparkline"
+        >
           <Sparkline :data="sparklineData" :color="color" />
         </div>
         <div v-else-if="suffix === '%'" class="stat-card__circle">
@@ -67,11 +73,18 @@ defineEmits(["click"]);
 }
 
 .stat-card::before {
-  content: '';
+  content: "";
   position: absolute;
-  top: 0; left: 0; right: 0;
+  top: 0;
+  left: 0;
+  right: 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(var(--v-theme-primary), 0.2), transparent);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(var(--v-theme-primary), 0.2),
+    transparent
+  );
   opacity: 0;
   transition: opacity 0.2s ease;
 }
@@ -116,12 +129,24 @@ defineEmits(["click"]);
   flex-shrink: 0;
 }
 
-.stat-card__icon-wrap--primary { background: rgba(var(--v-theme-primary), 0.15); }
-.stat-card__icon-wrap--success { background: rgba(var(--v-theme-success), 0.15); }
-.stat-card__icon-wrap--warning { background: rgba(var(--v-theme-warning), 0.15); }
-.stat-card__icon-wrap--error   { background: rgba(var(--v-theme-error), 0.15); }
-.stat-card__icon-wrap--info    { background: rgba(var(--v-theme-info), 0.15); }
-.stat-card__icon-wrap--secondary { background: rgba(var(--v-theme-secondary), 0.15); }
+.stat-card__icon-wrap--primary {
+  background: rgba(var(--v-theme-primary), 0.15);
+}
+.stat-card__icon-wrap--success {
+  background: rgba(var(--v-theme-success), 0.15);
+}
+.stat-card__icon-wrap--warning {
+  background: rgba(var(--v-theme-warning), 0.15);
+}
+.stat-card__icon-wrap--error {
+  background: rgba(var(--v-theme-error), 0.15);
+}
+.stat-card__icon-wrap--info {
+  background: rgba(var(--v-theme-info), 0.15);
+}
+.stat-card__icon-wrap--secondary {
+  background: rgba(var(--v-theme-secondary), 0.15);
+}
 
 .stat-card__label {
   font-size: 0.72rem;

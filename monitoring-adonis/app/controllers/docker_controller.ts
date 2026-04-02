@@ -45,13 +45,15 @@ export default class DockerController extends BaseController {
       let success = false
       if (action === 'start') success = await this.dockerService.startContainer(device, containerId)
       if (action === 'stop') success = await this.dockerService.stopContainer(device, containerId)
-      if (action === 'restart') success = await this.dockerService.restartContainer(device, containerId)
+      if (action === 'restart')
+        success = await this.dockerService.restartContainer(device, containerId)
 
       if (success) {
         // Emit instant status change and refresh metrics
-        const newStatus = action === 'start' ? 'running' : action === 'stop' ? 'stopped' : 'restarting'
+        const newStatus =
+          action === 'start' ? 'running' : action === 'stop' ? 'stopped' : 'restarting'
         await this.dockerService.emitStatusChange(device, containerId, newStatus)
-        
+
         // Trigger a background broadcast to refresh everything else
         this.dockerService.broadcastMetrics(device).catch(() => {})
 
@@ -81,8 +83,6 @@ export default class DockerController extends BaseController {
     }
   }
 
-
-
   async verify({ request, response }: HttpContext) {
     const deviceId = request.param('id')
     const device = await Device.findOrFail(deviceId)
@@ -90,8 +90,8 @@ export default class DockerController extends BaseController {
     try {
       const hasDocker = await this.dockerService.verifyAndSavePresence(device)
       return this.success(
-        { response } as any, 
-        { hasDocker }, 
+        { response } as any,
+        { hasDocker },
         hasDocker ? 'Docker detected and enabled.' : 'Docker not detected on this host.'
       )
     } catch (e: any) {

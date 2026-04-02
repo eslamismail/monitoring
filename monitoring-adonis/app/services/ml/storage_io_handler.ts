@@ -52,7 +52,7 @@ export class StorageIOHandler implements tf.io.IOHandler {
 
     // 2. Load weights
     const weightData = (await this.storage.readFile(weightsPath)) as Buffer
-    
+
     // Convert Buffer to ArrayBuffer for TensorFlow
     modelJson.weightData = weightData.buffer.slice(
       weightData.byteOffset,
