@@ -234,10 +234,8 @@ export default class MetricCollectorService {
         metricsData.push(...validMetrics)
       }
 
-      // Emit dashboard update via WebSocket
-      if (emitDashboard) {
-        await this.emitDashboardUpdate(device)
-      }
+      // ── Consolidate dashboard updates ──
+      // This will be called once at the end of the full process to avoid double-broadcasts.
 
       // Format metrics to match what the frontend expects from getShowData/getLatestMetrics
       const groupedMetrics: Record<string, any[]> = {}
@@ -335,9 +333,28 @@ export default class MetricCollectorService {
       try {
         const protocolService = this.protocol.resolve(device)
 
-        const info = await protocolService.getSystemInfo(device)
+        // ── Parallelize metadata and spec gathering ──
+        // This is a major latency bottleneck, gathering these in parallel reduces time to the slowest single call.
+        const [info, isDockerAvailable, specs] = await Promise.all([
+          protocolService.getSystemInfo(device).catch((err) => {
+            logger.debug(`System Info sync failed for device ${device.id}: ${err.message}`)
+            return null
+          }),
+          !device.has_docker
+            ? this.dockerService.checkAvailability(device).catch((err) => {
+                logger.debug(`Docker check failed for device ${device.id}: ${err.message}`)
+                return false
+              })
+            : Promise.resolve(false),
+          protocolService.getDeviceSpecs(device).catch((err) => {
+            logger.debug(`Specs sync failed for device ${device.id}: ${err.message}`)
+            return null
+          }),
+        ])
+
         let metadataChanged = false
 
+        // Process System Info
         if (info && (info.sys_name || info.sys_descr)) {
           if (info.sys_name && device.sys_name !== String(info.sys_name)) {
             device.sys_name = String(info.sys_name)
@@ -356,7 +373,6 @@ export default class MetricCollectorService {
             device.sys_contact = String(info.sys_contact)
             metadataChanged = true
           }
- 
           logger.debug(`Synchronized metadata for device ${device.id}`)
         }
 
@@ -365,43 +381,34 @@ export default class MetricCollectorService {
         device.last_successful_poll_at = now
         metadataChanged = true
 
+        // Process Docker Detection
+        if (!device.has_docker && isDockerAvailable) {
+          device.has_docker = true
+          metadataChanged = true
+          logger.info(`Automatically enabled Docker monitoring for device ${device.id}`)
+        }
+
         if (metadataChanged) {
           await device.save()
         }
 
-        // --- Automatic Docker Detection ---
-        if (!device.has_docker) {
-          const isDockerAvailable = await this.dockerService.checkAvailability(device)
-          if (isDockerAvailable) {
-            device.has_docker = true
-            await device.save()
-            logger.info(`Automatically enabled Docker monitoring for device ${device.id}`)
-          }
-        }
-
-        // Sync Specs
-        const specs = (await protocolService.getDeviceSpecs(device)) as DeviceSpecs | null
-        logger.debug(`Synchronized specs for device ${device.id}: ${JSON.stringify(specs)}`)
+        // Process Specs
         if (specs) {
+          const specData = specs as DeviceSpecs
           await DeviceSpec.updateOrCreate(
             { device_id: device.id },
             {
               device_id: device.id,
-              cpu_cores: specs.cpu_cores ?? specs.cpucores,
-              ram_total_gb: specs.ram_total_gb ?? specs.ramtotalgb,
-              storage_total_gb: specs.storage_total_gb ?? specs.storagetotalgb,
-              os_name: specs.os_name ?? specs.osname,
-              os_version: specs.os_version ?? specs.osversion,
+              cpu_cores: specData.cpu_cores ?? specData.cpucores,
+              ram_total_gb: specData.ram_total_gb ?? specData.ramtotalgb,
+              storage_total_gb: specData.storage_total_gb ?? specData.storagetotalgb,
+              os_name: specData.os_name ?? specData.osname,
+              os_version: specData.os_version ?? specData.osversion,
             }
           )
-          // Refresh the spec relation on the device instance to avoid stale data in events
-          await device.load('spec')
+          // Mark as changed so we broadcast the new specs
+          metadataChanged = true
           logger.debug(`Synchronized hardware specs for device ${device.id}`)
-
-          // CRITICAL: Emit update so the frontend sees the new specs in real-time
-          if (emitDashboard) {
-            await this.emitDashboardUpdate(device)
-          }
         }
       } catch (err: any) {
         logger.debug(`Metadata/Specs sync failed for device ${device.id}: ${err.message}`)
@@ -409,6 +416,11 @@ export default class MetricCollectorService {
     }
 
     this.recordSuccess(device.id)
+
+    // Final dashboard broadcast — done ONCE at the end of all processing
+    if (emitDashboard) {
+      await this.emitDashboardUpdate(device)
+    }
     return { success, device_id: device.id, metrics_count: metricsData.length }
   }
 
