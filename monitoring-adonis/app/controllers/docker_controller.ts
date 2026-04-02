@@ -81,6 +81,8 @@ export default class DockerController extends BaseController {
     }
   }
 
+
+
   async verify({ request, response }: HttpContext) {
     const deviceId = request.param('id')
     const device = await Device.findOrFail(deviceId)

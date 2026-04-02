@@ -81,6 +81,7 @@ export default class DockerService {
     return provider.getLogs(device, containerId)
   }
 
+
   async verifyAndSavePresence(device: Device): Promise<boolean> {
     try {
       const provider = this.getProvider(device)

@@ -13,6 +13,14 @@ const error = ref(null)
 const searchQuery = ref('')
 const confirmData = ref({ show: false, action: null, container: null, loading: false })
 const logsDialog = ref({ show: false, container: null, content: '', loading: false })
+const execDialog = ref({ 
+  show: false, 
+  container: null, 
+  command: '', 
+  result: '', 
+  cwd: '/', 
+  loading: false 
+})
 
 const { on, join } = useSocket()
 const { getMetricColor } = useDeviceStatus()
@@ -458,6 +466,7 @@ onMounted(() => {
         </v-card-actions>
       </v-card>
     </v-dialog>
+
   </div>
 </template>
 
@@ -619,6 +628,15 @@ onMounted(() => {
 
 .search-field :deep(.v-field__outline) { opacity: 0.2; }
 .search-field :deep(.v-field__input) { font-size: 0.85rem; }
+
+.command-input :deep(.v-field__prefix) {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--v-theme-primary);
+  opacity: 0.8;
+  margin-right: 8px;
+}
 
 .logs-content {
   min-height: 400px;

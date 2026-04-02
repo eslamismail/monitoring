@@ -285,6 +285,7 @@ export class WinRMDockerProvider implements IDockerProvider {
     }
   }
 
+
   async checkDockerPresence(device: Device): Promise<boolean> {
     const winrm = new WinrmService()
     try {

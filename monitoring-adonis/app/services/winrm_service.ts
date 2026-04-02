@@ -4,7 +4,7 @@ import logger from '@adonisjs/core/services/logger'
 import { DeviceProtocolService } from '#services/collectors/collector_interface'
 
 export default class WinrmService implements DeviceProtocolService {
-  private static readonly WINRM_TIMEOUT_MS = 15_000 // 15 seconds max per WinRM call
+  private static readonly WINRM_TIMEOUT_MS = 30_000 // Increased to 30 seconds to handle slow WMI/CIM queries
   private netHistory = new Map<number, Map<string, { rx: number; tx: number; timestamp: number }>>()
 
   private getOptions(device: Device) {

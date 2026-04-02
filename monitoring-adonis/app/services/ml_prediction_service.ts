@@ -14,7 +14,7 @@ import { DoubleExponentialSmoothing } from './ml/double_exponential_smoothing.js
 import { WINDOW_SIZE, mlConfig, processMetrics, MlSpecs, MetricHistory } from './ml/ml_helpers.js'
 import StorageService from './storage_service.js'
 import { Piscina } from 'piscina'
-import os from 'node:os'
+
 
 import db from '@adonisjs/lucid/services/db'
 import HeavyLoggingService from '#services/heavy_logging_service'
@@ -34,8 +34,7 @@ export default class MlPredictionService {
     if (!this._piscina) {
       this._piscina = new Piscina({
         filename: app.makePath('app/services/ml/training_worker.js'),
-        maxThreads:
-          Math.floor(os.cpus().length * ((mlConfig.training.cpuPercentLimit || 30) / 100)) || 1,
+        maxThreads: 1, // Restrict to a single thread to prevent CPU starvation and socket disconnects
         execArgv: [
           '--import',
           'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("ts-node-maintained/esm", pathToFileURL("./"));',
@@ -129,6 +128,13 @@ export default class MlPredictionService {
         `[MlPredictionService] Training already in progress for device ${deviceId}, skipping redundant request.`
       )
       return MlPredictionService.trainingLocks.get(deviceId)
+    }
+
+    if (MlPredictionService.trainingLocks.size >= 1) {
+      logger.warn(
+        `[MlPredictionService] System is currently training another device. Skipping training for device ${deviceId} to maintain global performance.`
+      )
+      return false
     }
 
     const trainingPromise = (async () => {

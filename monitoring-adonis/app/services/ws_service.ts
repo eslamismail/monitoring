@@ -62,6 +62,8 @@ class WsService {
         methods: ['GET', 'POST'],
       },
       transports: ['websocket', 'polling'],
+      pingInterval: 25000, // Send ping every 25 seconds to keep proxies (like Nginx) alive
+      pingTimeout: 60000,  // Wait 60 seconds for a pong to tolerate event loop delays during heavy tasks
       connectionStateRecovery: {
         maxDisconnectionDuration: 2 * 60 * 1000,
         skipMiddlewares: true,

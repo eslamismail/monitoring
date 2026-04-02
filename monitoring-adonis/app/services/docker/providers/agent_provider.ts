@@ -111,6 +111,7 @@ export class AgentDockerProvider implements IDockerProvider {
     }
   }
 
+
   async checkDockerPresence(device: Device): Promise<boolean> {
     if (!device.agent_token) return false
     
