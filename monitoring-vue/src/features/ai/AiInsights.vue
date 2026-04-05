@@ -174,7 +174,8 @@ const getDataQuality = (prediction: Prediction) => {
 
   // Fallback for older models
   const error = prediction.reconstruction_error || 0;
-  if (error < 0.1) return { label: "EXCELLENT", color: "success" };
+  if (error < 0.15) return { label: "EXCELLENT", color: "success" };
+  if (error < 0.25) return { label: "GOOD", color: "success" };
   if (error < 0.4) return { label: "DEVIATED", color: "warning" };
   return { label: "POOR", color: "error" };
 };
