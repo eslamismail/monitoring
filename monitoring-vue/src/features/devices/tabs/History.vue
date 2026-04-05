@@ -60,6 +60,7 @@ const metricTypeOptions = [
   { title: "All Metrics", value: "all" },
   { title: "CPU", value: "cpu" },
   { title: "RAM", value: "memory" },
+  { title: "Active Users", value: "active_users" },
   { title: "Disk", value: "disk" },
   { title: "Network In", value: "network_in" },
   { title: "Network Out", value: "network_out" },
@@ -70,6 +71,7 @@ const metricTypeOptions = [
 const iconMap: Record<string, string> = {
   cpu: "mdi-cpu-64-bit",
   memory: "mdi-memory",
+  active_users: "mdi-account-multiple",
   disk: "mdi-harddisk",
   network_in: "mdi-download-network",
   network_out: "mdi-upload-network",
@@ -79,6 +81,7 @@ const iconMap: Record<string, string> = {
 const labelMap: Record<string, string> = {
   cpu: "CPU",
   memory: "RAM",
+  active_users: "Active Users",
   disk: "Disk",
   network_in: "Net In",
   network_out: "Net Out",
@@ -163,6 +166,17 @@ const memoryChartData = computed(() => ({
       getProcessedChartData("memory"),
       metricColors.memory.light,
       metricColors.memory.dark,
+    ),
+  ],
+}));
+
+const activeUsersChartData = computed(() => ({
+  datasets: [
+    createLineDataset(
+      "Active Users",
+      getProcessedChartData("active_users"),
+      metricColors.active_users.light,
+      metricColors.active_users.dark,
     ),
   ],
 }));
@@ -334,6 +348,37 @@ onMounted(() => fetchChartData());
         </div>
         <div class="hist-chart-card__body">
           <Line :data="memoryChartData" :options="chartOptions" />
+        </div>
+      </div>
+
+      <div v-if="showChart('active_users')" class="hist-chart-card mb-3">
+        <div class="hist-chart-card__header">
+          <div
+            class="hist-chart-card__icon"
+            style="background: rgba(245, 158, 11, 0.12); color: #f59e0b"
+          >
+            <v-icon size="13">mdi-account-multiple</v-icon>
+          </div>
+          Active Users
+        </div>
+        <div class="hist-chart-card__body">
+          <Line
+            :data="activeUsersChartData"
+            :options="{
+              ...chartOptions,
+              scales: {
+                ...chartOptions.scales,
+                y: {
+                  ...chartOptions.scales.y,
+                  max: undefined,
+                  ticks: {
+                    ...chartOptions.scales.y.ticks,
+                    callback: (val) => Number(val).toString(),
+                  },
+                },
+              },
+            }"
+          />
         </div>
       </div>
 

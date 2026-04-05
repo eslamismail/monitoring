@@ -9,6 +9,7 @@ export function useChartOptions() {
     cpu: { light: "#0284C7", dark: "#38BDF8" },
     memory: { light: "#7C3AED", dark: "#A78BFA" },
     disk: { light: "#10B981", dark: "#34D399" },
+    active_users: { light: "#F59E0B", dark: "#FBBF24" },
   };
 
   /**

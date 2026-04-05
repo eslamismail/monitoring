@@ -1,5 +1,5 @@
-import path from 'path'
-import { fileURLToPath } from 'url'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import archiver from 'archiver'
 import Device from '#models/device'
 import got from 'got'
@@ -239,6 +239,20 @@ export default class AgentService implements DeviceProtocolService {
 
     const value = Number(system.sysUpTime ?? system.sysuptime)
     return Number.isNaN(value) ? null : value
+  }
+
+  async getActiveUsers(device: Device): Promise<number | null> {
+    const data = await this.getAllMetrics(device)
+    let users = data?.activeUsers
+
+    if (users === undefined) {
+      users = await this.request(device, '/users')
+    }
+
+    if (typeof users === 'number') return users
+    if (Array.isArray(users)) return users.length
+
+    return null
   }
 
   async executeCustomQuery(device: Device, query: string): Promise<number | null> {

@@ -44,6 +44,7 @@ export const STANDARD_OIDS: Record<string, string> = {
   hrSWRunStatus: '.1.3.6.1.2.1.25.4.2.1.7',
   hrSWRunPerfCPU: '.1.3.6.1.2.1.25.5.1.1.1',
   hrSWRunPerfMem: '.1.3.6.1.2.1.25.5.1.1.2',
+  hrSystemNumUsers: '.1.3.6.1.2.1.25.1.5.0',
 
   // TCP Connections (RFC1213-MIB)
   tcpConnState: '.1.3.6.1.2.1.6.13.1.1',

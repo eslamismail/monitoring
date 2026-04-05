@@ -123,6 +123,16 @@ app.get("/processes", async (req, res) => {
   }
 });
 
+app.get("/users", async (req, res) => {
+  try {
+    const data = await collector.getActiveUsers();
+    res.json(data);
+  } catch (error) {
+    console.error("Users error:", error);
+    res.status(500).json({ error: "Failed to collect active users" });
+  }
+});
+
 app.get("/logs", async (req, res) => {
   try {
     const data = await collector.getSystemLogs();

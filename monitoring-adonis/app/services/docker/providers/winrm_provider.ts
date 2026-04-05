@@ -212,7 +212,7 @@ export class WinRMDockerProvider implements IDockerProvider {
 
   private parsePercent(val: string | undefined): number | null {
     if (!val) return null
-    const parsed = parseFloat(val.replace('%', ''))
+    const parsed = Number.parseFloat(val.replace('%', ''))
     return isNaN(parsed) ? null : parsed
   }
 
@@ -222,7 +222,7 @@ export class WinRMDockerProvider implements IDockerProvider {
     const parts = val.split('/')
     if (parts.length < 2) return null
     const part = parts[index].trim()
-    const num = parseFloat(part.replace(/[a-zA-Z]/g, ''))
+    const num = Number.parseFloat(part.replace(/[a-zA-Z]/g, ''))
     return isNaN(num) ? null : num
   }
 

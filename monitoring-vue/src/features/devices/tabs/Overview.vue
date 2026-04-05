@@ -10,7 +10,9 @@ const {
   liveLatestMetrics,
   cpuChartData,
   memoryChartData,
+  activeUsersChartData,
   deviceChartOptions,
+  activeUsersChartOptions,
   liveIncidents,
   isPolling,
   pollNow,
@@ -103,6 +105,39 @@ const formatRelativeTime = (time) => moment(time).fromNow();
       </div>
       <div class="metric-card__chart">
         <Line :data="memoryChartData" :options="deviceChartOptions" />
+      </div>
+    </div>
+
+    <!-- ─── Active Users chart ──────────────────────── -->
+    <div class="metric-card mb-4" v-if="liveLatestMetrics.active_users !== null && liveLatestMetrics.active_users !== undefined">
+      <div class="metric-card__header">
+        <div class="metric-card__icon" style="background: rgba(245, 158, 11, 0.12); color: #F59E0B;">
+          <v-icon size="14">mdi-account-multiple</v-icon>
+        </div>
+        <div>
+          <div class="metric-card__label">Active Users</div>
+          <div
+            class="metric-card__value"
+            :class="`metric-card__value--${getMetricColor(Math.min((parseFloat(liveLatestMetrics.active_users?.value) / 100) * 100, 100))}`"
+          >
+            {{ liveLatestMetrics.active_users?.value || 0 }}
+            <span class="text-caption font-weight-medium ml-1" style="color: rgba(var(--v-theme-on-surface), 0.35);">users</span>
+          </div>
+        </div>
+        <div class="metric-card__bar-wrap">
+          <div class="metric-card__bar">
+            <div
+              class="metric-card__bar-fill"
+              :class="`metric-card__bar-fill--${getMetricColor(Math.min((parseFloat(liveLatestMetrics.active_users.value) / 100) * 100, 100))}`"
+              :style="{
+                width: `${Math.min((parseFloat(liveLatestMetrics.active_users.value) / 100) * 100, 100)}%`,
+              }"
+            ></div>
+          </div>
+        </div>
+      </div>
+      <div class="metric-card__chart">
+        <Line :data="activeUsersChartData" :options="activeUsersChartOptions" />
       </div>
     </div>
 

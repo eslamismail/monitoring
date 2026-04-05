@@ -285,12 +285,12 @@ export default class SnmpService implements DeviceProtocolService {
           return resolve({})
         }
 
-        for (let i = 0; i < names.length; i++) {
+        for (const [i, name] of names.entries()) {
           const vb = varbinds[i]
           if (vb && !snmp.isVarbindError(vb)) {
-            result[names[i]] = this.cleanValue(vb.value)
+            result[name] = this.cleanValue(vb.value)
           } else {
-            result[names[i]] = null
+            result[name] = null
           }
         }
         resolve(result)
@@ -370,7 +370,7 @@ export default class SnmpService implements DeviceProtocolService {
           status: statusMap[Number(statuses[i] ?? 0)] ?? 'unknown',
           cpu_time: cpuTime,
           cpu_percent: 0,
-          memory: parseFloat((memKb / 1024).toFixed(2)),
+          memory: Number.parseFloat((memKb / 1024).toFixed(2)),
         }
       })
 
@@ -389,7 +389,7 @@ export default class SnmpService implements DeviceProtocolService {
 
             if (cpuDelta > 0 && timeDelta > 0) {
               const rawCpu = (cpuDelta / timeDelta) * 100
-              proc.cpu_percent = parseFloat((rawCpu / cpu_cores).toFixed(2))
+              proc.cpu_percent = Number.parseFloat((rawCpu / cpu_cores).toFixed(2))
             }
           }
           // Always update history so we have fresh baseline for next poll
@@ -414,7 +414,7 @@ export default class SnmpService implements DeviceProtocolService {
           for (const proc of rawProcesses) {
             if (proc.cpu_time > 0) {
               const share = proc.cpu_time / totalCpuTime
-              proc.cpu_percent = parseFloat((share * cpuLoad).toFixed(2))
+              proc.cpu_percent = Number.parseFloat((share * cpuLoad).toFixed(2))
             }
           }
         }
@@ -691,6 +691,18 @@ export default class SnmpService implements DeviceProtocolService {
     return null
   }
 
+  public async getActiveUsers(device: Device): Promise<number | null> {
+    try {
+      const users = await this.get(device, STANDARD_OIDS.hrSystemNumUsers)
+      if (users !== null && !Number.isNaN(Number(users))) {
+        return Number(users)
+      }
+    } catch (e: any) {
+      logger.debug(`getActiveUsers failed for device ${device.id}: ${e.message}`)
+    }
+    return null
+  }
+
   public async executeCustomQuery(device: Device, query: string): Promise<number | null> {
     try {
       const raw = await this.get(device, query)
@@ -772,8 +784,8 @@ export default class SnmpService implements DeviceProtocolService {
       let totalRamBytes = 0
       let totalDiskBytes = 0
 
-      for (let i = 0; i < types.length; i++) {
-        const type = String(types[i])
+      for (const [i, type_] of types.entries()) {
+        const type = String(type_)
         const unit = Number(units[i] || 0)
         const size = Number(sizes[i] || 0)
         const desc = String(descriptions[i] || '').toLowerCase()

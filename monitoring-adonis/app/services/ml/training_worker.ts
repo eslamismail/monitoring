@@ -113,13 +113,13 @@ export default async function runTraining(workerData: {
     const capY = groupedData.map((d: any) => d.capacity)
 
     const n = capX.length
-    let sumX = 0,
-      sumX2 = 0,
-      sumX3 = 0,
-      sumX4 = 0,
-      sumY = 0,
-      sumXY = 0,
-      sumX2Y = 0
+    let sumX = 0
+    let sumX2 = 0
+    let sumX3 = 0
+    let sumX4 = 0
+    let sumY = 0
+    let sumXY = 0
+    let sumX2Y = 0
     for (let i = 0; i < n; i++) {
       const x = capX[i]
       const y = capY[i]
@@ -138,9 +138,9 @@ export default async function runTraining(workerData: {
       sumX3 * (sumX3 * n - sumX * sumX2) +
       sumX2 * (sumX3 * sumX - sumX2 * sumX2)
 
-    let a = 0,
-      b = 0,
-      c = 0
+    let a = 0
+    let b = 0
+    let c = 0
 
     if (Math.abs(det) > 1e-12) {
       a =

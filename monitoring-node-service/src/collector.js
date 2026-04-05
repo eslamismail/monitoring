@@ -16,6 +16,7 @@ export class SystemCollector {
       connections: [],
       logs: [],
       processes: [],
+      activeUsers: 0,
       lastUpdate: null,
     };
 
@@ -88,13 +89,14 @@ export class SystemCollector {
 
   async refreshSlowMetrics() {
     return this.trace("refreshSlowMetrics", async () => {
-      const [system, disk, network, connections, logs] =
+      const [system, disk, network, connections, logs, users] =
         await Promise.allSettled([
           this.fetchSystemInfo(),
           this.fetchDiskMetrics(),
           this.fetchNetworkMetrics(),
           this.fetchNetworkConnections(),
           this.fetchSystemLogs(50),
+          this.fetchActiveUsers(),
         ]);
 
       if (system.status === "fulfilled") this.state.systemInfo = system.value;
@@ -103,6 +105,7 @@ export class SystemCollector {
       if (connections.status === "fulfilled")
         this.state.connections = connections.value;
       if (logs.status === "fulfilled") this.state.logs = logs.value;
+      if (users.status === "fulfilled") this.state.activeUsers = users.value;
     });
   }
 
@@ -137,6 +140,19 @@ export class SystemCollector {
 
 
   // ---------------- SYSTEM ----------------
+
+  async getActiveUsers() {
+    return this.state.activeUsers;
+  }
+
+  async fetchActiveUsers() {
+    try {
+      const users = await this.withTimeout(si.users(), 5000);
+      return users.length;
+    } catch {
+      return 0;
+    }
+  }
 
   async getSystemInfo() {
     return this.state.systemInfo || {};

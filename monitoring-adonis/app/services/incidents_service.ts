@@ -210,7 +210,7 @@ export default class IncidentsService {
           const parts = f.split('_')
           // filename: device_{id}_{timestamp}.json
           const timestampStr = parts[2].replace('.json', '')
-          const timestamp = parseInt(timestampStr)
+          const timestamp = Number.parseInt(timestampStr)
           return { filename: f, timestamp }
         })
         .filter((f) => !isNaN(f.timestamp))

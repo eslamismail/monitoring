@@ -4,7 +4,7 @@ import logger from '@adonisjs/core/services/logger'
 import { DeviceProtocolService } from '#services/collectors/collector_interface'
 
 export default class WinrmService implements DeviceProtocolService {
-  private static readonly WINRM_TIMEOUT_MS = 30_000 // Increased to 30 seconds to handle slow WMI/CIM queries
+  private static readonly WINRM_TIMEOUT_MS = 60_000 // Increased to 60s for slow Windows servers
   private netHistory = new Map<number, Map<string, { rx: number; tx: number; timestamp: number }>>()
 
   private getOptions(device: Device) {
@@ -172,6 +172,31 @@ export default class WinrmService implements DeviceProtocolService {
     return info.sys_up_time !== undefined ? Number(info.sys_up_time) : null
   }
 
+  /** Active Users */
+  public async getActiveUsers(device: Device): Promise<number | null> {
+    const cmd = `
+      # Try CIM first (fastest)
+      $sessions = (Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | Select-Object -ExpandProperty SessionId -Unique | Measure-Object).Count;
+      if (!$sessions) { 
+        # Fallback to quser only if CIM fails; wrap in a scriptblock with a local timeout if possible
+        $qs = quser 2>$null;
+        if ($qs) { $sessions = ($qs -split '\r?\n' | Where-Object { $_.Trim() -ne '' }).Count - 1; }
+      }
+      if (!$sessions -or $sessions -lt 0) { $sessions = 0; };
+      @{ value = [int]$sessions } | ConvertTo-Json;
+    `.trim()
+
+    try {
+      const raw = await this.executePs(device, cmd)
+      const result = this.ensureObject(raw)
+      const val = this.toSafeNumber(result?.value)
+      return val !== null ? Math.max(0, val) : null
+    } catch (err) {
+      logger.debug(`getActiveUsers failed for WinRM device ${device.id}: ${err.message}`)
+      return null
+    }
+  }
+
   /** System Info */
   public async getSystemInfo(device: Device): Promise<Record<string, any>> {
     const cmd = `
@@ -204,18 +229,16 @@ export default class WinrmService implements DeviceProtocolService {
   public async getCpuLoad(device: Device): Promise<number | null> {
     const cmd = `
       try {
-        # Task Manager (Win8+) uses Processor Information Utility
-        (Get-Counter -Counter "\\Processor Information(_Total)\\% Processor Utility" -ErrorAction Stop).CounterSamples[0].CookedValue;
+        # Try CIM first (usually faster than Get-Counter initialization)
+        (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop).PercentProcessorTime;
       } catch {
         try {
-          # Fallback for older Windows (Server 2008/Win7) or if Utility counter is missing
-          (Get-Counter -Counter "\\Processor(_Total)\\% Processor Time" -ErrorAction Stop).CounterSamples[0].CookedValue;
+          # Use Get-Counter as primary accuracy fallback
+          (Get-Counter -Counter "\\Processor Information(_Total)\\% Processor Utility" -ErrorAction Stop).CounterSamples[0].CookedValue;
         } catch {
           try {
-            # CIM/WMI Fallback (Point-in-time snapshot, less accurate but reliable)
-            (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop).PercentProcessorTime;
+            (Get-Counter -Counter "\\Processor(_Total)\\% Processor Time" -ErrorAction Stop).CounterSamples[0].CookedValue;
           } catch {
-            # Last resort: synchronous WMI (Slow and often inflated)
             $cpu = Get-CimInstance Win32_Processor -ErrorAction Stop;
             ($cpu | Measure-Object -Property LoadPercentage -Average).Average;
           }
@@ -286,9 +309,6 @@ export default class WinrmService implements DeviceProtocolService {
           metadata: result.metadata ?? {},
         }
       } else {
-        logger.warn(
-          `Invalid memory usage metric for device ${device.id}: result=${JSON.stringify(result)}, rawResult=${JSON.stringify(rawResult)}`
-        )
         return null
       }
     } catch (error: any) {
@@ -346,14 +366,15 @@ export default class WinrmService implements DeviceProtocolService {
   public async getNetworkInterfaces(device: Device): Promise<any[]> {
     const cmd = `
       $nics = Get-CimInstance Win32_PerfRawData_Tcpip_NetworkInterface;
-      $states = Get-NetAdapter | Select-Object Name, Status;
+      # Use a faster CIM class for status instead of Get-NetAdapter (which is very slow)
+      $states = Get-CimInstance -Namespace root\StandardCimv2 -ClassName MSFT_NetAdapter | Select-Object Name, State;
       foreach ($n in $nics) {
         $in = if ($n.BytesReceivedPersec) { [decimal]$n.BytesReceivedPersec } else { [decimal]0 };
         $out = if ($n.BytesSentPersec) { [decimal]$n.BytesSentPersec } else { [decimal]0 };
         $status = 'unknown';
         $match = $states | Where-Object { $_.Name -eq $n.Name };
         if ($match) {
-          $status = if ($match.Status -eq 'Up') { 'up' } else { 'down' };
+          $status = if ($match.State -eq 2) { 'up' } else { 'down' };
         }
         'NET_DATA|{0}|{1}|{2}|{3}' -f $n.Name, $in, $out, $status;
       }
@@ -454,7 +475,6 @@ export default class WinrmService implements DeviceProtocolService {
       $cpuCores = ($cpuInfo | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum;
       if (!$cpuCores) { $cpuCores = 1 };
 
-      # Get samples and match with Win32_Process for better metadata
       $samples = Get-Counter '\\Process(*)\\% Processor Time' | Select-Object -ExpandProperty CounterSamples | 
                  Where-Object { $_.InstanceName -notmatch 'idle|^_total$|^system$' } | 
                  Sort-Object CookedValue -Descending | Select-Object -First 50;
@@ -463,7 +483,6 @@ export default class WinrmService implements DeviceProtocolService {
           $name = $s.InstanceName;
           $cleanName = if ($name.Contains('#')) { $name.Split('#')[0] } else { $name };
           
-          # Try to find exactly one matching process by name
           $p = Get-Process -Name $cleanName | Select-Object -First 1;
           if ($p) {
               @{

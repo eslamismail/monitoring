@@ -120,7 +120,7 @@ export default class IncidentAnalyzerService {
         const name = parts[0] ? parts[0].trim() : ''
         const pid = parts[1] || 'N/A'
         const memStr = parts[4] ? parts[4].replace(/[^\d]/g, '') : '0'
-        const memKb = parseInt(memStr) || 0
+        const memKb = Number.parseInt(memStr) || 0
         const memMb = Math.round(memKb / 1024)
         const status = parts[6] || '' // Status usually at index 6 in /v
 

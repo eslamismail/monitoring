@@ -2,7 +2,7 @@ import { DateTime } from 'luxon'
 import { DoubleExponentialSmoothing } from './double_exponential_smoothing.js'
 
 export const WINDOW_SIZE = 10
-export const FEATURE_COUNT = 23
+export const FEATURE_COUNT = 27
 
 export interface MlSpecs {
   cpu_cores: number
@@ -37,6 +37,9 @@ export const mlConfig = {
     networkIn: 0,
     networkOut: 0,
     netDivisor: 1024 * 1024,
+    swap: 0,
+    diskIo: 0,
+    activeUsers: 0,
   },
   capacity: {
     cpuPerUserMultiplier: 0.5,
@@ -114,9 +117,12 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const val = Number(m.value)
     const type = m.metric_type?.toLowerCase()
     if (type === 'cpu') grouped[timeKey].cpu = val
-    else if (type === 'memory') grouped[timeKey].memory = val
-    else if (type === 'disk') {
+    else if (type === 'memory') {
+      grouped[timeKey].memory = val
+      grouped[timeKey].swap = m.metadata?.swap || 0
+    } else if (type === 'disk') {
       grouped[timeKey].disk = (grouped[timeKey].disk || 0) + val
+      grouped[timeKey].disk_io = m.metadata?.io || 0
     } else if (type === 'process_stats') {
       grouped[timeKey].processes = val
       grouped[timeKey].max_cpu_proc = m.metadata?.max_cpu || 0
@@ -125,6 +131,8 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
       grouped[timeKey].net_in = (grouped[timeKey].net_in || 0) + val
     } else if (type === 'network_out') {
       grouped[timeKey].net_out = (grouped[timeKey].net_out || 0) + val
+    } else if (type === 'active_users' || type === 'connections') {
+      grouped[timeKey].active_users = Math.max(grouped[timeKey].active_users || 0, val)
     }
   }
 
@@ -161,6 +169,9 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const max_mp = g.max_mem_proc || mlConfig.defaults.maxMemProc
     const net_in = g.net_in || mlConfig.defaults.networkIn
     const net_out = g.net_out || mlConfig.defaults.networkOut
+    const swap = g.swap || mlConfig.defaults.swap
+    const disk_io = g.disk_io || mlConfig.defaults.diskIo
+    const active_users = g.active_users || 100 // Fallback 100 users if no explicit active_users data
 
     const cpu_lag_1 = i > 0 ? sortedVals[i - 1].cpu || cpu : cpu
     const cpu_lag_2 = i > 1 ? sortedVals[i - 2].cpu || cpu_lag_1 : cpu_lag_1
@@ -190,18 +201,42 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
     const hour_sin = Math.sin(hour_rad)
     const hour_cos = Math.cos(hour_rad)
 
-    const free_cpu = Math.max(100 - cpu, 0)
-    const cpu_per_user = Math.max(
-      mlConfig.capacity.cpuPerUserMultiplier * (mlConfig.capacity.baseCpuCores / specs.cpu_cores),
-      mlConfig.capacity.minCpuPerUser
+    // 1. Dynamic Unit of Work
+    const dynamic_cpu_per_user =
+      active_users > 0 ? cpu / active_users : mlConfig.capacity.minCpuPerUser
+    const cpu_per_user = Math.max(dynamic_cpu_per_user, mlConfig.capacity.minCpuPerUser)
+
+    const ram_usage_gb = specs.ram_total_gb * (memory / 100)
+    const dynamic_ram_per_user_gb =
+      active_users > 0 ? ram_usage_gb / active_users : mlConfig.capacity.ramPerUserGb
+    const ram_per_user_gb = Math.max(dynamic_ram_per_user_gb, 0.05)
+
+    // 2. Safe Headroom
+    const safe_cpu_limit = 80
+    const safe_mem_limit = 80
+
+    const usable_cpu = Math.max(safe_cpu_limit - cpu, 0)
+    const usable_ram_gb = Math.max(specs.ram_total_gb * (safe_mem_limit / 100) - ram_usage_gb, 0)
+
+    const capacity_from_cpu = Math.floor(usable_cpu / cpu_per_user)
+    const capacity_from_ram = Math.floor(usable_ram_gb / ram_per_user_gb)
+    const current_capacity = Math.min(capacity_from_cpu, capacity_from_ram)
+
+    // 5. Expected / Future Capacity
+    const future_free_cpu = Math.max(safe_cpu_limit - forecast_cpu, 0)
+    const future_ram_usage_gb = specs.ram_total_gb * (forecast_mem / 100)
+    const future_free_ram_gb = Math.max(
+      specs.ram_total_gb * (safe_mem_limit / 100) - future_ram_usage_gb,
+      0
     )
 
-    const free_ram_gb = Math.max(specs.ram_total_gb * (1 - memory / 100), 0)
-    const ram_per_user_gb = mlConfig.capacity.ramPerUserGb
+    const future_capacity_from_cpu = Math.floor(future_free_cpu / cpu_per_user)
+    const future_capacity_from_ram = Math.floor(future_free_ram_gb / ram_per_user_gb)
+    const expected_capacity = Math.min(future_capacity_from_cpu, future_capacity_from_ram)
 
-    const capacity_from_cpu = Math.floor(free_cpu / cpu_per_user)
-    const capacity_from_ram = Math.floor(free_ram_gb / ram_per_user_gb)
-    const capacity = Math.min(capacity_from_cpu, capacity_from_ram)
+    // 4. Absolute Max Output limitation (Load Testing Insights)
+    const capacity = Math.min(current_capacity, mlConfig.capacity.absoluteMaxUsers)
+    const final_expected_capacity = Math.min(expected_capacity, mlConfig.capacity.absoluteMaxUsers)
 
     const base_life = mlConfig.longevity.baseLifeDays * 24
     let penalty_multiplier = 1.0
@@ -225,7 +260,17 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
       disk * mlConfig.longevity.stressDiskWeight +
       procs * mlConfig.longevity.stressProcsWeight +
       ((net_in + net_out) / mlConfig.defaults.netDivisor) * mlConfig.longevity.stressNetWeight
-    let hours_to_failure = base_life / stress / penalty_multiplier
+    let hours_to_failure = Math.max(base_life / stress / penalty_multiplier, 0)
+
+    // 3. Correlation (Traffic Growth vs System Degradation)
+    const capacity_lag_1 = i > 0 ? results[i - 1].capacity : capacity
+    const hours_lag_1 = i > 0 ? results[i - 1].hours_to_failure : hours_to_failure
+    let system_insight = 'Stable'
+    if (capacity < capacity_lag_1 && forecast_cpu > cpu) {
+      system_insight = 'Traffic Growth'
+    } else if (capacity === capacity_lag_1 && hours_to_failure < hours_lag_1) {
+      system_insight = 'System Degradation'
+    }
 
     results.push({
       ...g,
@@ -237,6 +282,8 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
       max_mp: max_mp,
       net_in,
       net_out,
+      swap,
+      disk_io,
       forecast_cpu,
       forecast_mem,
       forecast_net_in,
@@ -249,10 +296,28 @@ export function processMetrics(rawMetrics: MetricHistory[], specs: MlSpecs) {
       hour_sin,
       hour_cos,
       capacity,
+      expected_capacity: final_expected_capacity,
+      system_insight,
       day_of_week_sin: Math.sin(day_rad),
       day_of_week_cos: Math.cos(day_rad),
-      hours_to_failure: Math.max(hours_to_failure, 0),
+      hours_to_failure,
+      forecast_active_users: active_users, // Initial placeholder if history too short
     })
+  }
+
+  // Second pass to calculate active users forecast if possible
+  if (results.length > rollingWindow) {
+    const auTS = new DoubleExponentialSmoothing()
+    const activeUsersHist = results.map(r => r.active_users)
+    auTS.fit(activeUsersHist)
+    for (let i = 0; i < results.length; i++) {
+        const window = activeUsersHist.slice(0, i + 1)
+        if (window.length >= mlConfig.data.minHistoryForForecast) {
+            const ts = new DoubleExponentialSmoothing()
+            ts.fit(window)
+            results[i].forecast_active_users = Math.max(0, ts.predict(mlConfig.smoothing.forecastSteps))
+        }
+    }
   }
   return results
 }
@@ -287,6 +352,10 @@ export function createSequences(data: any[], windowSize: number, specs: MlSpecs)
         d.day_of_week_cos || 0,
         specs.cpu_cores || 4,
         specs.ram_total_gb || 8,
+        d.swap || 0,
+        d.disk_io || 0,
+        d.active_users || 0,
+        d.forecast_active_users || 0,
       ])
     )
     targets.push([data[i + windowSize - 1].hours_to_failure])

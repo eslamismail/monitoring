@@ -73,6 +73,7 @@ const deleteLoading = ref(false);
 const liveLatestMetrics = reactive({
   cpu: null,
   memory: null,
+  active_users: null,
   disk: {},
   custom: {},
   uptime: null,
@@ -81,7 +82,7 @@ const liveLatestMetrics = reactive({
 const latest_forensic_id = ref(null);
 const liveIncidents = ref([]);
 const liveNetworkStats = reactive({});
-const history = reactive({ cpu: [], memory: [], disk: {} });
+const history = reactive({ cpu: [], memory: [], active_users: [], disk: {} });
 const predictionHistory = ref([]);
 
 const monitoringStore = useMonitoringStore();
@@ -114,6 +115,42 @@ const memoryChartData = computed(() => ({
       metricColors.memory.dark,
     ),
   ],
+}));
+
+const activeUsersChartData = computed(() => ({
+  datasets: [
+    createLineDataset(
+      "Active Users",
+      history.active_users.map((p) => ({ x: p[0], y: p[1] })),
+      metricColors.active_users.light,
+      metricColors.active_users.dark,
+    ),
+  ],
+}));
+
+const activeUsersChartOptions = computed(() => ({
+  ...baseLineOptions.value,
+  plugins: {
+    ...baseLineOptions.value.plugins,
+    tooltip: {
+      ...baseLineOptions.value.plugins.tooltip,
+      callbacks: {
+        label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y}`,
+      },
+    },
+  },
+  scales: {
+    ...baseLineOptions.value.scales,
+    y: {
+      ...baseLineOptions.value.scales.y,
+      min: 0,
+      max: undefined, // Allow auto-scaling for user counts
+      ticks: {
+        ...baseLineOptions.value.scales.y.ticks,
+        callback: (val) => `${Number(val)}`,
+      },
+    },
+  },
 }));
 
 // ─── Protocol label ────────────────────────────────────────────────
@@ -165,12 +202,15 @@ const fetchData = async () => {
         data.metrics.cpu?.map((m) => [m.collected_at, m.value]) || [];
       history.memory =
         data.metrics.memory?.map((m) => [m.collected_at, m.value]) || [];
+      history.active_users =
+        data.metrics.active_users?.map((m) => [m.collected_at, m.value]) || [];
 
       if (data.latestMetrics) {
         const latest = data.latestMetrics;
         liveLatestMetrics.cpu = latest.cpu;
         liveLatestMetrics.memory = latest.memory;
         liveLatestMetrics.uptime = latest.uptime;
+        liveLatestMetrics.active_users = latest.active_users;
 
         const latestTs =
           latest.cpu?.collected_at ||
@@ -268,6 +308,11 @@ onMounted(() => {
           history.memory.push([ts, m.value]);
           while (history.memory.length > 0 && history.memory[0][0] < oneHourAgo)
             history.memory.shift();
+        } else if (m.metric_type === "active_users") {
+          liveLatestMetrics.active_users = m;
+          history.active_users.push([ts, m.value]);
+          while (history.active_users.length > 0 && history.active_users[0][0] < oneHourAgo)
+            history.active_users.shift();
         } else if (m.metric_type === "disk" && m.identifier) {
           newDiskMetrics[m.identifier] = m;
         } else if (m.metric_type === "custom" && m.identifier) {
@@ -369,7 +414,9 @@ provide("deviceContext", {
   liveLatestMetrics,
   cpuChartData,
   memoryChartData,
+  activeUsersChartData,
   deviceChartOptions,
+  activeUsersChartOptions,
   liveIncidents,
   isPolling,
   liveNetworkStats,

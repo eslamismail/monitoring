@@ -103,6 +103,7 @@ export default class MlPredictionService {
         MetricType.PROCESS_STATS,
         MetricType.NETWORK_IN,
         MetricType.NETWORK_OUT,
+        MetricType.ACTIVE_USERS,
       ])
       .orderBy('collected_at', 'asc')
 
@@ -319,8 +320,10 @@ export default class MlPredictionService {
 
       const latestMem = getMetric(latestMetrics, 'memory')
       const memory = latestMem?.value ? Number(latestMem.value) : mlConfig.defaults.memory
+      const swap = latestMem?.metadata?.swap || mlConfig.defaults.swap
 
       let disk = mlConfig.defaults.disk
+      let disk_io = mlConfig.defaults.diskIo
       const latestDisk = getMetric(latestMetrics, 'disk')
       if (latestDisk) {
         const diskVal = Object.values(latestDisk).reduce(
@@ -328,6 +331,10 @@ export default class MlPredictionService {
           0
         ) as number
         disk = diskVal
+        disk_io =
+          latestDisk.metadata?.io ||
+          (latestDisk[0] && latestDisk[0].metadata?.io) ||
+          mlConfig.defaults.diskIo
       }
 
       const procStats = getMetric(latestMetrics, 'process_stats') || {}
@@ -341,6 +348,9 @@ export default class MlPredictionService {
       const netOutMetric = getMetric(latestMetrics, 'network_out')
       const netOut = netOutMetric?.value || mlConfig.defaults.networkOut
 
+      const activeUsersMetric = getMetric(latestMetrics, 'active_users')
+      const activeUsers = activeUsersMetric?.value || mlConfig.defaults.activeUsers || 0
+
       // Forecast for input
       // We already have 'history' from the parallel Promise.all above
       const cpuHist = history
@@ -351,6 +361,7 @@ export default class MlPredictionService {
       let forecastMem = memory
       let forecastNetIn = netIn
       let forecastNetOut = netOut
+      let forecastActiveUsers = activeUsers
 
       if (history.length > mlConfig.data.minHistoryForForecast) {
         const cpuTS = new DoubleExponentialSmoothing()
@@ -377,6 +388,15 @@ export default class MlPredictionService {
         const netOutTS = new DoubleExponentialSmoothing()
         netOutTS.fit(netOutHist)
         forecastNetOut = Math.max(0, netOutTS.predict(mlConfig.smoothing.forecastSteps))
+
+        const activeUsersHist = history
+          .filter((m: any) => m.metric_type === MetricType.ACTIVE_USERS)
+          .map((m: any) => Number(m.value))
+        if (activeUsersHist.length >= mlConfig.data.minHistoryForForecast) {
+          const auTS = new DoubleExponentialSmoothing()
+          auTS.fit(activeUsersHist)
+          forecastActiveUsers = Math.max(0, auTS.predict(mlConfig.smoothing.forecastSteps))
+        }
       }
 
       const hourRad = (2 * Math.PI * now.getHours()) / 24
@@ -420,25 +440,29 @@ export default class MlPredictionService {
           memory,
           disk,
           procs: procCount,
-          maxCP: maxCpuProc,
-          maxMP: maxMemProc,
-          netIn,
-          netOut,
-          forecastCpu,
-          forecastMem,
-          forecastNetIn,
-          forecastNetOut,
-          cpuLag1,
-          cpuLag2,
-          memLag1,
-          memLag2,
-          cpuDiff,
-          hourSin,
-          hourCos,
-          dayOfWeekSin,
-          dayOfWeekCos,
+          max_cp: maxCpuProc,
+          max_mp: maxMemProc,
+          net_in: netIn,
+          net_out: netOut,
+          forecast_cpu: forecastCpu,
+          forecast_mem: forecastMem,
+          forecast_net_in: forecastNetIn,
+          forecast_net_out: forecastNetOut,
+          cpu_lag_1: cpuLag1,
+          cpu_lag_2: cpuLag2,
+          mem_lag_1: memLag1,
+          mem_lag_2: memLag2,
+          cpu_diff: cpuDiff,
+          hour_sin: hourSin,
+          hour_cos: hourCos,
+          day_of_week_sin: dayOfWeekSin,
+          day_of_week_cos: dayOfWeekCos,
           cpu_cores: specs.cpu_cores,
           ram_total_gb: specs.ram_total_gb,
+          swap,
+          disk_io,
+          active_users: activeUsers,
+          forecast_active_users: forecastActiveUsers,
         }
         while (processedHistory.length < WINDOW_SIZE) processedHistory.unshift(currentData)
       }
@@ -469,6 +493,10 @@ export default class MlPredictionService {
           d.day_of_week_cos || 0,
           specs.cpu_cores,
           specs.ram_total_gb,
+          d.swap || swap,
+          d.disk_io || disk_io,
+          d.active_users || activeUsers || 0,
+          d.forecast_active_users || forecastActiveUsers || 0,
         ])
 
       const scaledSequence = scaler.transform(recentSequence)
@@ -493,8 +521,8 @@ export default class MlPredictionService {
 
         // Calculate MSE (Reconstruction Error)
         let sumSqDiff = 0
-        for (let i = 0; i < originalArr.length; i++) {
-          sumSqDiff += Math.pow(originalArr[i] - decodedArr[i], 2)
+        for (const [i, element] of originalArr.entries()) {
+          sumSqDiff += Math.pow(element - decodedArr[i], 2)
         }
         reconstructionError = sumSqDiff / originalArr.length
       })
@@ -653,11 +681,21 @@ export default class MlPredictionService {
         device.consecutive_anomalies = 0
       }
 
+      const lastProcessed =
+        processedHistory.length > 0 ? processedHistory[processedHistory.length - 1] : {}
+      const expectedCapacity =
+        lastProcessed?.expected_capacity !== undefined
+          ? lastProcessed.expected_capacity
+          : predictedCapacity
+      const systemInsight = lastProcessed?.system_insight || 'Stable'
+
       const result = {
         predicted_hours: Number(predictedHours.toFixed(2)),
         predicted_days: Number((predictedHours / 24).toFixed(2)),
         predicted_date: predictedDate.toISOString(),
-        predicted_users: predictedCapacity,
+        predicted_users: expectedCapacity,
+        expected_capacity: expectedCapacity,
+        system_insight: systemInsight,
         status: this.calculateStatus(predictedHours, latestMetrics),
         anomaly_score: Number(anomalyScore.toFixed(2)),
         feature_importance: featureImportance,

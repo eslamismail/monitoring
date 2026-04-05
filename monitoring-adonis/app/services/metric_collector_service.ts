@@ -23,7 +23,7 @@ import DockerService from '#services/docker_service'
 @inject()
 export default class MetricCollectorService {
   /* ── Resilience constants ───────────────────────── */
-  private static readonly DEVICE_TIMEOUT_MS = 30_000 // 30s max per device
+  private static readonly DEVICE_TIMEOUT_MS = 60_000 // 60s max per device
   private static readonly CIRCUIT_FAILURE_THRESHOLD = 3 // open circuit after N consecutive failures
   private static readonly CIRCUIT_COOLDOWN_MS = 5 * 60_000 // 5-minute cooldown before retry
 

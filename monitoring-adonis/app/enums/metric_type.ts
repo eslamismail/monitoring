@@ -9,4 +9,5 @@ export enum MetricType {
   OFFLINE = 'offline',
   PROCESS_STATS = 'process_stats',
   AI_ANOMALY = 'ai_anomaly',
+  ACTIVE_USERS = 'active_users',
 }
