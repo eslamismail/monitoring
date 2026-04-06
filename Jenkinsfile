@@ -72,6 +72,9 @@ pipeline {
                     echo "Deploying Backend to ${backendPath}..."
                     sh "mkdir -p ${backendPath}"
                     sh "rsync -av --delete monitoring-adonis/build/ ${backendPath}/"
+                    dir(backendPath) {
+                        sh 'npm install --production'
+                    }
 
                     // Deploy Frontend (Vue)
                     echo "Deploying Frontend to ${frontendPath}..."
@@ -81,13 +84,10 @@ pipeline {
                     // Deploy Node Service
                     echo "Deploying Node Service to ${nodeServicePath}..."
                     sh "mkdir -p ${nodeServicePath}"
-                    // rsync everything including src/ and package.json but excluding local node_modules if we want to reinstall them on server
                     sh "rsync -av --delete --exclude 'node_modules' monitoring-node-service/ ${nodeServicePath}/"
-                    /* 
                     dir(nodeServicePath) {
                         sh 'npm install --production'
                     }
-                    */
 
                     echo 'Deployment completed.'
                 }
