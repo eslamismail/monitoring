@@ -8,6 +8,7 @@ import logger from '@adonisjs/core/services/logger'
 import app from '@adonisjs/core/services/app'
 import fs from 'node:fs'
 import DockerService from '#services/docker_service'
+import UserSocket from '#models/user_socket'
 
 function resolveSocketCors(): boolean | string | string[] {
   const raw = env.get('SOCKET_CORS_ORIGINS')
@@ -51,6 +52,29 @@ async function isRoomJoinAllowed(user: User, room: string): Promise<boolean> {
 
 class WsService {
   public io: Server | undefined
+
+  /**
+   * Targets a specific room or user for emission.
+   * If a number or User model is provided, it targets the "user:{id}" room.
+   */
+  public to(target: string | number | User) {
+    if (!this.io) return undefined
+
+    if (typeof target === 'string') {
+      return this.io.to(target)
+    }
+
+    const userId = typeof target === 'number' ? target : target.id
+    return this.io.to(`user:${userId}`)
+  }
+
+  /**
+   * Explicitly targets a user by ID or model.
+   */
+  public toUser(user: number | string | User) {
+    const id = typeof user === 'object' ? user.id : user
+    return this.to(`user:${id}`)
+  }
   private dockerPollers = new Map<number, NodeJS.Timeout>()
   private logPoller?: NodeJS.Timeout
   private lastLogSize = 0
@@ -129,6 +153,15 @@ class WsService {
       const userRoom = `user:${user.id}`
       await socket.join(userRoom)
 
+      try {
+        await UserSocket.create({
+          userId: user.id,
+          socketId: socket.id,
+        })
+      } catch (error) {
+        logger.error(`[WsService] Failed to save socket_id for user ${user.id}: ${error.message}`)
+      }
+
       socket.on('join', async (room: unknown, ack?: (err?: Error) => void) => {
         if (typeof room !== 'string') {
           ack?.(new Error('Invalid room'))
@@ -201,6 +234,11 @@ class WsService {
 
       socket.on('disconnect', async () => {
         logger.info(`Client disconnected: ${socket.id}`)
+        try {
+          await UserSocket.query().where('socket_id', socket.id).delete()
+        } catch (error) {
+          logger.error(`[WsService] Failed to remove socket_id ${socket.id}: ${error.message}`)
+        }
       })
     })
   }

@@ -15,6 +15,7 @@ import { CustomNamingStrategy } from '#start/naming_strategy'
 import { hasPermissions } from '@holoyan/adonisjs-permissions'
 import Alert from '#models/alert'
 import Role from '#models/role'
+import UserSocket from '#models/user_socket'
 
 export default class User extends compose(BaseModel, AuthFinder, hasPermissions()) {
   static namingStrategy = new CustomNamingStrategy()
@@ -61,6 +62,9 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
     foreignKey: 'user_id',
   })
   declare alerts: HasMany<typeof Alert>
+
+  @hasMany(() => UserSocket)
+  declare sockets: HasMany<typeof UserSocket>
 
   @manyToMany(() => Role, {
     pivotTable: 'model_roles',

@@ -67,7 +67,7 @@ export default class BroadcastService {
   async broadcast(event: string, payload: any): Promise<void> {
     const userId = payload.user_id || payload.userId
     if (userId) {
-      return this.emit(`user:${userId}`, event, payload)
+      return this.emitToUser(userId, event, payload)
     }
 
     const app = await import('@adonisjs/core/services/app').then((m) => m.default)
@@ -95,7 +95,8 @@ export default class BroadcastService {
   /**
    * Convenience method to emit to a user-specific room.
    */
-  async emitToUser(userId: number, event: string, payload: any): Promise<void> {
-    return this.emit(`user:${userId}`, event, payload)
+  async emitToUser(user: number | string | { id: number | string }, event: string, payload: any): Promise<void> {
+    const id = typeof user === 'object' ? user.id : user
+    return this.emit(`user:${id}`, event, payload)
   }
 }
