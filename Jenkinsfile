@@ -74,30 +74,40 @@ pipeline {
 
                     // Deploy Backend (Adonis)
                     echo "Deploying Backend to ${backendPath}..."
-                    sh "mkdir -p ${backendPath}"
-                    sh "rsync -av --delete monitoring-adonis/build/ ${backendPath}/"
+                    sh "sudo mkdir -p ${backendPath}"
+                    sh "sudo chown -R jenkins:jenkins ${backendPath}"
+                    // Stop service before sync to avoid file locks
+                    sh "sudo systemctl stop monitoring-backend || true"
+                    sh "sudo rsync -rlptD --delete monitoring-adonis/build/ ${backendPath}/"
+                    
+                  
                     dir(backendPath) {
                         sh 'npm install --production'
                         sh 'node ace migration:run --force'
                         sh 'node ace db:seed'
-                        // Restart backend service using systemctl
-                        sh 'sudo systemctl restart monitoring-backend'
                     }
 
                     // Deploy Frontend (Vue)
                     echo "Deploying Frontend to ${frontendPath}..."
-                    sh "mkdir -p ${frontendPath}"
-                    sh "rsync -av --delete monitoring-vue/dist/ ${frontendPath}/"
+                    sh "sudo mkdir -p ${frontendPath}"
+                    sh "sudo chown -R jenkins:jenkins ${frontendPath}"
+                    sh "sudo rsync -rlptD --delete monitoring-vue/dist/ ${frontendPath}/"
 
                     // Deploy Node Service
                     echo "Deploying Node Service to ${nodeServicePath}..."
-                    sh "mkdir -p ${nodeServicePath}"
-                    sh "rsync -av --delete --exclude 'node_modules' monitoring-node-service/ ${nodeServicePath}/"
+                    sh "sudo mkdir -p ${nodeServicePath}"
+                    sh "sudo chown -R jenkins:jenkins ${nodeServicePath}"
+                    // Stop service before sync to avoid file locks
+                    sh "sudo systemctl stop monitoring-node-service || true"
+                    sh "sudo rsync -rlptD --delete --exclude 'node_modules' monitoring-node-service/ ${nodeServicePath}/"
+                   
                     dir(nodeServicePath) {
                         sh 'npm install --production'
-                        // Restart node collector service using systemctl
-                        sh 'sudo systemctl restart monitoring-node-service'
                     }
+
+                    echo 'Finalizing systemd services...'
+                    sh 'sudo systemctl daemon-reload'
+                    sh 'sudo systemctl restart monitoring-backend monitoring-node-service'
 
                     echo 'Deployment completed.'
                 }
