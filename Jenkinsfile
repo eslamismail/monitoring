@@ -1,5 +1,8 @@
-pipeline {
     agent any
+    
+    environment {
+        JENKINS_NODE_COOKIE = 'dontKillMe'
+    }
 
     triggers {
         pollSCM('* * * * *') // Poll SCM every minute
