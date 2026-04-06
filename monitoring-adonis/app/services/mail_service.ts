@@ -68,7 +68,7 @@ export default class MailService {
     await transport.sendMail({
       from: fromAddress,
       to: notificationEmail,
-      subject: 'Pulse.ai – SMTP Test',
+      subject: 'monitorapp.app – SMTP Test',
       html,
     })
 

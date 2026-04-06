@@ -46,7 +46,7 @@ const troubleshootingItems = [
     icon: "mdi-chart-line-variant",
     color: "info",
     steps: [
-      "Pulse.ai automatically detects and corrects 32-bit counter rollovers (wrap at 2³²).",
+      "monitorapp.app automatically detects and corrects 32-bit counter rollovers (wrap at 2³²).",
       "If you still see spikes, the device likely uses 64-bit SNMP counters (ifHCInOctets). Verify the device supports SNMPv2c or SNMPv3 which expose 64-bit OIDs.",
       "Alternatively, switch the device to the Node Agent for more reliable byte counting via OS-native APIs.",
     ],
@@ -394,7 +394,7 @@ const manualData15 = [
   ],
   [
     "App Name",
-    "Pulse.ai",
+    "monitorapp.app",
     "Displayed in the browser tab title and sidebar logo.",
   ],
 ];
@@ -753,7 +753,7 @@ const filteredSections = computed(() => {
   <div>
     <PageHeader
       title="User Manual"
-      subtitle="Complete reference guide for Pulse.ai — infrastructure monitoring & AI-driven incident management."
+      subtitle="Complete reference guide for monitorapp.app — infrastructure monitoring & AI-driven incident management."
     />
 
     <v-card rounded="xl" elevation="0" border class="mt-6 overflow-hidden">
@@ -819,7 +819,7 @@ const filteredSections = computed(() => {
                 >v1.0</v-chip
               >
               <span class="text-caption text-medium-emphasis"
-                >Pulse.ai Platform</span
+                >monitorapp.app Platform</span
               >
             </div>
           </div>
@@ -841,7 +841,7 @@ const filteredSections = computed(() => {
                     <v-icon color="primary" size="28">mdi-brain</v-icon>
                   </div>
                   <div>
-                    <h2 class="text-h5 font-weight-bold">Pulse.ai</h2>
+                    <h2 class="text-h5 font-weight-bold">monitorapp.app</h2>
                     <p class="text-body-2 text-medium-emphasis mb-0">
                       Real-time infrastructure monitoring with AI-driven anomaly
                       detection
@@ -850,7 +850,7 @@ const filteredSections = computed(() => {
                 </div>
 
                 <p class="text-body-1 mb-6">
-                  Pulse.ai is an enterprise-grade infrastructure monitoring
+                  monitorapp.app is an enterprise-grade infrastructure monitoring
                   platform that combines multi-protocol device monitoring,
                   real-time WebSocket streaming, and a hybrid machine learning
                   engine to give operations teams complete visibility into their
@@ -1257,7 +1257,7 @@ const filteredSections = computed(() => {
 
                 <v-alert type="warning" variant="tonal" rounded="lg">
                   <strong>SNMP Note:</strong> Counter-based OIDs (ifInOctets,
-                  ifOutOctets) can wrap at 2³² on 32-bit counters. Pulse.ai
+                  ifOutOctets) can wrap at 2³² on 32-bit counters. monitorapp.app
                   detects and corrects counter rollovers automatically using the
                   delta calculation engine.
                 </v-alert>
@@ -1647,7 +1647,7 @@ const filteredSections = computed(() => {
                       "
                     >
                       <div>[Unit]</div>
-                      <div>Description=Pulse.ai Node Agent</div>
+                      <div>Description=monitorapp.app Node Agent</div>
                       <div>After=network.target</div>
                       <div class="mt-1">[Service]</div>
                       <div>WorkingDirectory=/opt/monitoring-agent</div>
@@ -1731,7 +1731,7 @@ const filteredSections = computed(() => {
                   Users &amp; Access Control
                 </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  Pulse.ai uses role-based access control with two built-in
+                  monitorapp.app uses role-based access control with two built-in
                   roles. User management is available to administrators from the
                   <strong>Users</strong>
                   page in the sidebar.
@@ -1907,7 +1907,7 @@ const filteredSections = computed(() => {
                 </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
                   The following specifications apply to the host running the
-                  <strong>Pulse.ai backend</strong>. The frontend is served as a
+                  <strong>monitorapp.app backend</strong>. The frontend is served as a
                   static SPA and has no dedicated server requirements beyond a
                   web server (Nginx / Apache / Caddy).
                 </p>
@@ -2261,7 +2261,7 @@ const filteredSections = computed(() => {
                 </div>
 
                 <p class="text-body-1 mb-6">
-                  Pulse.ai integrates directly with the Docker daemon on each
+                  monitorapp.app integrates directly with the Docker daemon on each
                   monitored device to provide container visibility. The Docker
                   tab is available on any device where container data is
                   detected during a polling cycle.

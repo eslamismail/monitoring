@@ -16,7 +16,7 @@ const downloadAgent = async () => {
     const url = window.URL.createObjectURL(new Blob([response]));
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", "monitoring-node-agent.zip");
+    link.setAttribute("download", "monitorapp-collector.zip");
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -37,22 +37,22 @@ AUTH_TOKEN=your_secret_token_here
 AGENT_USE_HTTPS=false`;
 
 const pm2Script = `npm install -g pm2
-pm2 start src/index.js --name pulse-agent
+pm2 start src/index.js --name monitorapp-collector
 pm2 save
 pm2 startup`;
 
 const systemdScript = `[Unit]
-Description=Pulse.ai Node Agent
+Description=monitorapp.app Node Agent
 After=network.target
 
 [Service]
 Type=simple
 User=pulseagent
-WorkingDirectory=/opt/pulse-agent
+WorkingDirectory=/opt/monitorapp-collector
 ExecStart=/usr/bin/node src/index.js
 Restart=always
 RestartSec=5
-EnvironmentFile=/opt/pulse-agent/.env
+EnvironmentFile=/opt/monitorapp-collector/.env
 StandardOutput=journal
 StandardError=journal
 
@@ -60,20 +60,20 @@ StandardError=journal
 WantedBy=multi-user.target`;
 
 const systemdStartScript = `systemctl daemon-reload
-systemctl enable pulse-agent
-systemctl start pulse-agent`;
+systemctl enable monitorapp-collector
+systemctl start monitorapp-collector`;
 
-const nssmScript = `nssm install pulse-agent
-nssm set pulse-agent Application "C:\\Program Files\\nodejs\\node.exe"
-nssm set pulse-agent AppParameters "C:\\pulse-agent\\src\\index.js"
-nssm set pulse-agent AppDirectory "C:\\pulse-agent"
-nssm start pulse-agent`;
+const nssmScript = `nssm install monitorapp-collector
+nssm set monitorapp-collector Application "C:\\Program Files\\nodejs\\node.exe"
+nssm set monitorapp-collector AppParameters "C:\\monitorapp-collector\\src\\index.js"
+nssm set monitorapp-collector AppDirectory "C:\\monitorapp-collector"
+nssm start monitorapp-collector`;
 
 const troubleshootingSteps = [
   {
-    problem: "Device shows Offline in Pulse.ai",
+    problem: "Device shows Offline in monitorapp.app",
     cause: "Agent not running, wrong IP, or firewall blocking the port.",
-    fix: "Run curl http://{agent-ip}:{PORT}/health from the Pulse.ai server. If it fails, check the agent process and firewall rules.",
+    fix: "Run curl http://{agent-ip}:{PORT}/health from the monitorapp.app server. If it fails, check the agent process and firewall rules.",
   },
   {
     problem: "401 Unauthorized errors in backend logs",
@@ -197,7 +197,7 @@ const troubleshootingSteps = [
                   1. Extract the archive
                 </div>
                 <p class="text-body-2 text-medium-emphasis mb-2">
-                  Unzip <code>monitoring-node-agent.zip</code> to a permanent
+                  Unzip <code>monitorapp-collector.zip</code> to a permanent
                   directory on the target host.
                 </p>
                 <div
@@ -207,13 +207,13 @@ const troubleshootingSteps = [
                     size="x-small"
                     variant="outlined"
                     prepend-icon="mdi-linux"
-                    >Linux: <code class="ml-1">/opt/pulse-agent</code></v-chip
+                    >Linux: <code class="ml-1">/opt/monitorapp-collector</code></v-chip
                   >
                   <v-chip
                     size="x-small"
                     variant="outlined"
                     prepend-icon="mdi-microsoft-windows"
-                    >Windows: <code class="ml-1">C:\pulse-agent</code></v-chip
+                    >Windows: <code class="ml-1">C:\monitorapp-collector</code></v-chip
                   >
                 </div>
               </v-timeline-item>
@@ -301,7 +301,7 @@ const troubleshootingSteps = [
                   ><span class="code-comment"># Port the agent HTTP server listens on</span>
 PORT=3001
 
-<span class="code-comment"># Must match the token set in Pulse.ai when adding this device</span>
+<span class="code-comment"># Must match the token set in monitorapp.app when adding this device</span>
 AUTH_TOKEN=your_secret_token_here
 
 <span class="code-comment"># Set to true if serving over HTTPS (requires cert/key paths below)</span>
@@ -317,7 +317,7 @@ AGENT_USE_HTTPS=false
                 >
                   The <strong>AUTH_TOKEN</strong> must exactly match the token
                   you enter in the <em>Agent Token</em> field when adding the
-                  device in Pulse.ai. Mismatched tokens return
+                  device in monitorapp.app. Mismatched tokens return
                   <code>401 Unauthorized</code>.
                 </v-alert>
               </v-timeline-item>
@@ -411,7 +411,7 @@ AGENT_USE_HTTPS=false
 npm install -g pm2
 
 <span class="code-comment"># Start the agent under PM2</span>
-pm2 start src/index.js --name pulse-agent
+pm2 start src/index.js --name monitorapp-collector
 
 <span class="code-comment"># Persist process list across reboots</span>
 pm2 save
@@ -423,10 +423,10 @@ pm2 startup</pre>
                     <span><code>pm2 status</code> — view agent status</span>
                     <v-divider vertical class="mx-1" />
                     <span
-                      ><code>pm2 logs pulse-agent</code> — tail live logs</span
+                      ><code>pm2 logs monitorapp-collector</code> — tail live logs</span
                     >
                     <v-divider vertical class="mx-1" />
-                    <span><code>pm2 restart pulse-agent</code> — restart</span>
+                    <span><code>pm2 restart monitorapp-collector</code> — restart</span>
                   </div>
                 </v-expansion-panel-text>
               </v-expansion-panel>
@@ -447,14 +447,14 @@ pm2 startup</pre>
                 <v-expansion-panel-text>
                   <p class="text-body-2 text-medium-emphasis mb-3">
                     Create a unit file at
-                    <code>/etc/systemd/system/pulse-agent.service</code>:
+                    <code>/etc/systemd/system/monitorapp-collector.service</code>:
                   </p>
                   <div class="code-block rounded-lg mb-3 overflow-hidden">
                     <div
                       class="code-block__header d-flex align-center justify-space-between px-4 py-2"
                     >
                       <span class="text-caption font-weight-medium"
-                        >pulse-agent.service</span
+                        >monitorapp-collector.service</span
                       >
                       <v-btn
                         :icon="
@@ -470,17 +470,17 @@ pm2 startup</pre>
                     </div>
                     <pre class="pa-4 text-caption ma-0 overflow-x-auto">
 [Unit]
-Description=Pulse.ai Node Agent
+Description=monitorapp.app Node Agent
 After=network.target
 
 [Service]
 Type=simple
 User=pulseagent
-WorkingDirectory=/opt/pulse-agent
+WorkingDirectory=/opt/monitorapp-collector
 ExecStart=/usr/bin/node src/index.js
 Restart=always
 RestartSec=5
-EnvironmentFile=/opt/pulse-agent/.env
+EnvironmentFile=/opt/monitorapp-collector/.env
 StandardOutput=journal
 StandardError=journal
 
@@ -509,12 +509,12 @@ WantedBy=multi-user.target</pre
                     </div>
                     <pre class="pa-4 text-caption ma-0">
 systemctl daemon-reload
-systemctl enable pulse-agent
-systemctl start pulse-agent</pre
+systemctl enable monitorapp-collector
+systemctl start monitorapp-collector</pre
                     >
                   </div>
                   <p class="text-caption text-medium-emphasis mt-2 mb-0">
-                    View logs: <code>journalctl -u pulse-agent -f</code>
+                    View logs: <code>journalctl -u monitorapp-collector -f</code>
                   </p>
                 </v-expansion-panel-text>
               </v-expansion-panel>
@@ -566,11 +566,11 @@ systemctl start pulse-agent</pre
                       />
                     </div>
                     <pre class="pa-4 text-caption ma-0 overflow-x-auto">
-nssm install pulse-agent
-nssm set pulse-agent Application "C:\Program Files\nodejs\node.exe"
-nssm set pulse-agent AppParameters "C:\pulse-agent\src\index.js"
-nssm set pulse-agent AppDirectory "C:\pulse-agent"
-nssm start pulse-agent</pre
+nssm install monitorapp-collector
+nssm set monitorapp-collector Application "C:\Program Files\nodejs\node.exe"
+nssm set monitorapp-collector AppParameters "C:\monitorapp-collector\src\index.js"
+nssm set monitorapp-collector AppDirectory "C:\monitorapp-collector"
+nssm start monitorapp-collector</pre
                     >
                   </div>
                   <p class="text-caption text-medium-emphasis mb-0">
@@ -595,7 +595,7 @@ nssm start pulse-agent</pre
                 </v-expansion-panel-title>
                 <v-expansion-panel-text>
                   <p class="text-body-2 text-medium-emphasis mb-3">
-                    Pulse.ai can push agent updates remotely without manual SSH
+                    monitorapp.app can push agent updates remotely without manual SSH
                     access. The update cycle runs in three phases:
                   </p>
                   <v-timeline
@@ -752,7 +752,7 @@ nssm start pulse-agent</pre
                   key: 'AUTH_TOKEN',
                   default: '—',
                   req: true,
-                  desc: 'Shared secret. Must match the token in Pulse.ai device settings.',
+                  desc: 'Shared secret. Must match the token in monitorapp.app device settings.',
                 },
                 {
                   key: 'AGENT_USE_HTTPS',
@@ -825,7 +825,7 @@ nssm start pulse-agent</pre
                   {
                     icon: 'mdi-firewall',
                     color: 'info',
-                    text: 'Restrict the agent port in your firewall to only allow inbound connections from the Pulse.ai server IP.',
+                    text: 'Restrict the agent port in your firewall to only allow inbound connections from the monitorapp.app server IP.',
                   },
                   {
                     icon: 'mdi-lock-check-outline',
