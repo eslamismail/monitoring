@@ -78,6 +78,8 @@ pipeline {
                     sh "rsync -av --delete monitoring-adonis/build/ ${backendPath}/"
                     dir(backendPath) {
                         sh 'npm install --production'
+                        sh 'node ace migration:run --force'
+                        sh 'node ace db:seed'
                         // Restart or Start the backend service using PM2
                         sh 'pm2 restart monitoring-backend --update-env || pm2 start bin/server.js --name monitoring-backend'
                     }
