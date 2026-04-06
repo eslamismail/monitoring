@@ -66,22 +66,28 @@ pipeline {
 
                     def backendPath = '/var/www/html/backend'
                     def frontendPath = '/var/www/html/frontend'
+                    def nodeServicePath = '/var/www/html/node-service'
 
                     // Deploy Backend (Adonis)
                     echo "Deploying Backend to ${backendPath}..."
                     sh "mkdir -p ${backendPath}"
                     sh "rsync -av --delete monitoring-adonis/build/ ${backendPath}/"
-                    // Optional: You might need to run npm install in the target path for production
-                    /*
-                    dir(backendPath) {
-                        sh 'npm install --production'
-                    }
-                    */
 
                     // Deploy Frontend (Vue)
                     echo "Deploying Frontend to ${frontendPath}..."
                     sh "mkdir -p ${frontendPath}"
                     sh "rsync -av --delete monitoring-vue/dist/ ${frontendPath}/"
+
+                    // Deploy Node Service
+                    echo "Deploying Node Service to ${nodeServicePath}..."
+                    sh "mkdir -p ${nodeServicePath}"
+                    // rsync everything including src/ and package.json but excluding local node_modules if we want to reinstall them on server
+                    sh "rsync -av --delete --exclude 'node_modules' monitoring-node-service/ ${nodeServicePath}/"
+                    /* 
+                    dir(nodeServicePath) {
+                        sh 'npm install --production'
+                    }
+                    */
 
                     echo 'Deployment completed.'
                 }
