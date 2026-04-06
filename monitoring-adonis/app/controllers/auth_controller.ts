@@ -20,8 +20,9 @@ export default class AuthController extends BaseController {
   }
 
   async login(ctx: HttpContext) {
-    console.log('--- DEBUG: Incoming Login Headers ---')
-    console.log(JSON.stringify(ctx.request.headers(), null, 2))
+    console.log('--- DEBUG: Incoming Login ---')
+    console.log('Headers:', JSON.stringify(ctx.request.headers(), null, 2))
+    console.log('Incoming Email:', ctx.request.input('email'))
     const { email, password } = await ctx.request.validateUsing(loginValidator)
     const user = (await this.authService.login(email, password)) as User
     const session = await this.authService.createSession(user)

@@ -27,8 +27,15 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
 
   @beforeSave()
   public static async hashPassword(user: any) {
-    if (user.$dirty.password) {
-      user.password = await hash.make(user.password)
+    if (user.$dirty.password && user.password) {
+      // Only hash if it's not already a hash string
+      const isAlreadyHashed = user.password.startsWith('$scrypt$') || 
+                             user.password.startsWith('$argon2$') || 
+                             user.password.startsWith('$bcrypt$')
+      
+      if (!isAlreadyHashed) {
+        user.password = await hash.make(user.password)
+      }
     }
   }
 
