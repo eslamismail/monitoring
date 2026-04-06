@@ -56,6 +56,35 @@ pipeline {
                 archiveArtifacts artifacts: 'monitoring-adonis/build/**, monitoring-vue/dist/**', fingerprint: true, allowEmptyArchive: true
             }
         }
+
+        stage('Deploy to /var/www/html') {
+            steps {
+                script {
+                    echo 'Starting Deployment...'
+
+                    def backendPath = '/var/www/html/backend'
+                    def frontendPath = '/var/www/html/frontend'
+
+                    // Deploy Backend (Adonis)
+                    echo "Deploying Backend to ${backendPath}..."
+                    sh "mkdir -p ${backendPath}"
+                    sh "rsync -av --delete monitoring-adonis/build/ ${backendPath}/"
+                    // Optional: You might need to run npm install in the target path for production
+                    /*
+                    dir(backendPath) {
+                        sh 'npm install --production'
+                    }
+                    */
+
+                    // Deploy Frontend (Vue)
+                    echo "Deploying Frontend to ${frontendPath}..."
+                    sh "mkdir -p ${frontendPath}"
+                    sh "rsync -av --delete monitoring-vue/dist/ ${frontendPath}/"
+
+                    echo 'Deployment completed.'
+                }
+            }
+        }
     }
 
     post {
