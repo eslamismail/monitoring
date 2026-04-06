@@ -1,6 +1,10 @@
 pipeline {
     agent any
 
+    triggers {
+        pollSCM('* * * * *') // Poll SCM every minute
+    }
+
     tools { nodejs 'nodejs' }
     
 
