@@ -80,8 +80,8 @@ pipeline {
                         sh 'npm install --production'
                         sh 'node ace migration:run --force'
                         sh 'node ace db:seed'
-                        // Restart or Start the backend service using PM2
-                        sh 'pm2 restart monitoring-backend --update-env || pm2 start bin/server.js --name monitoring-backend'
+                        // Restart backend service using systemctl
+                        sh 'sudo systemctl restart monitoring-backend'
                     }
 
                     // Deploy Frontend (Vue)
@@ -95,8 +95,8 @@ pipeline {
                     sh "rsync -av --delete --exclude 'node_modules' monitoring-node-service/ ${nodeServicePath}/"
                     dir(nodeServicePath) {
                         sh 'npm install --production'
-                        // Restart or Start the node collector service using PM2
-                        sh 'pm2 restart monitoring-node-service --update-env || pm2 start src/index.js --name monitoring-node-service'
+                        // Restart node collector service using systemctl
+                        sh 'sudo systemctl restart monitoring-node-service'
                     }
 
                     echo 'Deployment completed.'
