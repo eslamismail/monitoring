@@ -34,10 +34,12 @@ export default class MlPredictionService {
       this._piscina = new Piscina({
         filename: app.makePath('app/services/ml/training_worker.js'),
         maxThreads: 1, // Restrict to a single thread to prevent CPU starvation and socket disconnects
-        execArgv: [
-          '--import',
-          'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("ts-node-maintained/esm", pathToFileURL("./"));',
-        ],
+        execArgv: app.inProduction
+          ? []
+          : [
+              '--import',
+              'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("ts-node-maintained/esm", pathToFileURL("./"));',
+            ],
       })
     }
     return this._piscina
