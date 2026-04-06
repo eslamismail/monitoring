@@ -23,7 +23,7 @@ pipeline {
                         dir('monitoring-adonis') {
                             echo 'Building Adonis Backend...'
                             sh 'npm install'
-                            sh 'mkdir -p tmp && chmod 777 tmp'
+                            sh 'rm -rf tmp && mkdir -p tmp'
                             sh 'node ace migration:run'
                             sh 'npm run build'
                         }
