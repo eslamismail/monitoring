@@ -1,10 +1,8 @@
 pipeline {
     agent any
 
-    /* 
-    Optional: If using the Jenkins NodeJS plugin, uncomment the line below to specify a version
-    tools { nodejs 'NodeJS 20' }
-    */
+    tools { nodejs 'nodejs' }
+    
 
     stages {
         stage('Checkout SCM') {
