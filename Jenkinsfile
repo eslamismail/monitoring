@@ -22,10 +22,10 @@ pipeline {
 
         stage('Parallel Build Components') {
             parallel {
-                stage('monitorapp.app Backend Build') {
+                stage('MonitorApp Backend Build') {
                     steps {
                         dir('monitoring-adonis') {
-                            echo 'Building monitorapp.app Backend...'
+                            echo 'Building MonitorApp Backend...'
                             sh 'npm install'
                             // Use a temporary system path for logging during CI to avoid permission issues in the workspace
                             sh 'LOG_FILE=/tmp/adonis_jenkins.log node ace migration:run'
@@ -34,20 +34,20 @@ pipeline {
                     }
                 }
 
-                stage('monitorapp.app Frontend Build') {
+                stage('MonitorApp Frontend Build') {
                     steps {
                         dir('monitoring-vue') {
-                            echo 'Building monitorapp.app Frontend...'
+                            echo 'Building MonitorApp Frontend...'
                             sh 'npm install'
                             sh 'npm run build -- --mode production'
                         }
                     }
                 }
 
-                stage('monitorapp.app Collector Setup') {
+                stage('MonitorApp Collector Setup') {
                     steps {
                         dir('monitoring-node-service') {
-                            echo 'Installing monitorapp.app Collector dependencies...'
+                            echo 'Installing MonitorApp Collector dependencies...'
                             sh 'npm install'
                         }
                     }

@@ -68,7 +68,7 @@ export default class MailService {
     await transport.sendMail({
       from: fromAddress,
       to: notificationEmail,
-      subject: 'monitorapp.app – SMTP Test',
+      subject: 'MonitorApp – SMTP Test',
       html,
     })
 

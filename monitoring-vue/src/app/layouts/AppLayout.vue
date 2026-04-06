@@ -291,7 +291,7 @@ const routerViewKey = computed(() => {
           <v-icon color="primary" size="20">mdi-brain</v-icon>
         </div>
         <transition name="fade">
-          <span v-if="!rail" class="sidebar__logo-text">monitorapp.app</span>
+          <span v-if="!rail" class="sidebar__logo-text">MonitorApp</span>
         </transition>
       </div>
 

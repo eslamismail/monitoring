@@ -22,7 +22,7 @@ const form = reactive({
   theme: "dark",
   primary_color: "#2196F3",
   secondary_color: "#424242",
-  app_name: "monitorapp.app",
+  app_name: "MonitorApp",
   ai_train_interval: 24,
   smtp_host: "",
   smtp_port: 587,

@@ -42,7 +42,7 @@ pm2 save
 pm2 startup`;
 
 const systemdScript = `[Unit]
-Description=monitorapp.app Node Agent
+Description=MonitorApp Node Agent
 After=network.target
 
 [Service]
@@ -71,9 +71,9 @@ nssm start monitorapp-collector`;
 
 const troubleshootingSteps = [
   {
-    problem: "Device shows Offline in monitorapp.app",
+    problem: "Device shows Offline in MonitorApp",
     cause: "Agent not running, wrong IP, or firewall blocking the port.",
-    fix: "Run curl http://{agent-ip}:{PORT}/health from the monitorapp.app server. If it fails, check the agent process and firewall rules.",
+    fix: "Run curl http://{agent-ip}:{PORT}/health from the MonitorApp server. If it fails, check the agent process and firewall rules.",
   },
   {
     problem: "401 Unauthorized errors in backend logs",
@@ -301,7 +301,7 @@ const troubleshootingSteps = [
                   ><span class="code-comment"># Port the agent HTTP server listens on</span>
 PORT=3001
 
-<span class="code-comment"># Must match the token set in monitorapp.app when adding this device</span>
+<span class="code-comment"># Must match the token set in MonitorApp when adding this device</span>
 AUTH_TOKEN=your_secret_token_here
 
 <span class="code-comment"># Set to true if serving over HTTPS (requires cert/key paths below)</span>
@@ -317,7 +317,7 @@ AGENT_USE_HTTPS=false
                 >
                   The <strong>AUTH_TOKEN</strong> must exactly match the token
                   you enter in the <em>Agent Token</em> field when adding the
-                  device in monitorapp.app. Mismatched tokens return
+                  device in MonitorApp. Mismatched tokens return
                   <code>401 Unauthorized</code>.
                 </v-alert>
               </v-timeline-item>
@@ -470,7 +470,7 @@ pm2 startup</pre>
                     </div>
                     <pre class="pa-4 text-caption ma-0 overflow-x-auto">
 [Unit]
-Description=monitorapp.app Node Agent
+Description=MonitorApp Node Agent
 After=network.target
 
 [Service]
@@ -595,7 +595,7 @@ nssm start monitorapp-collector</pre
                 </v-expansion-panel-title>
                 <v-expansion-panel-text>
                   <p class="text-body-2 text-medium-emphasis mb-3">
-                    monitorapp.app can push agent updates remotely without manual SSH
+                    MonitorApp can push agent updates remotely without manual SSH
                     access. The update cycle runs in three phases:
                   </p>
                   <v-timeline
@@ -752,7 +752,7 @@ nssm start monitorapp-collector</pre
                   key: 'AUTH_TOKEN',
                   default: '—',
                   req: true,
-                  desc: 'Shared secret. Must match the token in monitorapp.app device settings.',
+                  desc: 'Shared secret. Must match the token in MonitorApp device settings.',
                 },
                 {
                   key: 'AGENT_USE_HTTPS',
@@ -825,7 +825,7 @@ nssm start monitorapp-collector</pre
                   {
                     icon: 'mdi-firewall',
                     color: 'info',
-                    text: 'Restrict the agent port in your firewall to only allow inbound connections from the monitorapp.app server IP.',
+                    text: 'Restrict the agent port in your firewall to only allow inbound connections from the MonitorApp server IP.',
                   },
                   {
                     icon: 'mdi-lock-check-outline',
