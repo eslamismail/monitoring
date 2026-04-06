@@ -102,7 +102,7 @@ pipeline {
                     sh "sudo rsync -rlptD --delete --exclude 'node_modules' monitoring-node-service/ ${nodeServicePath}/"
                    
                     dir(nodeServicePath) {
-                        sh 'npm install --production'
+                        sh 'sudo npm install --production'
                     }
 
                     echo 'Finalizing systemd services...'
