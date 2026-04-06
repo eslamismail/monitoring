@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon'
 import hash from '@adonisjs/core/services/hash'
 import { compose } from '@adonisjs/core/helpers'
-import { BaseModel, column, hasMany, manyToMany } from '@adonisjs/lucid/orm'
+import { BaseModel, beforeSave, column, hasMany, manyToMany } from '@adonisjs/lucid/orm'
 import type { HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
 import { withAuthFinder } from '@adonisjs/auth/mixins/lucid'
 import { DbAccessTokensProvider } from '@adonisjs/auth/access_tokens'
@@ -23,6 +23,13 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
 
   public getModelId() {
     return this.id
+  }
+
+  @beforeSave()
+  public static async hashPassword(user: any) {
+    if (user.$dirty.password) {
+      user.password = await hash.make(user.password)
+    }
   }
 
   @column()

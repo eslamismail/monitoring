@@ -1,7 +1,6 @@
 import { BaseSeeder } from '@adonisjs/lucid/seeders'
 import Role from '#models/role'
 import User from '#models/user'
-import hash from '@adonisjs/core/services/hash'
 
 export default class extends BaseSeeder {
   async run() {
@@ -32,7 +31,7 @@ export default class extends BaseSeeder {
       {
         name: 'Admin',
         email: 'admin@admin.com',
-        password: await hash.make('password'),
+        password: 'password',
       }
     )
 
