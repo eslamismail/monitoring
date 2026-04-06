@@ -26,7 +26,7 @@ export default class extends BaseSeeder {
     )
 
     // 2. Create Admin User
-    const adminUser = await User.firstOrCreate(
+    const adminUser = await User.updateOrCreate(
       { email: 'admin@admin.com' },
       {
         name: 'Admin',

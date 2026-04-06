@@ -39,7 +39,7 @@ pipeline {
                         dir('monitoring-vue') {
                             echo 'Building Vue Frontend...'
                             sh 'npm install'
-                            sh 'npm run build'
+                            sh 'npm run build -- --mode production'
                         }
                     }
                 }
