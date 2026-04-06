@@ -78,20 +78,20 @@ pipeline {
                     sh "sudo chown -R jenkins:jenkins ${backendPath}"
                     // Stop service before sync to avoid file locks
                     sh "sudo systemctl stop monitoring-backend || true"
-                    sh "sudo rsync -rlptD --delete monitoring-adonis/build/ ${backendPath}/"
+                    sh "rsync -rlptD --delete monitoring-adonis/build/ ${backendPath}/"
                     
                   
                     dir(backendPath) {
-                        sh 'sudo npm install --production'
-                        sh 'sudo node ace migration:run --force'
-                        sh 'sudo node ace db:seed'
+                        sh 'npm install --production'
+                        sh 'node ace migration:run --force'
+                        sh 'node ace db:seed'
                     }
 
                     // Deploy Frontend (Vue)
                     echo "Deploying Frontend to ${frontendPath}..."
                     sh "sudo mkdir -p ${frontendPath}"
                     sh "sudo chown -R jenkins:jenkins ${frontendPath}"
-                    sh "sudo rsync -rlptD --delete monitoring-vue/dist/ ${frontendPath}/"
+                    sh "rsync -rlptD --delete monitoring-vue/dist/ ${frontendPath}/"
 
                     // Deploy Node Service
                     echo "Deploying Node Service to ${nodeServicePath}..."
@@ -99,10 +99,10 @@ pipeline {
                     sh "sudo chown -R jenkins:jenkins ${nodeServicePath}"
                     // Stop service before sync to avoid file locks
                     sh "sudo systemctl stop monitoring-node-service || true"
-                    sh "sudo rsync -rlptD --delete --exclude 'node_modules' monitoring-node-service/ ${nodeServicePath}/"
+                    sh "rsync -rlptD --delete --exclude 'node_modules' monitoring-node-service/ ${nodeServicePath}/"
                    
                     dir(nodeServicePath) {
-                        sh 'sudo npm install --production'
+                        sh 'npm install --production'
                     }
 
                     echo 'Finalizing systemd services...'
