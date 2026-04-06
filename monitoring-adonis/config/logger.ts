@@ -26,7 +26,11 @@ const loggerConfig = defineConfig({
           )
           .push({
             target: 'pino/file',
-            options: { destination: app.tmpPath('app.log'), append: true, mkdir: true },
+            options: {
+              destination: env.get('LOG_FILE', app.tmpPath('app.log')),
+              append: true,
+              mkdir: true,
+            },
             level: env.get('LOG_LEVEL'),
           })
           .toArray(),

@@ -23,9 +23,9 @@ pipeline {
                         dir('monitoring-adonis') {
                             echo 'Building Adonis Backend...'
                             sh 'npm install'
-                            sh 'rm -rf tmp && mkdir -p tmp'
-                            sh 'node ace migration:run'
-                            sh 'npm run build'
+                            // Use a temporary system path for logging during CI to avoid permission issues in the workspace
+                            sh 'LOG_FILE=/tmp/adonis_jenkins.log node ace migration:run'
+                            sh 'LOG_FILE=/tmp/adonis_jenkins.log npm run build'
                         }
                     }
                 }
