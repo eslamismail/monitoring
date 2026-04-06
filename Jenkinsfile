@@ -64,6 +64,7 @@ pipeline {
             echo 'Build failed. Please check the console output.'
         }
         always {
+            echo 'Finalizing build process...'
             // Optional: Clean workspace after build to save disk space
             // cleanWs()
         }
