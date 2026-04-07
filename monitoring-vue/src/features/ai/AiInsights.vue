@@ -1033,12 +1033,11 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 </template>
 
 <style scoped>
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Outfit:wght@300;400;700;900&display=swap");
 
 .ai-insights-container {
   max-width: 1600px;
   margin: 0 auto;
-  font-family: "Outfit", sans-serif;
+  font-family: "Outfit Variable", sans-serif;
   color: rgb(var(--v-theme-on-surface));
   padding-bottom: 100px;
   font-size: 18px;
@@ -1136,7 +1135,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 }
 
 .font-mono {
-  font-family: "JetBrains Mono", monospace !important;
+  font-family: "JetBrains Mono Variable", monospace !important;
 }
 
 .stat-pulse {
@@ -1202,7 +1201,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   padding: 4px 12px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  font-family: "JetBrains Mono", monospace;
+  font-family: "JetBrains Mono Variable", monospace;
 }
 
 /* --- ANIMATIONS --- */
@@ -1297,7 +1296,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   padding: 4px 12px;
   background: rgba(var(--v-theme-on-surface), 0.05);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
-  font-family: "JetBrains Mono", monospace;
+  font-family: "JetBrains Mono Variable", monospace;
 }
 
 .white-5 {
