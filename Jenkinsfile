@@ -28,7 +28,6 @@ pipeline {
                             echo 'Building MonitorApp Backend...'
                             sh 'npm install'
                             // Use a temporary system path for logging during CI to avoid permission issues in the workspace
-                            sh 'LOG_FILE=/tmp/adonis_jenkins.log node ace migration:run'
                             sh 'LOG_FILE=/tmp/adonis_jenkins.log npm run build'
                         }
                     }
