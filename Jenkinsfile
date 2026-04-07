@@ -69,7 +69,7 @@ pipeline {
 
                     def backendPath = '/var/www/html/backend'
                     def frontendPath = '/var/www/html/frontend'
-                    def nodeServicePath = '/var/www/html/node-service'
+                    def nodeServicePath = '/var/www/html/monitoring-node-service'
 
                     // Deploy Backend (Adonis)
                     echo "Deploying Backend to ${backendPath}..."
