@@ -11,18 +11,18 @@
 
 import limiter from '@adonisjs/limiter/services/main'
 
-export const throttle = limiter.define('global', () => {
+export const global = limiter.define('global', () => {
   return limiter.allowRequests(100).every('1 minute')
 })
 
-export const authThrottle = limiter.define('auth', () => {
+export const auth = limiter.define('auth', () => {
   return limiter.allowRequests(5).every('1 minute').blockFor('30 minutes')
 })
 
-export const apiThrottle = limiter.define('api', () => {
+export const api = limiter.define('api', () => {
   return limiter.allowRequests(60).every('1 minute')
 })
 
-export const internalThrottle = limiter.define('internal', () => {
+export const internal = limiter.define('internal', () => {
   return limiter.allowRequests(120).every('1 minute')
 })
