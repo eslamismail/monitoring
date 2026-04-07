@@ -10,6 +10,7 @@
     "format": "prettier --write \"src/**/*.{js,jsx,ts,tsx,vue,css,scss}\""
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.2.8",
     "@mdi/font": "^7.4.47",
     "axios": "^1.13.5",
     "chart.js": "^4.5.1",

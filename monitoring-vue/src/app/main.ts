@@ -1,3 +1,5 @@
+import "@fontsource-variable/inter/index.css";
+import "./global.css";
 import { createApp } from "vue";
 import { createPinia } from "pinia";
 import App from "@app/App.vue";

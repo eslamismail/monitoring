@@ -36,4 +36,7 @@ export default defineConfig({
       "@plugins": fileURLToPath(new URL("./src/shared/plugins", import.meta.url)),
     },
   },
+  build: {
+    assetsInlineLimit: 0,
+  },
 });
