@@ -43,6 +43,7 @@
     "@types/node": "^22.15.18",
     "@types/node-cron": "^3.0.11",
     "@types/p-map": "^1.1.0",
+    "@types/uuid": "^10.0.0",
     "eslint": "^9.26.0",
     "fs-extra": "^11.3.4",
     "hot-hook": "^0.4.0",
@@ -78,6 +79,7 @@
     "piscina": "^5.1.4",
     "reflect-metadata": "^0.2.2",
     "socket.io": "^4.8.3",
+    "uuid": "^10.0.0",
     "winrm-client": "^0.0.11"
   },
   "hotHook": {
