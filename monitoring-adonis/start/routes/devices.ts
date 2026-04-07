@@ -23,4 +23,5 @@ router
     router.get('/devices/:id/prediction-history', [DevicesController, 'predictionHistory'])
     router.post('/devices/:id/agent-update', [AgentController, 'update'])
   })
-  .use([middleware.auth()])
+  .use([middleware.auth(), middleware.throttle({ limiter: 'api' })])
+

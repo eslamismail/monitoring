@@ -51,4 +51,11 @@ export default await Env.create(new URL('../', import.meta.url), {
   SOCKET_CORS_ORIGINS: Env.schema.string.optional(),
   INTERNAL_BROADCAST_URL: Env.schema.string.optional(),
   INTERNAL_BROADCAST_SECRET: Env.schema.string.optional(),
+
+  /*
+  |----------------------------------------------------------
+  | Variables for configuring the limiter package
+  |----------------------------------------------------------
+  */
+  LIMITER_STORE: Env.schema.enum(['database', 'memory'] as const)
 })

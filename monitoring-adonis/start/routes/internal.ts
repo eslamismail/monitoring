@@ -1,7 +1,9 @@
 import router from '@adonisjs/core/services/router'
 import env from '#start/env'
+import { middleware } from '#start/kernel'
 
 router.post('/api/internal/broadcast', async ({ request, response }) => {
+
   const ip = request.ip()
   const allowed = ['127.0.0.1', '::1', 'localhost', '::ffff:127.0.0.1']
   if (!allowed.includes(ip)) {
@@ -38,4 +40,5 @@ router.post('/api/internal/broadcast', async ({ request, response }) => {
   }
 
   return response.ok({ success: true })
-})
+}).use([middleware.throttle({ limiter: 'internal' })])
+

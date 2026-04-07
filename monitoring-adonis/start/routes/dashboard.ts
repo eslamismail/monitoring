@@ -9,4 +9,5 @@ router
     router.get('/dashboard/devices', [DashboardController, 'devices'])
     router.get('/dashboard/chart', [DashboardController, 'chart'])
   })
-  .use(middleware.auth())
+  .use([middleware.auth(), middleware.throttle({ limiter: 'api' })])
+
