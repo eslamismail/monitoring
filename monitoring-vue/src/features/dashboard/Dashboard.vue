@@ -247,6 +247,9 @@ const onDashboardUpdated = (event: any) => {
 };
 
 const onAlertTriggered = (event: any) => {
+  // Deduplicate: check if this incident is already in our list
+  if (liveIncidents.value.some((inc) => inc.id === event.incident_id)) return;
+
   const newInc: any = {
     id: event.incident_id,
     device_name: event.device_name,

@@ -34,9 +34,16 @@ router.post('/api/internal/broadcast', async ({ request, response }) => {
     if (typeof room !== 'string') {
       return response.badRequest({ message: 'Invalid room' })
     }
-    ws.io?.to(room).emit(event, payload)
+    const target = await ws.to(room)
+    target?.emit(event, payload)
   } else {
-    ws.io?.emit(event, payload)
+    // For global broadcast, also push to all known socket IDs in the database
+    const sockets = await import('#models/user_socket').then((m) => m.default)
+    const allActive = await sockets.query().select('socketId')
+    const socketIds = allActive.map((s) => s.socketId)
+    for (const sid of socketIds) {
+      ws.io?.to(sid).emit(event, payload)
+    }
   }
 
   return response.ok({ success: true })

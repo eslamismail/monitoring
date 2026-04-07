@@ -300,19 +300,28 @@ onMounted(() => {
         }
         if (m.metric_type === "cpu") {
           liveLatestMetrics.cpu = m;
-          history.cpu.push([ts, m.value]);
-          while (history.cpu.length > 0 && history.cpu[0][0] < oneHourAgo)
-            history.cpu.shift();
+          // Deduplicate: don't push if timestamp already exists
+          if (!history.cpu.some(p => p[0] === ts)) {
+            history.cpu.push([ts, m.value]);
+            while (history.cpu.length > 0 && history.cpu[0][0] < oneHourAgo)
+              history.cpu.shift();
+          }
         } else if (m.metric_type === "memory") {
           liveLatestMetrics.memory = m;
-          history.memory.push([ts, m.value]);
-          while (history.memory.length > 0 && history.memory[0][0] < oneHourAgo)
-            history.memory.shift();
+          // Deduplicate
+          if (!history.memory.some(p => p[0] === ts)) {
+            history.memory.push([ts, m.value]);
+            while (history.memory.length > 0 && history.memory[0][0] < oneHourAgo)
+              history.memory.shift();
+          }
         } else if (m.metric_type === "active_users") {
           liveLatestMetrics.active_users = m;
-          history.active_users.push([ts, m.value]);
-          while (history.active_users.length > 0 && history.active_users[0][0] < oneHourAgo)
-            history.active_users.shift();
+          // Deduplicate
+          if (!history.active_users.some(p => p[0] === ts)) {
+            history.active_users.push([ts, m.value]);
+            while (history.active_users.length > 0 && history.active_users[0][0] < oneHourAgo)
+              history.active_users.shift();
+          }
         } else if (m.metric_type === "disk" && m.identifier) {
           newDiskMetrics[m.identifier] = m;
         } else if (m.metric_type === "custom" && m.identifier) {

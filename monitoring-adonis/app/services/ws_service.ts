@@ -57,21 +57,48 @@ class WsService {
    * Targets a specific room or user for emission.
    * If a number or User model is provided, it targets the "user:{id}" room.
    */
-  public to(target: string | number | User) {
-    if (!this.io) return undefined
+  public async to(target: string | number | User) {
+    if (!this.io) return
+
+    let userIds: number[] = []
 
     if (typeof target === 'string') {
-      return this.io.to(target)
+      if (target.startsWith('user:')) {
+        userIds.push(Number.parseInt(target.substring(5), 10))
+      } else if (target.startsWith('device.')) {
+        const deviceId = Number.parseInt(target.substring(7), 10)
+        const device = await Device.find(deviceId)
+        if (device && device.user_id) {
+          userIds.push(device.user_id)
+        }
+      } else if (target === 'admin:logs') {
+        const admins = await User.query()
+          .whereHas('userRoles', (q) => q.where('slug', 'admin'))
+          .select('id')
+        userIds = admins.map((u) => u.id)
+      }
+    } else {
+      userIds.push(typeof target === 'number' ? target : target.id)
     }
 
-    const userId = typeof target === 'number' ? target : target.id
-    return this.io.to(`user:${userId}`)
+    if (userIds.length === 0) return
+
+    const userSockets = await UserSocket.query().whereIn('userId', userIds).select('socketId')
+    const socketIds = [...new Set(userSockets.map((s) => s.socketId))]
+
+    return {
+      emit: (event: string, payload: any) => {
+        for (const sid of socketIds) {
+          this.io?.to(sid).emit(event, payload)
+        }
+      },
+    }
   }
 
   /**
    * Explicitly targets a user by ID or model.
    */
-  public toUser(user: number | string | User) {
+  public async toUser(user: number | string | User) {
     const id = typeof user === 'object' ? user.id : user
     return this.to(`user:${id}`)
   }
@@ -139,6 +166,7 @@ class WsService {
         }
 
         socket.data.user = user
+        socket.data.subscriptions = new Set<string>()
         next()
       } catch (error) {
         logger.error({ err: error }, 'Socket authentication error')
@@ -151,7 +179,8 @@ class WsService {
       logger.info(`Client connected: ${socket.id} (User: ${user?.email ?? 'unknown'})`)
 
       const userRoom = `user:${user.id}`
-      await socket.join(userRoom)
+      // ROOMS REMOVED
+      // await socket.join(userRoom)
 
       try {
         await UserSocket.create({
@@ -173,8 +202,9 @@ class WsService {
           ack?.(new Error('Forbidden'))
           return
         }
-        await socket.join(room)
-        logger.debug(`Socket ${socket.id} joined room: ${room}`)
+        const subscriptions = socket.data.subscriptions as Set<string>
+        subscriptions.add(room)
+        logger.debug(`Socket ${socket.id} subscribed to: ${room}`)
 
         // Check if we need to start Docker polling
         const deviceMatch = /^device\.(\d+)$/.exec(room)
@@ -198,8 +228,9 @@ class WsService {
         const allowed = await isRoomJoinAllowed(user, room)
         if (!allowed) return
 
-        await socket.leave(room)
-        logger.debug(`Socket ${socket.id} left room: ${room}`)
+        const subscriptions = socket.data.subscriptions as Set<string>
+        subscriptions.delete(room)
+        logger.debug(`Socket ${socket.id} unsubscribed from: ${room}`)
 
         // Check if we can stop Docker polling
         const deviceMatch = /^device\.(\d+)$/.exec(room)
@@ -214,9 +245,10 @@ class WsService {
       })
 
       socket.on('disconnecting', async () => {
-        // Rooms the socket is about to leave
-        const currentRooms = Array.from(socket.rooms)
-        for (const room of currentRooms) {
+        // Subscriptions the socket is about to leave
+        const currentSubs = socket.data.subscriptions as Set<string>
+        if (currentSubs) {
+          for (const room of currentSubs) {
           const deviceMatch = /^device\.(\d+)$/.exec(room)
           if (deviceMatch) {
             const deviceId = Number.parseInt(deviceMatch[1]!, 10)
@@ -230,7 +262,8 @@ class WsService {
             })
           }
         }
-      })
+      }
+    })
 
       socket.on('disconnect', async () => {
         logger.info(`Client disconnected: ${socket.id}`)
@@ -267,10 +300,15 @@ class WsService {
 
   private async stopDockerPolling(deviceId: number) {
     const room = `device.${deviceId}`
-    const sockets = await this.io?.in(room).fetchSockets()
+    // Check if ANY connected socket still has this device in their subscriptions
+    const allSockets = await this.io?.fetchSockets()
+    const stillInterested = allSockets?.some((s) => {
+      const subs = s.data?.subscriptions as Set<string> | undefined
+      return subs?.has(room)
+    })
 
-    // If no sockets left in the room, stop polling
-    if (!sockets || sockets.length === 0) {
+    // If no sockets left interested, stop polling
+    if (!stillInterested) {
       const timer = this.dockerPollers.get(deviceId)
       if (timer) {
         clearInterval(timer)
@@ -315,7 +353,7 @@ class WsService {
           stream.on('data', (chunk) => {
             buffer += chunk.toString()
           })
-          stream.on('end', () => {
+          stream.on('end', async () => {
             const lines = buffer.split('\n')
             for (const line of lines) {
               if (!line.trim()) continue
@@ -329,9 +367,11 @@ class WsService {
                   message: parsed.msg || '',
                   context: { ...parsed },
                 }
-                this.io?.to('admin:logs').emit('log.created', logEntry)
+                const target = await this.to('admin:logs')
+                target?.emit('log.created', logEntry)
               } catch (e) {
-                this.io?.to('admin:logs').emit('log.created', {
+                const target = await this.to('admin:logs')
+                target?.emit('log.created', {
                   id: Date.now() + Math.floor(Math.random() * 10000),
                   time: Date.now(),
                   level: 'info',
@@ -353,8 +393,13 @@ class WsService {
 
   private async stopLogPolling() {
     const room = 'admin:logs'
-    const sockets = await this.io?.in(room).fetchSockets()
-    if (!sockets || sockets.length === 0) {
+    const allSockets = await this.io?.fetchSockets()
+    const stillInterested = allSockets?.some((s) => {
+      const subs = s.data?.subscriptions as Set<string> | undefined
+      return subs?.has(room)
+    })
+
+    if (!stillInterested) {
       if (this.logPoller) {
         clearInterval(this.logPoller)
         this.logPoller = undefined

@@ -224,6 +224,7 @@ export default class DevicesService {
 
                 const payload = {
                   id: device.id,
+                  device_id: device.id, // Support frontend's legacy key
                   name: device.name,
                   ip_address: device.ip_address,
                   status: device.status,

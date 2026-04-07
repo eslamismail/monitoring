@@ -81,6 +81,10 @@ const onAlertTriggered = (event: any) => {
   if (filterSource.value === "system" && event.metric_type === "ai_anomaly")
     return;
   if (filterSource.value === "ai" && event.metric_type !== "ai_anomaly") return;
+
+  // Deduplicate: check if this incident already exists in our list
+  if (incidents.value.data.some((inc) => inc.id === event.incident_id)) return;
+
   const isViewingOpen = filterStatus.value === "open" || !filterStatus.value;
   const isFirstPage = incidents.value.meta?.current_page === 1;
   if (isViewingOpen && isFirstPage) {

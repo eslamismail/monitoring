@@ -24,6 +24,9 @@ const notificationStore = useNotificationStore();
 const { on, connect } = useSocket();
 
 const fetchPredictions = async (isBackgroundRefresh = false) => {
+  // Only skip if this is a background refresh and either initial load or another refresh is in progress
+  if (isBackgroundRefresh && (loading.value || isRefreshing.value)) return;
+
   if (!isBackgroundRefresh) {
     loading.value = true;
   } else {
@@ -41,32 +44,44 @@ const fetchPredictions = async (isBackgroundRefresh = false) => {
   }
 };
 
+let refreshTimeout: any = null;
+const debouncedFetch = () => {
+  if (refreshTimeout) clearTimeout(refreshTimeout);
+  refreshTimeout = setTimeout(() => {
+    fetchPredictions(true);
+  }, 1000);
+};
+
 const trainModel = async (server: ServerPrediction) => {
+  if (trainingStates.value[server.id]) return;
   trainingStates.value[server.id] = true;
   try {
     const { data } = await axios.post(`/devices/${server.id}/train`);
-    if (data.success) {
+    if (data.status === "success" || data.success) {
+      const result = data.data || data;
       // Update the prediction in the list
-      const index = servers.value.findIndex((s) => s.id === server.id);
+      const index = servers.value.findIndex(
+        (s) => Number(s.id) === Number(server.id),
+      );
       if (index !== -1) {
-        if (data.prediction !== undefined)
-          servers.value[index].prediction = data.prediction;
-        if (data.last_trained_at !== undefined)
-          servers.value[index].last_trained_at = data.last_trained_at;
-        if (data.next_train_at !== undefined)
-          servers.value[index].next_train_at = data.next_train_at;
+        if (result.prediction !== undefined)
+          servers.value[index].prediction = result.prediction;
+        if (result.last_trained_at !== undefined)
+          servers.value[index].last_trained_at = result.last_trained_at;
+        if (result.next_train_at !== undefined)
+          servers.value[index].next_train_at = result.next_train_at;
 
         // Sync other fields if returned
-        if (data.name !== undefined) servers.value[index].name = data.name;
-        if (data.status !== undefined)
-          servers.value[index].status = data.status;
-        if (data.ip_address !== undefined)
-          servers.value[index].ip_address = data.ip_address;
-        if (data.device_group !== undefined)
-          servers.value[index].device_group = data.device_group;
-        if (data.spec !== undefined) servers.value[index].spec = data.spec;
-        if (data.metrics !== undefined)
-          servers.value[index].metrics = data.metrics;
+        if (result.name !== undefined) servers.value[index].name = result.name;
+        if (result.status !== undefined)
+          servers.value[index].status = result.status;
+        if (result.ip_address !== undefined)
+          servers.value[index].ip_address = result.ip_address;
+        if (result.device_group !== undefined)
+          servers.value[index].device_group = result.device_group;
+        if (result.spec !== undefined) servers.value[index].spec = result.spec;
+        if (result.metrics !== undefined)
+          servers.value[index].metrics = result.metrics;
 
         // Trigger highlight animation
         highlightedServers.value[server.id] = true;
@@ -86,25 +101,39 @@ onMounted(() => {
   fetchPredictions();
   connect();
   on("ai_insights.updated", (event: any) => {
+    console.log(event, "ai_insights.updated");
+
+    const deviceId = event.device_id || event.id;
+
     // 1. If we have a message, show it in the UI notification
     if (event.message) {
-      notificationStore.show(
-        event.message,
-        (event.color || "success") as any,
-        5000,
-        event.device_name,
-      );
+      // Deduplicate notifications: don't show the same message if it was shown < 3s ago
+      const lastNotifKey = `last_notif_${event.message}_${deviceId || "global"}`;
+      const nowTs = Date.now();
+      const lastTs = Number(sessionStorage.getItem(lastNotifKey) || 0);
+
+      if (nowTs - lastTs > 3000) {
+        sessionStorage.setItem(lastNotifKey, String(nowTs));
+        notificationStore.show(
+          event.message,
+          (event.color || "success") as any,
+          5000,
+          event.device_name,
+        );
+      }
     }
 
     // 2. Handle refresh signal
     if (event.refresh) {
-      fetchPredictions(true);
+      debouncedFetch();
       return;
     }
 
     // 3. If we have rich data for a specific device, update in-place for a "WoW" effect
-    if (event.device_id) {
-      const index = servers.value.findIndex((s) => s.id === event.device_id);
+    if (deviceId) {
+      const index = servers.value.findIndex(
+        (s) => Number(s.id) === Number(deviceId),
+      );
       if (index !== -1) {
         // Update prediction data
         if (event.prediction !== undefined)
@@ -124,12 +153,12 @@ onMounted(() => {
           servers.value[index].device_group = event.device_group;
         if (event.spec !== undefined) servers.value[index].spec = event.spec;
         // Trigger highlight animation
-        highlightedServers.value[event.device_id] = true;
+        highlightedServers.value[deviceId] = true;
         setTimeout(() => {
-          highlightedServers.value[event.device_id] = false;
+          highlightedServers.value[deviceId] = false;
         }, 5000);
 
-        if (!trainingStates.value[event.device_id]) {
+        if (!trainingStates.value[deviceId]) {
           notificationStore.success(
             `AI Model for ${
               event.name || servers.value[index].name || "Device"
@@ -142,7 +171,7 @@ onMounted(() => {
     }
 
     // Fallback: Refresh predictions in the background seamlessly when new data arrives
-    fetchPredictions(true);
+    debouncedFetch();
   });
 
   // Update clock every second for countdowns
@@ -1033,7 +1062,6 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 </template>
 
 <style scoped>
-
 .ai-insights-container {
   max-width: 1600px;
   margin: 0 auto;

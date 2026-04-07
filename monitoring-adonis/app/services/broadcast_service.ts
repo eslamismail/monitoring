@@ -56,7 +56,8 @@ export default class BroadcastService {
         }
       }
     } else {
-      ws.io?.to(room).emit(event, payload)
+      const target = await ws.to(room)
+      target?.emit(event, payload)
       logger.debug(`[BroadcastService] Native WS emit → room: ${room}, event: ${event}`)
     }
   }
@@ -88,7 +89,11 @@ export default class BroadcastService {
         }
       }
     } else {
-      ws.io?.emit(event, payload)
+      const UserSocket = await import('#models/user_socket').then((m) => m.default)
+      const sockets = await UserSocket.query().select('socketId')
+      for (const s of sockets) {
+        ws.io?.to(s.socketId).emit(event, payload)
+      }
     }
   }
 

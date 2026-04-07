@@ -124,6 +124,9 @@ const handleNewLog = (log: LogEntry) => {
   )
     return;
 
+  // Deduplicate: check if this ID already exists
+  if (logs.value.some((l) => l.id === log.id)) return;
+
   logs.value.unshift(log);
   totalItems.value++;
 
