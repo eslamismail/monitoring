@@ -98,7 +98,7 @@ import { useAuthStore } from "@stores/auth";
 const auth = useAuthStore();
 const router = useRouter();
 
-const form = reactive({ email: "", password: "" });
+const form = reactive({ email: "admin@admin.com", password: "P@ssw0rd" });
 const showPassword = ref(false);
 
 const handleLogin = async () => {
