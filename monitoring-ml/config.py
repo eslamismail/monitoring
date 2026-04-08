@@ -1,0 +1,78 @@
+from pydantic import BaseModel
+from typing import Dict, Any
+
+class SmoothingConfig(BaseModel):
+    alpha: float = 0.6
+    beta: float = 0.4
+    forecastSteps: int = 2
+
+class DataConfig(BaseModel):
+    historyDays: int = 30
+    minHistoryForForecast: int = 5
+    rollingAvgWindow: int = 5
+
+class DefaultsConfig(BaseModel):
+    cpu: float = 10
+    memory: float = 20
+    disk: float = 50
+    procs: int = 50
+    maxCpuProc: float = 5
+    maxMemProc: float = 100
+    networkIn: float = 0
+    networkOut: float = 0
+    netDivisor: int = 1024 * 1024
+    swap: float = 0
+    diskIo: float = 0
+    activeUsers: int = 0
+
+class CapacityConfig(BaseModel):
+    cpuPerUserMultiplier: float = 0.5
+    ramPerUserGb: float = 0.5
+    baseCpuCores: int = 4
+    minCpuPerUser: float = 0.1
+    absoluteMaxUsers: int = 500
+
+class LongevityConfig(BaseModel):
+    baseLifeYears: int = 3
+    baseLifeDays: int = 365 * 3
+    criticalCpuThreshold: float = 85
+    criticalMemThreshold: float = 85
+    criticalDiskThreshold: float = 95
+    criticalNetThreshold: float = 100
+    penaltyBase: float = 1.5
+    stressCpuWeight: float = 0.05
+    stressMemWeight: float = 0.05
+    stressDiskWeight: float = 0.02
+    stressProcsWeight: float = 0.005
+    stressNetWeight: float = 0.02
+
+class StatusConfig(BaseModel):
+    criticalHours: int = 72
+    warningHours: int = 168
+    criticalCpuValue: float = 95
+    warningCpuValue: float = 85
+
+class ValidationConfig(BaseModel):
+    threshold: float = 0.15
+
+class MlConfig(BaseModel):
+    smoothing: SmoothingConfig = SmoothingConfig()
+    data: DataConfig = DataConfig()
+    defaults: DefaultsConfig = DefaultsConfig()
+    capacity: CapacityConfig = CapacityConfig()
+    longevity: LongevityConfig = LongevityConfig()
+    status: StatusConfig = StatusConfig()
+    validation: ValidationConfig = ValidationConfig()
+    training: Dict[str, Any] = {
+        "maxConcurrent": 1,
+        "throttleDelayMs": 50,
+        "cpuPercentLimit": 30,
+        "retrainIntervalHours": 24,
+        "retrainIntervalHoursMedium": 8,
+        "retrainIntervalHoursHigh": 2,
+    }
+
+ml_config = MlConfig()
+
+WINDOW_SIZE = 10
+FEATURE_COUNT = 27

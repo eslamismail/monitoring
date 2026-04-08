@@ -1,0 +1,21 @@
+services:
+  ml-service:
+    build:
+      context: ./monitoring-ml
+    container_name: monitoring-ml-service
+    restart: unless-stopped
+    ports:
+      - "5001:5001"
+    volumes:
+      - ./storage/models:/app/storage/models
+    networks:
+      ml-network:
+        ipv4_address: 172.19.0.2
+
+networks:
+  ml-network:
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.19.0.0/16
