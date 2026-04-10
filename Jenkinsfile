@@ -137,10 +137,10 @@ pipeline {
                     dir(webRootPath) {
                         echo 'Restarting ML Service with Docker...'
                         sh 'sudo docker compose down || true'
-                        sh 'docker system prune -a -f'
-                        sh 'docker volume prune -a -f'
-                        sh 'docker network prune -a -f'
-                        sh 'docker image prune -a -f'
+                        sh 'sudo docker system prune -a -f'
+                        sh 'sudo docker volume prune -a -f'
+                        sh 'sudo docker network prune -a -f'
+                        sh 'sudo docker image prune -a -f'
                         sh 'sudo docker compose up -d --build'
                     }
 
