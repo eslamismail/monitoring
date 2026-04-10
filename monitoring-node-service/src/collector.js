@@ -147,8 +147,22 @@ export class SystemCollector {
 
   async fetchActiveUsers() {
     try {
-      const users = await this.withTimeout(si.users(), 5000);
-      return users.length;
+      const connections = await this.withTimeout(
+        si.networkConnections(),
+        5000,
+      );
+      const httpConnections = connections.filter(
+        (c) =>
+          c.state === "ESTABLISHED" &&
+          (c.localPort === "80" ||
+            c.localPort === "443" ||
+            c.localPort === 80 ||
+            c.localPort === 443),
+      );
+      const uniqueIps = new Set(
+        httpConnections.map((c) => c.peerAddress).filter(Boolean),
+      );
+      return uniqueIps.size;
     } catch {
       return 0;
     }

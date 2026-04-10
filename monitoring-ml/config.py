@@ -70,9 +70,14 @@ class MlConfig(BaseModel):
         "retrainIntervalHours": 24,
         "retrainIntervalHoursMedium": 8,
         "retrainIntervalHoursHigh": 2,
+        "batchSize": 64,
+        "epochs": 100,
+        "minEpochs": 20,
+        "patience": 15,
+        "learningRate": 0.001
     }
 
 ml_config = MlConfig()
 
-WINDOW_SIZE = 10
-FEATURE_COUNT = 27
+WINDOW_SIZE = 12 # Increased slightly for more context
+FEATURE_COUNT = 32 # 27 original + 2 rolling_std + 1 usage_intensity + 2 rate_of_change

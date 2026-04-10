@@ -4,7 +4,7 @@ import time
 import logging
 import numpy as np
 import tensorflow as tf
-from tensorflow.keras import layers, Sequential, callbacks
+from tensorflow.keras import layers, Sequential, callbacks, Model
 import onnxruntime as ort
 from datetime import datetime
 from typing import List, Dict, Any, Tuple
@@ -15,6 +15,30 @@ STORAGE_PATH = "/app/storage/models"
 
 # Configure logging
 logger = logging.getLogger("ml-engine")
+
+class AttentionLayer(layers.Layer):
+    """
+    Simple self-attention layer for weighting time steps in a sequence.
+    """
+    def __init__(self, **kwargs):
+        super(AttentionLayer, self).__init__(**kwargs)
+
+    def build(self, input_shape):
+        self.W = self.add_weight(name="att_weight", shape=(input_shape[-1], 1), initializer="normal")
+        self.b = self.add_weight(name="att_bias", shape=(input_shape[1], 1), initializer="zeros")
+        super(AttentionLayer, self).build(input_shape)
+
+    def call(self, x):
+        e = tf.keras.backend.tanh(tf.keras.backend.dot(x, self.W) + self.b)
+        a = tf.keras.backend.softmax(e, axis=1)
+        output = x * a
+        return tf.keras.backend.sum(output, axis=1)
+
+    def compute_output_shape(self, input_shape):
+        return (input_shape[0], input_shape[-1])
+
+    def get_config(self):
+        return super(AttentionLayer, self).get_config()
 
 def get_device_path(device_id: int) -> str:
     path = os.path.join(STORAGE_PATH, str(device_id))
@@ -83,28 +107,46 @@ class MLEngine:
         
         scaled_sequences = np.array([scaler.transform(seq) for seq in sequences])
 
-        # 2. Train LSTM Predictor
+        # 2. Train Bidirectional LSTM Predictor with Attention
         model = Sequential([
-            layers.LSTM(32, input_shape=(WINDOW_SIZE, FEATURE_COUNT), return_sequences=True, recurrent_initializer='glorot_uniform'),
+            layers.Input(shape=(WINDOW_SIZE, FEATURE_COUNT)),
+            layers.Bidirectional(layers.LSTM(64, return_sequences=True, recurrent_initializer='glorot_uniform')),
+            layers.BatchNormalization(),
+            layers.Dropout(0.2),
+            layers.Bidirectional(layers.LSTM(32, return_sequences=True, recurrent_initializer='glorot_uniform')),
+            layers.BatchNormalization(),
+            AttentionLayer(),
+            layers.Dense(16, activation='relu'),
+            layers.BatchNormalization(),
             layers.Dropout(0.1),
-            layers.LSTM(16, return_sequences=False, recurrent_initializer='glorot_uniform'),
-            layers.Dropout(0.1),
-            layers.Dense(8, activation='relu'),
             layers.Dense(1)
         ])
         
-        model.compile(optimizer='adam', loss='mse')
+        # Use Huber loss for robustness to outliers
+        model.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=ml_config.training.get("learningRate", 0.001)), loss='huber')
         
-        stop_callback = callbacks.EarlyStopping(monitor='val_loss', patience=10, restore_best_weights=True)
+        stop_callback = callbacks.EarlyStopping(
+            monitor='val_loss', 
+            patience=ml_config.training.get("patience", 15), 
+            restore_best_weights=True
+        )
+        
+        lr_callback = callbacks.ReduceLROnPlateau(
+            monitor='val_loss', 
+            factor=0.5, 
+            patience=5, 
+            min_lr=1e-6,
+            verbose=1
+        )
         
         model.fit(
             scaled_sequences, 
             targets, 
-            epochs=50, 
-            batch_size=128,
+            epochs=ml_config.training.get("epochs", 100), 
+            batch_size=ml_config.training.get("batchSize", 64),
             verbose=2, 
-            validation_split=0.1, 
-            callbacks=[stop_callback]
+            validation_split=0.2, 
+            callbacks=[stop_callback, lr_callback]
         )
         
         # Save model and scaler
@@ -139,11 +181,14 @@ class MLEngine:
         with open(os.path.join(device_path, "capacity_model.json"), "w") as f:
             json.dump(cap_model, f)
 
-        # 4. Train Autoencoder
+        # 4. Train Enhanced Autoencoder
         ae_model = Sequential([
-            layers.LSTM(32, input_shape=(WINDOW_SIZE, FEATURE_COUNT), return_sequences=False, recurrent_initializer='glorot_uniform'),
+            layers.Input(shape=(WINDOW_SIZE, FEATURE_COUNT)),
+            layers.LSTM(48, return_sequences=True, recurrent_initializer='glorot_uniform'),
+            layers.LSTM(24, return_sequences=False, recurrent_initializer='glorot_uniform'),
             layers.RepeatVector(WINDOW_SIZE),
-            layers.LSTM(32, return_sequences=True, recurrent_initializer='glorot_uniform'),
+            layers.LSTM(24, return_sequences=True, recurrent_initializer='glorot_uniform'),
+            layers.LSTM(48, return_sequences=True, recurrent_initializer='glorot_uniform'),
             layers.TimeDistributed(layers.Dense(FEATURE_COUNT))
         ])
         
@@ -151,9 +196,11 @@ class MLEngine:
         ae_model.fit(
             scaled_sequences, 
             scaled_sequences, 
-            epochs=30, 
-            batch_size=128,
-            verbose=2
+            epochs=ml_config.training.get("epochs", 100) // 2, 
+            batch_size=ml_config.training.get("batchSize", 64),
+            verbose=2,
+            validation_split=0.1,
+            callbacks=[callbacks.EarlyStopping(patience=5)]
         )
         
         ae_model.save(os.path.join(device_path, "autoencoder.keras"))
@@ -188,7 +235,8 @@ class MLEngine:
             pass
 
         # Load models and data using cache
-        model = self._get_resource(model_path, self._model_cache, tf.keras.models.load_model)
+        custom_objects = {"AttentionLayer": AttentionLayer}
+        model = self._get_resource(model_path, self._model_cache, lambda p: tf.keras.models.load_model(p, custom_objects=custom_objects))
         ae_model = self._get_resource(ae_path, self._model_cache, tf.keras.models.load_model)
         
         def load_scaler(path):

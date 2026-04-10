@@ -126,11 +126,27 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
     sorted_keys = sorted(grouped.keys(), key=lambda x: grouped[x]['timestamp'])
     sorted_vals = [grouped[k] for k in sorted_keys]
 
-    # Apply Rolling Average Smoothing
+    # Apply Rolling Average and Volatility Smoothing
     if len(sorted_vals) >= rolling_window:
         df = pd.DataFrame(sorted_vals)
-        df['cpu'] = df['cpu'].rolling(window=rolling_window, min_periods=1).mean()
-        df['memory'] = df['memory'].rolling(window=rolling_window, min_periods=1).mean()
+        # Means
+        df['cpu_mean'] = df['cpu'].rolling(window=rolling_window, min_periods=1).mean()
+        df['memory_mean'] = df['memory'].rolling(window=rolling_window, min_periods=1).mean()
+        
+        # Volatility (Std Dev)
+        df['cpu_std'] = df['cpu'].rolling(window=rolling_window, min_periods=1).std().fillna(0)
+        df['memory_std'] = df['memory'].rolling(window=rolling_window, min_periods=1).std().fillna(0)
+        
+        # Rate of Change (ROC)
+        df['cpu_roc'] = df['cpu'].pct_change().fillna(0).replace([np.inf, -np.inf], 0)
+        df['memory_roc'] = df['memory'].pct_change().fillna(0).replace([np.inf, -np.inf], 0)
+
+        # Interaction
+        df['usage_intensity'] = (df['cpu'] / 100.0) * (df['memory'] / 100.0)
+
+        # Map back
+        df['cpu'] = df['cpu_mean']
+        df['memory'] = df['memory_mean']
         sorted_vals = df.to_dict('records')
 
     results = []
@@ -263,7 +279,12 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
             "day_of_week_cos": np.cos(day_rad),
             "hours_to_failure": hours_to_failure,
             "active_users": active_users,
-            "forecast_active_users": active_users
+            "forecast_active_users": active_users,
+            "cpu_std": g.get('cpu_std', 0),
+            "mem_std": g.get('memory_std', 0),
+            "usage_intensity": g.get('usage_intensity', 0),
+            "cpu_roc": g.get('cpu_roc', 0),
+            "mem_roc": g.get('memory_roc', 0)
         }
         results.append(res)
 
@@ -316,7 +337,12 @@ def create_sequences(data: List[Dict[str, Any]], window_size: int, specs: Dict[s
                 d.get('swap', 0),
                 d.get('disk_io', 0),
                 d.get('active_users', 0),
-                d.get('forecast_active_users', 0)
+                d.get('forecast_active_users', 0),
+                d.get('cpu_std', 0),
+                d.get('mem_std', 0),
+                d.get('usage_intensity', 0),
+                d.get('cpu_roc', 0),
+                d.get('mem_roc', 0)
             ])
         sequences.append(seq)
         targets.append([data[i + window_size - 1]['hours_to_failure']])

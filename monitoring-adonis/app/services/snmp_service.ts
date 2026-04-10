@@ -693,12 +693,37 @@ export default class SnmpService implements DeviceProtocolService {
 
   public async getActiveUsers(device: Device): Promise<number | null> {
     try {
+      // Walk tcpConnState (.1.3.6.1.2.1.6.13.1.1) to find established connections
+      // The OID suffix is: tcpConnLocalAddress(4).tcpConnLocalPort(1).tcpConnRemAddress(4).tcpConnRemPort(1)
+      const states = await this.realWalk(device, '1.3.6.1.2.1.6.13.1.1')
+      const uniqueIps = new Set<string>()
+
+      for (const [oid, state] of Object.entries(states)) {
+        if (Number(state) === 5) {
+          const parts = oid.split('.')
+          if (parts.length >= 10) {
+            const localPort = parts[parts.length - 6]
+            const remIp = parts.slice(parts.length - 5, parts.length - 1).join('.')
+
+            if (localPort === '80' || localPort === '443') {
+              uniqueIps.add(remIp)
+            }
+          }
+        }
+      }
+      return uniqueIps.size
+    } catch (e: any) {
+      logger.debug(`getActiveUsers network walk failed for device ${device.id}: ${e.message}`)
+    }
+
+    // Fallback to hrSystemNumUsers just in case
+    try {
       const users = await this.get(device, STANDARD_OIDS.hrSystemNumUsers)
       if (users !== null && !Number.isNaN(Number(users))) {
         return Number(users)
       }
     } catch (e: any) {
-      logger.debug(`getActiveUsers failed for device ${device.id}: ${e.message}`)
+      logger.debug(`getActiveUsers fallback failed for device ${device.id}: ${e.message}`)
     }
     return null
   }

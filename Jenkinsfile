@@ -115,20 +115,21 @@ pipeline {
                     }
 
                     // Deploy ML Service (Docker)
+                    def webRootPath = '/var/www/html'
                     echo "Deploying ML Service to ${mlServicePath}..."
                     sh "sudo mkdir -p ${mlServicePath}"
                     sh "sudo chown -R jenkins:jenkins ${mlServicePath}"
                     
                     // Sync code and docker-compose
-                    // We sync the monitoring-ml folder and the docker-compose.yml to the mlServicePath
-                    sh "rsync -rlptD --delete monitoring-ml/ ${mlServicePath}/monitoring-ml/"
-                    sh "rsync -v docker-compose.yml ${mlServicePath}/"
+                    // We sync the monitoring-ml folder contents directly to mlServicePath
+                    sh "rsync -rlptD --delete monitoring-ml/ ${mlServicePath}/"
+                    sh "rsync -v docker-compose.yml ${webRootPath}/"
                     
                     // Ensure storage/models exists for persistence (but do NOT sync/delete from local as models are server-side)
-                    sh "sudo mkdir -p ${mlServicePath}/storage/models"
-                    sh "sudo chown -R jenkins:jenkins ${mlServicePath}/storage"
+                    sh "sudo mkdir -p ${webRootPath}/storage/models"
+                    sh "sudo chown -R jenkins:jenkins ${webRootPath}/storage"
 
-                    dir(mlServicePath) {
+                    dir(webRootPath) {
                         echo 'Restarting ML Service with Docker...'
                         sh 'sudo docker-compose down || true'
                         sh 'sudo docker-compose up -d --build'

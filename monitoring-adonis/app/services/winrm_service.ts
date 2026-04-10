@@ -175,15 +175,14 @@ export default class WinrmService implements DeviceProtocolService {
   /** Active Users */
   public async getActiveUsers(device: Device): Promise<number | null> {
     const cmd = `
-      # Try CIM first (fastest)
-      $sessions = (Get-CimInstance Win32_Process -Filter "Name='explorer.exe'" | Select-Object -ExpandProperty SessionId -Unique | Measure-Object).Count;
-      if (!$sessions) { 
-        # Fallback to quser only if CIM fails; wrap in a scriptblock with a local timeout if possible
-        $qs = quser 2>$null;
-        if ($qs) { $sessions = ($qs -split '\r?\n' | Where-Object { $_.Trim() -ne '' }).Count - 1; }
+      $ErrorActionPreference = 'SilentlyContinue';
+      $connections = Get-NetTCPConnection -State Established | Where-Object { $_.LocalPort -eq 80 -or $_.LocalPort -eq 443 };
+      if ($connections) {
+        $count = ($connections | Select-Object -ExpandProperty RemoteAddress -Unique).Count;
+        @{ value = [int]$count } | ConvertTo-Json;
+      } else {
+        @{ value = 0 } | ConvertTo-Json;
       }
-      if (!$sessions -or $sessions -lt 0) { $sessions = 0; };
-      @{ value = [int]$sessions } | ConvertTo-Json;
     `.trim()
 
     try {
@@ -191,7 +190,7 @@ export default class WinrmService implements DeviceProtocolService {
       const result = this.ensureObject(raw)
       const val = this.toSafeNumber(result?.value)
       return val !== null ? Math.max(0, val) : null
-    } catch (err) {
+    } catch (err: any) {
       logger.debug(`getActiveUsers failed for WinRM device ${device.id}: ${err.message}`)
       return null
     }
