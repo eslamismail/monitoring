@@ -106,10 +106,11 @@ pipeline {
                     echo "Deploying Node Service to ${nodeServicePath}..."
                     sh "sudo mkdir -p ${nodeServicePath}"
                     sh "sudo mkdir -p ${nodeServicePath}/temp"
-                    sh "sudo chown -R eslam:eslam ${nodeServicePath}"
+                    sh "sudo chown -R jenkins:jenkins ${nodeServicePath}"
                     // Stop service before sync to avoid file locks
                     sh "sudo systemctl stop monitoring-node-service || true"
                     sh "rsync -rlptD --delete --exclude 'node_modules' monitoring-node-service/ ${nodeServicePath}/"
+                    sh "sudo chown -R eslam:eslam ${nodeServicePath}"
                    
                     dir(nodeServicePath) {
                         sh 'npm install --production'
