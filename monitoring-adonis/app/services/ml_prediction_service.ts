@@ -190,6 +190,7 @@ export default class MlPredictionService {
 
       const prediction = {
         predicted_hours: Number(result.predicted_hours.toFixed(2)),
+        sanity_predicted_hours: Number((result.sanity_predicted_hours || 0).toFixed(2)),
         predicted_days: Number((result.predicted_hours / 24).toFixed(2)),
         predicted_date: new Date(Date.now() + result.predicted_hours * 3600000).toISOString(),
         predicted_users: result.predicted_capacity,

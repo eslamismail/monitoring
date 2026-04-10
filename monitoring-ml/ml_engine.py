@@ -264,6 +264,11 @@ class MLEngine:
         scaled_sequence = scaler.transform(last_sequence)
         input_tensor = np.expand_dims(scaled_sequence.astype(np.float32), axis=0)
 
+        # Sanity Prediction
+        sanity_predicted_hours = 0.0
+        if processed_history:
+            sanity_predicted_hours = float(processed_history[-1].get('hours_to_failure', 0.0))
+
         # Run Predictions
         predicted_hours = float(model.predict(input_tensor, verbose=0)[0][0])
         
@@ -300,6 +305,7 @@ class MLEngine:
 
         return {
             "predicted_hours": predicted_hours,
+            "sanity_predicted_hours": sanity_predicted_hours,
             "reconstruction_error": reconstruction_error,
             "anomaly_score": anomaly_score,
             "predicted_capacity": predicted_capacity,
