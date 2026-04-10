@@ -1,4 +1,5 @@
-from fastapi import FastAPI, HTTPException, BackgroundTasks
+from fastapi import FastAPI, HTTPException, BackgroundTasks, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
 from ml_engine import engine
@@ -20,6 +21,9 @@ manager = Manager()
 training_statuses = manager.dict()
 executor = ProcessPoolExecutor(max_workers=1)
 
+# Share status dictionary with engine for cycle coordination
+engine.set_training_statuses(training_statuses)
+
 class TrainRequest(BaseModel):
     specs: Dict[str, Any]
     raw_metrics: Any # Use Any to avoid slow recursive validation of thousands of items
@@ -29,6 +33,14 @@ class PredictRequest(BaseModel):
     specs: Dict[str, Any]
     history_metrics: Any # Use Any to avoid slow recursive validation
     latest_metrics: Dict[str, Any]
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    logger.error(f"Global error handler caught: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=500,
+        content={"message": "Internal server error occurred.", "detail": str(exc)},
+    )
 
 @app.get("/health")
 async def health():
@@ -121,6 +133,9 @@ async def get_train_status(device_id: int):
 async def predict(device_id: int, request: PredictRequest):
     start = time.time()
     try:
+        metric_count = len(request.history_metrics) if isinstance(request.history_metrics, list) else 0
+        logger.info(f"Incoming prediction request for device {device_id} with {metric_count} metrics")
+        
         # Prediction is still sync but much shorter than training.
         # It won't be blocked by training now because training is in a separate process.
         result = engine.predict(

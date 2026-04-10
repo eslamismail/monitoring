@@ -36,7 +36,7 @@ export default class DevicesService {
     const limit = query.limit !== undefined ? Number(query.limit) : 15
 
     const qb = Device.query()
-    if (!(await user.hasRole('admin'))) {
+    if (!(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
       qb.where('user_id', user.id)
     }
     qb.select('*')
@@ -175,7 +175,7 @@ export default class DevicesService {
   async getAllAiPredictions(user: User) {
     // Fetch devices for the user with necessary relations
     const qb = Device.query()
-    if (!(await user.hasRole('admin'))) {
+    if (!(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
       qb.where('user_id', user.id)
     }
     const devices = await qb.preload('group').preload('spec')
@@ -310,7 +310,7 @@ export default class DevicesService {
 
   async show(id: number, user: User) {
     const qb = Device.query().where('id', id)
-    if (!(await user.hasRole('admin'))) {
+    if (!(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
       qb.where('user_id', user.id)
     }
     const device = await qb.preload('group').preload('custom_oids').preload('spec').firstOrFail()
@@ -696,7 +696,7 @@ export default class DevicesService {
 
   async getDeviceWithMetrics(id: number, user?: User) {
     const qb = Device.query().where('id', id)
-    if (user && !(await user.hasRole('admin'))) {
+    if (user && !(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
       qb.where('user_id', user.id)
     }
     const device = await qb.firstOrFail()

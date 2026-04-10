@@ -16,7 +16,8 @@ export default class DashboardController extends BaseController {
    */
   async index(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const data = await this.dashboardService.getStats(user.id)
+    const isAdmin = await user.hasRole(['admin', 'super_admin', 'superadmin'])
+    const data = await this.dashboardService.getStats(isAdmin ? null : user.id)
     return this.success(ctx, data)
   }
 
@@ -25,7 +26,8 @@ export default class DashboardController extends BaseController {
    */
   async devices(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const data = await this.dashboardService.getDevicesWithLatestMetrics(user.id)
+    const isAdmin = await user.hasRole(['admin', 'super_admin', 'superadmin'])
+    const data = await this.dashboardService.getDevicesWithLatestMetrics(isAdmin ? null : user.id)
     return this.success(ctx, data)
   }
 
@@ -34,7 +36,8 @@ export default class DashboardController extends BaseController {
    */
   async chart(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const data = await this.dashboardService.getChartData(user.id)
+    const isAdmin = await user.hasRole(['admin', 'super_admin', 'superadmin'])
+    const data = await this.dashboardService.getChartData(isAdmin ? null : user.id)
     return this.success(ctx, data)
   }
 }

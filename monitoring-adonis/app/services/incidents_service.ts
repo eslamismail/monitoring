@@ -27,7 +27,7 @@ export default class IncidentsService {
     const twentyFourHoursAgo = DateTime.now().minus({ hours: 24 }).toJSDate()
 
     const qb = db.from('incidents')
-    if (!(await user.hasRole('admin'))) {
+    if (!(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
       qb.where('user_id', user.id)
     }
 
@@ -75,7 +75,7 @@ export default class IncidentsService {
     const limit = query.limit !== undefined ? Number(query.limit) : 15
 
     const qb = Incident.query()
-    if (!(await user.hasRole('admin'))) {
+    if (!(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
       qb.where('user_id', user.id)
     }
     qb.preload('alert').preload('device')
@@ -143,7 +143,7 @@ export default class IncidentsService {
   async show(id: number, user?: User) {
     const qb = Incident.query().where('id', id)
     if (user) {
-      if (!(await user.hasRole('admin'))) qb.where('user_id', user.id)
+      if (!(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) qb.where('user_id', user.id)
     }
     return qb.preload('alert').preload('device').preload('acknowledged_by_user').firstOrFail()
   }

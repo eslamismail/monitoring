@@ -13,7 +13,17 @@ export const useAuthStore = defineStore("auth", {
     isAdmin: (state) => {
       if (!state.user) return false;
       return Array.isArray(state.user.roles)
-        ? state.user.roles.some((r: any) => r.slug === "admin")
+        ? state.user.roles.some((r: any) =>
+            ["admin", "super_admin", "superadmin"].includes(r.slug),
+          )
+        : false;
+    },
+    isSuperAdmin: (state) => {
+      if (!state.user) return false;
+      return Array.isArray(state.user.roles)
+        ? state.user.roles.some((r: any) =>
+            ["super_admin", "superadmin"].includes(r.slug),
+          )
         : false;
     },
   },

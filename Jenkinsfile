@@ -51,6 +51,15 @@ pipeline {
                         }
                     }
                 }
+
+                stage('MonitorApp ML Service Setup') {
+                    steps {
+                        dir('monitoring-ml') {
+                            echo 'Validating ML Service files...'
+                            sh 'ls -R'
+                        }
+                    }
+                }
             }
         }
 
@@ -70,6 +79,7 @@ pipeline {
                     def backendPath = '/var/www/html/backend'
                     def frontendPath = '/var/www/html/frontend'
                     def nodeServicePath = '/var/www/html/monitoring-node-service'
+                    def mlServicePath = '/var/www/html/monitoring-ml'
 
                     // Deploy Backend (Adonis)
                     echo "Deploying Backend to ${backendPath}..."
@@ -102,6 +112,26 @@ pipeline {
                    
                     dir(nodeServicePath) {
                         sh 'npm install --production'
+                    }
+
+                    // Deploy ML Service (Docker)
+                    echo "Deploying ML Service to ${mlServicePath}..."
+                    sh "sudo mkdir -p ${mlServicePath}"
+                    sh "sudo chown -R jenkins:jenkins ${mlServicePath}"
+                    
+                    // Sync code and docker-compose
+                    // We sync the monitoring-ml folder and the docker-compose.yml to the mlServicePath
+                    sh "rsync -rlptD --delete monitoring-ml/ ${mlServicePath}/monitoring-ml/"
+                    sh "rsync -v docker-compose.yml ${mlServicePath}/"
+                    
+                    // Ensure storage/models exists for persistence (but do NOT sync/delete from local as models are server-side)
+                    sh "sudo mkdir -p ${mlServicePath}/storage/models"
+                    sh "sudo chown -R jenkins:jenkins ${mlServicePath}/storage"
+
+                    dir(mlServicePath) {
+                        echo 'Restarting ML Service with Docker...'
+                        sh 'sudo docker-compose down || true'
+                        sh 'sudo docker-compose up -d --build'
                     }
 
                     echo 'Finalizing systemd services...'

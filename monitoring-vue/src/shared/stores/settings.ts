@@ -16,6 +16,7 @@ export const useSettingsStore = defineStore("settings", {
       primary_color: "#2196F3",
       secondary_color: "#424242",
       app_name: "MonitorApp",
+      display_density: "comfortable",
     } as Record<string, any>,
     loaded: false,
   }),
@@ -30,6 +31,7 @@ export const useSettingsStore = defineStore("settings", {
     secondaryColor: (state): string =>
       state.settings.secondary_color ?? "#424242",
     appName: (state): string => state.settings.app_name ?? "MonitorApp",
+    displayDensity: (state): string => state.settings.display_density ?? "comfortable",
   },
   actions: {
     async fetchSettings() {

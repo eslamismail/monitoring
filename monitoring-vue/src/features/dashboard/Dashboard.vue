@@ -7,9 +7,11 @@ import AnomalyCauseWidget from "@features/ai/AnomalyCauseWidget.vue";
 import { dashboardService } from "@api";
 import { formatRelativeTime, formatShortDate } from "@utils/format";
 import { useSocket } from "@composables/useSocket";
+import { useSettingsStore } from "@stores/settings";
 import type { Device, Incident, PaginatedResponse } from "@types";
 
 const router = useRouter();
+const settingsStore = useSettingsStore();
 const { on, isConnected: checkConnection } = useSocket();
 
 // ─── State ──────────────────────────────────────────────────────────
@@ -318,7 +320,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="dash">
+  <div class="dash" :class="`dash--${settingsStore.displayDensity}`">
     <!-- ═══════════════ Header ═══════════════════════════════════════ -->
     <header class="dash__header">
       <div class="dash__header-left">
@@ -1598,7 +1600,116 @@ onUnmounted(() => {
 .device-list-enter-from,
 .incident-list-enter-from {
   opacity: 0;
-  transform: translateY(-8px);
+  transform: translateY(-20px);
+}
+
+/* ═══ Density Overrides ═══════════════════════════════════════ */
+
+/* --- Standard Density --- */
+.dash--standard {
+  gap: 12px;
+}
+.dash--standard .dash__kpi-strip {
+  gap: 8px;
+}
+.dash--standard .kpi-tile {
+  padding: 10px 14px;
+  gap: 10px;
+}
+.dash--standard .kpi-tile__icon {
+  width: 32px;
+  height: 32px;
+}
+.dash--standard .kpi-tile__val {
+  font-size: 1.25rem;
+}
+.dash--standard .dash__grid {
+  gap: 12px;
+}
+.dash--standard .dash__section {
+  padding: 14px;
+}
+.dash--standard .dash__device-row {
+  padding: 6px 8px;
+  gap: 10px;
+}
+.dash--standard .dash__inc-item {
+  padding: 8px;
+}
+
+/* --- Compact Density --- */
+.dash--compact {
+  gap: 8px;
+}
+.dash--compact .dash__header {
+  gap: 8px;
+}
+.dash--compact .dash__title {
+  font-size: 1.2rem;
+}
+.dash--compact .dash__kpi-strip {
+  gap: 6px;
+}
+.dash--compact .kpi-tile {
+  padding: 6px 10px;
+  gap: 8px;
+  border-radius: 10px;
+}
+.dash--compact .kpi-tile__icon {
+  width: 28px;
+  height: 28px;
+}
+.dash--compact .kpi-tile__icon .v-icon {
+  font-size: 14px !important;
+}
+.dash--compact .kpi-tile__val {
+  font-size: 1.1rem;
+}
+.dash--compact .kpi-arc-svg, 
+.dash--compact .kpi-tile__arc {
+  width: 38px;
+  height: 38px;
+}
+.dash--compact .kpi-arc-val {
+  font-size: 0.7rem;
+}
+.dash--compact .dash__grid {
+  gap: 8px;
+}
+.dash--compact .dash__section {
+  padding: 10px;
+  border-radius: 12px;
+}
+.dash--compact .dash__section-head {
+  margin-bottom: 8px;
+}
+.dash--compact .dash__device-row {
+  padding: 4px 6px;
+  gap: 8px;
+  border-radius: 8px;
+}
+.dash--compact .dash__dev-name {
+  font-size: 0.78rem;
+}
+.dash--compact .dash__dev-ip {
+  font-size: 0.65rem;
+}
+.dash--compact .dash__dev-metric {
+  min-width: 80px;
+}
+.dash--compact .dash__inc-item {
+  padding: 6px;
+  gap: 8px;
+  border-radius: 8px;
+}
+.dash--compact .dash__inc-device {
+  font-size: 0.75rem;
+}
+.dash--compact .dash__inc-msg {
+  font-size: 0.72rem;
+}
+.dash--compact .dash__inc-bar {
+  min-height: 30px;
 }
 
 .device-list-leave-to,

@@ -6,11 +6,13 @@ import SettingsService from '#services/settings_service'
 @inject()
 export default class DashboardService {
   constructor(private settingsService: SettingsService) {}
-  async getStats(userId: number) {
+  async getStats(userId?: number | null) {
     try {
-      const row = await db
-        .from('devices')
-        .where('user_id', userId)
+      const qb = db.from('devices')
+      if (userId) {
+        qb.where('user_id', userId)
+      }
+      const row = await qb
         .select(db.raw('COUNT(*) as total'))
         .select(db.raw("SUM(CASE WHEN status = 'online' THEN 1 ELSE 0 END) as online"))
         .select(db.raw("SUM(CASE WHEN status = 'offline' THEN 1 ELSE 0 END) as offline"))
@@ -19,13 +21,19 @@ export default class DashboardService {
         .first()
 
       const { default: IncidentModel } = await import('#models/incident')
-      const activeIncidents = await IncidentModel.query()
-        .where('user_id', userId)
+      const activeIncidentsQuery = IncidentModel.query()
+      if (userId) {
+        activeIncidentsQuery.where('user_id', userId)
+      }
+      const activeIncidents = await activeIncidentsQuery
         .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
         .count('* as total')
 
-      const recentIncidents = await IncidentModel.query()
-        .where('user_id', userId)
+      const recentIncidentsQuery = IncidentModel.query()
+      if (userId) {
+        recentIncidentsQuery.where('user_id', userId)
+      }
+      const recentIncidents = await recentIncidentsQuery
         .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
         .preload('alert')
         .preload('device')
@@ -34,7 +42,10 @@ export default class DashboardService {
 
       const latestBatches = await db
         .from('metrics')
-        .whereIn('device_id', (q) => q.from('devices').select('id').where('user_id', userId))
+        .whereIn('device_id', (q) => {
+          q.from('devices').select('id')
+          if (userId) q.where('user_id', userId)
+        })
         .whereIn('metric_type', ['cpu', 'memory', 'disk'])
         .groupBy('device_id', 'metric_type')
         .select('device_id', 'metric_type')
@@ -65,7 +76,10 @@ export default class DashboardService {
 
       const dataRange = await db
         .from('metrics')
-        .whereIn('device_id', (q) => q.from('devices').select('id').where('user_id', userId))
+        .whereIn('device_id', (q) => {
+          q.from('devices').select('id')
+          if (userId) q.where('user_id', userId)
+        })
         .select(db.raw('MIN(collected_at) as start'))
         .select(db.raw('MAX(collected_at) as end'))
         .first()
@@ -94,10 +108,13 @@ export default class DashboardService {
     }
   }
 
-  async getDevicesWithLatestMetrics(userId: number) {
+  async getDevicesWithLatestMetrics(userId?: number | null) {
     const { default: DeviceModel } = await import('#models/device')
-    const devices = await DeviceModel.query()
-      .where('user_id', userId)
+    const devicesQuery = DeviceModel.query()
+    if (userId) {
+      devicesQuery.where('user_id', userId)
+    }
+    const devices = await devicesQuery
       .preload('group')
       .preload('spec')
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
@@ -105,7 +122,10 @@ export default class DashboardService {
     const { default: MetricModel } = await import('#models/metric')
     const latestBatches = await db
       .from('metrics')
-      .whereIn('device_id', (q) => q.from('devices').select('id').where('user_id', userId))
+      .whereIn('device_id', (q) => {
+        q.from('devices').select('id')
+        if (userId) q.where('user_id', userId)
+      })
       .where('collected_at', '>=', oneHourAgo)
       .groupBy('device_id', 'metric_type')
       .select('device_id', 'metric_type')
@@ -133,7 +153,7 @@ export default class DashboardService {
     }))
   }
 
-  async getChartData(userId: number) {
+  async getChartData(userId?: number | null) {
     try {
       // Read chart_time_window from settings (default 60 seconds)
       const chartTimeWindow = await this.settingsService.get<number>('chart_time_window', 60)
@@ -145,7 +165,10 @@ export default class DashboardService {
         .select('metric_type')
         .select(db.raw("DATE_FORMAT(collected_at, '%Y-%m-%dT%H:%i:%s.000Z') as collected_at"))
         .select(db.raw('AVG(value) as avg_value'))
-        .whereIn('device_id', (q) => q.from('devices').select('id').where('user_id', userId))
+        .whereIn('device_id', (q) => {
+          q.from('devices').select('id')
+          if (userId) q.where('user_id', userId)
+        })
         .whereIn('metric_type', ['cpu', 'memory', 'disk'])
         .andWhere('collected_at', '>=', since)
         .groupBy('metric_type')
@@ -162,16 +185,22 @@ export default class DashboardService {
   /**
    * Lightweight snapshot for WebSocket pushes — devices, incidents, and averages.
    */
-  async getLiveSnapshot(userId: number) {
+  async getLiveSnapshot(userId?: number | null) {
     const { default: DeviceModel } = await import('#models/device')
-    const devices = await DeviceModel.query()
-      .where('user_id', userId)
+    const devicesQuery = DeviceModel.query()
+    if (userId) {
+      devicesQuery.where('user_id', userId)
+    }
+    const devices = await devicesQuery
       .preload('group')
       .preload('spec')
 
     const { default: MetricModel } = await import('#models/metric')
     const latestUptimeMetrics = await MetricModel.query()
-      .whereIn('device_id', (q) => q.from('devices').select('id').where('user_id', userId))
+      .whereIn('device_id', (q) => {
+        q.from('devices').select('id')
+        if (userId) q.where('user_id', userId)
+      })
       .whereIn('id', (query) => {
         query
           .from('metrics')
@@ -205,8 +234,11 @@ export default class DashboardService {
 
     // Recent open incidents (top 10)
     const { default: IncidentModel } = await import('#models/incident')
-    const incidents = await IncidentModel.query()
-      .where('user_id', userId)
+    const incidentsQuery = IncidentModel.query()
+    if (userId) {
+      incidentsQuery.where('user_id', userId)
+    }
+    const incidents = await incidentsQuery
       .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
       .preload('device')
       .orderBy('triggered_at', 'desc')

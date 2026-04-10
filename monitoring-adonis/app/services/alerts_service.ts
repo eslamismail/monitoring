@@ -19,7 +19,7 @@ export default class AlertsService {
     const limit = query.limit !== undefined ? Number(query.limit) : 15
 
     const qb = Alert.query()
-    if (!(await user.hasRole('admin'))) {
+    if (!(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
       qb.where('user_id', user.id)
     }
 
@@ -60,7 +60,7 @@ export default class AlertsService {
 
   async show(id: number, user: User) {
     const qb = Alert.query().where('id', id)
-    if (!(await user.hasRole('admin'))) {
+    if (!(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
       qb.where('user_id', user.id)
     }
     return qb.firstOrFail()

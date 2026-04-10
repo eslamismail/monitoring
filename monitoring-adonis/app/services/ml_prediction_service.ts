@@ -86,7 +86,7 @@ export default class MlPredictionService {
 
         // Polling loop
         let attempts = 0
-        const maxAttempts = 30 // 5 minutes with 10s intervals
+        const maxAttempts = 60 // 10 minutes with 10s intervals
         while (attempts < maxAttempts) {
           await new Promise((resolve) => setTimeout(resolve, 10000))
           const statusResponse = await got.get(
@@ -153,7 +153,21 @@ export default class MlPredictionService {
             latest_metrics: latestMetrics,
           },
           responseType: 'json',
-          timeout: { request: 45000 }, // Increased to 45s
+          timeout: undefined, // Wait indefinitely for prediction result
+          retry: {
+            limit: 2,
+            methods: ['POST', 'GET'],
+            errorCodes: [
+              'ETIMEDOUT',
+              'ECONNRESET',
+              'EADDRINUSE',
+              'ECONNREFUSED',
+              'EPIPE',
+              'ENOTFOUND',
+              'ENETUNREACH',
+              'EAI_AGAIN',
+            ],
+          },
         }
       )
 
@@ -164,6 +178,13 @@ export default class MlPredictionService {
           `[MlPredictionService] ML service reports training required for device ${device.id}`
         )
         this.trainForDevice(device.id).catch(() => {})
+        return { status: 'training' }
+      }
+
+      if (result.status === 'training_in_progress') {
+        logger.info(
+          `[MlPredictionService] ML service reports training in progress for device ${device.id}`
+        )
         return { status: 'training' }
       }
 

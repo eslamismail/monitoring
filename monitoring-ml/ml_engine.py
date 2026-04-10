@@ -1,5 +1,7 @@
 import os
 import json
+import time
+import logging
 import numpy as np
 import tensorflow as tf
 from tensorflow.keras import layers, Sequential, callbacks
@@ -11,6 +13,9 @@ from config import ml_config, WINDOW_SIZE, FEATURE_COUNT
 
 STORAGE_PATH = "/app/storage/models"
 
+# Configure logging
+logger = logging.getLogger("ml-engine")
+
 def get_device_path(device_id: int) -> str:
     path = os.path.join(STORAGE_PATH, str(device_id))
     os.makedirs(path, exist_ok=True)
@@ -20,6 +25,13 @@ class MLEngine:
     def __init__(self):
         self.anomaly_session = None
         self._load_anomaly_model()
+        self._model_cache = {}  # {path: {"resource": model, "mtime": mtime}}
+        self._scaler_cache = {} # {path: {"resource": scaler, "mtime": mtime}}
+        self._training_statuses = {} # Shared manager proxy dict from main.py
+
+    def set_training_statuses(self, statuses):
+        """Setter for shared training status state"""
+        self._training_statuses = statuses
 
     def _load_anomaly_model(self):
         anomaly_path = os.path.join(STORAGE_PATH, "anomaly_model.onnx")
@@ -28,6 +40,31 @@ class MLEngine:
                 self.anomaly_session = ort.InferenceSession(anomaly_path)
             except Exception as e:
                 print(f"Error loading anomaly model: {e}")
+
+    def _get_resource(self, path: str, cache: dict, loader_func):
+        """Generic resource loader with caching and mtime check"""
+        if not os.path.exists(path):
+            return None
+        
+        mtime = os.path.getmtime(path)
+        cached = cache.get(path)
+        
+        if cached and cached['mtime'] == mtime:
+            return cached['resource']
+        
+        # Load and cache with error handling
+        try:
+            logger.info(f"Loading resource from disk: {path}")
+            resource = loader_func(path)
+            cache[path] = {
+                "resource": resource,
+                "mtime": mtime
+            }
+            logger.info(f"Successfully loaded and cached: {path}")
+            return resource
+        except Exception as e:
+            logger.error(f"Failed to load resource {path}: {e}", exc_info=True)
+            return None
 
     def train(self, device_id: int, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int = 0):
         device_path = get_device_path(device_id)
@@ -58,9 +95,17 @@ class MLEngine:
         
         model.compile(optimizer='adam', loss='mse')
         
-        stop_callback = callbacks.EarlyStopping(monitor='val_loss', patience=10)
+        stop_callback = callbacks.EarlyStopping(monitor='val_loss', patience=10, restore_best_weights=True)
         
-        model.fit(scaled_sequences, targets, epochs=100, verbose=0, validation_split=0.1, callbacks=[stop_callback])
+        model.fit(
+            scaled_sequences, 
+            targets, 
+            epochs=50, 
+            batch_size=128,
+            verbose=2, 
+            validation_split=0.1, 
+            callbacks=[stop_callback]
+        )
         
         # Save model and scaler
         model.save(os.path.join(device_path, "model.keras"))
@@ -103,7 +148,13 @@ class MLEngine:
         ])
         
         ae_model.compile(optimizer='adam', loss='mse')
-        ae_model.fit(scaled_sequences, scaled_sequences, epochs=50, verbose=0)
+        ae_model.fit(
+            scaled_sequences, 
+            scaled_sequences, 
+            epochs=30, 
+            batch_size=128,
+            verbose=2
+        )
         
         ae_model.save(os.path.join(device_path, "autoencoder.keras"))
 
@@ -112,7 +163,12 @@ class MLEngine:
     def predict(self, device_id: int, specs: Dict[str, Any], history_metrics: List[Dict[str, Any]], latest_metrics: Dict[str, Any]):
         device_path = get_device_path(device_id)
         
-        # Check if models exist
+        # 1. Check if training is already in progress (Status Awareness)
+        current_status = self._training_statuses.get(device_id)
+        if current_status and current_status.get("status") in ["queued", "training"]:
+            return {"status": "training_in_progress"}
+
+        # 2. Check if models exist
         model_path = os.path.join(device_path, "model.keras")
         ae_path = os.path.join(device_path, "autoencoder.keras")
         scaler_path = os.path.join(device_path, "scaler.json")
@@ -121,11 +177,26 @@ class MLEngine:
         if not all(os.path.exists(p) for p in [model_path, ae_path, scaler_path, cap_path]):
             return {"status": "training_required"}
 
-        # Load models and data
-        model = tf.keras.models.load_all_all_layers(model_path) if hasattr(tf.keras.models, 'load_all_all_layers') else tf.keras.models.load_model(model_path)
-        ae_model = tf.keras.models.load_model(ae_path)
-        with open(scaler_path, "r") as f:
-            scaler = DataScaler.from_json(json.load(f))
+        # 3. Check for model freshness (24h default)
+        try:
+            model_mtime = os.path.getmtime(model_path)
+            age_hours = (time.time() - model_mtime) / 3600
+            if age_hours > ml_config.training.get("retrainIntervalHours", 24):
+                print(f"Model for device {device_id} is stale ({age_hours:.1f}h). Triggering retraining.")
+                return {"status": "training_required"}
+        except Exception:
+            pass
+
+        # Load models and data using cache
+        model = self._get_resource(model_path, self._model_cache, tf.keras.models.load_model)
+        ae_model = self._get_resource(ae_path, self._model_cache, tf.keras.models.load_model)
+        
+        def load_scaler(path):
+            with open(path, "r") as f:
+                return DataScaler.from_json(json.load(f))
+        
+        scaler = self._get_resource(scaler_path, self._scaler_cache, load_scaler)
+        
         with open(cap_path, "r") as f:
             cap_data = json.load(f)
 
@@ -143,7 +214,7 @@ class MLEngine:
         last_sequence = sequences[-1] # Take the most recent window
         
         scaled_sequence = scaler.transform(last_sequence)
-        input_tensor = np.expand_dims(scaled_sequence, axis=0)
+        input_tensor = np.expand_dims(scaled_sequence.astype(np.float32), axis=0)
 
         # Run Predictions
         predicted_hours = float(model.predict(input_tensor, verbose=0)[0][0])
@@ -190,6 +261,13 @@ class MLEngine:
     def delete_models(self, device_id: int):
         import shutil
         device_path = os.path.join(STORAGE_PATH, str(device_id))
+        
+        # Clear from cache
+        for cache in [self._model_cache, self._scaler_cache]:
+            keys_to_remove = [k for k in cache.keys() if f"/{device_id}/" in k]
+            for k in keys_to_remove:
+                del cache[k]
+
         if os.path.exists(device_path):
             try:
                 shutil.rmtree(device_path)

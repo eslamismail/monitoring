@@ -24,6 +24,7 @@ const form = reactive({
   secondary_color: "#424242",
   app_name: "MonitorApp",
   ai_train_interval: 24,
+  display_density: "comfortable",
   smtp_host: "",
   smtp_port: 587,
   smtp_username: "",
@@ -39,12 +40,13 @@ const secondaryMenu = ref(false);
 
 // Live-preview theme/color/name changes as user edits the form
 watch(
-  () => [form.theme, form.primary_color, form.secondary_color, form.app_name],
+  () => [form.theme, form.primary_color, form.secondary_color, form.app_name, form.display_density],
   () => {
     settingsStore.settings.theme = form.theme;
     settingsStore.settings.primary_color = form.primary_color;
     settingsStore.settings.secondary_color = form.secondary_color;
     settingsStore.settings.app_name = form.app_name;
+    settingsStore.settings.display_density = form.display_density;
     settingsStore.applyTheme();
   },
 );
@@ -97,6 +99,7 @@ const resetDefaults = () => {
   settingsStore.settings.theme = defaults.theme;
   settingsStore.settings.primary_color = defaults.primary_color;
   settingsStore.settings.secondary_color = defaults.secondary_color;
+  settingsStore.settings.display_density = defaults.display_density;
   settingsStore.applyTheme();
 };
 </script>
@@ -431,6 +434,33 @@ const resetDefaults = () => {
                           density="comfortable"
                           prepend-inner-icon="mdi-chart-timeline-variant"
                         />
+                      </v-col>
+
+                      <v-col cols="12" md="6">
+                        <div class="text-body-1 font-weight-medium mb-1">
+                          Layout Density
+                        </div>
+                        <div class="text-caption text-medium-emphasis mb-3">
+                          Adjust how much information is displayed on the dashboard
+                        </div>
+                        <v-btn-toggle
+                          v-model="form.display_density"
+                          mandatory
+                          color="primary"
+                          variant="outlined"
+                          density="comfortable"
+                          rounded="lg"
+                        >
+                          <v-btn value="comfortable" prepend-icon="mdi-view-headline">
+                            Comfortable
+                          </v-btn>
+                          <v-btn value="standard" prepend-icon="mdi-view-sequential">
+                            Standard
+                          </v-btn>
+                          <v-btn value="compact" prepend-icon="mdi-view-grid-outline">
+                            Compact
+                          </v-btn>
+                        </v-btn-toggle>
                       </v-col>
                     </v-row>
                   </v-card-text>
