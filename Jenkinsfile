@@ -105,6 +105,7 @@ pipeline {
                     // Deploy Node Service
                     echo "Deploying Node Service to ${nodeServicePath}..."
                     sh "sudo mkdir -p ${nodeServicePath}"
+                    sh "sudo mkdir -p ${nodeServicePath}/temp"
                     sh "sudo chown -R jenkins:jenkins ${nodeServicePath}"
                     // Stop service before sync to avoid file locks
                     sh "sudo systemctl stop monitoring-node-service || true"
@@ -137,7 +138,6 @@ pipeline {
 
                     echo 'Finalizing systemd services...'
                     sh 'sudo systemctl daemon-reload'
-                    sh "sudo chown -R eslam:eslam ${nodeServicePath}"
                     sh 'sudo systemctl restart monitoring-backend monitoring-node-service'
 
                     echo 'Deployment completed.'
