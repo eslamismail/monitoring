@@ -106,7 +106,7 @@ pipeline {
                     echo "Deploying Node Service to ${nodeServicePath}..."
                     sh "sudo mkdir -p ${nodeServicePath}"
                     sh "sudo mkdir -p ${nodeServicePath}/temp"
-                    sh "sudo chown -R jenkins:jenkins ${nodeServicePath}"
+                    sh "sudo chown -R eslam:eslam ${nodeServicePath}"
                     // Stop service before sync to avoid file locks
                     sh "sudo systemctl stop monitoring-node-service || true"
                     sh "rsync -rlptD --delete --exclude 'node_modules' monitoring-node-service/ ${nodeServicePath}/"
@@ -125,7 +125,6 @@ pipeline {
                     // We sync the monitoring-ml folder contents directly to mlServicePath
                     sh "rsync -rlptD --delete monitoring-ml/ ${mlServicePath}/"
                     sh "rsync -v docker-compose.yml ${webRootPath}/"
-                    sh "sudo chown -R eslam:eslam ${mlServicePath}"
                     
                     // Ensure storage/models exists for persistence (but do NOT sync/delete from local as models are server-side)
                     sh "sudo mkdir -p ${webRootPath}/storage/models"
