@@ -125,6 +125,7 @@ pipeline {
                     // We sync the monitoring-ml folder contents directly to mlServicePath
                     sh "rsync -rlptD --delete monitoring-ml/ ${mlServicePath}/"
                     sh "rsync -v docker-compose.yml ${webRootPath}/"
+                    sh "sudo chown -R eslam:eslam ${mlServicePath}"
                     
                     // Ensure storage/models exists for persistence (but do NOT sync/delete from local as models are server-side)
                     sh "sudo mkdir -p ${webRootPath}/storage/models"
