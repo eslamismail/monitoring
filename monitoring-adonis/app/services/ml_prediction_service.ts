@@ -221,7 +221,9 @@ export default class MlPredictionService {
           disk: 25,
           network: 25,
         },
-        based_on_data_days: result.based_on_data_days || 30,
+        based_on_data_days: result.based_on_data_days !== undefined
+          ? result.based_on_data_days
+          : Number(Math.max(0, DateTime.now().diff(device.created_at, 'days').days).toFixed(2)),
         confidence_score: result.is_validated ? 85 : 40,
         consecutive_anomalies: device.consecutive_anomalies || 0,
         trigger_heavy_logging: result.anomaly_score > 0.8 || !result.is_validated,

@@ -154,4 +154,12 @@ export default class DevicesController extends BaseController {
     const data = await this.devicesService.getPredictionHistory(ctx.params.id, user, limit)
     return this.success(ctx, data)
   }
+  /**
+   * Get tracked active users for a device.
+   */
+  async activeUsers(ctx: HttpContext) {
+    const user = ctx.auth.getUserOrFail() as User
+    const data = await this.devicesService.getActiveUsers(ctx.params.id, user)
+    return this.success(ctx, data)
+  }
 }

@@ -52,10 +52,17 @@ export default class WinrmService implements DeviceProtocolService {
   private async executePs(device: Device, command: string): Promise<any> {
     const { host, username, password, port, useHttps, rejectUnauthorized } = this.getOptions(device)
 
-    // Sanitize command: remove newlines and extra spaces to prevent breakage with winrm-client's quote wrapping
+    // NEW: Safely strip comments and join lines with spaces.
+    // We use space instead of semicolon because semicolons after '{' are invalid in PowerShell.
+    // Query authors should ensure statements are semicolon-terminated if they aren't block-delimited.
     const sanitizedCommand = command
-      .replace(/\n/g, ' ')
-      .replace(/\r/g, '')
+      .split('\n')
+      .map((line) => {
+        const commentIdx = line.indexOf('#')
+        return (commentIdx !== -1 ? line.substring(0, commentIdx) : line).trim()
+      })
+      .filter((line) => line.length > 0)
+      .join(' ')
       .replace(/\s+/g, ' ')
       .trim()
 
@@ -173,23 +180,28 @@ export default class WinrmService implements DeviceProtocolService {
   }
 
   /** Active Users */
-  public async getActiveUsers(device: Device): Promise<number | null> {
+  public async getActiveUsers(device: Device): Promise<{ count: number; ips: string[] } | null> {
     const cmd = `
       $ErrorActionPreference = 'SilentlyContinue';
       $connections = Get-NetTCPConnection -State Established | Where-Object { $_.LocalPort -eq 80 -or $_.LocalPort -eq 443 };
       if ($connections) {
-        $count = ($connections | Select-Object -ExpandProperty RemoteAddress -Unique).Count;
-        @{ value = [int]$count } | ConvertTo-Json;
+        $ips = @($connections | Select-Object -ExpandProperty RemoteAddress -Unique | Where-Object { $_ -ne '127.0.0.1' -and $_ -ne '::1' -and $_ -ne '0.0.0.0' });
+        @{ count = [int]$ips.Count; ips = $ips } | ConvertTo-Json;
       } else {
-        @{ value = 0 } | ConvertTo-Json;
+        @{ count = 0; ips = @() } | ConvertTo-Json;
       }
     `.trim()
 
     try {
       const raw = await this.executePs(device, cmd)
       const result = this.ensureObject(raw)
-      const val = this.toSafeNumber(result?.value)
-      return val !== null ? Math.max(0, val) : null
+      const count = this.toSafeNumber(result?.count)
+      const ips = Array.isArray(result?.ips) ? result.ips : result?.ips ? [result.ips] : []
+
+      return {
+        count: count !== null ? Math.max(0, count) : 0,
+        ips: ips.filter((ip: any) => typeof ip === 'string'),
+      }
     } catch (err: any) {
       logger.debug(`getActiveUsers failed for WinRM device ${device.id}: ${err.message}`)
       return null
@@ -228,19 +240,12 @@ export default class WinrmService implements DeviceProtocolService {
   public async getCpuLoad(device: Device): Promise<number | null> {
     const cmd = `
       try {
-        # Try CIM first (usually faster than Get-Counter initialization)
         (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop).PercentProcessorTime;
       } catch {
         try {
-          # Use Get-Counter as primary accuracy fallback
           (Get-Counter -Counter "\\Processor Information(_Total)\\% Processor Utility" -ErrorAction Stop).CounterSamples[0].CookedValue;
         } catch {
-          try {
-            (Get-Counter -Counter "\\Processor(_Total)\\% Processor Time" -ErrorAction Stop).CounterSamples[0].CookedValue;
-          } catch {
-            $cpu = Get-CimInstance Win32_Processor -ErrorAction Stop;
-            ($cpu | Measure-Object -Property LoadPercentage -Average).Average;
-          }
+          (Get-CimInstance Win32_Processor -ErrorAction Stop | Measure-Object -Property LoadPercentage -Average).Average;
         }
       }
     `.trim()
@@ -365,16 +370,13 @@ export default class WinrmService implements DeviceProtocolService {
   public async getNetworkInterfaces(device: Device): Promise<any[]> {
     const cmd = `
       $nics = Get-CimInstance Win32_PerfRawData_Tcpip_NetworkInterface;
-      # Use a faster CIM class for status instead of Get-NetAdapter (which is very slow)
-      $states = Get-CimInstance -Namespace root\StandardCimv2 -ClassName MSFT_NetAdapter | Select-Object Name, State;
+      $states = Get-CimInstance -Namespace root\\StandardCimv2 -ClassName MSFT_NetAdapter | Select-Object Name, State;
       foreach ($n in $nics) {
         $in = if ($n.BytesReceivedPersec) { [decimal]$n.BytesReceivedPersec } else { [decimal]0 };
         $out = if ($n.BytesSentPersec) { [decimal]$n.BytesSentPersec } else { [decimal]0 };
         $status = 'unknown';
         $match = $states | Where-Object { $_.Name -eq $n.Name };
-        if ($match) {
-          $status = if ($match.State -eq 2) { 'up' } else { 'down' };
-        }
+        if ($match) { $status = if ($match.State -eq 2) { 'up' } else { 'down' } };
         'NET_DATA|{0}|{1}|{2}|{3}' -f $n.Name, $in, $out, $status;
       }
     `.trim()
@@ -469,31 +471,19 @@ export default class WinrmService implements DeviceProtocolService {
   /** Processes - Refined for accuracy and instance handling */
   public async getProcesses(device: Device): Promise<any[]> {
     const cmd = `
-      $ErrorActionPreference = 'SilentlyContinue';
-      $cpuInfo = Get-CimInstance Win32_Processor;
-      $cpuCores = ($cpuInfo | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum;
+      $cpuCores = (Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum;
       if (!$cpuCores) { $cpuCores = 1 };
-
-      $samples = Get-Counter '\\Process(*)\\% Processor Time' | Select-Object -ExpandProperty CounterSamples | 
-                 Where-Object { $_.InstanceName -notmatch 'idle|^_total$|^system$' } | 
-                 Sort-Object CookedValue -Descending | Select-Object -First 50;
-
-      $results = foreach ($s in $samples) {
-          $name = $s.InstanceName;
-          $cleanName = if ($name.Contains('#')) { $name.Split('#')[0] } else { $name };
-          
-          $p = Get-Process -Name $cleanName | Select-Object -First 1;
-          if ($p) {
-              @{
-                  pid = $p.Id;
-                  name = $cleanName;
-                  cpu_percent = [Math]::Round($s.CookedValue / $cpuCores, 2);
-                  memory_mb = [Math]::Round($p.WorkingSet64 / 1MB, 2);
-                  status = 'running'
-              }
+      Get-CimInstance Win32_PerfFormattedData_PerfProc_Process | 
+        Where-Object { $_.Name -notmatch 'idle|_total$|system' } | 
+        Sort-Object PercentProcessorTime -Descending | Select-Object -First 50 | ForEach-Object {
+          @{
+            pid = $_.IDProcess;
+            name = $_.Name;
+            cpu_percent = [Math]::Round(($_.PercentProcessorTime / $cpuCores), 2);
+            memory_mb = [Math]::Round($_.WorkingSetPrivate / 1MB, 2);
+            status = 'running'
           }
-      };
-      $results | ConvertTo-Json -Depth 2
+        } | ConvertTo-Json
     `.trim()
 
     try {

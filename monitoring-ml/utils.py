@@ -126,9 +126,28 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
     sorted_keys = sorted(grouped.keys(), key=lambda x: grouped[x]['timestamp'])
     sorted_vals = [grouped[k] for k in sorted_keys]
 
+    if not sorted_vals:
+        return []
+
+    # ─── Resampling & Interpolation to fixed 5-minute grid ───
+    df = pd.DataFrame(sorted_vals)
+    df['timestamp_dt'] = pd.to_datetime(df['timestamp'], unit='ms')
+    df.set_index('timestamp_dt', inplace=True)
+    
+    # Resample to 5-minute frequency and interpolate gaps
+    # This prevents "time compression" from downsampled metrics
+    df = df.resample('5min').mean()
+    df.interpolate(method='linear', inplace=True)
+    df.ffill(inplace=True)
+    df.bfill(inplace=True)
+    
+    # Re-calculate time components after resampling
+    df['timestamp'] = df.index.view(np.int64) // 10**6
+    df['hour'] = df.index.hour
+    df['day_of_week'] = df.index.weekday
+
     # Apply Rolling Average and Volatility Smoothing
-    if len(sorted_vals) >= rolling_window:
-        df = pd.DataFrame(sorted_vals)
+    if len(df) >= rolling_window:
         # Means
         df['cpu_mean'] = df['cpu'].rolling(window=rolling_window, min_periods=1).mean()
         df['memory_mean'] = df['memory'].rolling(window=rolling_window, min_periods=1).mean()
@@ -147,7 +166,8 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
         # Map back
         df['cpu'] = df['cpu_mean']
         df['memory'] = df['memory_mean']
-        sorted_vals = df.to_dict('records')
+    
+    sorted_vals = df.to_dict('records')
 
     results = []
     cpu_ts = DoubleExponentialSmoothing()

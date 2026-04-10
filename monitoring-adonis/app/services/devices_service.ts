@@ -6,7 +6,6 @@ import User from '#models/user'
 import ProtocolResolver from '#services/protocol_resolver'
 import MetricCollectorService from '#services/metric_collector_service'
 import MlPredictionService from '#services/ml_prediction_service'
-import BroadcastService from '#services/broadcast_service'
 import db from '@adonisjs/lucid/services/db'
 import Metric from '#models/metric'
 import Incident from '#models/incident'
@@ -15,6 +14,7 @@ import DeviceGroup from '#models/device_group'
 import PredictionHistory from '#models/prediction_history'
 import HeavyLoggingService from '#services/heavy_logging_service'
 import DockerService from '#services/docker_service'
+import DeviceActiveUser from '#models/device_active_user'
 import logger from '@adonisjs/core/services/logger'
 
 @inject()
@@ -23,7 +23,6 @@ export default class DevicesService {
     private protocol: ProtocolResolver,
     private collectorService: MetricCollectorService,
     private mlPredictionService: MlPredictionService,
-    private broadcast: BroadcastService,
     private heavyLogging: HeavyLoggingService,
     private dockerService: DockerService
   ) {}
@@ -202,8 +201,7 @@ export default class DevicesService {
         const fifteenMinutesAgo = DateTime.now().minus({ minutes: 15 })
         const hasRequiredFields =
           device.latest_prediction &&
-          device.latest_prediction.data_start_date &&
-          device.latest_prediction.data_end_date
+          device.latest_prediction.predicted_hours !== undefined
         const isFresh =
           device.last_predicted_at &&
           device.last_predicted_at > fifteenMinutesAgo &&
@@ -212,51 +210,12 @@ export default class DevicesService {
         if (isFresh && device.latest_prediction) {
           aiPrediction = device.latest_prediction
         } else {
-          // Use previous prediction immediately to not block the frontend request
-          aiPrediction = device.latest_prediction || null
-          this.mlPredictionService
+          // Per user feedback: Strictly await fresh prediction if stale
+          aiPrediction = await this.mlPredictionService
             .predictForDevice(device, latestMetrics)
-            .then(async (newPrediction) => {
-              if (newPrediction && device.user_id) {
-                const innerNextTrainAt = device.last_trained_at
-                  ? device.last_trained_at.plus({ hours: aiTrainInterval })
-                  : DateTime.now()
-
-                const payload = {
-                  id: device.id,
-                  device_id: device.id, // Support frontend's legacy key
-                  name: device.name,
-                  ip_address: device.ip_address,
-                  status: device.status,
-                  connection_type: device.connection_type,
-                  device_group: device.group?.name || 'Unassigned',
-                  spec: device.spec
-                    ? {
-                        os_name: device.spec.os_name,
-                        os_version: device.spec.os_version,
-                        cpu_cores: device.spec.cpu_cores,
-                        ram_total_gb: device.spec.ram_total_gb,
-                        storage_total_gb: device.spec.storage_total_gb,
-                      }
-                    : null,
-                  metrics: {
-                    cpu: latestMetrics.cpu?.value
-                      ? Number(latestMetrics.cpu.value).toFixed(2)
-                      : '0.00',
-                    memory: latestMetrics.memory?.value
-                      ? Number(latestMetrics.memory.value).toFixed(2)
-                      : '0.00',
-                  },
-                  prediction: newPrediction,
-                  last_trained_at: device.last_trained_at,
-                  next_train_at: innerNextTrainAt.toISO(),
-                  created_at: device.created_at,
-                }
-                await this.broadcast.emitToUser(device.user_id, 'ai_insights.updated', payload)
-              }
-            })
             .catch((err) => {
-              logger.error(`Failed background AI prediction/training for device ${device.id}`, err)
+              logger.error(`Failed fresh AI prediction for device ${device.id}`, err)
+              return device.latest_prediction // Fallback to old if failed
             })
         }
       } catch (err) {
@@ -369,8 +328,8 @@ export default class DevicesService {
       const fifteenMinutesAgo = DateTime.now().minus({ minutes: 15 })
       const hasRequiredFields =
         device.latest_prediction &&
-        device.latest_prediction.data_start_date &&
-        device.latest_prediction.data_end_date
+        device.latest_prediction.predicted_hours !== undefined
+      
       const isFresh =
         device.last_predicted_at &&
         device.last_predicted_at > fifteenMinutesAgo &&
@@ -379,12 +338,12 @@ export default class DevicesService {
       if (isFresh && device.latest_prediction) {
         aiPrediction = device.latest_prediction
       } else {
-        // Trigger prediction but follow user's non-blocking pattern if not fresh
-        aiPrediction = this.mlPredictionService
+        // Per user feedback: Strictly await fresh prediction if stale
+        aiPrediction = await this.mlPredictionService
           .predictForDevice(device, latestMetrics)
-          .then()
           .catch((err) => {
-            logger.error(`Failed to get AI prediction for device ${device.id}`, err)
+            logger.error(`Failed to get fresh AI prediction for device ${device.id}`, err)
+            return null
           })
       }
     } catch (err) {
@@ -408,9 +367,6 @@ export default class DevicesService {
     return this.getLatestMetricsById(device.id)
   }
 
-  /**
-   * Optimized: Fetch latest metric for each type using a single subquery join
-   */
   async getLatestMetricsById(id: number): Promise<Record<string, any>> {
     const data = await this.getLatestMetricsForDevices([id])
     return data[id] || {}
@@ -494,11 +450,11 @@ export default class DevicesService {
       /* ignore */
     }
 
-    return this.show(device.id, user) // Pass userId to show
+    return this.show(device.id, user)
   }
 
   async update(id: number, data: any, user: User) {
-    const device = await this.show(id, user) // Pass userId to show
+    const device = await this.show(id, user)
     device.merge(data)
     await device.save()
 
@@ -535,13 +491,12 @@ export default class DevicesService {
       /* ignore */
     }
 
-    return this.show(id, user) // Pass userId to show
+    return this.show(id, user)
   }
 
   async destroy(id: number, user: User) {
-    const device = await this.show(id, user) // Pass userId to show
+    const device = await this.show(id, user)
 
-    // Delete ML models and Heavy Logs first
     await this.mlPredictionService.deleteModels(id)
     await this.heavyLogging.deleteLogs(id)
 
@@ -549,7 +504,6 @@ export default class DevicesService {
   }
 
   async testConnection(data: any) {
-    // The frontend sends snake_case keys but Device model uses camelCase
     const mapped: any = {
       ip_address: data.ip_address,
       connection_type: data.connection_type || 'snmp',
@@ -598,7 +552,7 @@ export default class DevicesService {
   }
 
   async poll(id: number, user: User) {
-    const device = await this.show(id, user) // Pass userId to show
+    const device = await this.show(id, user)
     await this.collectorService.collectForDevice(device)
   }
 
@@ -612,7 +566,9 @@ export default class DevicesService {
     device.last_trained_at = null
     await device.save()
 
-    const nextTrainAt = DateTime.now()
+    const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
+    const aiTrainInterval = aiIntervalSetting ? Number(aiIntervalSetting.value || '24') : 24
+    const nextTrainAt = DateTime.now().plus({ hours: aiTrainInterval })
 
     const payload = {
       device_id: device.id,
@@ -641,11 +597,6 @@ export default class DevicesService {
       next_train_at: nextTrainAt.toISO(),
     }
 
-    if (device.user_id) {
-      await this.broadcast.emitToUser(device.user_id, 'ai_insights.updated', payload)
-    }
-
-    // Trigger training in background - DO NOT AWAIT
     this.mlPredictionService.trainForDevice(device.id).catch((err) => {
       logger.error(`[DevicesService] Background training trigger failed: ${err.message}`)
     })
@@ -655,15 +606,15 @@ export default class DevicesService {
 
   async getMetrics(
     id: number,
-    user: User, // Added userId
+    user: User,
     query: { hours?: number; minutes?: number; metric_type?: string } = {}
   ) {
     const hours = query.hours ?? 24
     let timeAgo: Date
     if (query.minutes) {
-      timeAgo = new Date(Date.now() - query.minutes * 60 * 1000)
+      timeAgo = new Date(DateTime.now().toMillis() - query.minutes * 60 * 1000)
     } else {
-      timeAgo = new Date(Date.now() - hours * 60 * 60 * 1000)
+      timeAgo = new Date(DateTime.now().toMillis() - hours * 60 * 60 * 1000)
     }
 
     const qb = Metric.query()
@@ -688,7 +639,7 @@ export default class DevicesService {
       })
     }
 
-    const device = await this.show(id, user) // Pass userId to show
+    const device = await this.show(id, user)
     const latest = await this.getLatestMetrics(device)
 
     return { ...metrics, latest }
@@ -704,8 +655,7 @@ export default class DevicesService {
   }
 
   async getProcesses(id: number, user: User) {
-    // Updated to accept userId
-    const device = await this.show(id, user) // Pass userId to show
+    const device = await this.show(id, user)
     return this.protocol.resolve(device).getProcesses(device)
   }
 
@@ -713,15 +663,11 @@ export default class DevicesService {
     return DeviceGroup.query().orderBy('name', 'asc')
   }
 
-  /**
-   * Get paginated metrics history for a device.
-   */
   async getMetricsHistory(
     id: number,
     query: { page?: number; limit?: number; metric_type?: string; hours?: number } = {},
     user: User
   ) {
-    // Verify device belongs to user
     await this.show(id, user)
 
     const page = query.page || 1
@@ -738,7 +684,6 @@ export default class DevicesService {
       qb.where('metric_type', query.metric_type)
     }
 
-    // limit=-1 means fetch all rows without pagination
     if (limit === -1) {
       const allRows = await qb.orderBy('collected_at', 'desc')
       const data = allRows.map((m: any) => ({
@@ -754,10 +699,6 @@ export default class DevicesService {
           current_page: 1,
           last_page: 1,
           first_page: 1,
-          first_page_url: '',
-          last_page_url: '',
-          next_page_url: null,
-          previous_page_url: null,
         },
       }
     }
@@ -765,42 +706,26 @@ export default class DevicesService {
     const result = await qb.orderBy('collected_at', 'desc').paginate(page, limit)
     const json = result.serialize()
 
-    const data = json.data.map((m: any) => ({
-      ...m,
-      collected_at: m.collected_at,
-      metric_type: m.metric_type,
-    }))
-
     return {
-      data,
-      meta: {
-        total: json.meta.total,
-        per_page: json.meta.perPage,
-        current_page: json.meta.currentPage,
-        last_page: json.meta.lastPage,
-        first_page: json.meta.firstPage,
-        first_page_url: json.meta.firstPageUrl,
-        last_page_url: json.meta.lastPageUrl,
-        next_page_url: json.meta.nextPageUrl,
-        previous_page_url: json.meta.previousPageUrl,
-      },
+      data: json.data,
+      meta: json.meta,
     }
   }
 
-  /**
-   * Get prediction history for a device.
-   */
   async getPredictionHistory(id: number, user: User, limit: number = 50) {
-    // Verify device belongs to user
     await this.show(id, user)
-
     const qb = PredictionHistory.query().where('device_id', id).orderBy('created_at', 'desc')
-
-    // limit=-1 means fetch all rows
     if (limit !== -1) {
       qb.limit(limit)
     }
-
     return await qb
+  }
+
+  async getActiveUsers(id: number, user: User) {
+    await this.show(id, user)
+    return await DeviceActiveUser.query()
+      .where('device_id', id)
+      .orderBy('is_active', 'desc')
+      .orderBy('last_access', 'desc')
   }
 }

@@ -131,15 +131,19 @@ pipeline {
                     sh "sudo mkdir -p ${webRootPath}/storage/models"
                     sh "sudo chown -R jenkins:jenkins ${webRootPath}/storage"
 
-                    dir(webRootPath) {
-                        echo 'Restarting ML Service with Docker...'
-                        sh 'sudo docker compose down || true'
-                        sh 'sudo docker compose up -d --build'
-                    }
-
                     echo 'Finalizing systemd services...'
                     sh 'sudo systemctl daemon-reload'
                     sh 'sudo systemctl restart monitoring-backend monitoring-node-service'
+                    dir(webRootPath) {
+                        echo 'Restarting ML Service with Docker...'
+                        sh 'sudo docker compose down || true'
+                        sh 'docker system prune -a -f'
+                        sh 'docker volume prune -a -f'
+                        sh 'docker network prune -a -f'
+                        sh 'docker image prune -a -f'
+                        sh 'sudo docker compose up -d --build'
+                    }
+
 
                     echo 'Deployment completed.'
                 }

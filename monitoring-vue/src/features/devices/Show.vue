@@ -259,7 +259,9 @@ onMounted(() => {
 
   on(`device.${deviceId}.updated`, (event) => {
     isConnected.value = true;
-    if (event.status && device.value) device.value.status = event.status;
+    if (event.status && device.value && device.value.status !== event.status) {
+      device.value.status = event.status;
+    }
     if (event.device_data && device.value) {
       if (event.device_data.sys_name !== undefined)
         device.value.sys_name = event.device_data.sys_name;
@@ -597,6 +599,19 @@ provide("deviceContext", {
             >
               <v-icon size="14">mdi-lan</v-icon>
               Network
+            </router-link>
+            <router-link
+              :to="{
+                name: 'devices.show.users',
+                params: { id: route.params.id },
+              }"
+              class="device-tab"
+              :class="{
+                'device-tab--active': route.name === 'devices.show.users',
+              }"
+            >
+              <v-icon size="14">mdi-account-network-outline</v-icon>
+              Users
             </router-link>
             <router-link
               :to="{

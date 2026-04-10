@@ -248,6 +248,23 @@ class MLEngine:
         with open(cap_path, "r") as f:
             cap_data = json.load(f)
 
+        # Calculate actual data duration in days
+        based_on_data_days = 0.0
+        if history_metrics:
+            try:
+                def get_ts(m):
+                    ca = m['collected_at']
+                    if isinstance(ca, str):
+                        return datetime.fromisoformat(ca.replace('Z', '+00:00')).timestamp()
+                    return float(ca) / 1000.0
+                
+                # Metrics are expected to be sorted from Adonis
+                first_ts = get_ts(history_metrics[0])
+                last_ts = get_ts(history_metrics[-1])
+                based_on_data_days = max(0, (last_ts - first_ts) / 86400.0)
+            except Exception as e:
+                logger.error(f"Error calculating data duration: {e}")
+
         # Process history
         processed_history = process_metrics(history_metrics, specs)
         
@@ -310,7 +327,8 @@ class MLEngine:
             "reconstruction_error": reconstruction_error,
             "anomaly_score": anomaly_score,
             "predicted_capacity": predicted_capacity,
-            "is_validated": reconstruction_error < ml_config.validation.threshold
+            "is_validated": reconstruction_error < ml_config.validation.threshold,
+            "based_on_data_days": round(based_on_data_days, 2)
         }
 
     def delete_models(self, device_id: int):

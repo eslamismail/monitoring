@@ -21,6 +21,7 @@ router
     router.get('/devices/:id/processes', [DevicesController, 'processes'])
     router.get('/devices/:id/metrics-history', [DevicesController, 'metricsHistory'])
     router.get('/devices/:id/prediction-history', [DevicesController, 'predictionHistory'])
+    router.get('/devices/:id/active-users', [DevicesController, 'activeUsers'])
     router.post('/devices/:id/agent-update', [AgentController, 'update'])
   })
   .use([middleware.auth(), middleware.throttle({ limiter: 'api' })])

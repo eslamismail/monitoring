@@ -10,6 +10,7 @@ import CustomOid from '#models/custom_oid'
 import DeviceSpec from '#models/device_spec'
 import IncidentLog from '#models/incident_log'
 import PredictionHistory from '#models/prediction_history'
+import DeviceActiveUser from '#models/device_active_user'
 import { CustomNamingStrategy } from '#start/naming_strategy'
 
 export default class Device extends BaseModel {
@@ -220,4 +221,10 @@ export default class Device extends BaseModel {
     foreignKey: 'device_id',
   })
   declare prediction_histories: HasMany<typeof PredictionHistory>
+
+  // @ts-ignore
+  @hasMany(() => DeviceActiveUser, {
+    foreignKey: 'device_id',
+  })
+  declare active_users: HasMany<typeof DeviceActiveUser>
 }
