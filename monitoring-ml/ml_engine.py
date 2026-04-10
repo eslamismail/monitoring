@@ -141,7 +141,7 @@ class MLEngine:
         
         model.fit(
             scaled_sequences, 
-            targets, 
+            targets / (ml_config.longevity.baseLifeDays * 24), 
             epochs=ml_config.training.get("epochs", 100), 
             batch_size=ml_config.training.get("batchSize", 64),
             verbose=2, 
@@ -270,7 +270,8 @@ class MLEngine:
             sanity_predicted_hours = float(processed_history[-1].get('hours_to_failure', 0.0))
 
         # Run Predictions
-        predicted_hours = float(model.predict(input_tensor, verbose=0)[0][0])
+        raw_prediction = float(model.predict(input_tensor, verbose=0)[0][0])
+        predicted_hours = raw_prediction * (ml_config.longevity.baseLifeDays * 24)
         
         # Reconstruction Error (Autoencoder)
         decoded = ae_model.predict(input_tensor, verbose=0)
