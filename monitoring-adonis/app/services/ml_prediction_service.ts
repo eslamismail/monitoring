@@ -16,15 +16,18 @@ export default class MlPredictionService {
   constructor(private heavyLogging: HeavyLoggingService) {}
 
   private async getMetrics(deviceId: number, historyDays: number = 30): Promise<any[]> {
-    const thirtyDaysAgo = DateTime.now().minus({ days: historyDays }).toSQL()
+    const cutoff = DateTime.now().minus({ days: historyDays }).toSQL()
+    const fourHoursAgo = DateTime.now().minus({ hours: 4 }).toSQL()
+    const twentyFourHoursAgo = DateTime.now().minus({ hours: 24 }).toSQL()
 
+    // Optimized Query with Downsampling for training/large history
+    // 1. All data for last 4 hours (high resolution)
+    // 2. 15-min samples for last 24 hours
+    // 3. 1-hour samples for everything older than 24h
     const metrics = await Metric.query()
-      .select('collected_at')
-      .select('metric_type')
-      .select('value')
-      .select('metadata')
+      .select('collected_at', 'metric_type', 'value', 'metadata')
       .where('device_id', deviceId)
-      .andWhere('collected_at', '>=', thirtyDaysAgo)
+      .andWhere('collected_at', '>=', cutoff!)
       .whereIn('metric_type', [
         MetricType.CPU,
         MetricType.MEMORY,
@@ -34,6 +37,13 @@ export default class MlPredictionService {
         MetricType.NETWORK_OUT,
         MetricType.ACTIVE_USERS,
       ])
+      .andWhere((q) => {
+        q.where('collected_at', '>=', fourHoursAgo!) // 1-minute resolution (last 4h)
+          .orWhere((q2) => {
+            q2.where('collected_at', '>=', twentyFourHoursAgo!).andWhereRaw('MINUTE(collected_at) % 15 = 0') // 15-minute resolution (last 24h)
+          })
+          .orWhereRaw('MINUTE(collected_at) = 0') // 1-hour resolution (historical)
+      })
       .orderBy('collected_at', 'asc')
 
     return metrics.map((row) => ({
@@ -58,10 +68,17 @@ export default class MlPredictionService {
         ram_total_gb: Number(device.spec?.ram_total_gb) || 8,
       }
 
-      const rawMetrics = await this.getMetrics(deviceId, 30) // Training still uses 30 days
+      const rawMetrics = await this.getMetrics(deviceId, 30) // Optimized downsampled fetch
+
+      if (rawMetrics.length < 17) {
+        logger.warn(
+          `[MlPredictionService] Device ${deviceId} has insufficient representative data for training (${rawMetrics.length} points). Skipping.`
+        )
+        return false
+      }
 
       logger.info(
-        `[MlPredictionService] Sending training request to ML service for device ${deviceId}`
+        `[MlPredictionService] Sending optimized training request to ML service for device ${deviceId} (${rawMetrics.length} representative points)`
       )
 
       const response = await got.post(`${MlPredictionService.ML_SERVICE_URL}/train/${deviceId}`, {

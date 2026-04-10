@@ -230,10 +230,13 @@ const getCountdownUnits = (targetDate: string | null) => {
   return units.slice(-4); // Only show last 4 units for better fit
 };
 
-const getSyncProgress = (
-  lastTrained: string | null,
-  nextTrain: string | null,
-) => {
+const getSyncProgress = (server: ServerPrediction) => {
+  const lastTrained = server.last_trained_at;
+  const nextTrain = server.next_train_at;
+
+  // If no data has been collected yet, we aren't "READY"
+  if (!server.prediction || !server.prediction.total_rows) return 0;
+
   if (!lastTrained || !nextTrain) return 100;
   const start = moment(lastTrained);
   const end = moment(nextTrain);
@@ -662,12 +665,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                     variant="flat"
                     class="text-[9px] font-bold"
                   >
-                    {{
-                      getSyncProgress(
-                        server.last_trained_at,
-                        server.next_train_at,
-                      )
-                    }}% READY
+                    {{ getSyncProgress(server) }}% READY
                   </v-chip>
                 </div>
 
@@ -693,12 +691,7 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                 </div>
 
                 <v-progress-linear
-                  :model-value="
-                    getSyncProgress(
-                      server.last_trained_at,
-                      server.next_train_at,
-                    )
-                  "
+                  :model-value="getSyncProgress(server)"
                   height="3"
                   color="primary"
                   rounded
@@ -731,19 +724,24 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       <div
                         class="text-h3 text-sm-h2 font-weight-black font-mono d-flex align-baseline leading-none mb-1"
                       >
-                        {{
-                          formatHoursHuman(
-                            server.prediction.predicted_hours,
-                          ).split(" ")[0]
-                        }}
-                        <span
-                          class="text-h5 text-sm-h4 font-weight-light opacity-40 ml-2"
-                          >{{
+                        <template v-if="server.prediction?.total_rows && server.prediction.total_rows > 0">
+                          {{
                             formatHoursHuman(
                               server.prediction.predicted_hours,
-                            ).split(" ")[1]
-                          }}</span
-                        >
+                            ).split(" ")[0]
+                          }}
+                          <span
+                            class="text-h5 text-sm-h4 font-weight-light opacity-40 ml-2"
+                            >{{
+                              formatHoursHuman(
+                                server.prediction.predicted_hours,
+                              ).split(" ")[1]
+                            }}</span
+                          >
+                        </template>
+                        <template v-else>
+                          <span class="text-h4 opacity-30">COLLECTING...</span>
+                        </template>
                       </div>
                       <div
                         v-if="server.prediction.predicted_date"

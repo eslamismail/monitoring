@@ -71,9 +71,9 @@ class MlConfig(BaseModel):
         "retrainIntervalHoursMedium": 8,
         "retrainIntervalHoursHigh": 2,
         "batchSize": 64,
-        "epochs": 100,
-        "minEpochs": 20,
-        "patience": 15,
+        "epochs": 50,
+        "minEpochs": 10,
+        "patience": 10,
         "learningRate": 0.001
     }
 

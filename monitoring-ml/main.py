@@ -19,7 +19,7 @@ app = FastAPI(title="Monitoring ML Service")
 # Using global for the executor to maintain it across requests
 manager = Manager()
 training_statuses = manager.dict()
-executor = ProcessPoolExecutor(max_workers=1)
+executor = ProcessPoolExecutor(max_workers=2)
 
 # Share status dictionary with engine for cycle coordination
 engine.set_training_statuses(training_statuses)
