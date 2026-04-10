@@ -137,6 +137,7 @@ pipeline {
 
                     echo 'Finalizing systemd services...'
                     sh 'sudo systemctl daemon-reload'
+                    sh "sudo chown -R eslam:eslam ${nodeServicePath}"
                     sh 'sudo systemctl restart monitoring-backend monitoring-node-service'
 
                     echo 'Deployment completed.'
