@@ -131,8 +131,8 @@ pipeline {
 
                     dir(webRootPath) {
                         echo 'Restarting ML Service with Docker...'
-                        sh 'sudo docker-compose down || true'
-                        sh 'sudo docker-compose up -d --build'
+                        sh 'sudo docker compose down || true'
+                        sh 'sudo docker compose up -d --build'
                     }
 
                     echo 'Finalizing systemd services...'
