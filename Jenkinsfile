@@ -139,8 +139,8 @@ pipeline {
                         sh 'sudo docker compose down || true'
                         sh 'sudo docker system prune -a -f'
                         sh 'sudo docker volume prune -a -f'
-                        sh 'sudo docker network prune -a -f'
-                        sh 'sudo docker image prune -a -f'
+                        sh 'sudo docker network prune -a'
+                        sh 'sudo docker image prune -a'
                         sh 'sudo docker compose up -d --build'
                     }
 
