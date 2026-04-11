@@ -11,6 +11,8 @@ import IncidentAnalyzerService from '#services/incident_analyzer_service'
 import StorageService from '#services/storage_service'
 import db from '@adonisjs/lucid/services/db'
 
+import { escapeLikePattern } from '#helpers/string_helper'
+
 @inject()
 export default class IncidentsService {
   constructor(
@@ -86,10 +88,12 @@ export default class IncidentsService {
     if (query.metric_type) {
       if (query.metric_type === 'ai_anomaly') {
         qb.where((q) => {
-          q.where('message', 'like', '%AI Anomaly%').orWhere(
+          const search = escapeLikePattern('AI Anomaly')
+          const search2 = escapeLikePattern('Anomaly detected')
+          q.where('message', 'like', `%${search}%`).orWhere(
             'message',
             'like',
-            '%Anomaly detected%'
+            `%${search2}%`
           )
         })
       } else {
@@ -101,10 +105,12 @@ export default class IncidentsService {
     if (query.exclude_metric_type) {
       if (query.exclude_metric_type === 'ai_anomaly') {
         qb.where((q) => {
-          q.whereNot('message', 'like', '%AI Anomaly%').andWhereNot(
+          const search = escapeLikePattern('AI Anomaly')
+          const search2 = escapeLikePattern('Anomaly detected')
+          q.whereNot('message', 'like', `%${search}%`).andWhereNot(
             'message',
             'like',
-            '%Anomaly detected%'
+            `%${search2}%`
           )
         })
       } else {

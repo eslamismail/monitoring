@@ -3,6 +3,7 @@ import { inject } from '@adonisjs/core'
 import IncidentsService from '#services/incidents_service'
 import User from '#models/user'
 import { updateIncidentStatusValidator } from '#validators/settings'
+import { listQueryValidator } from '#validators/common'
 
 import BaseController from '#controllers/base_controller'
 
@@ -17,7 +18,7 @@ export default class IncidentsController extends BaseController {
    */
   async index(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const data = await this.incidentsService.index(user, ctx.request.qs())
+    const data = await this.incidentsService.index(user, await ctx.request.validateUsing(listQueryValidator))
     return this.paginate(ctx, data)
   }
 

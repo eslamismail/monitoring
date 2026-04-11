@@ -17,6 +17,8 @@ import DockerService from '#services/docker_service'
 import DeviceActiveUser from '#models/device_active_user'
 import logger from '@adonisjs/core/services/logger'
 
+import { escapeLikePattern } from '#helpers/string_helper'
+
 @inject()
 export default class DevicesService {
   constructor(
@@ -59,10 +61,11 @@ export default class DevicesService {
       .preload('spec')
 
     if (query.search) {
+      const search = escapeLikePattern(query.search)
       qb.where((q) => {
-        q.where('name', 'like', `%${query.search}%`)
-          .orWhere('ip_address', 'like', `%${query.search}%`)
-          .orWhere('hostname', 'like', `%${query.search}%`)
+        q.where('name', 'like', `%${search}%`)
+          .orWhere('ip_address', 'like', `%${search}%`)
+          .orWhere('hostname', 'like', `%${search}%`)
       })
     }
 

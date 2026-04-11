@@ -7,6 +7,7 @@ import {
   updateDeviceValidator,
   testConnectionValidator,
 } from '#validators/device'
+import { listQueryValidator } from '#validators/common'
 
 import BaseController from '#controllers/base_controller'
 
@@ -21,7 +22,7 @@ export default class DevicesController extends BaseController {
    */
   async index(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const data = await this.devicesService.index(user, ctx.request.qs())
+    const data = await this.devicesService.index(user, await ctx.request.validateUsing(listQueryValidator))
     return this.paginate(ctx, data)
   }
 
@@ -112,11 +113,7 @@ export default class DevicesController extends BaseController {
    */
   async metrics(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const query = {
-      hours: ctx.request.input('hours') ? Number(ctx.request.input('hours')) : undefined,
-      minutes: ctx.request.input('minutes') ? Number(ctx.request.input('minutes')) : undefined,
-      metric_type: ctx.request.input('metric_type') || undefined,
-    }
+    const query = await ctx.request.validateUsing(listQueryValidator)
     const data = await this.devicesService.getMetrics(ctx.params.id, user, query)
     return this.success(ctx, data)
   }
@@ -135,12 +132,7 @@ export default class DevicesController extends BaseController {
    */
   async metricsHistory(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const query = {
-      page: ctx.request.input('page') ? Number(ctx.request.input('page')) : undefined,
-      limit: ctx.request.input('limit') ? Number(ctx.request.input('limit')) : undefined,
-      metric_type: ctx.request.input('metric_type') || undefined,
-      hours: ctx.request.input('hours') ? Number(ctx.request.input('hours')) : undefined,
-    }
+    const query = await ctx.request.validateUsing(listQueryValidator)
     const data = await this.devicesService.getMetricsHistory(ctx.params.id, query, user)
     return this.paginate(ctx, data)
   }

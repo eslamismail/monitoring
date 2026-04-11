@@ -2,6 +2,7 @@ import { HttpContext } from '@adonisjs/core/http'
 import { inject } from '@adonisjs/core'
 import BaseController from '#controllers/base_controller'
 import LogsService from '#services/logs_service'
+import { listQueryValidator } from '#validators/common'
 
 @inject()
 export default class LogsController extends BaseController {
@@ -10,12 +11,12 @@ export default class LogsController extends BaseController {
   }
 
   async index(ctx: HttpContext) {
-    const { request } = ctx
+    const query = await ctx.request.validateUsing(listQueryValidator)
     const result = await this.logsService.getLogs({
-      page: request.input('page', 1),
-      perPage: request.input('perPage', 50),
-      search: request.input('search', '').toLowerCase(),
-      level: request.input('level'),
+      page: query.page || 1,
+      perPage: query.limit || 50,
+      search: (query.search || '').toLowerCase(),
+      level: query.status, // mapping status to level for logs
     })
     return this.paginate(ctx, result)
   }

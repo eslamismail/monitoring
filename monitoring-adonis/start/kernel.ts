@@ -35,6 +35,7 @@ server.use([
  */
 router.use([
   () => import('@adonisjs/core/bodyparser_middleware'),
+  () => import('#middleware/input_sanitizer_middleware'),
   () => import('@adonisjs/auth/initialize_auth_middleware'),
 ])
 

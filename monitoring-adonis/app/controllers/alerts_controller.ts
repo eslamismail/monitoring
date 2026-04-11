@@ -2,6 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import { inject } from '@adonisjs/core'
 import AlertsService from '#services/alerts_service'
 import { storeAlertValidator, updateAlertValidator } from '#validators/alert'
+import { listQueryValidator } from '#validators/common'
 
 import BaseController from '#controllers/base_controller'
 
@@ -15,7 +16,7 @@ export default class AlertsController extends BaseController {
    * List alerts with optional filtering and pagination.
    */
   async index(ctx: HttpContext) {
-    const data = await this.alertsService.index(ctx.auth.user!, ctx.request.qs())
+    const data = await this.alertsService.index(ctx.auth.user!, await ctx.request.validateUsing(listQueryValidator))
     return this.paginate(ctx, data)
   }
 
