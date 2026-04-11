@@ -205,16 +205,43 @@ export default class MlPredictionService {
         return { status: 'training' }
       }
 
+      // 4. Smart Result Blending (Hybrid AI + Mathematical Formula)
+      const trust = result.is_validated ? 85 : 40
+      const reconstructionError = result.reconstruction_error || 0
+      let blendedHours = result.predicted_hours
+
+      // STRICT BLENDING: 
+      // 1. If trust is low (< 60)
+      // 2. OR if reconstruction error is extreme (> 1.0)
+      // 3. OR if data history is very short (< 3 days)
+      if (trust < 60 || reconstructionError > 1.0 || result.based_on_data_days < 3) {
+        // High reliance on mathematical formula for low-trust/new/anomalous models
+        blendedHours = result.sanity_predicted_hours || 0
+      } else if (trust < 80) {
+        // Smooth transition between Sanity and Neural for medium-trust models
+        const weight = (trust - 60) / 20
+        blendedHours = (result.sanity_predicted_hours || 0) * (1 - weight) + result.predicted_hours * weight
+      }
+
+      // Ensure hours to failure is never negative
+      blendedHours = Math.max(0.1, blendedHours)
+
+      // Date Protection: Forecast must always be in the future (at least 1h)
+      const predictedDateMs = Date.now() + blendedHours * 3600000
+      const minFutureDateMs = Date.now() + 3600000 // Now + 1 hour
+      const protectedDate = new Date(Math.max(predictedDateMs, minFutureDateMs)).toISOString()
+
       const prediction = {
-        predicted_hours: Number(result.predicted_hours.toFixed(2)),
+        predicted_hours: Number(blendedHours.toFixed(2)),
         sanity_predicted_hours: Number((result.sanity_predicted_hours || 0).toFixed(2)),
-        predicted_days: Number((result.predicted_hours / 24).toFixed(2)),
-        predicted_date: new Date(Date.now() + result.predicted_hours * 3600000).toISOString(),
-        predicted_users: result.predicted_capacity,
-        expected_capacity: result.predicted_capacity,
-        system_insight: 'Stable',
-        status: this.calculateStatus(result.predicted_hours, latestMetrics),
-        anomaly_score: Number(result.anomaly_score.toFixed(2)),
+        neural_predicted_hours: Number(result.predicted_hours.toFixed(2)),
+        predicted_days: Number((blendedHours / 24).toFixed(2)),
+        predicted_date: protectedDate,
+        predicted_users: result.predicted_capacity || result.current_capacity || 1,
+        expected_capacity: result.predicted_capacity || result.current_capacity || 1,
+        system_insight: reconstructionError > 1.0 ? 'Anomaly Detected' : (result.system_insight || 'Stable'),
+        status: this.calculateStatus(blendedHours, latestMetrics),
+        anomaly_score: Number((result.anomaly_score || 0).toFixed(2)),
         feature_importance: result.feature_importance || {
           cpu: 25,
           memory: 25,
@@ -224,12 +251,12 @@ export default class MlPredictionService {
         based_on_data_days: result.based_on_data_days !== undefined
           ? result.based_on_data_days
           : Number(Math.max(0, DateTime.now().diff(device.created_at, 'days').days).toFixed(2)),
-        confidence_score: result.is_validated ? 85 : 40,
+        confidence_score: trust,
         consecutive_anomalies: device.consecutive_anomalies || 0,
-        trigger_heavy_logging: result.anomaly_score > 0.8 || !result.is_validated,
+        trigger_heavy_logging: reconstructionError > 0.5 || result.anomaly_score > 0.8 || !result.is_validated,
         total_rows: history.length,
-        is_validated: result.is_validated,
-        reconstruction_error: Number(result.reconstruction_error.toFixed(4)),
+        is_validated: result.is_validated && reconstructionError < 1.0,
+        reconstruction_error: Number(reconstructionError.toFixed(4)),
       }
 
       if (prediction.anomaly_score > 0.85) {

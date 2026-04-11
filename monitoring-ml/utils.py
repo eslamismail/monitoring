@@ -239,17 +239,20 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
         future_capacity_from_ram = int(future_free_ram_gb / ram_per_user_gb)
         expected_capacity = min(future_capacity_from_cpu, future_capacity_from_ram)
 
-        final_capacity = min(current_capacity, ml_config.capacity.absoluteMaxUsers)
-        final_expected_capacity = min(expected_capacity, ml_config.capacity.absoluteMaxUsers)
+        # Capacity should always be at least 1 for a functioning server
+        final_capacity = max(1, min(current_capacity, ml_config.capacity.absoluteMaxUsers))
+        final_expected_capacity = max(1, min(expected_capacity, ml_config.capacity.absoluteMaxUsers))
 
         base_life = ml_config.longevity.baseLifeDays * 24
         penalty_multiplier = 1.0
         if (forecast_cpu > ml_config.longevity.criticalCpuThreshold or 
             forecast_mem > ml_config.longevity.criticalMemThreshold or 
             disk > ml_config.longevity.criticalDiskThreshold):
+            # Penalty should be aggressive but not instantly zero out the forecast
             excess_cpu = max(0, forecast_cpu - ml_config.longevity.criticalCpuThreshold)
             excess_mem = max(0, forecast_mem - ml_config.longevity.criticalMemThreshold)
-            penalty_multiplier = ml_config.longevity.penaltyBase ** max(excess_cpu, excess_mem)
+            # Use a milder power or log to avoid mathematical explosion
+            penalty_multiplier = 1.0 + (ml_config.longevity.penaltyBase - 1.0) * max(excess_cpu, excess_mem) / 5.0
 
         stress = (1 + 
                  forecast_cpu * ml_config.longevity.stressCpuWeight + 

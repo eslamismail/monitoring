@@ -288,45 +288,35 @@ class MLEngine:
 
         # Run Predictions
         raw_prediction = float(model.predict(input_tensor, verbose=0)[0][0])
-        predicted_hours = raw_prediction * (ml_config.longevity.baseLifeDays * 24)
+        raw_prediction = max(0.001, raw_prediction)
+        neural_predicted_hours = raw_prediction * (ml_config.longevity.baseLifeDays * 24)
         
         # Reconstruction Error (Autoencoder)
         decoded = ae_model.predict(input_tensor, verbose=0)
         reconstruction_error = float(np.mean(np.square(scaled_sequence - decoded[0])))
 
-        # Anomaly Detection (ONNX)
-        anomaly_score = 0.0
-        if self.anomaly_session:
-            try:
-                # Use current features (last point of the sequence)
-                current_features = last_sequence[-1]
-                # ONNX model expects 21 features in the original TS code
-                scaled_features = scaler.transform(np.array([current_features]))[0]
-                onnx_input = scaled_features[:21].astype(np.float32).reshape(1, 21)
-                
-                name = self.anomaly_session.get_inputs()[0].name
-                onnx_results = self.anomaly_session.run(None, {name: onnx_input})
-                anomaly_score = float(onnx_results[0][0])
-            except Exception as e:
-                print(f"Anomaly detection error: {e}")
-
-        # Capacity Prediction
-        predicted_capacity = 0
+        # Capacity Prediction Logic
+        current_capacity = int(processed_history[-1].get('capacity', 1))
+        
+        predicted_capacity_future = 0
         if "a" in cap_data:
             x = (int(datetime.now().timestamp() * 1000) + 24 * 3600000) - cap_data["firstTs"]
-            predicted_capacity = int(cap_data["a"] * x * x + cap_data["b"] * x + cap_data["c"])
+            predicted_capacity_future = int(cap_data["a"] * x * x + cap_data["b"] * x + cap_data["c"])
         elif "slope" in cap_data:
             x = (int(datetime.now().timestamp() * 1000) + 24 * 3600000) - cap_data["firstTs"]
-            predicted_capacity = int(cap_data["slope"] * x + cap_data["intercept"])
+            predicted_capacity_future = int(cap_data["slope"] * x + cap_data["intercept"])
             
-        predicted_capacity = min(ml_config.capacity.absoluteMaxUsers, max(predicted_capacity, 0))
+        # Fallback to current capacity if future prediction is negative or suspiciously low
+        final_predicted_capacity = max(current_capacity, predicted_capacity_future)
+        final_predicted_capacity = min(ml_config.capacity.absoluteMaxUsers, max(final_predicted_capacity, 1))
 
         return {
-            "predicted_hours": predicted_hours,
+            "predicted_hours": neural_predicted_hours, # Primary neural output
             "sanity_predicted_hours": sanity_predicted_hours,
             "reconstruction_error": reconstruction_error,
             "anomaly_score": anomaly_score,
-            "predicted_capacity": predicted_capacity,
+            "predicted_capacity": final_predicted_capacity,
+            "current_capacity": current_capacity,
             "is_validated": reconstruction_error < ml_config.validation.threshold,
             "based_on_data_days": round(based_on_data_days, 2)
         }
