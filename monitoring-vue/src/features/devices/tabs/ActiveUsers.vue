@@ -112,7 +112,7 @@ const getStatusLabel = (isActive) => (isActive ? "Active" : "Inactive");
       icon="mdi-information-outline"
     >
       <div class="text-caption">
-        Active users are identified by unique remote IP addresses having established TCP connections on ports 80 (HTTP) or 443 (HTTPS) at the time of the last poll.
+        Active users are identified by unique remote IP addresses having established TCP connections to this device at the time of the last poll.
       </div>
     </v-alert>
   </div>

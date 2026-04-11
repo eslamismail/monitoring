@@ -7,8 +7,6 @@ import Setting from '#models/setting'
 import Device from '#models/device'
 import MetricCollectorService from '#services/metric_collector_service'
 import MlPredictionService from '#services/ml_prediction_service'
-import BroadcastService from '#services/broadcast_service'
-import DevicesService from '#services/devices_service'
 
 /**
  * Provider to handle background tasks using node-cron.
@@ -37,8 +35,6 @@ export default class CollectorProvider {
     const logger = await this.app.container.make('logger')
     const collector = await this.app.container.make(MetricCollectorService)
     const mlService = await this.app.container.make(MlPredictionService)
-    const broadcast = await this.app.container.make(BroadcastService)
-    const devicesService = await this.app.container.make(DevicesService)
 
     logger.info('[CollectorProvider] Initializing Professional Task Scheduler (node-cron)...')
 
@@ -68,7 +64,7 @@ export default class CollectorProvider {
     cron.schedule('* * * * *', async () => {
       if (this.isAiTraining) return
       this.isAiTraining = true
-      await this.runAiTrainingCycle(logger, mlService, broadcast, devicesService)
+      await this.runAiTrainingCycle(logger, mlService)
     })
 
     logger.info('[CollectorProvider] Scheduler active: Metrics (60s), AI Training (60s).')
@@ -94,9 +90,7 @@ export default class CollectorProvider {
 
   private async runAiTrainingCycle(
     logger: any,
-    mlService: MlPredictionService,
-    broadcast: BroadcastService,
-    devicesService: DevicesService
+    mlService: MlPredictionService
   ) {
     try {
       const aiTrainInterval = await this.getAiTrainInterval()
@@ -119,48 +113,7 @@ export default class CollectorProvider {
             `[CollectorProvider] Training AI for device ${device.id} (Name: ${device.name})`
           )
           await mlService.trainForDevice(device.id)
-          await device.refresh()
-
           anyDeviceTrained = true
-
-          // Emit per device so UI can update in-place
-          const latestMetrics = await devicesService.getLatestMetrics(device)
-          const prediction = await mlService.predictForDevice(device, latestMetrics)
-
-          const nextTrainAt = device.last_trained_at
-            ? device.last_trained_at.plus({ hours: aiTrainInterval })
-            : DateTime.now()
-
-          if (device.user_id) {
-            await broadcast.emitToUser(device.user_id, 'ai_insights.updated', {
-              device_id: device.id,
-              device_name: device.name,
-              status: device.status,
-              ip_address: device.ip_address,
-              connection_type: device.connection_type,
-              device_group: device.group?.name || 'Unassigned',
-              spec: device.spec
-                ? {
-                    os_name: device.spec.os_name,
-                    os_version: device.spec.os_version,
-                    cpu_cores: device.spec.cpu_cores,
-                    ram_total_gb: device.spec.ram_total_gb,
-                    storage_total_gb: device.spec.storage_total_gb,
-                  }
-                : null,
-              metrics: {
-                cpu: latestMetrics.cpu?.value
-                  ? Number(latestMetrics.cpu.value).toFixed(2)
-                  : (0).toFixed(2),
-                memory: latestMetrics.memory?.value
-                  ? Number(latestMetrics.memory.value).toFixed(2)
-                  : (0).toFixed(2),
-              },
-              prediction: prediction,
-              last_trained_at: device.last_trained_at?.toISO(),
-              next_train_at: nextTrainAt.toISO(),
-            })
-          }
 
           // Add a random offset (1-5 minutes) between devices to protect CPU (4-core server)
           // except after the last device in the list

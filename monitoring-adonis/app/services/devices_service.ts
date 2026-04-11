@@ -595,9 +595,13 @@ export default class DevicesService {
           ? Number(latestMetrics.memory.value).toFixed(2)
           : (0).toFixed(2),
       },
-      prediction: device.latest_prediction,
+      prediction: device.latest_prediction || { status: 'training' },
       last_trained_at: null,
       next_train_at: nextTrainAt.toISO(),
+    }
+
+    if (!payload.prediction || !payload.prediction.status || payload.prediction.status === 'insufficient_data') {
+      payload.prediction = { ...payload.prediction, status: 'training' }
     }
 
     this.mlPredictionService.trainForDevice(device.id).catch((err) => {

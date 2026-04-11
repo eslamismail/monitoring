@@ -7,13 +7,19 @@ import env from '#start/env'
 import got from 'got'
 import HeavyLoggingService from '#services/heavy_logging_service'
 import Metric from '#models/metric'
+import db from '@adonisjs/lucid/services/db'
+import BroadcastService from '#services/broadcast_service'
+import Setting from '#models/setting'
 
 @inject()
 export default class MlPredictionService {
   private static readonly ML_SERVICE_URL = env.get('ML_SERVICE_URL', 'http://127.0.0.1:5001')
   private static trainingLocks: Set<number> = new Set()
 
-  constructor(private heavyLogging: HeavyLoggingService) {}
+  constructor(
+    private heavyLogging: HeavyLoggingService,
+    private broadcast: BroadcastService
+  ) {}
 
   private async getMetrics(deviceId: number, historyDays: number = 30): Promise<any[]> {
     const cutoff = DateTime.now().minus({ days: historyDays }).toSQL()
@@ -120,6 +126,10 @@ export default class MlPredictionService {
             )
             device.last_trained_at = DateTime.now()
             await device.save()
+
+            // NOTIFY FRONTEND
+            await this.notifyFrontend(device)
+
             return true
           } else if (statusData.status === 'failed') {
             logger.error(
@@ -308,5 +318,73 @@ export default class MlPredictionService {
     if (hours < 72 || metrics.cpu?.value > 95) return 'critical'
     if (hours < 168 || metrics.cpu?.value > 85) return 'warning'
     return 'healthy'
+  }
+
+  /**
+   * Helper to fetch latest metrics and prediction for a device and notify the frontend.
+   */
+  private async notifyFrontend(device: Device) {
+    try {
+      if (!device.user_id) return
+
+      // Load relations if missing
+      if (!device.$preloaded.spec) await device.load('spec')
+      if (!device.$preloaded.group) await device.load('group')
+
+      const rows = await Metric.query()
+        .where('device_id', device.id)
+        .whereIn('id', (qb) => {
+          qb.from('metrics')
+            .select(db.raw('MAX(id)'))
+            .where('device_id', device.id)
+            .groupBy('metric_type', 'identifier')
+        })
+
+      const latestMetrics: Record<string, any> = {}
+      for (const m of rows) {
+        latestMetrics[m.metric_type] = {
+          value: m.value,
+          unit: m.unit,
+          collected_at: m.collected_at.toMillis(),
+        }
+      }
+
+      const prediction = await this.predictForDevice(device, latestMetrics)
+
+      const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
+      const aiTrainInterval = aiIntervalSetting ? Number(aiIntervalSetting.value || '24') : 24
+      const nextTrainAt = device.last_trained_at
+        ? device.last_trained_at.plus({ hours: aiTrainInterval })
+        : DateTime.now()
+
+      await this.broadcast.emitToUser(device.user_id, 'ai_insights.updated', {
+        device_id: device.id,
+        device_name: device.name,
+        status: device.status,
+        ip_address: device.ip_address,
+        connection_type: device.connection_type,
+        device_group: device.group?.name || 'Unassigned',
+        spec: device.spec
+          ? {
+              os_name: device.spec.os_name,
+              os_version: device.spec.os_version,
+              cpu_cores: device.spec.cpu_cores,
+              ram_total_gb: device.spec.ram_total_gb,
+              storage_total_gb: device.spec.storage_total_gb,
+            }
+          : null,
+        metrics: {
+          cpu: latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value).toFixed(2) : (0).toFixed(2),
+          memory: latestMetrics.memory?.value
+            ? Number(latestMetrics.memory.value).toFixed(2)
+            : (0).toFixed(2),
+        },
+        prediction: prediction,
+        last_trained_at: device.last_trained_at?.toISO(),
+        next_train_at: nextTrainAt.toISO(),
+      })
+    } catch (err: any) {
+      logger.error(`[MlPredictionService] Failed to notify frontend for device ${device.id}: ${err.message}`)
+    }
   }
 }

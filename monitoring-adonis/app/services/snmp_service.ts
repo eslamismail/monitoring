@@ -702,10 +702,9 @@ export default class SnmpService implements DeviceProtocolService {
         if (Number(state) === 5) {
           const parts = oid.split('.')
           if (parts.length >= 10) {
-            const localPort = parts[parts.length - 6]
             const remIp = parts.slice(parts.length - 5, parts.length - 1).join('.')
 
-            if (localPort === '80' || localPort === '443') {
+            if (remIp !== '0.0.0.0' && remIp !== '127.0.0.1') {
               uniqueIps.add(remIp)
             }
           }

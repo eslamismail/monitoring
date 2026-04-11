@@ -183,9 +183,9 @@ export default class WinrmService implements DeviceProtocolService {
   public async getActiveUsers(device: Device): Promise<{ count: number; ips: string[] } | null> {
     const cmd = `
       $ErrorActionPreference = 'SilentlyContinue';
-      $connections = Get-NetTCPConnection -State Established | Where-Object { $_.LocalPort -eq 80 -or $_.LocalPort -eq 443 };
+      $connections = Get-NetTCPConnection -State Established;
       if ($connections) {
-        $ips = @($connections | Select-Object -ExpandProperty RemoteAddress -Unique | Where-Object { $_ -ne '127.0.0.1' -and $_ -ne '::1' -and $_ -ne '0.0.0.0' });
+        $ips = @($connections | Select-Object -ExpandProperty RemoteAddress -Unique | Where-Object { $_ -ne '127.0.0.1' -and $_ -ne '::1' -and $_ -ne '0.0.0.0' -and $_ -ne '::' });
         @{ count = [int]$ips.Count; ips = $ips } | ConvertTo-Json;
       } else {
         @{ count = 0; ips = @() } | ConvertTo-Json;

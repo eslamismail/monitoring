@@ -154,10 +154,9 @@ export class SystemCollector {
       const httpConnections = connections.filter(
         (c) =>
           c.state === "ESTABLISHED" &&
-          (c.localPort === "80" ||
-            c.localPort === "443" ||
-            c.localPort === 80 ||
-            c.localPort === 443),
+          c.peerAddress !== "127.0.0.1" &&
+          c.peerAddress !== "::1" &&
+          c.peerAddress !== "0.0.0.0",
       );
       const uniqueIps = new Set(
         httpConnections.map((c) => c.peerAddress).filter(Boolean),
