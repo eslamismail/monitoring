@@ -206,4 +206,14 @@ router.beforeEach(async (to) => {
   return true;
 });
 
+router.onError((error) => {
+  const message = error.message.toLowerCase();
+  if (
+    message.includes("failed to fetch dynamically imported module") ||
+    message.includes("importing a dynamically imported module failed")
+  ) {
+    window.location.reload();
+  }
+});
+
 export default router;
