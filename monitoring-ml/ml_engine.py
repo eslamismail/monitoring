@@ -4,6 +4,11 @@ import time
 import logging
 import numpy as np
 import tensorflow as tf
+
+# Limit TensorFlow memory and thread usage
+tf.config.threading.set_inter_op_parallelism_threads(1)
+tf.config.threading.set_intra_op_parallelism_threads(2)
+
 from tensorflow.keras import layers, Sequential, callbacks, Model
 import onnxruntime as ort
 from datetime import datetime

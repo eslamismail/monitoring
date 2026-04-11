@@ -6,20 +6,23 @@ from ml_engine import engine
 import time
 import logging
 import os
-from concurrent.futures import ProcessPoolExecutor
-from multiprocessing import Manager
+from concurrent.futures import ThreadPoolExecutor
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("ml-service")
 
+# Limit TensorFlow to use minimal threads to reduce memory
+os.environ.setdefault('TF_NUM_INTEROP_THREADS', '1')
+os.environ.setdefault('TF_NUM_INTRAOP_THREADS', '2')
+
 app = FastAPI(title="Monitoring ML Service")
 
-# Initialize Manager and shared state
-# Using global for the executor to maintain it across requests
-manager = Manager()
-training_statuses = manager.dict()
-executor = ProcessPoolExecutor(max_workers=2)
+# Simple in-process dict — no Manager process needed
+training_statuses: Dict[int, Dict[str, Any]] = {}
+
+# Single thread for training — avoids duplicating TensorFlow in separate processes
+executor = ThreadPoolExecutor(max_workers=1)
 
 # Share status dictionary with engine for cycle coordination
 engine.set_training_statuses(training_statuses)
@@ -47,7 +50,7 @@ async def health():
     return {"status": "healthy", "timestamp": time.time()}
 
 def run_training_task_sync(device_id: int, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int, status_store: Dict[int, Dict[str, Any]]):
-    """Execution function that runs in a separate process"""
+    """Execution function that runs in a background thread (same process, shares TF)"""
     try:
         status_store[device_id] = {
             "status": "training",
@@ -55,14 +58,8 @@ def run_training_task_sync(device_id: int, specs: Dict[str, Any], raw_metrics: L
             "last_updated": time.time()
         }
         
-        # We must re-import/access engine within the process if it's not picklable, 
-        # but MLEngine should be picklable or we can re-instantiate if needed.
-        # Actually, since we are using ProcessPoolExecutor, the engine instance 
-        # from the parent might be copied (on fork) or re-initialized (on spawn).
-        # On Windows, it's 'spawn'.
-        from ml_engine import engine as ml_engine_instance
-        
-        result = ml_engine_instance.train(
+        # ThreadPoolExecutor shares the same process — reuse the global engine directly
+        result = engine.train(
             device_id=device_id,
             specs=specs,
             raw_metrics=raw_metrics,
