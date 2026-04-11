@@ -180,7 +180,7 @@ export default class MlPredictionService {
             latest_metrics: latestMetrics,
           },
           responseType: 'json',
-          timeout: undefined, // Wait indefinitely for prediction result
+          timeout: { request: 120000 }, // 2 minute timeout to prevent infinite hangs
           retry: {
             limit: 2,
             methods: ['POST', 'GET'],
@@ -202,17 +202,19 @@ export default class MlPredictionService {
 
       if (result.status === 'training_required') {
         logger.info(
-          `[MlPredictionService] ML service reports training required for device ${device.id}`
+          `[MlPredictionService] ML service reports training required for device ${device.id} (no models yet)`
         )
         this.trainForDevice(device.id).catch(() => {})
-        return { status: 'training' }
+        // Fall back to cached prediction if available
+        return device.latest_prediction || { status: 'training' }
       }
 
-      if (result.status === 'training_in_progress') {
+      // Trigger background retraining if flagged, but still use the prediction result
+      if (result.needs_retraining && !result.is_training) {
         logger.info(
-          `[MlPredictionService] ML service reports training in progress for device ${device.id}`
+          `[MlPredictionService] Model stale for device ${device.id}, triggering background retraining`
         )
-        return { status: 'training' }
+        this.trainForDevice(device.id).catch(() => {})
       }
 
       // 4. Smart Result Blending (Hybrid AI + Mathematical Formula)

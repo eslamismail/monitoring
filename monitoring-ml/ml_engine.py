@@ -209,11 +209,11 @@ class MLEngine:
 
     def predict(self, device_id: int, specs: Dict[str, Any], history_metrics: List[Dict[str, Any]], latest_metrics: Dict[str, Any]):
         device_path = get_device_path(device_id)
+        needs_retraining = False
         
-        # 1. Check if training is already in progress (Status Awareness)
+        # 1. Check if training is already in progress (informational only — never block predictions)
         current_status = self._training_statuses.get(device_id)
-        if current_status and current_status.get("status") in ["queued", "training"]:
-            return {"status": "training_in_progress"}
+        is_training = current_status and current_status.get("status") in ["queued", "training"]
 
         # 2. Check if models exist
         model_path = os.path.join(device_path, "model.keras")
@@ -222,15 +222,16 @@ class MLEngine:
         cap_path = os.path.join(device_path, "capacity_model.json")
         
         if not all(os.path.exists(p) for p in [model_path, ae_path, scaler_path, cap_path]):
+            # No models at all — cannot predict, training is truly required
             return {"status": "training_required"}
 
-        # 3. Check for model freshness (24h default)
+        # 3. Check for model freshness (24h default) — flag for retraining but STILL predict
         try:
             model_mtime = os.path.getmtime(model_path)
             age_hours = (time.time() - model_mtime) / 3600
             if age_hours > ml_config.training.get("retrainIntervalHours", 24):
-                print(f"Model for device {device_id} is stale ({age_hours:.1f}h). Triggering retraining.")
-                return {"status": "training_required"}
+                logger.info(f"Model for device {device_id} is stale ({age_hours:.1f}h). Flagging for retraining but still predicting.")
+                needs_retraining = True
         except Exception:
             pass
 
@@ -295,6 +296,30 @@ class MLEngine:
         decoded = ae_model.predict(input_tensor, verbose=0)
         reconstruction_error = float(np.mean(np.square(scaled_sequence - decoded[0])))
 
+        # Anomaly Score: normalized reconstruction error clamped to [0, 1]
+        anomaly_score = min(1.0, reconstruction_error / ml_config.validation.threshold)
+
+        # System Insight from processed history
+        system_insight = 'Stable'
+        if processed_history:
+            system_insight = str(processed_history[-1].get('system_insight', 'Stable'))
+
+        # Feature Importance from scaler variance (higher std = more model influence)
+        feature_importance = {"cpu": 25, "memory": 25, "disk": 25, "network": 25}
+        try:
+            # Map features: cpu=idx0, memory=idx1, disk=idx2, net_in=idx6, net_out=idx7
+            stds = scaler.stds
+            raw_weights = {
+                "cpu": float(stds[0]),
+                "memory": float(stds[1]),
+                "disk": float(stds[2]),
+                "network": float(stds[6]) + float(stds[7]),
+            }
+            total = sum(raw_weights.values()) or 1.0
+            feature_importance = {k: round(v / total * 100, 1) for k, v in raw_weights.items()}
+        except Exception:
+            pass
+
         # Capacity Prediction Logic
         current_capacity = int(processed_history[-1].get('capacity', 1))
         
@@ -315,10 +340,14 @@ class MLEngine:
             "sanity_predicted_hours": sanity_predicted_hours,
             "reconstruction_error": reconstruction_error,
             "anomaly_score": anomaly_score,
+            "system_insight": system_insight,
+            "feature_importance": feature_importance,
             "predicted_capacity": final_predicted_capacity,
             "current_capacity": current_capacity,
             "is_validated": reconstruction_error < ml_config.validation.threshold,
-            "based_on_data_days": round(based_on_data_days, 2)
+            "based_on_data_days": round(based_on_data_days, 2),
+            "needs_retraining": needs_retraining,
+            "is_training": is_training or False
         }
 
     def delete_models(self, device_id: int):

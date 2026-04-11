@@ -16,6 +16,7 @@ import HeavyLoggingService from '#services/heavy_logging_service'
 import DockerService from '#services/docker_service'
 import DeviceActiveUser from '#models/device_active_user'
 import logger from '@adonisjs/core/services/logger'
+import BroadcastService from '#services/broadcast_service'
 
 import { escapeLikePattern } from '#helpers/string_helper'
 
@@ -569,11 +570,7 @@ export default class DevicesService {
     device.last_trained_at = null
     await device.save()
 
-    const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
-    const aiTrainInterval = aiIntervalSetting ? Number(aiIntervalSetting.value || '24') : 24
-    const nextTrainAt = DateTime.now().plus({ hours: aiTrainInterval })
-
-    const payload = {
+    const payload: any = {
       device_id: device.id,
       device_name: device.name,
       status: device.status,
@@ -595,13 +592,15 @@ export default class DevicesService {
           ? Number(latestMetrics.memory.value).toFixed(2)
           : (0).toFixed(2),
       },
-      prediction: device.latest_prediction || { status: 'training' },
+      prediction: { ...(device.latest_prediction || {}), status: 'training' },
       last_trained_at: null,
-      next_train_at: nextTrainAt.toISO(),
+      next_train_at: null,
     }
 
-    if (!payload.prediction || !payload.prediction.status || payload.prediction.status === 'insufficient_data') {
-      payload.prediction = { ...payload.prediction, status: 'training' }
+    // Immediately notify frontend that training has started via websocket
+    if (device.user_id) {
+      const broadcastService = this.mlPredictionService['broadcast'] as BroadcastService
+      broadcastService.emitToUser(device.user_id, 'ai_insights.updated', payload).catch(() => {})
     }
 
     this.mlPredictionService.trainForDevice(device.id).catch((err) => {

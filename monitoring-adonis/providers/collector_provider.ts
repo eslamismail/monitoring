@@ -59,7 +59,7 @@ export default class CollectorProvider {
 
     /**
      * JOB 2: AI Training Check
-     * Frequency: Every 5 seconds
+     * Frequency: Every minute
      */
     cron.schedule('* * * * *', async () => {
       if (this.isAiTraining) return
