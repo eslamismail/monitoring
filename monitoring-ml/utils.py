@@ -100,22 +100,26 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
                 "active_users": 0
             }
 
-        val = float(m.get('value', 0))
+        val_raw = m.get('value', 0)
+        val = float(val_raw) if val_raw is not None else 0.0
+        
         m_type = str(m.get('metric_type', '')).lower()
-        metadata = m.get('metadata', {})
+        metadata = m.get('metadata')
+        if not isinstance(metadata, dict):
+            metadata = {}
 
         if m_type == 'cpu':
             grouped[time_key]['cpu'] = val
         elif m_type == 'memory':
             grouped[time_key]['memory'] = val
-            grouped[time_key]['swap'] = metadata.get('swap', 0)
+            grouped[time_key]['swap'] = float(metadata.get('swap', 0) or 0)
         elif m_type == 'disk':
             grouped[time_key]['disk'] += val
-            grouped[time_key]['disk_io'] = metadata.get('io', 0)
+            grouped[time_key]['disk_io'] = float(metadata.get('io', 0) or 0)
         elif m_type == 'process_stats':
             grouped[time_key]['processes'] = val
-            grouped[time_key]['max_cpu_proc'] = metadata.get('max_cpu', 0)
-            grouped[time_key]['max_mem_proc'] = metadata.get('max_mem', 0)
+            grouped[time_key]['max_cpu_proc'] = float(metadata.get('max_cpu', 0) or 0)
+            grouped[time_key]['max_mem_proc'] = float(metadata.get('max_mem', 0) or 0)
         elif m_type == 'network_in':
             grouped[time_key]['net_in'] += val
         elif m_type == 'network_out':

@@ -47,17 +47,25 @@ export default class MlPredictionService {
       .groupBy('metric_type', 'interval_start')
       .orderBy('interval_start', 'asc')
 
-    return metrics.map((row) => {
+    const rows = metrics.map((row) => {
       const start = row.$extras.interval_start
       const collectedAt = start instanceof Date ? start.toISOString() : String(start).replace(' ', 'T')
 
       return {
         collected_at: collectedAt,
         metric_type: row.metric_type,
-        value: Number(row.$extras.value), // Ensure it's a number after AVG
-        metadata: {}, // Aggregate metadata is usually not useful for ML
+        value: Number(row.$extras.value || 0), // Default to 0 if null
+        metadata: row.metadata || {}, // Ensure metadata is never null
       }
     })
+
+    if (rows.length > 0) {
+      logger.debug(
+        `[MlPredictionService] Fetched ${rows.length} aggregated points for device ${deviceId}`
+      )
+    }
+
+    return rows
   }
 
   async trainForDevice(deviceId: number) {
