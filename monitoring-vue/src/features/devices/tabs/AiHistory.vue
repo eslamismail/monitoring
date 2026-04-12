@@ -1,6 +1,7 @@
 <script setup>
 import { inject, computed } from "vue";
 import moment from "moment";
+import { formatDaysHuman } from "@utils/format";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import PredictionHistoryChart from "../partials/PredictionHistoryChart.vue";
 import PredictionQualityPieChart from "../partials/PredictionQualityPieChart.vue";
@@ -71,7 +72,7 @@ const getQualityColor = (label) => {
             <div class="ml-3">
               <div class="aih-summary-card__label">Intelligence Horizon</div>
               <div class="aih-summary-card__val">
-                {{ latestPrediction.based_on_data_days || 0 }} Days
+                {{ formatDaysHuman(latestPrediction.based_on_data_days) }}
               </div>
             </div>
           </div>

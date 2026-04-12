@@ -78,6 +78,23 @@ export const formatHoursHuman = (hours: number | null | undefined): string => {
   return parts.length ? parts.join(" ") : "0h";
 };
 
+export const formatDaysHuman = (days: number | null | undefined): string => {
+  if (days === null || days === undefined) return "—";
+  if (days <= 0) return "0 days";
+
+  const totalMinutes = Math.round(days * 24 * 60);
+  const d = Math.floor(totalMinutes / (24 * 60));
+  const h = Math.floor((totalMinutes % (24 * 60)) / 60);
+  const m = totalMinutes % 60;
+
+  const parts = [];
+  if (d > 0) parts.push(`${d} day${d > 1 ? "s" : ""}`);
+  if (h > 0) parts.push(`${h} hour${h > 1 ? "s" : ""}`);
+  if (m > 0) parts.push(`${m} minute${m > 1 ? "s" : ""}`);
+
+  return parts.join(", ") || "0 minutes";
+};
+
 export const formatDate = (date: any): string => {
   if (!date) return "—";
   return moment(date).format("MMM D, YYYY");

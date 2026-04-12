@@ -4,6 +4,7 @@ import axios from "@utils/axios";
 import {
   formatHoursHuman,
   formatDateTime,
+  formatDaysHuman,
   getCountdownParts,
 } from "@utils/format";
 import { useSocket } from "@composables/useSocket";
@@ -833,7 +834,7 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                     class="mt-2 text-[10px] opacity-40 font-italic text-right"
                   >
                     Trust calibrated on
-                    <b>{{ server.prediction.based_on_data_days }} days</b> of
+                    <b>{{ formatDaysHuman(server.prediction.based_on_data_days) }}</b> of
                     operational history
                   </div>
                   <div
@@ -952,7 +953,7 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                       Intelligence Horizon
                     </div>
                     <div class="text-[10px] font-mono opacity-60">
-                      {{ server.prediction.based_on_data_days }} Days History
+                      {{ formatDaysHuman(server.prediction.based_on_data_days) }} History
                     </div>
                   </div>
                 </div>
