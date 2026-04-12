@@ -337,7 +337,8 @@ export default class DevicesService {
       const isFresh =
         device.last_predicted_at &&
         device.last_predicted_at > fifteenMinutesAgo &&
-        hasRequiredFields
+        hasRequiredFields &&
+        predictionHistory.length > 0
 
       if (isFresh && device.latest_prediction) {
         aiPrediction = device.latest_prediction

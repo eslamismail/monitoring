@@ -135,6 +135,7 @@ export interface Prediction {
   sanity_predicted_hours?: number;
   trigger_heavy_logging?: boolean;
   anomaly_score?: number;
+  system_insight?: string;
 }
 
 export interface Incident {

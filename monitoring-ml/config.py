@@ -79,5 +79,5 @@ class MlConfig(BaseModel):
 
 ml_config = MlConfig()
 
-WINDOW_SIZE = 12 # Increased slightly for more context
+WINDOW_SIZE = 24 # Increased for more temporal context (one full day)
 FEATURE_COUNT = 32 # 27 original + 2 rolling_std + 1 usage_intensity + 2 rate_of_change

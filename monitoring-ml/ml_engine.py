@@ -1,9 +1,10 @@
 import os
 import json
-import time
-import logging
 import numpy as np
 import tensorflow as tf
+import psutil
+import time
+import logging
 
 # Limit TensorFlow memory and thread usage
 tf.config.threading.set_inter_op_parallelism_threads(1)
@@ -54,15 +55,18 @@ class MLEngine:
     def __init__(self):
         self.anomaly_session = None
         self._load_anomaly_model()
-        self._model_cache = {}  # {path: {"resource": model, "mtime": mtime}}
-        self._scaler_cache = {} # {path: {"resource": scaler, "mtime": mtime}}
+        self._model_cache = {}  # {path: {"resource": model, "mtime": mtime, "last_accessed": ts}}
+        self._scaler_cache = {} # {path: {"resource": scaler, "mtime": mtime, "last_accessed": ts}}
         self._training_statuses = {} # Shared manager proxy dict from main.py
+        self._process = psutil.Process()
+        self._max_cache_ram_bytes = 3 * 1024 * 1024 * 1024 # 3GB limit
 
     def set_training_statuses(self, statuses):
         """Setter for shared training status state"""
         self._training_statuses = statuses
 
     def _load_anomaly_model(self):
+        """Load global anomaly model (not part of per-device caching)"""
         anomaly_path = os.path.join(STORAGE_PATH, "anomaly_model.onnx")
         if os.path.exists(anomaly_path):
             try:
@@ -70,8 +74,42 @@ class MLEngine:
             except Exception as e:
                 print(f"Error loading anomaly model: {e}")
 
+    def _prune_cache_if_needed(self):
+        """Evict oldest models if process memory usage exceeds limit"""
+        current_rss = self._process.memory_info().rss
+        if current_rss < self._max_cache_ram_bytes:
+            return
+
+        logger.info(f"Memory limit reached ({current_rss / 1024**3:.2f}GB / 3GB). Pruning cache...")
+        
+        # Combine all cacheable items for global LRU pruning
+        all_items = []
+        for path, data in self._model_cache.items():
+            all_items.append((path, data['last_accessed'], self._model_cache))
+        for path, data in self._scaler_cache.items():
+            all_items.append((path, data['last_accessed'], self._scaler_cache))
+            
+        # Sort by last_accessed ascending (oldest first)
+        all_items.sort(key=lambda x: x[1])
+        
+        # Evict until memory drops significantly or we've cleared half the cache
+        clear_count = 0
+        target_evict = max(1, len(all_items) // 4) # Clear at least 25% of cache
+        
+        for path, _, cache_dict in all_items:
+            if clear_count >= target_evict:
+                break
+            
+            logger.info(f"Evicting from cache: {path}")
+            del cache_dict[path]
+            clear_count += 1
+            
+        import gc
+        gc.collect()
+        tf.keras.backend.clear_session()
+
     def _get_resource(self, path: str, cache: dict, loader_func):
-        """Generic resource loader with caching and mtime check"""
+        """Generic resource loader with caching, mtime check and LRU pruning"""
         if not os.path.exists(path):
             return None
         
@@ -79,7 +117,11 @@ class MLEngine:
         cached = cache.get(path)
         
         if cached and cached['mtime'] == mtime:
+            cached['last_accessed'] = time.time()
             return cached['resource']
+        
+        # Pre-emptively prune if we are already close to the limit
+        self._prune_cache_if_needed()
         
         # Load and cache with error handling
         try:
@@ -87,7 +129,8 @@ class MLEngine:
             resource = loader_func(path)
             cache[path] = {
                 "resource": resource,
-                "mtime": mtime
+                "mtime": mtime,
+                "last_accessed": time.time()
             }
             logger.info(f"Successfully loaded and cached: {path}")
             return resource
@@ -105,30 +148,48 @@ class MLEngine:
         # 1. Prepare Sequences
         sequences, targets = create_sequences(grouped_data, WINDOW_SIZE, specs)
         
-        # Flatten for scaler fitting
-        flattened = sequences.reshape(-1, FEATURE_COUNT)
-        scaler = DataScaler(FEATURE_COUNT)
-        scaler.fit(flattened)
+        # ─── TRAIN/VAL SPLIT BEFORE SCALING ───
+        # Use simple temporal split for time-series (no shuffle)
+        split_idx = int(len(sequences) * 0.8)
+        train_seqs = sequences[:split_idx]
+        val_seqs = sequences[split_idx:]
+        train_targets = targets[:split_idx]
+        val_targets = targets[split_idx:]
         
-        scaled_sequences = np.array([scaler.transform(seq) for seq in sequences])
+        # Flatten training only for scaler fitting
+        flattened_train = train_seqs.reshape(-1, FEATURE_COUNT)
+        scaler = DataScaler(FEATURE_COUNT)
+        scaler.fit(flattened_train)
+        
+        # Scale both sets using training scaler
+        X_train = np.array([scaler.transform(seq) for seq in train_seqs])
+        X_val = np.array([scaler.transform(seq) for seq in val_seqs])
+        
+        # Normalize targets (hours to failure)
+        norm_factor = ml_config.longevity.baseLifeDays * 24
+        y_train = train_targets / norm_factor
+        y_val = val_targets / norm_factor
 
-        # 2. Train Bidirectional LSTM Predictor with Attention
+        # 2. Train Modern Bidirectional LSTM Predictor
         model = Sequential([
             layers.Input(shape=(WINDOW_SIZE, FEATURE_COUNT)),
-            layers.Bidirectional(layers.LSTM(64, return_sequences=True, recurrent_initializer='glorot_uniform')),
-            layers.BatchNormalization(),
+            layers.Bidirectional(layers.LSTM(64, return_sequences=True)),
+            layers.LayerNormalization(),
             layers.Dropout(0.2),
-            layers.Bidirectional(layers.LSTM(32, return_sequences=True, recurrent_initializer='glorot_uniform')),
-            layers.BatchNormalization(),
+            layers.Bidirectional(layers.LSTM(32, return_sequences=True)),
+            layers.LayerNormalization(),
             AttentionLayer(),
             layers.Dense(16, activation='relu'),
-            layers.BatchNormalization(),
+            layers.LayerNormalization(),
             layers.Dropout(0.1),
             layers.Dense(1)
         ])
         
-        # Use Huber loss for robustness to outliers
-        model.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=ml_config.training.get("learningRate", 0.001)), loss='huber')
+        model.compile(
+            optimizer=tf.keras.optimizers.Adam(learning_rate=ml_config.training.get("learningRate", 0.001)), 
+            loss='huber',
+            metrics=['mae', 'mape']
+        )
         
         stop_callback = callbacks.EarlyStopping(
             monitor='val_loss', 
@@ -145,20 +206,16 @@ class MLEngine:
         )
         
         model.fit(
-            scaled_sequences, 
-            targets / (ml_config.longevity.baseLifeDays * 24), 
+            X_train, 
+            y_train, 
             epochs=ml_config.training.get("epochs", 100), 
             batch_size=ml_config.training.get("batchSize", 64),
             verbose=2, 
-            validation_split=0.2, 
+            validation_data=(X_val, y_val),
+            shuffle=False, # Crucial for time-series
             callbacks=[stop_callback, lr_callback]
         )
         
-        # Save model and scaler
-        model.save(os.path.join(device_path, "model.keras"))
-        with open(os.path.join(device_path, "scaler.json"), "w") as f:
-            json.dump(scaler.to_json(), f)
-
         # 3. Capacity Model (2nd Degree Polynomial)
         timestamps = np.array([d['timestamp'] for d in grouped_data])
         first_ts = timestamps[0]
@@ -186,29 +243,54 @@ class MLEngine:
         with open(os.path.join(device_path, "capacity_model.json"), "w") as f:
             json.dump(cap_model, f)
 
-        # 4. Train Enhanced Autoencoder
+        # 4. Train Symmetric Bottleneck Autoencoder
         ae_model = Sequential([
             layers.Input(shape=(WINDOW_SIZE, FEATURE_COUNT)),
-            layers.LSTM(48, return_sequences=True, recurrent_initializer='glorot_uniform'),
-            layers.LSTM(24, return_sequences=False, recurrent_initializer='glorot_uniform'),
+            layers.LSTM(64, return_sequences=True),
+            layers.LSTM(32, return_sequences=True),
+            layers.LSTM(16, return_sequences=False), # Bottleneck
             layers.RepeatVector(WINDOW_SIZE),
-            layers.LSTM(24, return_sequences=True, recurrent_initializer='glorot_uniform'),
-            layers.LSTM(48, return_sequences=True, recurrent_initializer='glorot_uniform'),
+            layers.LSTM(16, return_sequences=True),
+            layers.LSTM(32, return_sequences=True),
+            layers.LSTM(64, return_sequences=True),
             layers.TimeDistributed(layers.Dense(FEATURE_COUNT))
         ])
         
         ae_model.compile(optimizer='adam', loss='mse')
         ae_model.fit(
-            scaled_sequences, 
-            scaled_sequences, 
+            X_train, 
+            X_train, 
             epochs=ml_config.training.get("epochs", 100) // 2, 
             batch_size=ml_config.training.get("batchSize", 64),
             verbose=2,
-            validation_split=0.1,
+            validation_data=(X_val, X_val),
+            shuffle=False,
             callbacks=[callbacks.EarlyStopping(patience=5)]
         )
         
+        # 5. Calculate Dynamic Anomaly Threshold (Mean + 3*Std of Training Errors)
+        train_reconstructions = ae_model.predict(X_train, verbose=0)
+        train_errors = np.mean(np.square(X_train - train_reconstructions), axis=(1, 2))
+        err_mean = float(np.mean(train_errors))
+        err_std = float(np.std(train_errors))
+        anomaly_threshold = err_mean + (3 * err_std)
+        logger.info(f"Dynamic anomaly threshold for device {device_id}: {anomaly_threshold:.6f} (μ={err_mean:.6f}, σ={err_std:.6f})")
+
+        # Save all results
+        model.save(os.path.join(device_path, "model.keras"))
         ae_model.save(os.path.join(device_path, "autoencoder.keras"))
+        
+        metadata = {
+            "anomaly_threshold": anomaly_threshold,
+            "error_stats": {"mean": err_mean, "std": err_std},
+            "norm_factor": norm_factor,
+            "last_training": datetime.now().isoformat()
+        }
+        with open(os.path.join(device_path, "metadata.json"), "w") as f:
+            json.dump(metadata, f)
+            
+        with open(os.path.join(device_path, "scaler.json"), "w") as f:
+            json.dump(scaler.to_json(), f)
 
         return {"success": True, "scaler": scaler.to_json()}
 
@@ -216,7 +298,7 @@ class MLEngine:
         device_path = get_device_path(device_id)
         needs_retraining = False
         
-        # 1. Check if training is already in progress (informational only — never block predictions)
+        # 1. Check if training is already in progress
         current_status = self._training_statuses.get(device_id)
         is_training = current_status and current_status.get("status") in ["queued", "training"]
 
@@ -227,20 +309,19 @@ class MLEngine:
         cap_path = os.path.join(device_path, "capacity_model.json")
         
         if not all(os.path.exists(p) for p in [model_path, ae_path, scaler_path, cap_path]):
-            # No models at all — cannot predict, training is truly required
             return {"status": "training_required"}
 
-        # 3. Check for model freshness (24h default) — flag for retraining but STILL predict
+        # 3. Check for model freshness
         try:
             model_mtime = os.path.getmtime(model_path)
             age_hours = (time.time() - model_mtime) / 3600
             if age_hours > ml_config.training.get("retrainIntervalHours", 24):
-                logger.info(f"Model for device {device_id} is stale ({age_hours:.1f}h). Flagging for retraining but still predicting.")
+                logger.info(f"Model for device {device_id} is stale ({age_hours:.1f}h). Flagging for retraining.")
                 needs_retraining = True
         except Exception:
             pass
 
-        # Load models and data using cache
+        # Load resources
         custom_objects = {"AttentionLayer": AttentionLayer}
         model = self._get_resource(model_path, self._model_cache, lambda p: tf.keras.models.load_model(p, custom_objects=custom_objects))
         ae_model = self._get_resource(ae_path, self._model_cache, tf.keras.models.load_model)
@@ -254,7 +335,17 @@ class MLEngine:
         with open(cap_path, "r") as f:
             cap_data = json.load(f)
 
-        # Calculate actual data duration in days
+        # Load metadata for dynamic threshold
+        metadata = {}
+        meta_path = os.path.join(device_path, "metadata.json")
+        if os.path.exists(meta_path):
+            with open(meta_path, "r") as f:
+                metadata = json.load(f)
+        
+        anomaly_threshold = metadata.get("anomaly_threshold", ml_config.validation.threshold)
+        norm_factor = metadata.get("norm_factor", ml_config.longevity.baseLifeDays * 24)
+
+        # Calculate data duration
         based_on_data_days = 0.0
         if history_metrics:
             try:
@@ -263,31 +354,25 @@ class MLEngine:
                     if isinstance(ca, str):
                         return datetime.fromisoformat(ca.replace('Z', '+00:00')).timestamp()
                     return float(ca) / 1000.0
-                
-                # Metrics are expected to be sorted from Adonis
                 first_ts = get_ts(history_metrics[0])
                 last_ts = get_ts(history_metrics[-1])
                 based_on_data_days = max(0, (last_ts - first_ts) / 86400.0)
             except Exception as e:
                 logger.error(f"Error calculating data duration: {e}")
 
-        # Process history
         processed_history = process_metrics(history_metrics, specs)
         
         if len(processed_history) < WINDOW_SIZE:
-            # Replicate last entry if not enough history (matching TS logic)
             last = processed_history[-1] if processed_history else latest_metrics
             while len(processed_history) < WINDOW_SIZE:
                 processed_history.insert(0, last)
 
-        # Prepare sequence
         sequences, _ = create_sequences(processed_history, WINDOW_SIZE, specs)
-        last_sequence = sequences[-1] # Take the most recent window
+        last_sequence = sequences[-1]
         
         scaled_sequence = scaler.transform(last_sequence)
         input_tensor = np.expand_dims(scaled_sequence.astype(np.float32), axis=0)
 
-        # Sanity Prediction
         sanity_predicted_hours = 0.0
         if processed_history:
             sanity_predicted_hours = float(processed_history[-1].get('hours_to_failure', 0.0))
@@ -295,37 +380,37 @@ class MLEngine:
         # Run Predictions
         raw_prediction = float(model.predict(input_tensor, verbose=0)[0][0])
         raw_prediction = max(0.001, raw_prediction)
-        neural_predicted_hours = raw_prediction * (ml_config.longevity.baseLifeDays * 24)
+        neural_predicted_hours = raw_prediction * norm_factor
         
         # Reconstruction Error (Autoencoder)
         decoded = ae_model.predict(input_tensor, verbose=0)
         reconstruction_error = float(np.mean(np.square(scaled_sequence - decoded[0])))
 
-        # Anomaly Score: normalized reconstruction error clamped to [0, 1]
-        anomaly_score = min(1.0, reconstruction_error / ml_config.validation.threshold)
+        # Anomaly Score relative to dynamic threshold
+        anomaly_score = min(1.0, reconstruction_error / (anomaly_threshold or 1e-9))
 
-        # System Insight from processed history
         system_insight = 'Stable'
         if processed_history:
             system_insight = str(processed_history[-1].get('system_insight', 'Stable'))
 
-        # Feature Importance from scaler variance (higher std = more model influence)
+        # Feature Importance from reconstruction error attribution
         feature_importance = {"cpu": 25, "memory": 25, "disk": 25, "network": 25}
         try:
-            # Map features: cpu=idx0, memory=idx1, disk=idx2, net_in=idx6, net_out=idx7
-            stds = scaler.stds
+            feat_errors = np.mean(np.square(scaled_sequence - decoded[0]), axis=0)
             raw_weights = {
-                "cpu": float(stds[0]),
-                "memory": float(stds[1]),
-                "disk": float(stds[2]),
-                "network": float(stds[6]) + float(stds[7]),
+                "cpu": float(feat_errors[0]),
+                "memory": float(feat_errors[1]),
+                "disk": float(feat_errors[2]),
+                "network": float(feat_errors[6]) + float(feat_errors[7]),
             }
-            total = sum(raw_weights.values()) or 1.0
+            total = sum(raw_weights.values()) or 1e-9
             feature_importance = {k: round(v / total * 100, 1) for k, v in raw_weights.items()}
+            if total < 1e-6:
+                feature_importance = {"cpu": 25, "memory": 25, "disk": 25, "network": 25}
         except Exception:
             pass
 
-        # Capacity Prediction Logic
+        # Capacity Prediction
         current_capacity = int(processed_history[-1].get('capacity', 1))
         
         predicted_capacity_future = 0
@@ -336,12 +421,11 @@ class MLEngine:
             x = (int(datetime.now().timestamp() * 1000) + 24 * 3600000) - cap_data["firstTs"]
             predicted_capacity_future = int(cap_data["slope"] * x + cap_data["intercept"])
             
-        # Fallback to current capacity if future prediction is negative or suspiciously low
-        final_predicted_capacity = max(current_capacity, predicted_capacity_future)
+        final_predicted_capacity = predicted_capacity_future
         final_predicted_capacity = min(ml_config.capacity.absoluteMaxUsers, max(final_predicted_capacity, 1))
 
         return {
-            "predicted_hours": neural_predicted_hours, # Primary neural output
+            "predicted_hours": neural_predicted_hours,
             "sanity_predicted_hours": sanity_predicted_hours,
             "reconstruction_error": reconstruction_error,
             "anomaly_score": anomaly_score,
@@ -349,7 +433,7 @@ class MLEngine:
             "feature_importance": feature_importance,
             "predicted_capacity": final_predicted_capacity,
             "current_capacity": current_capacity,
-            "is_validated": reconstruction_error < ml_config.validation.threshold,
+            "is_validated": reconstruction_error < anomaly_threshold,
             "based_on_data_days": round(based_on_data_days, 2),
             "needs_retraining": needs_retraining,
             "is_training": is_training or False
@@ -358,13 +442,10 @@ class MLEngine:
     def delete_models(self, device_id: int):
         import shutil
         device_path = os.path.join(STORAGE_PATH, str(device_id))
-        
-        # Clear from cache
         for cache in [self._model_cache, self._scaler_cache]:
             keys_to_remove = [k for k in cache.keys() if f"/{device_id}/" in k]
             for k in keys_to_remove:
                 del cache[k]
-
         if os.path.exists(device_path):
             try:
                 shutil.rmtree(device_path)

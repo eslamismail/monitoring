@@ -286,6 +286,20 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
   card.style.setProperty("--mouse-x", `${x}px`);
   card.style.setProperty("--mouse-y", `${y}px`);
 };
+
+const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
+  if (!importance) return null;
+  let maxKey = null;
+  let maxVal = -1;
+  for (const [key, val] of Object.entries(importance)) {
+    if (typeof val === "number" && val > maxVal) {
+      maxVal = val;
+      maxKey = key;
+    }
+  }
+  if (!maxKey || maxVal < 5) return null;
+  return { key: maxKey.toUpperCase(), val: Math.round(maxVal) };
+};
 </script>
 
 <template>
@@ -564,6 +578,30 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                       </div>
                     </div>
 
+                    <!-- Primary Driver (New) -->
+                    <div
+                      v-if="getPrimaryDriver(server.prediction.feature_importance)"
+                      class="diagnostics-hud d-flex align-center rounded-pill py-1 px-3 border border-primary-20 bg-primary-5"
+                    >
+                      <v-icon size="10" color="primary" class="mr-2"
+                        >mdi-axis-z-arrow</v-icon
+                      >
+                      <span
+                        class="text-[8px] font-black opacity-50 uppercase tracking-widest mr-2"
+                        >Driver</span
+                      >
+                      <span class="text-[10px] font-mono font-bold text-primary"
+                        >{{
+                          getPrimaryDriver(server.prediction.feature_importance)
+                            ?.key
+                        }}
+                        ({{
+                          getPrimaryDriver(server.prediction.feature_importance)
+                            ?.val
+                        }}%)</span
+                      >
+                    </div>
+
                     <!-- Alerts (Compact) -->
                     <div class="d-flex gap-2">
                       <v-chip
@@ -579,21 +617,22 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
                         >
                         ANOMALY
                       </v-chip>
+                    </div>
+                  </div>
 
-                      <v-chip
-                        v-if="server.prediction.trigger_heavy_logging"
-                        size="small"
-                        color="error"
-                        variant="flat"
-                        class="text-[9px] font-black tracking-widest pulse-opacity"
-                        style="height: 26px"
-                      >
-                        <v-icon start size="12" class="mr-1">mdi-radar</v-icon>
-                        INSTAB
-                        <v-tooltip activator="parent" location="top"
-                          >Instability detected: Deep log active</v-tooltip
-                        >
-                      </v-chip>
+                  <!-- System Insight (New) -->
+                  <div
+                    v-if="server.prediction?.system_insight"
+                    class="mt-3 ai-insight-box pa-3 rounded-lg border border-primary-10 bg-primary-5"
+                  >
+                    <div
+                      class="d-flex align-center text-[9px] font-black opacity-40 uppercase tracking-widest mb-1"
+                    >
+                      <v-icon size="12" class="mr-1">mdi-chat-processing</v-icon>
+                      Neural Guidance
+                    </div>
+                    <div class="text-[11px] font-weight-medium opacity-80">
+                      {{ server.prediction.system_insight }}
                     </div>
                   </div>
                 </div>
@@ -1554,5 +1593,10 @@ const handleMouseMove = (e: MouseEvent, id: number) => {
 
 .bg-primary-5 {
   background-color: rgba(var(--v-theme-primary), 0.05) !important;
+}
+
+.ai-insight-box {
+  background: rgba(var(--v-theme-primary), 0.04);
+  border: 1px solid rgba(var(--v-theme-primary), 0.1);
 }
 </style>

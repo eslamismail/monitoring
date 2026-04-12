@@ -1,17 +1,32 @@
 <script setup>
-import { inject } from "vue";
+import { inject, computed } from "vue";
 import moment from "moment";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import PredictionHistoryChart from "../partials/PredictionHistoryChart.vue";
 import PredictionQualityPieChart from "../partials/PredictionQualityPieChart.vue";
 import PredictionTraceChart from "../partials/PredictionTraceChart.vue";
 import PredictionUserImpactChart from "../partials/PredictionUserImpactChart.vue";
+import FeatureImportanceChart from "../partials/FeatureImportanceChart.vue";
 
 const { predictionHistory } = inject("deviceContext");
 const { getStatusColor } = useDeviceStatus();
 
+const latestPrediction = computed(() => {
+  if (!predictionHistory.value || predictionHistory.value.length === 0)
+    return null;
+  return [...predictionHistory.value].sort(
+    (a, b) => new Date(b.created_at) - new Date(a.created_at),
+  )[0];
+});
+
 const anomalyPct = (score) => (Number(score) * 100).toFixed(1);
 const isAnomaly = (score) => Number(score) > 0.5;
+
+const getQualityColor = (label) => {
+  if (label === "EXCELLENT" || label === "GOOD") return "success";
+  if (label === "FAIR") return "warning";
+  return "error";
+};
 </script>
 
 <template>
@@ -22,21 +37,86 @@ const isAnomaly = (score) => Number(score) > 0.5;
       AI Prediction Analysis
     </div>
 
-    <!-- Chart cards -->
-    <div class="aih-chart-card mb-4">
-      <div class="aih-chart-card__header">
-        <span class="aih-chart-card__title">Prediction History</span>
-        <span class="aih-badge aih-badge--info">Life vs Anomaly</span>
+    <!-- Latest Insights Summary -->
+    <div v-if="latestPrediction" class="aih-summary-hub mb-6">
+      <div class="aih-summary-card">
+        <div class="aih-summary-card__inner">
+          <div class="aih-summary-card__stat">
+            <v-icon size="20" color="primary">mdi-shield-check</v-icon>
+            <div class="ml-3">
+              <div class="aih-summary-card__label">Neural Confidence</div>
+              <div class="aih-summary-card__val">
+                {{ Number(latestPrediction.confidence_score).toFixed(1) }}%
+              </div>
+            </div>
+          </div>
+          <div class="aih-summary-card__stat">
+            <v-icon
+              size="20"
+              :color="getQualityColor(latestPrediction.quality_label)"
+              >mdi-database-check</v-icon
+            >
+            <div class="ml-3">
+              <div class="aih-summary-card__label">Data Validity</div>
+              <div
+                class="aih-summary-card__val"
+                :class="`text-${getQualityColor(latestPrediction.quality_label)}`"
+              >
+                {{ latestPrediction.quality_label || "STABLE" }}
+              </div>
+            </div>
+          </div>
+          <div class="aih-summary-card__stat">
+            <v-icon size="20" color="warning">mdi-calendar-clock</v-icon>
+            <div class="ml-3">
+              <div class="aih-summary-card__label">Intelligence Horizon</div>
+              <div class="aih-summary-card__val">
+                {{ latestPrediction.based_on_data_days || 0 }} Days
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="aih-summary-card__insight pa-4">
+          <v-icon size="16" class="mr-2 opacity-50">mdi-brain</v-icon>
+          <span class="aih-summary-card__insight-text"
+            ><b>System Insight:</b> {{ latestPrediction.system_insight || "Analyzing patterns..." }}</span
+          >
+        </div>
       </div>
-      <div class="aih-chart-card__body">
-        <PredictionHistoryChart :history="predictionHistory" />
+    </div>
+
+    <div class="aih-row">
+      <!-- Main Forecast Chart -->
+      <div class="aih-chart-card aih-chart-card--main">
+        <div class="aih-chart-card__header">
+          <span class="aih-chart-card__title">Longevity Forecast</span>
+          <span class="aih-badge aih-badge--info">Life Prediction Trend</span>
+        </div>
+        <div class="aih-chart-card__body">
+          <PredictionHistoryChart :history="predictionHistory" />
+        </div>
+      </div>
+
+      <!-- Feature Importance -->
+      <div class="aih-chart-card aih-chart-card--sidebar">
+        <div class="aih-chart-card__header">
+          <span class="aih-chart-card__title">Impact Profile</span>
+          <v-icon size="14" class="ml-auto opacity-30">mdi-radar</v-icon>
+        </div>
+        <div class="aih-chart-card__body">
+          <FeatureImportanceChart
+            v-if="latestPrediction?.feature_importance"
+            :feature-importance="latestPrediction.feature_importance"
+          />
+          <div v-else class="aih-empty-small">Insufficient training weight</div>
+        </div>
       </div>
     </div>
 
     <div class="aih-row">
       <div class="aih-chart-card aih-chart-card--half">
         <div class="aih-chart-card__header">
-          <span class="aih-chart-card__title">Prediction Quality</span>
+          <span class="aih-chart-card__title">Prediction Consistency</span>
         </div>
         <div class="aih-chart-card__body">
           <PredictionQualityPieChart :history="predictionHistory" />
@@ -45,7 +125,7 @@ const isAnomaly = (score) => Number(score) > 0.5;
       <div class="aih-chart-card aih-chart-card--half">
         <div class="aih-chart-card__header">
           <span class="aih-chart-card__title"
-            >Trace (Reconstruction Error)</span
+            >Neural Drift (Trace Error)</span
           >
         </div>
         <div class="aih-chart-card__body">
@@ -56,7 +136,7 @@ const isAnomaly = (score) => Number(score) > 0.5;
 
     <div class="aih-chart-card mb-4">
       <div class="aih-chart-card__header">
-        <span class="aih-chart-card__title">User Impact</span>
+        <span class="aih-chart-card__title">User Capacity Forecast</span>
       </div>
       <div class="aih-chart-card__body">
         <PredictionUserImpactChart :history="predictionHistory" />
@@ -82,9 +162,10 @@ const isAnomaly = (score) => Number(score) > 0.5;
         v-else
         :headers="[
           { title: 'Time', key: 'created_at', sortable: false },
-          { title: 'Predicted Life', key: 'predicted_hours', sortable: false },
-          { title: 'Anomaly Score', key: 'anomaly_score', sortable: false },
-          { title: 'Confidence', key: 'confidence_score', sortable: false },
+          { title: 'Failure Forecast', key: 'predicted_hours', sortable: false },
+          { title: 'User Impact', key: 'predicted_users', sortable: false },
+          { title: 'Drift Error', key: 'reconstruction_error', sortable: false },
+          { title: 'Anomaly', key: 'anomaly_score', sortable: false },
           { title: 'Status', key: 'status', sortable: false },
         ]"
         :items="predictionHistory"
@@ -136,13 +217,16 @@ const isAnomaly = (score) => Number(score) > 0.5;
           </span>
         </template>
 
-        <template v-slot:item.confidence_score="{ item }">
-          <span class="aih-cell-conf">
-            {{
-              item.confidence_score
-                ? Number(item.confidence_score).toFixed(1)
-                : "0.0"
-            }}%
+        <template v-slot:item.predicted_users="{ item }">
+          <span class="aih-cell-users">
+            <v-icon size="10" class="mr-1">mdi-account-group</v-icon>
+            {{ item.predicted_users || 0 }}
+          </span>
+        </template>
+
+        <template v-slot:item.reconstruction_error="{ item }">
+          <span class="aih-cell-mono">
+            {{ Number(item.reconstruction_error || 0).toFixed(4) }}
           </span>
         </template>
 
@@ -180,9 +264,13 @@ const isAnomaly = (score) => Number(score) > 0.5;
   overflow: hidden;
   margin-bottom: 12px;
 }
-.aih-chart-card--half {
-  flex: 1;
+.aih-chart-card--main {
+  flex: 2;
   min-width: 0;
+}
+.aih-chart-card--sidebar {
+  flex: 1;
+  min-width: 300px;
 }
 
 .aih-row {
@@ -190,10 +278,65 @@ const isAnomaly = (score) => Number(score) > 0.5;
   gap: 12px;
   margin-bottom: 12px;
 }
-@media (max-width: 640px) {
+@media (max-width: 960px) {
   .aih-row {
     flex-direction: column;
   }
+}
+
+/* ─── Summary Hub ────────────────────────────────────────── */
+.aih-summary-hub {
+  margin-bottom: 24px;
+}
+.aih-summary-card {
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.aih-summary-card__inner {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  padding: 20px;
+  gap: 20px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+}
+.aih-summary-card__stat {
+  display: flex;
+  align-items: center;
+}
+.aih-summary-card__label {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  opacity: 0.4;
+  margin-bottom: 2px;
+}
+.aih-summary-card__val {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: rgba(var(--v-theme-on-surface), 0.85);
+  font-family: monospace;
+}
+.aih-summary-card__insight {
+  background: rgba(var(--v-theme-primary), 0.04);
+  display: flex;
+  align-items: center;
+}
+.aih-summary-card__insight-text {
+  font-size: 0.82rem;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+}
+
+.aih-empty-small {
+  height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: rgba(var(--v-theme-on-surface), 0.25);
+  font-style: italic;
 }
 
 .aih-chart-card__header {
@@ -280,6 +423,16 @@ const isAnomaly = (score) => Number(score) > 0.5;
   font-weight: 400;
   color: rgba(var(--v-theme-on-surface), 0.4);
   margin-left: 4px;
+}
+.aih-cell-users {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+}
+.aih-cell-mono {
+  font-size: 0.75rem;
+  font-family: monospace;
+  color: rgba(var(--v-theme-on-surface), 0.5);
 }
 .aih-cell-conf {
   font-size: 0.78rem;

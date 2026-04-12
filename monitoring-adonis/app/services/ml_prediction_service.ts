@@ -10,6 +10,7 @@ import Metric from '#models/metric'
 import db from '@adonisjs/lucid/services/db'
 import BroadcastService from '#services/broadcast_service'
 import Setting from '#models/setting'
+import PredictionHistory from '#models/prediction_history'
 
 @inject()
 export default class MlPredictionService {
@@ -244,13 +245,13 @@ export default class MlPredictionService {
       const protectedDate = new Date(Math.max(predictedDateMs, minFutureDateMs)).toISOString()
 
       const prediction = {
-        predicted_hours: Number(blendedHours.toFixed(2)),
+        predicted_hours: Math.min(9999, Number(blendedHours.toFixed(2))),
         sanity_predicted_hours: Number((result.sanity_predicted_hours || 0).toFixed(2)),
         neural_predicted_hours: Number(result.predicted_hours.toFixed(2)),
         predicted_days: Number((blendedHours / 24).toFixed(2)),
         predicted_date: protectedDate,
-        predicted_users: result.predicted_capacity || result.current_capacity || 1,
-        expected_capacity: result.predicted_capacity || result.current_capacity || 1,
+        predicted_users: result.predicted_capacity ?? result.current_capacity ?? 1,
+        expected_capacity: result.predicted_capacity ?? result.current_capacity ?? 1,
         system_insight: reconstructionError > 1.0 ? 'Anomaly Detected' : (result.system_insight || 'Stable'),
         status: this.calculateStatus(blendedHours, latestMetrics),
         anomaly_score: Number((result.anomaly_score || 0).toFixed(2)),
@@ -268,8 +269,9 @@ export default class MlPredictionService {
         trigger_heavy_logging: reconstructionError > 0.5 || result.anomaly_score > 0.8 || !result.is_validated,
         total_rows: history.length,
         is_validated: result.is_validated && reconstructionError < 1.0,
-        reconstruction_error: Number(reconstructionError.toFixed(4)),
-      }
+        reconstruction_error: Math.min(999999, Number(reconstructionError.toFixed(4))),
+        quality_label: this.calculateQualityLabel(reconstructionError, result.is_validated && reconstructionError < 1.0),
+      } as any
 
       if (prediction.anomaly_score > 0.85) {
         device.consecutive_anomalies = (device.consecutive_anomalies || 0) + 1
@@ -291,6 +293,25 @@ export default class MlPredictionService {
       device.prediction_status = prediction.status
       device.prediction_anomaly_score = prediction.anomaly_score
       await device.save()
+
+      // 5. Persist to History table for frontend charts & records
+      try {
+        await PredictionHistory.create({
+          device_id: device.id,
+          predicted_hours: prediction.predicted_hours,
+          predicted_days: prediction.predicted_days,
+          predicted_date: DateTime.fromISO(prediction.predicted_date),
+          predicted_users: prediction.predicted_users,
+          status: prediction.status,
+          quality_label: prediction.quality_label,
+          anomaly_score: prediction.anomaly_score,
+          confidence_score: prediction.confidence_score,
+          reconstruction_error: prediction.reconstruction_error,
+          feature_importance: prediction.feature_importance,
+        })
+      } catch (historyErr) {
+        logger.error(`[MlPredictionService] Failed to save prediction history: ${historyErr.message}`)
+      }
 
       return prediction
     } catch (err: any) {
@@ -320,6 +341,13 @@ export default class MlPredictionService {
     if (hours < 72 || metrics.cpu?.value > 95) return 'critical'
     if (hours < 168 || metrics.cpu?.value > 85) return 'warning'
     return 'healthy'
+  }
+
+  private calculateQualityLabel(reconstructionError: number, isValidated: boolean): string {
+    if (!isValidated || reconstructionError >= 0.3) return 'POOR'
+    if (reconstructionError < 0.05) return 'EXCELLENT'
+    if (reconstructionError < 0.1) return 'GOOD'
+    return 'FAIR'
   }
 
   /**
