@@ -353,7 +353,7 @@ export default class MlPredictionService {
   /**
    * Helper to fetch latest metrics and prediction for a device and notify the frontend.
    */
-  private async notifyFrontend(device: Device) {
+  public async notifyFrontend(device: Device) {
     try {
       if (!device.user_id) return
 
