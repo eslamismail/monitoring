@@ -8,6 +8,12 @@ services:
       - "5001:5001"
     volumes:
       - ./storage/models:/app/storage/models
+    deploy:
+      resources:
+        limits:
+          memory: 2048M
+        reservations:
+          memory: 1024M
     networks:
       ml-network:
         ipv4_address: 172.19.0.2

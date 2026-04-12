@@ -59,7 +59,7 @@ class MLEngine:
         self._scaler_cache = {} # {path: {"resource": scaler, "mtime": mtime, "last_accessed": ts}}
         self._training_statuses = {} # Shared manager proxy dict from main.py
         self._process = psutil.Process()
-        self._max_cache_ram_bytes = 3 * 1024 * 1024 * 1024 # 3GB limit
+        self._max_cache_ram_bytes = 1 * 1024 * 1024 * 1024 # 1GB limit (reduced from 3GB)
 
     def set_training_statuses(self, statuses):
         """Setter for shared training status state"""
@@ -80,7 +80,7 @@ class MLEngine:
         if current_rss < self._max_cache_ram_bytes:
             return
 
-        logger.info(f"Memory limit reached ({current_rss / 1024**3:.2f}GB / 3GB). Pruning cache...")
+        logger.info(f"Memory limit reached ({current_rss / 1024**3:.2f}GB / 1GB). Pruning cache...")
         
         # Combine all cacheable items for global LRU pruning
         all_items = []
@@ -291,6 +291,11 @@ class MLEngine:
             
         with open(os.path.join(device_path, "scaler.json"), "w") as f:
             json.dump(scaler.to_json(), f)
+
+        # Clear memory after heavy training session
+        import gc
+        gc.collect()
+        tf.keras.backend.clear_session()
 
         return {"success": True, "scaler": scaler.to_json()}
 

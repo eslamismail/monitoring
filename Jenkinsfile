@@ -1,9 +1,5 @@
 pipeline {
     agent any
-    
-    environment {
-        JENKINS_NODE_COOKIE = 'dontKillMe'
-    }
 
     triggers {
         pollSCM('* * * * *') // Poll SCM every minute
@@ -17,48 +13,47 @@ pipeline {
             steps {
                 // Pulls latest source code from SCM
                 checkout scm
+                sh 'free -m || true'
             }
         }
 
-        stage('Parallel Build Components') {
-            parallel {
-                stage('MonitorApp Backend Build') {
-                    steps {
-                        dir('monitoring-adonis') {
-                            echo 'Building MonitorApp Backend...'
-                            sh 'npm install'
-                            // Use a temporary system path for logging during CI to avoid permission issues in the workspace
-                            sh 'LOG_FILE=/tmp/adonis_jenkins.log npm run build'
-                        }
-                    }
+        stage('MonitorApp Backend Build') {
+            steps {
+                dir('monitoring-adonis') {
+                    echo 'Building MonitorApp Backend...'
+                    sh 'npm install'
+                    sh 'LOG_FILE=/tmp/adonis_jenkins.log npm run build'
+                    sh 'free -m || true'
                 }
+            }
+        }
 
-                stage('MonitorApp Frontend Build') {
-                    steps {
-                        dir('monitoring-vue') {
-                            echo 'Building MonitorApp Frontend...'
-                            sh 'npm install'
-                            sh 'npm run build -- --mode production'
-                        }
-                    }
+        stage('MonitorApp Frontend Build') {
+            steps {
+                dir('monitoring-vue') {
+                    echo 'Building MonitorApp Frontend...'
+                    sh 'npm install'
+                    sh 'npm run build -- --mode production'
+                    sh 'free -m || true'
                 }
+            }
+        }
 
-                stage('MonitorApp Collector Setup') {
-                    steps {
-                        dir('monitoring-node-service') {
-                            echo 'Installing MonitorApp Collector dependencies...'
-                            sh 'npm install'
-                        }
-                    }
+        stage('MonitorApp Collector Setup') {
+            steps {
+                dir('monitoring-node-service') {
+                    echo 'Installing MonitorApp Collector dependencies...'
+                    sh 'npm install'
+                    sh 'free -m || true'
                 }
+            }
+        }
 
-                stage('MonitorApp ML Service Setup') {
-                    steps {
-                        dir('monitoring-ml') {
-                            echo 'Validating ML Service files...'
-                            sh 'ls -R'
-                        }
-                    }
+        stage('MonitorApp ML Service Setup') {
+            steps {
+                dir('monitoring-ml') {
+                    echo 'Validating ML Service files...'
+                    sh 'ls -R'
                 }
             }
         }
