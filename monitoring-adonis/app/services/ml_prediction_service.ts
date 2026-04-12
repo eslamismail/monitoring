@@ -24,15 +24,15 @@ export default class MlPredictionService {
 
   private async getMetrics(deviceId: number, historyDays: number = 30): Promise<any[]> {
     const cutoff = DateTime.now().minus({ days: historyDays }).toSQL()
-    const fourHoursAgo = DateTime.now().minus({ hours: 4 }).toSQL()
-    const twentyFourHoursAgo = DateTime.now().minus({ hours: 24 }).toSQL()
 
-    // Optimized Query with Downsampling for training/large history
-    // 1. All data for last 4 hours (high resolution)
-    // 2. 15-min samples for last 24 hours
-    // 3. 1-hour samples for everything older than 24h
+    // Aggregate data into 5-minute intervals (300 seconds)
+    // This reduces data volume by ~10x while preserving metric magnitude
     const metrics = await Metric.query()
-      .select('collected_at', 'metric_type', 'value', 'metadata')
+      .select('metric_type')
+      .select(db.raw('AVG(value) as value'))
+      .select(
+        db.raw('FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(collected_at) / 300) * 300) as interval_start')
+      )
       .where('device_id', deviceId)
       .andWhere('collected_at', '>=', cutoff!)
       .whereIn('metric_type', [
@@ -44,20 +44,14 @@ export default class MlPredictionService {
         MetricType.NETWORK_OUT,
         MetricType.ACTIVE_USERS,
       ])
-      .andWhere((q) => {
-        q.where('collected_at', '>=', fourHoursAgo!) // 1-minute resolution (last 4h)
-          .orWhere((q2) => {
-            q2.where('collected_at', '>=', twentyFourHoursAgo!).andWhereRaw('MINUTE(collected_at) % 15 = 0') // 15-minute resolution (last 24h)
-          })
-          .orWhereRaw('MINUTE(collected_at) = 0') // 1-hour resolution (historical)
-      })
-      .orderBy('collected_at', 'asc')
+      .groupBy('metric_type', 'interval_start')
+      .orderBy('interval_start', 'asc')
 
     return metrics.map((row) => ({
-      collected_at: row.collected_at.toISO ? row.collected_at.toISO() : row.collected_at,
+      collected_at: (row.$extras.interval_start as string).replace(' ', 'T'), // Convert to ISO-aware string for simpler parsing
       metric_type: row.metric_type,
-      value: row.value,
-      metadata: row.metadata || {},
+      value: Number(row.$extras.value), // Ensure it's a number after AVG
+      metadata: {}, // Aggregate metadata is usually not useful for ML
     }))
   }
 
