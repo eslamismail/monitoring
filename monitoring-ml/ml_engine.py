@@ -46,6 +46,49 @@ class AttentionLayer(layers.Layer):
     def get_config(self):
         return super(AttentionLayer, self).get_config()
 
+def calculate_solutions(metrics: Dict[str, Any], anomaly_score: float) -> List[str]:
+    solutions = []
+    cpu = metrics.get('cpu', 0)
+    memory = metrics.get('memory', 0)
+    disk = metrics.get('disk', 0)
+    processes = metrics.get('processes', 0)
+    
+    if cpu > 80:
+        solutions.append("Optimize CPU intensive tasks")
+    if memory > 80:
+        solutions.append("Check for memory leaks")
+    if disk > 90:
+        solutions.append("Cleanup disk space")
+    if processes > 500:
+        solutions.append("Reduce process overhead")
+    if anomaly_score > 0.8:
+        solutions.append("Investigate system anomaly")
+        
+    if not solutions:
+        if cpu > 60 or memory > 60:
+            solutions.append("Monitor resource growth")
+        else:
+            solutions.append("System operating within normal bounds")
+            
+    return solutions
+
+def get_ts(m: Dict[str, Any]) -> float:
+    ca = m.get('collected_at')
+    if ca is None:
+        ca = m.get('timestamp') # Fallback if already grouped
+    
+    if isinstance(ca, str):
+        try:
+            return datetime.fromisoformat(ca.replace('Z', '+00:00')).timestamp()
+        except Exception:
+            # Fallback for weird formats
+            return time.time()
+    try:
+        # Assume numeric (millis)
+        return float(ca) / 1000.0
+    except (TypeError, ValueError):
+        return time.time()
+
 def get_device_path(device_id: int) -> str:
     path = os.path.join(STORAGE_PATH, str(device_id))
     os.makedirs(path, exist_ok=True)
@@ -141,9 +184,26 @@ class MLEngine:
     def train(self, device_id: int, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int = 0):
         device_path = get_device_path(device_id)
         
+        based_on_data_days = 0.0
+        data_start_date = None
+        data_end_date = None
+        if raw_metrics:
+            try:
+                first_ts = get_ts(raw_metrics[0])
+                last_ts = get_ts(raw_metrics[-1])
+                based_on_data_days = max(0, (last_ts - first_ts) / 86400.0)
+                data_start_date = datetime.fromtimestamp(first_ts).isoformat()
+                data_end_date = datetime.fromtimestamp(last_ts).isoformat()
+            except Exception:
+                pass
+
         grouped_data = process_metrics(raw_metrics, specs)
         if len(grouped_data) < WINDOW_SIZE + 5:
             return {"success": False, "error": "Insufficient data"}
+
+        # 0. Calculate Initial Solutions
+        latest = grouped_data[-1]
+        solutions = calculate_solutions(latest, 0.5) # Initial estimate
 
         # 1. Prepare Sequences
         sequences, targets = create_sequences(grouped_data, WINDOW_SIZE, specs)
@@ -284,6 +344,10 @@ class MLEngine:
             "anomaly_threshold": anomaly_threshold,
             "error_stats": {"mean": err_mean, "std": err_std},
             "norm_factor": norm_factor,
+            "based_on_data_days": based_on_data_days,
+            "data_start_date": data_start_date,
+            "data_end_date": data_end_date,
+            "solutions": solutions,
             "last_training": datetime.now().isoformat()
         }
         with open(os.path.join(device_path, "metadata.json"), "w") as f:
@@ -352,18 +416,19 @@ class MLEngine:
 
         # Calculate data duration
         based_on_data_days = 0.0
+        data_start_date = metadata.get("data_start_date")
+        data_end_date = metadata.get("data_end_date")
+        
         if history_metrics:
             try:
-                def get_ts(m):
-                    ca = m['collected_at']
-                    if isinstance(ca, str):
-                        return datetime.fromisoformat(ca.replace('Z', '+00:00')).timestamp()
-                    return float(ca) / 1000.0
                 first_ts = get_ts(history_metrics[0])
                 last_ts = get_ts(history_metrics[-1])
-                based_on_data_days = max(0, (last_ts - first_ts) / 86400.0)
-            except Exception as e:
-                logger.error(f"Error calculating data duration: {e}")
+                based_on_data_days = max(0.01, (last_ts - first_ts) / 86400.0)
+                data_start_date = datetime.fromtimestamp(first_ts).isoformat()
+                data_end_date = datetime.fromtimestamp(last_ts).isoformat()
+            except Exception:
+                # Fallback to metadata if available
+                based_on_data_days = metadata.get("based_on_data_days", 0.0)
 
         processed_history = process_metrics(history_metrics, specs)
         
@@ -393,6 +458,9 @@ class MLEngine:
 
         # Anomaly Score relative to dynamic threshold
         anomaly_score = min(1.0, reconstruction_error / (anomaly_threshold or 1e-9))
+
+        # 6. Calculate Dynamic Solutions
+        solutions = calculate_solutions(processed_history[-1] if processed_history else latest_metrics, anomaly_score)
 
         system_insight = 'Stable'
         if processed_history:
@@ -440,6 +508,9 @@ class MLEngine:
             "current_capacity": current_capacity,
             "is_validated": reconstruction_error < anomaly_threshold,
             "based_on_data_days": round(based_on_data_days, 2),
+            "data_start_date": data_start_date,
+            "data_end_date": data_end_date,
+            "solutions": solutions,
             "needs_retraining": needs_retraining,
             "is_training": is_training or False
         }

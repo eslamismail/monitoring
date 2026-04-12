@@ -278,6 +278,9 @@ export default class MlPredictionService {
         is_validated: result.is_validated && reconstructionError < 1.0,
         reconstruction_error: Math.min(999999, Number(reconstructionError.toFixed(4))),
         quality_label: this.calculateQualityLabel(reconstructionError, result.is_validated && reconstructionError < 1.0),
+        data_start_date: result.data_start_date,
+        data_end_date: result.data_end_date,
+        solutions: result.solutions || [],
       } as any
 
       if (prediction.anomaly_score > 0.85) {
