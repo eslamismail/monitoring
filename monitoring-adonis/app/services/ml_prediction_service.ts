@@ -47,12 +47,17 @@ export default class MlPredictionService {
       .groupBy('metric_type', 'interval_start')
       .orderBy('interval_start', 'asc')
 
-    return metrics.map((row) => ({
-      collected_at: (row.$extras.interval_start as string).replace(' ', 'T'), // Convert to ISO-aware string for simpler parsing
-      metric_type: row.metric_type,
-      value: Number(row.$extras.value), // Ensure it's a number after AVG
-      metadata: {}, // Aggregate metadata is usually not useful for ML
-    }))
+    return metrics.map((row) => {
+      const start = row.$extras.interval_start
+      const collectedAt = start instanceof Date ? start.toISOString() : String(start).replace(' ', 'T')
+
+      return {
+        collected_at: collectedAt,
+        metric_type: row.metric_type,
+        value: Number(row.$extras.value), // Ensure it's a number after AVG
+        metadata: {}, // Aggregate metadata is usually not useful for ML
+      }
+    })
   }
 
   async trainForDevice(deviceId: number) {
