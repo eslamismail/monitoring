@@ -332,16 +332,17 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
         </div>
       </div>
       <v-spacer class="d-none d-md-block"></v-spacer>
-      <div class="d-flex align-center gap-3 w-100 w-md-auto">
+      <div class="d-flex align-center justify-space-between w-100 w-md-auto gap-3">
         <v-btn
           @click="fetchPredictions"
           :loading="loading || isRefreshing"
           variant="flat"
-          class="neural-btn-primary px-8 text-none"
+          class="neural-btn-primary px-4 px-sm-8 text-none flex-grow-1 flex-md-grow-0"
           rounded="lg"
         >
-          <v-icon start class="mr-2">mdi-sync-circle</v-icon>
-          Run Diagnostic
+          <v-icon start class="mr-1 mr-sm-2">mdi-sync-circle</v-icon>
+          <span class="d-none d-sm-inline">Run Diagnostic</span>
+          <span class="d-inline d-sm-none">Diagnostic</span>
         </v-btn>
       </div>
     </div>
@@ -771,7 +772,7 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                             ).split(" ")[0]
                           }}
                           <span
-                            class="text-h5 text-sm-h4 font-weight-light opacity-40 ml-2"
+                            class="text-h6 text-sm-h4 font-weight-light opacity-40 ml-1 ml-sm-2"
                             >{{
                               formatHoursHuman(
                                 server.prediction.predicted_hours,
@@ -780,7 +781,7 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                           >
                         </template>
                         <template v-else>
-                          <span class="text-h4 opacity-30">COLLECTING...</span>
+                          <span class="text-h5 text-sm-h4 opacity-30">COLLECTING...</span>
                         </template>
                       </div>
                       <div

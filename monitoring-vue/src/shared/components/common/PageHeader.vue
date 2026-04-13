@@ -29,6 +29,15 @@ defineSlots<{ actions(): any }>();
   margin-bottom: 28px;
 }
 
+@media (max-width: 600px) {
+  .page-header {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+  }
+}
+
 .page-header__title {
   font-size: 1.5rem;
   font-weight: 800;
@@ -36,6 +45,12 @@ defineSlots<{ actions(): any }>();
   color: rgba(var(--v-theme-on-background), 0.95);
   margin-bottom: 4px;
   line-height: 1.2;
+}
+
+@media (max-width: 600px) {
+  .page-header__title {
+    font-size: 1.25rem;
+  }
 }
 
 .page-header__subtitle {
@@ -50,5 +65,12 @@ defineSlots<{ actions(): any }>();
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+  .page-header__actions {
+    justify-content: center;
+    width: 100%;
+  }
 }
 </style>

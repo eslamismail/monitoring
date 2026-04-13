@@ -637,7 +637,7 @@ onUnmounted(() => {
 
               <!-- Live CPU bar -->
               <div
-                class="dash__dev-metric"
+                class="dash__dev-metric d-none d-sm-flex"
                 v-if="getDeviceMetric(device, 'cpu') !== null"
               >
                 <span class="dash__dev-metric-label">CPU</span>
@@ -861,6 +861,21 @@ onUnmounted(() => {
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+@media (max-width: 600px) {
+  .dash__header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+  }
+  .dash__header-right {
+    justify-content: space-between;
+  }
+  .dash__status-group {
+    flex: 1;
+    justify-content: center;
+  }
 }
 
 .dash__status-group {
@@ -1134,7 +1149,7 @@ onUnmounted(() => {
   align-items: start;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1264px) {
   .dash__grid {
     grid-template-columns: 1fr;
   }
@@ -1210,7 +1225,7 @@ onUnmounted(() => {
 
 .dash__device-row {
   display: grid;
-  grid-template-columns: 10px 1fr auto auto auto;
+  grid-template-columns: 10px 1fr auto auto;
   align-items: center;
   gap: 12px;
   padding: 9px 10px;
@@ -1220,6 +1235,14 @@ onUnmounted(() => {
   transition:
     background 0.15s,
     border-color 0.15s;
+}
+
+@media (max-width: 600px) {
+  .dash__device-row {
+    grid-template-columns: 8px 1fr auto;
+    gap: 8px;
+    padding: 12px 10px;
+  }
 }
 
 .dash__device-row:hover {

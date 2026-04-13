@@ -46,18 +46,54 @@ const deviceToDelete = ref<Device | null>(null);
 const tableHeaders = [
   { title: "", key: "status_dot", width: "24px", sortable: false },
   { title: "Device", key: "name" },
-  { title: "CPU", key: "spec.cpu_cores", align: "center" as const },
-  { title: "RAM", key: "spec.ram_total_gb", align: "center" as const },
-  { title: "Uptime", key: "uptime", align: "center" as const },
-  { title: "OS", key: "spec.os_name" },
-  { title: "Polling", key: "polling_interval", align: "center" as const },
+  {
+    title: "CPU",
+    key: "spec.cpu_cores",
+    align: "center" as const,
+    class: "d-none d-sm-table-cell",
+    cellClass: "d-none d-sm-table-cell",
+  },
+  {
+    title: "RAM",
+    key: "spec.ram_total_gb",
+    align: "center" as const,
+    class: "d-none d-sm-table-cell",
+    cellClass: "d-none d-sm-table-cell",
+  },
+  {
+    title: "Uptime",
+    key: "uptime",
+    align: "center" as const,
+    class: "d-none d-md-table-cell",
+    cellClass: "d-none d-md-table-cell",
+  },
+  {
+    title: "OS",
+    key: "spec.os_name",
+    class: "d-none d-lg-table-cell",
+    cellClass: "d-none d-lg-table-cell",
+  },
+  {
+    title: "Polling",
+    key: "polling_interval",
+    align: "center" as const,
+    class: "d-none d-xl-table-cell",
+    cellClass: "d-none d-xl-table-cell",
+  },
   {
     title: "IP Address",
     key: "ip_address",
     align: "end" as const,
     class: "d-none d-md-table-cell",
+    cellClass: "d-none d-md-table-cell",
   },
-  { title: "Added", key: "created_at", align: "end" as const },
+  {
+    title: "Added",
+    key: "created_at",
+    align: "end" as const,
+    class: "d-none d-sm-table-cell",
+    cellClass: "d-none d-sm-table-cell",
+  },
   { title: "", key: "actions", align: "end" as const, sortable: false },
 ];
 
@@ -285,7 +321,7 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
           hide-details
         />
       </v-col>
-      <v-col cols="12" md="1" class="d-flex justify-end">
+      <v-col cols="12" md="1" class="d-flex justify-end d-none d-md-flex">
         <v-btn
           variant="tonal"
           :loading="loading"

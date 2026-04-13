@@ -42,8 +42,21 @@ watch(
   { immediate: true },
 );
 
-const drawer = ref(true);
+const drawer = ref(window.innerWidth > 1264);
 const rail = ref(false);
+const isMobile = computed(() => {
+  if (typeof window === "undefined") return false;
+  return window.innerWidth < 1264;
+});
+
+// Update drawer status on resize
+onMounted(() => {
+  window.addEventListener("resize", () => {
+    if (window.innerWidth >= 1264) {
+      drawer.value = true;
+    }
+  });
+});
 const currentTime = ref("");
 const soundEnabled = ref(true);
 
@@ -281,9 +294,11 @@ const routerViewKey = computed(() => {
     <!-- ─── Sidebar ───────────────────────────────────────────────── -->
     <v-navigation-drawer
       v-model="drawer"
-      :rail="rail"
-      permanent
+      :rail="rail && !isMobile"
+      :permanent="!isMobile"
+      :temporary="isMobile"
       class="sidebar"
+      :width="260"
     >
       <!-- Logo area -->
       <div class="sidebar__logo" :class="{ 'sidebar__logo--collapsed': rail }">
@@ -369,8 +384,8 @@ const routerViewKey = computed(() => {
     <!-- ─── Top Bar ────────────────────────────────────────────────── -->
     <v-app-bar elevation="0" class="topbar" height="58">
       <v-app-bar-nav-icon
-        @click="drawer = !drawer"
-        class="d-lg-none"
+        @click.stop="drawer = !drawer"
+        class="d-lg-none ml-2"
         size="small"
       />
 
