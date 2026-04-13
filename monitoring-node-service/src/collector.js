@@ -16,7 +16,7 @@ export class SystemCollector {
       connections: [],
       logs: [],
       processes: [],
-      activeUsers: 0,
+      activeUsers: [],
       lastUpdate: null,
     };
 
@@ -151,19 +151,21 @@ export class SystemCollector {
         si.networkConnections(),
         5000,
       );
-      const httpConnections = connections.filter(
+      const activeConnections = connections.filter(
         (c) =>
           c.state === "ESTABLISHED" &&
+          c.peerAddress &&
           c.peerAddress !== "127.0.0.1" &&
           c.peerAddress !== "::1" &&
-          c.peerAddress !== "0.0.0.0",
+          c.peerAddress !== "0.0.0.0" &&
+          c.peerAddress !== "::",
       );
-      const uniqueIps = new Set(
-        httpConnections.map((c) => c.peerAddress).filter(Boolean),
-      );
-      return uniqueIps.size;
+      const uniqueIps = [
+        ...new Set(activeConnections.map((c) => c.peerAddress)),
+      ];
+      return uniqueIps;
     } catch {
-      return 0;
+      return [];
     }
   }
 

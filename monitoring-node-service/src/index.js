@@ -125,7 +125,7 @@ app.get("/processes", async (req, res) => {
 
 app.get("/users", async (req, res) => {
   try {
-    const data = await collector.getActiveUsers();
+    const data = await collector.fetchActiveUsers();
     res.json(data);
   } catch (error) {
     console.error("Users error:", error);
