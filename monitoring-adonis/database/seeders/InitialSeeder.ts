@@ -31,7 +31,7 @@ export default class extends BaseSeeder {
       {
         name: 'Admin',
         email: 'admin@admin.com',
-        password: 'P@ssw0rd',
+        password: 'Esl@m#20966549',
       }
     )
 
