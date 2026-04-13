@@ -4,6 +4,7 @@ import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
 import db from '@adonisjs/lucid/services/db'
 import logger from '@adonisjs/core/services/logger'
+import app from '@adonisjs/core/services/app'
 
 import Device from '#models/device'
 import Alert from '#models/alert'
@@ -11,7 +12,7 @@ import Incident from '#models/incident'
 import WinrmService from '#services/winrm_service'
 import AgentService from '#services/agent_service'
 import SnmpService from '#services/snmp_service'
-import BroadcastService from '#services/broadcast_service'
+// import BroadcastService from '#services/broadcast_service'
 import StorageService from '#services/storage_service'
 
 import { AlertOperator, AlertSeverity } from '../enums/alert_enums.js'
@@ -24,7 +25,6 @@ export default class HeavyLoggingService {
     private winrm: WinrmService,
     private agent: AgentService,
     private snmp: SnmpService,
-    private broadcast: BroadcastService,
     private storage: StorageService
   ) {}
 
@@ -78,14 +78,17 @@ export default class HeavyLoggingService {
 
       // Broadcast the heavy log event
       if (device.user_id) {
-        await this.broadcast.emitToUser(device.user_id, 'ai_insights.heavy_log', {
+        const BroadcastService = (await import('#services/broadcast_service')).default
+        const broadcast = await app.container.make(BroadcastService)
+
+        await broadcast.emitToUser(device.user_id, 'ai_insights.heavy_log', {
           device_id: device.id,
           device_name: device.name,
           incident_id: incident.id,
           anomaly_score: context.anomaly_score,
         })
 
-        await this.broadcast.emitToUser(device.user_id, 'alert.triggered', {
+        await broadcast.emitToUser(device.user_id, 'alert.triggered', {
           incident_id: incident.id,
           device_id: incident.device_id,
           device_name: device.name,

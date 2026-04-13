@@ -691,46 +691,52 @@ export default class SnmpService implements DeviceProtocolService {
     return null
   }
 
-  public async getActiveUsers(device: Device): Promise<{ count: number; ips: string[] } | null> {
+  public async getActiveUsers(device: Device): Promise<any[] | null> {
     try {
-      // Walk tcpConnState (.1.3.6.1.2.1.6.13.1.1) to find established connections
+      // Walk tcpConnState (.1.3.6.1.2.1.6.13.1.1) to find connections
       // The OID suffix is: tcpConnLocalAddress(4).tcpConnLocalPort(1).tcpConnRemAddress(4).tcpConnRemPort(1)
       const states = await this.realWalk(device, '1.3.6.1.2.1.6.13.1.1')
-      const uniqueIps = new Set<string>()
+      const connections: any[] = []
+
+      const stateMap: Record<number, string> = {
+        1: 'CLOSED',
+        2: 'LISTEN',
+        3: 'SYN_SENT',
+        4: 'SYN_RECEIVED',
+        5: 'ESTABLISHED',
+        6: 'FIN_WAIT_1',
+        7: 'FIN_WAIT_2',
+        8: 'CLOSE_WAIT',
+        9: 'LAST_ACK',
+        10: 'CLOSING',
+        11: 'TIME_WAIT',
+        12: 'DELETE_TCB'
+      }
 
       for (const [oid, state] of Object.entries(states)) {
-        if (Number(state) === 5) {
-          const parts = oid.split('.')
-          if (parts.length >= 10) {
-            const remIp = parts.slice(parts.length - 5, parts.length - 1).join('.')
+        const parts = oid.split('.')
+        if (parts.length >= 10) {
+          const localPort = Number(parts[parts.length - 6])
+          const remIp = parts.slice(parts.length - 5, parts.length - 1).join('.')
+          const remPort = Number(parts[parts.length - 1])
 
-            if (remIp !== '0.0.0.0' && remIp !== '127.0.0.1') {
-              uniqueIps.add(remIp)
-            }
-          }
+          connections.push({
+            ip: remIp,
+            local_port: localPort ?? null,
+            remote_port: remPort ?? null,
+            protocol: 'tcp',
+            state: stateMap[Number(state)] || 'ESTABLISHED',
+            process_name: null
+          })
         }
       }
-      return {
-        count: uniqueIps.size,
-        ips: Array.from(uniqueIps),
-      }
+      return connections
     } catch (e: any) {
       logger.debug(`getActiveUsers network walk failed for device ${device.id}: ${e.message}`)
     }
 
-    // Fallback to hrSystemNumUsers just in case
-    try {
-      const users = await this.get(device, STANDARD_OIDS.hrSystemNumUsers)
-      if (users !== null && !Number.isNaN(Number(users))) {
-        return {
-          count: Number(users),
-          ips: [],
-        }
-      }
-    } catch (e: any) {
-      logger.debug(`getActiveUsers fallback failed for device ${device.id}: ${e.message}`)
-    }
-    return null
+    // Fallback to hrSystemNumUsers (returning empty list with count meta isn't supported anymore, so we return empty)
+    return []
   }
 
   public async executeCustomQuery(device: Device, query: string): Promise<number | null> {

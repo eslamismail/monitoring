@@ -17,6 +17,21 @@ export default class DeviceActiveUser extends BaseModel {
   @column()
   declare ip_address: string
 
+  @column()
+  declare local_port: number | null
+
+  @column()
+  declare remote_port: number | null
+
+  @column()
+  declare protocol: string | null
+
+  @column()
+  declare state: string | null
+
+  @column()
+  declare process_name: string | null
+
   @column.dateTime()
   declare last_access: DateTime
 

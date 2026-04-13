@@ -1,57 +1,120 @@
 <script setup>
-import { ref, onMounted, inject } from "vue";
+import { ref, onMounted, onUnmounted, inject, computed } from "vue";
 import axios from "@utils/axios";
 import { formatRelativeTime } from "@utils/format";
 import moment from "moment";
 
 const { device, isPolling, pollNow } = inject("deviceContext");
+const socket = inject("socket");
 
 const loading = ref(true);
-const users = ref([]);
+const connections = ref([]);
+const search = ref("");
 
-const fetchUsers = async () => {
+const fetchConnections = async () => {
   loading.value = true;
   try {
     const res = await axios.get(`/devices/${device.value.id}/active-users`);
-    users.value = res.data || [];
+    connections.value = res.data || [];
   } catch (err) {
-    console.error("Failed to fetch active users:", err);
+    console.error("Failed to fetch connections:", err);
   } finally {
     loading.value = false;
   }
 };
 
+const joinRoom = () => {
+  if (socket?.value) {
+    socket.value.emit("join", `device.${device.value.id}`);
+    socket.value.on("connections.updated", (data) => {
+      connections.value = data;
+    });
+  }
+};
+
+const leaveRoom = () => {
+  if (socket?.value) {
+    socket.value.emit("leave", `device.${device.value.id}`);
+    socket.value.off("connections.updated");
+  }
+};
+
 onMounted(() => {
-  fetchUsers();
+  fetchConnections();
+  joinRoom();
+});
+
+onUnmounted(() => {
+  leaveRoom();
+});
+
+const filteredConnections = computed(() => {
+  if (!search.value) return connections.value;
+  const s = search.value.toLowerCase();
+  return connections.value.filter(
+    (c) =>
+      String(c.ip_address).toLowerCase().includes(s) ||
+      String(c.local_port).includes(s) ||
+      String(c.process_name || "").toLowerCase().includes(s) ||
+      String(c.state).toLowerCase().includes(s)
+  );
 });
 
 const headers = [
-  { title: "IP Address", key: "ip_address", align: "start" },
-  { title: "Last Access", key: "last_access", align: "start" },
-  { title: "Status", key: "is_active", align: "center", width: "120px" },
+  { title: "Remote IP", key: "ip_address", align: "start" },
+  { title: "Target (Local) Port", key: "local_port", align: "start" },
+  { title: "Remote Port", key: "remote_port", align: "start" },
+  { title: "Protocol", key: "protocol", align: "start", width: "80px" },
+  { title: "Process", key: "process_name", align: "start" },
+  { title: "State", key: "state", align: "center" },
+  { title: "Last Activity", key: "last_access", align: "end" },
 ];
 
-const getStatusColor = (isActive) => (isActive ? "success" : "grey");
-const getStatusLabel = (isActive) => (isActive ? "Active" : "Inactive");
+const getStateColor = (state) => {
+  const s = String(state).toUpperCase();
+  if (s === "ESTABLISHED" || s === "LISTEN") return "success";
+  if (s.includes("WAIT")) return "warning";
+  if (s.includes("CLOSE") || s.includes("FIN")) return "error";
+  return "grey";
+};
 </script>
 
 <template>
   <div>
     <!-- ─── Toolbar ────────────────────────────────────── -->
-    <div class="users-toolbar">
-      <span class="users-toolbar__title">
-        <v-icon size="15" class="mr-1">mdi-account-network-outline</v-icon>
-        Tracked User Sessions
-      </span>
+    <div class="connections-toolbar">
+      <div class="d-flex flex-column">
+        <span class="connections-toolbar__title">
+          <v-icon size="15" class="mr-1">mdi-lan-connect</v-icon>
+          Live Network Forensics
+        </span>
+        <span class="text-caption text-medium-emphasis">
+          Real-time monitoring of all active and listening connections
+        </span>
+      </div>
+      
       <div class="d-flex align-center gap-2">
+        <v-text-field
+          v-model="search"
+          prepend-inner-icon="mdi-magnify"
+          placeholder="Filter by Port, IP or Process..."
+          variant="solo-filled"
+          density="compact"
+          hide-details
+          rounded="lg"
+          flat
+          class="search-field"
+          style="width: 300px"
+        />
+        
         <v-btn
           variant="tonal"
           size="small"
           rounded="lg"
           :loading="loading"
-          @click="fetchUsers"
+          @click="fetchConnections"
         >
-          <v-icon start size="13">mdi-refresh</v-icon>Refresh List
+          <v-icon start size="13">mdi-refresh</v-icon>Refresh
         </v-btn>
         <v-btn
           variant="tonal"
@@ -61,58 +124,77 @@ const getStatusLabel = (isActive) => (isActive ? "Active" : "Inactive");
           @click="pollNow"
           color="primary"
         >
-          <v-icon start size="13">mdi-sync</v-icon>Poll Device
+          <v-icon start size="13">mdi-sync</v-icon>Force Poll
         </v-btn>
       </div>
     </div>
 
     <!-- ─── table ──────────────────────────────────────── -->
-    <div class="users-card">
+    <div class="connections-card">
       <v-data-table
         :headers="headers"
-        :items="users"
+        :items="filteredConnections"
         :loading="loading"
         hover
-        class="users-table"
-        no-data-text="No user sessions tracked yet. Poll the device to capture active connections."
+        density="comfortable"
+        class="connections-table"
+        no-data-text="No live connections detected on this device."
       >
         <template v-slot:item.ip_address="{ item }">
-          <span class="mono font-weight-bold">{{ item.ip_address }}</span>
+          <span class="mono font-weight-bold text-primary">{{ item.ip_address }}</span>
         </template>
 
-        <template v-slot:item.last_access="{ item }">
-          <div class="d-flex flex-column">
-            <span class="text-body-2">{{ formatRelativeTime(item.last_access) }}</span>
-            <span class="text-caption text-medium-emphasis">
-              {{ moment(item.last_access).format("YYYY-MM-DD HH:mm:ss") }}
-            </span>
-          </div>
+        <template v-slot:item.local_port="{ item }">
+          <v-chip size="x-small" variant="tonal" color="secondary" class="font-weight-bold">
+            {{ item.local_port }}
+          </v-chip>
         </template>
 
-        <template v-slot:item.is_active="{ item }">
+        <template v-slot:item.protocol="{ item }">
+          <span class="text-caption font-weight-black text-uppercase">{{ item.protocol }}</span>
+        </template>
+
+        <template v-slot:item.process_name="{ item }">
+          <span class="text-body-2">{{ item.process_name || 'unknown' }}</span>
+        </template>
+
+        <template v-slot:item.remote_port="{ item }">
+          <v-chip size="x-small" variant="tonal" class="font-weight-bold">
+            {{ item.remote_port }}
+          </v-chip>
+        </template>
+
+        <template v-slot:item.state="{ item }">
           <v-chip
-            :color="getStatusColor(item.is_active)"
+            :color="getStateColor(item.state)"
             size="x-small"
             variant="flat"
             class="font-weight-bold"
-            rounded="lg"
+            rounded="sm"
           >
-            {{ getStatusLabel(item.is_active) }}
+            {{ item.state }}
           </v-chip>
+        </template>
+
+        <template v-slot:item.last_access="{ item }">
+          <span class="text-caption text-medium-emphasis">
+            {{ formatRelativeTime(item.last_access) }}
+          </span>
         </template>
       </v-data-table>
     </div>
 
-    <!-- Info Box -->
+    <!-- Security Alert -->
     <v-alert
-      type="info"
+      type="warning"
       variant="tonal"
       density="compact"
       class="mt-4 rounded-lg"
-      icon="mdi-information-outline"
+      icon="mdi-shield-search"
     >
       <div class="text-caption">
-        Active users are identified by unique remote IP addresses having established TCP connections to this device at the time of the last poll.
+        Monitoring all network states including <b>LISTEN</b> and <b>ESTABLISHED</b>. 
+        Use the search bar to isolate activity on sensitive ports like 22 (SSH), 3389 (RDP), or 8080.
       </div>
     </v-alert>
   </div>

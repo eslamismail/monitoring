@@ -8,6 +8,7 @@ import logger from '@adonisjs/core/services/logger'
 import app from '@adonisjs/core/services/app'
 import fs from 'node:fs'
 import DockerService from '#services/docker_service'
+// import DevicesService from '#services/devices_service'
 import UserSocket from '#models/user_socket'
 
 function resolveSocketCors(): boolean | string | string[] {
@@ -103,6 +104,7 @@ class WsService {
     return this.to(`user:${id}`)
   }
   private dockerPollers = new Map<number, NodeJS.Timeout>()
+  private connectionsPollers = new Map<number, NodeJS.Timeout>()
   private logPoller?: NodeJS.Timeout
   private lastLogSize = 0
 
@@ -211,6 +213,7 @@ class WsService {
         if (deviceMatch) {
           const deviceId = Number.parseInt(deviceMatch[1]!, 10)
           this.startDockerPolling(deviceId)
+          this.startConnectionsPolling(deviceId)
         }
 
         if (room === 'admin:logs') {
@@ -237,6 +240,7 @@ class WsService {
         if (deviceMatch) {
           const deviceId = Number.parseInt(deviceMatch[1]!, 10)
           await this.stopDockerPolling(deviceId)
+          await this.stopConnectionsPolling(deviceId)
         }
 
         if (room === 'admin:logs') {
@@ -255,6 +259,7 @@ class WsService {
             // Use a short delay or process.nextTick to ensure the socket is counted as "gone" from the room
             process.nextTick(async () => {
               await this.stopDockerPolling(deviceId)
+              await this.stopConnectionsPolling(deviceId)
             })
           } else if (room === 'admin:logs') {
             process.nextTick(async () => {
@@ -405,6 +410,52 @@ class WsService {
         this.logPoller = undefined
         logger.info('Stopped system logs polling for WS')
       }
+    }
+  }
+
+  private async startConnectionsPolling(deviceId: number) {
+    if (this.connectionsPollers.has(deviceId)) return
+
+    logger.info(`Starting Connections polling for device ${deviceId}`)
+    this.refreshConnections(deviceId)
+
+    const timer = setInterval(() => {
+      this.refreshConnections(deviceId)
+    }, 10000)
+
+    this.connectionsPollers.set(deviceId, timer)
+  }
+
+  private async stopConnectionsPolling(deviceId: number) {
+    const room = `device.${deviceId}`
+    const allSockets = await this.io?.fetchSockets()
+    const stillInterested = allSockets?.some((s) => {
+      const subs = s.data?.subscriptions as Set<string> | undefined
+      return subs?.has(room)
+    })
+
+    if (!stillInterested) {
+      const timer = this.connectionsPollers.get(deviceId)
+      if (timer) {
+        clearInterval(timer)
+        this.connectionsPollers.delete(deviceId)
+        logger.info(`Stopped Connections polling for device ${deviceId}`)
+      }
+    }
+  }
+
+  private async refreshConnections(deviceId: number) {
+    try {
+      const DevicesService = (await import('#services/devices_service')).default
+      const devicesService = await app.container.make(DevicesService)
+      const user = await User.query().whereHas('userRoles', q => q.where('slug', 'admin')).first() 
+      if (!user) return
+
+      const connections = await devicesService.getActiveUsers(deviceId, user)
+      const target = await this.to(`device.${deviceId}`)
+      target?.emit('connections.updated', connections)
+    } catch (error) {
+      logger.error(`Error refreshing connections for device ${deviceId}: ${error.message}`)
     }
   }
 }

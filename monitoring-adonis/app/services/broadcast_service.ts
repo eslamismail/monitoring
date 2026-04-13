@@ -1,4 +1,4 @@
-import ws from '#services/ws_service'
+// import ws from '#services/ws_service'
 import logger from '@adonisjs/core/services/logger'
 import env from '#start/env'
 
@@ -56,6 +56,7 @@ export default class BroadcastService {
         }
       }
     } else {
+      const ws = (await import('#services/ws_service')).default
       const target = await ws.to(room)
       target?.emit(event, payload)
       logger.debug(`[BroadcastService] Native WS emit → room: ${room}, event: ${event}`)
@@ -89,6 +90,7 @@ export default class BroadcastService {
         }
       }
     } else {
+      const ws = (await import('#services/ws_service')).default
       const UserSocket = await import('#models/user_socket').then((m) => m.default)
       const sockets = await UserSocket.query().select('socketId')
       for (const s of sockets) {

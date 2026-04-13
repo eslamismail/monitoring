@@ -20,37 +20,47 @@ export default class ActiveUsersCollector implements MetricCollector {
   }
 
   async collect(device: Device): Promise<CollectorResult | null> {
-    const result = await this.protocol.resolve(device).getActiveUsers(device)
+    const connections = await this.protocol.resolve(device).getActiveUsers(device)
 
-    if (result === null || result === undefined) {
+    if (!Array.isArray(connections)) {
       return null
     }
-
-    const { count, ips } = typeof result === 'number' ? { count: result, ips: [] as string[] } : result
 
     // Synchronize with database
     try {
       // Mark all as inactive first for this device
       await DeviceActiveUser.query().where('device_id', device.id).update({ is_active: false })
 
-      // Update or create active users
+      // Update or create active entries
       const now = DateTime.now()
-      for (const ip of ips) {
+      for (const conn of connections) {
+        if (!conn.ip || conn.ip === 'unknown') continue
+
+        logger.debug(`[ActiveUsersCollector] Syncing connection for device ${device.id}: ${conn.ip}:${conn.local_port} -> ${conn.remote_port}`)
+
         await DeviceActiveUser.updateOrCreate(
-          { device_id: device.id, ip_address: ip },
           {
+            device_id: device.id,
+            ip_address: conn.ip,
+            local_port: conn.local_port,
+            remote_port: conn.remote_port,
+            protocol: conn.protocol,
+          },
+          {
+            state: conn.state,
+            process_name: conn.process_name,
             last_access: now,
             is_active: true,
           }
         )
       }
     } catch (err: any) {
-      logger.error(`Failed to sync active users for device ${device.id}: ${err.message}`)
+      logger.error(`Failed to sync active connections for device ${device.id}: ${err.message}`)
     }
 
     return {
-      value: count,
-      unit: 'users',
+      value: connections.length,
+      unit: 'connections',
     }
   }
 }

@@ -151,19 +151,15 @@ export class SystemCollector {
         si.networkConnections(),
         5000,
       );
-      const activeConnections = connections.filter(
-        (c) =>
-          c.state === "ESTABLISHED" &&
-          c.peerAddress &&
-          c.peerAddress !== "127.0.0.1" &&
-          c.peerAddress !== "::1" &&
-          c.peerAddress !== "0.0.0.0" &&
-          c.peerAddress !== "::",
-      );
-      const uniqueIps = [
-        ...new Set(activeConnections.map((c) => c.peerAddress)),
-      ];
-      return uniqueIps;
+      
+      return connections.map(c => ({
+        ip: c.peerAddress || "unknown",
+        local_port: c.localPort,
+        remote_port: c.peerPort,
+        protocol: c.protocol,
+        state: c.state,
+        process_name: c.process
+      }));
     } catch {
       return [];
     }

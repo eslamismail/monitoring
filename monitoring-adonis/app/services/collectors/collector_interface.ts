@@ -36,7 +36,7 @@ export interface DeviceProtocolService {
   getProcesses(device: Device): Promise<any[]>
   getSystemInfo(device: Device): Promise<Record<string, any>>
   getUptime(device: Device): Promise<number | null>
-  getActiveUsers(device: Device): Promise<{ count: number; ips: string[] } | null>
+  getActiveUsers(device: Device): Promise<any[] | null>
   executeCustomQuery(device: Device, query: string): Promise<number | null>
   getDeviceSpecs(device: Device): Promise<DeviceSpecs | null>
 }

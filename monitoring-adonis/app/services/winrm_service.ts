@@ -180,28 +180,29 @@ export default class WinrmService implements DeviceProtocolService {
   }
 
   /** Active Users */
-  public async getActiveUsers(device: Device): Promise<{ count: number; ips: string[] } | null> {
+  public async getActiveUsers(device: Device): Promise<any[] | null> {
     const cmd = `
       $ErrorActionPreference = 'SilentlyContinue';
-      $connections = Get-NetTCPConnection -State Established;
+      $connections = Get-NetTCPConnection;
       if ($connections) {
-        $ips = @($connections | Select-Object -ExpandProperty RemoteAddress -Unique | Where-Object { $_ -ne '127.0.0.1' -and $_ -ne '::1' -and $_ -ne '0.0.0.0' -and $_ -ne '::' });
-        @{ count = [int]$ips.Count; ips = $ips } | ConvertTo-Json;
+        $connections | Select-Object @{N='ip';E={$_.RemoteAddress}}, @{N='local_port';E={$_.LocalPort}}, @{N='remote_port';E={$_.RemotePort}}, @{N='state';E={$_.State.ToString()}}, @{N='protocol';E={'tcp'}} | ConvertTo-Json;
       } else {
-        @{ count = 0; ips = @() } | ConvertTo-Json;
+        @() | ConvertTo-Json;
       }
     `.trim()
 
     try {
       const raw = await this.executePs(device, cmd)
-      const result = this.ensureObject(raw)
-      const count = this.toSafeNumber(result?.count)
-      const ips = Array.isArray(result?.ips) ? result.ips : result?.ips ? [result.ips] : []
-
-      return {
-        count: count !== null ? Math.max(0, count) : 0,
-        ips: ips.filter((ip: any) => typeof ip === 'string'),
-      }
+      const list = Array.isArray(raw) ? raw : raw ? [raw] : []
+      
+      return list.map((c: any) => ({
+        ip: c.ip || 'unknown',
+        local_port: this.toSafeNumber(c.local_port),
+        remote_port: this.toSafeNumber(c.remote_port),
+        protocol: c.protocol || 'tcp',
+        state: c.state || 'ESTABLISHED',
+        process_name: null // WinRM Get-NetTCPConnection doesn't easily show process name in one cmd
+      }))
     } catch (err: any) {
       logger.debug(`getActiveUsers failed for WinRM device ${device.id}: ${err.message}`)
       return null

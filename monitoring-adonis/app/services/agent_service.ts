@@ -241,7 +241,7 @@ export default class AgentService implements DeviceProtocolService {
     return Number.isNaN(value) ? null : value
   }
 
-  async getActiveUsers(device: Device): Promise<{ count: number; ips: string[] } | null> {
+  async getActiveUsers(device: Device): Promise<any[] | null> {
     const data = await this.getAllMetrics(device)
     let users = data?.activeUsers
 
@@ -249,19 +249,15 @@ export default class AgentService implements DeviceProtocolService {
       users = await this.request(device, '/users')
     }
 
-    if (typeof users === 'number') {
-      return { count: users, ips: [] }
-    }
-
     if (Array.isArray(users)) {
-      const ips = users
-        .map((u: any) => (typeof u === 'string' ? u : u.ip || u.address))
-        .filter((ip) => typeof ip === 'string' && ip !== '127.0.0.1' && ip !== '::1')
-
-      return {
-        count: ips.length,
-        ips: [...new Set(ips)],
-      }
+      return users.map((u: any) => ({
+        ip: typeof u === 'string' ? u : u.ip ?? u.ip_address ?? u.address ?? 'unknown',
+        local_port: u.local_port ?? u.localPort ?? null,
+        remote_port: u.remote_port ?? u.remotePort ?? u.peerPort ?? null,
+        protocol: u.protocol ?? 'tcp',
+        state: u.state ?? 'ESTABLISHED',
+        process_name: u.process_name ?? u.processName ?? u.process ?? null,
+      }))
     }
 
     return null
