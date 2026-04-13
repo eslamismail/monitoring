@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comprehensive SRS - Replication-v1 Monitoring</title>
+    <!-- Include Mermaid for Diagrams -->
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>mermaid.initialize({startOnLoad:true});</script>
+    <style>
+        :root {
+            --primary: #1a1c1e;
+            --secondary: #4a5568;
+            --accent: #3182ce;
+            --border: #e2e8f0;
+            --code-bg: #f7fafc;
+            --text: #2d3748;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: var(--text);
+            line-height: 1.7;
+            margin: 0;
+            padding: 0;
+            background: #f1f5f9;
+        }
+
+        .no-print {
+            background: white;
+            padding: 15px;
+            text-align: center;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .page {
+            max-width: 1000px;
+            margin: 40px auto;
+            background: white;
+            padding: 60px 100px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            border-radius: 8px;
+        }
+
+        h1, h2, h3, h4 { color: var(--primary); }
+        h1 { font-size: 3em; margin-bottom: 0.2em; border-bottom: 4px solid var(--accent); display: inline-block; }
+        h2 { font-size: 1.8em; margin-top: 2em; border-bottom: 2px solid var(--border); padding-bottom: 10px; }
+        h3 { color: var(--accent); margin-top: 1.5em; }
+
+        .title-section { text-align: center; margin-bottom: 100px; height: 70vh; display: flex; flex-direction: column; justify-content: center; }
+        .metadata { color: var(--secondary); font-size: 1.1em; }
+
+        table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 0.9em; }
+        th, td { padding: 12px; border: 1px solid var(--border); text-align: left; }
+        th { background: var(--code-bg); font-weight: 600; }
+
+        pre {
+            background: #2d3748;
+            color: #edf2f7;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-size: 0.85em;
+            margin: 20px 0;
+        }
+
+        .diagram-container {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            padding: 40px;
+            margin: 30px 0;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        code { background: var(--code-bg); color: #e53e3e; padding: 2px 4px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; }
+
+        @media print {
+            body { background: white; }
+            .page { box-shadow: none; margin: 0; width: 100%; max-width: none; padding: 40px; }
+            .no-print { display: none; }
+            h2, h3 { page-break-after: avoid; }
+            section { page-break-inside: auto; }
+            pre { white-space: pre-wrap; word-wrap: break-word; font-size: 0.8em; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="no-print">
+        <button class="btn" onclick="window.print()">Export Comprehensive SRS to PDF</button>
+    </div>
+
+    <div class="page">
+        <div class="title-section">
+            <h1>Software Requirements Specification</h1>
+            <p style="font-size: 1.5em; color: var(--secondary);">Detailed Technical Specification 2.0</p>
+            <div class="metadata">
+                <p><strong>Project:</strong> Replication-v1 Monitoring (MonitorApp)</p>
+                <p><strong>Version:</strong> 2.0.0 (Comprehensive)</p>
+                <p><strong>Date:</strong> April 13, 2026</p>
+            </div>
+        </div>
+
+        <section id="arch">
+            <h2>1. Technical Architecture</h2>
+            <p>MonitorApp is built as a highly decoupled microservices ecosystem. It maintains strict separation of concerns between raw data collection, analytical processing, and client presentation.</p>
+            
+            <div class="diagram-container">
+                <div class="mermaid">
+                    graph TD
+                        Client[Vue.js Frontend] <-->|Socket.io/REST| API[AdonisJS Backend]
+                        API <-->|SQL| DB[(MySQL 8)]
+                        API <-->|HTTP/JSON| ML[Python ML Engine]
+                        API <-->|WinRM/SNMP| Remote[Monitored Assets]
+                        API <-->|Agent Protocol| Node[Local Agents]
+                </div>
+            </div>
+
+            <h3>1.1 Communication Flows</h3>
+            <ul>
+                <li><strong>Async Metric Polling:</strong> The backend polls devices every N seconds. It utilizes a factory pattern to resolve protocol specifics (WinRM/SNMP).</li>
+                <li><strong>Real-time Streaming:</strong> Once metrics are persisted, they are immediately broadcast to active user rooms via WebSocket rooms.</li>
+                <li><strong>AI Inference:</strong> During collection, a sequence of the last 32 metrics is passed to the ML Engine for real-time anomaly scoring.</li>
+            </ul>
+        </section>
+
+        <section id="schema">
+            <h2>2. Detailed Database Schema</h2>
+            <p>The system uses a relational MySQL schema optimized for time-series data storage and complex RBAC relations.</p>
+
+            <div class="diagram-container" style="padding: 20px;">
+                <div class="mermaid">
+                    erDiagram
+                        USER ||--o{ DEVICE : manages
+                        USER ||--o{ ROLE : has
+                        DEVICE ||--o{ METRIC : collects
+                        DEVICE ||--o{ INCIDENT : triggers
+                        DEVICE ||--o{ PREDICTION : generates
+                        DEVICE ||--|| SPEC : defines
+                </div>
+            </div>
+
+            <h3>2.1 Table: Devices</h3>
+            <table>
+                <tr><th>Column</th><th>Type</th><th>Constraints</th><th>Description</th></tr>
+                <tr><td>id</td><td>INT</td><td>PK, AI</td><td>Internal Unique ID</td></tr>
+                <tr><td>name</td><td>VARCHAR(255)</td><td>NOT NULL</td><td>Display name</td></tr>
+                <tr><td>connection_type</td><td>ENUM</td><td>'winrm','snmp','agent'</td><td>Polling protocol</td></tr>
+                <tr><td>ip_address</td><td>VARCHAR(45)</td><td>NOT NULL</td><td>Target IP</td></tr>
+                <tr><td>status</td><td>VARCHAR(20)</td><td>DEFAULT 'online'</td><td>Online, Critical, Warning</td></tr>
+                <tr><td>polling_interval</td><td>INT</td><td>DEFAULT 60</td><td>Frequency in seconds</td></tr>
+            </table>
+
+            <h3>2.2 Table: Metrics (Time-Series)</h3>
+            <table>
+                <tr><th>Column</th><th>Type</th><th>Constraints</th><th>Description</th></tr>
+                <tr><td>device_id</td><td>INT</td><td>FK (devices.id)</td><td>Target device</td></tr>
+                <tr><td>metric_type</td><td>VARCHAR(50)</td><td>NOT NULL</td><td>CPU, RAM, Disk, etc.</td></tr>
+                <tr><td>value</td><td>DOUBLE</td><td>NOT NULL</td><td>Numeric raw value</td></tr>
+                <tr><td>collected_at</td><td>DATETIME</td><td>INDEXED</td><td>Precision timestamp</td></tr>
+                <tr><td>metadata</td><td>JSON</td><td>NULLABLE</td><td>Labels, interface names</td></tr>
+            </table>
+        </section>
+
+        <section id="logic">
+            <h2>3. Core System Logic</h2>
+            
+            <h3>3.1 Metric Collection Resilience</h3>
+            <p>To prevent system-wide stalls, the collection engine uses <strong>Circuit Breakers</strong> and <strong>Bulkhead Isolation</strong>.</p>
+            <pre>
+// app/services/metric_collector_service.ts
+private static readonly CONCURRENCY_WINRM = 10;
+private isCircuitOpen(deviceId: number): boolean {
+    const entry = this.circuitBreakers.get(deviceId);
+    if (entry.failures >= 3 && (Date.now() - entry.lastFailure < 300000)) {
+        return true; // 5m Cooldown
+    }
+    return false;
+}
+            </pre>
+
+            <h3>3.2 ML Data Preprocessing</h3>
+            <p>The system transforms raw metrics into a fixed 5-minute grid using linear interpolation to ensure sequence consistency.</p>
+            <pre>
+# monitoring-ml/utils.py
+df = df.resample('5min').mean()
+df.interpolate(method='linear', inplace=True)
+# Extracts scaled features (Window Size: 32)
+sequences, targets = create_sequences(df, WINDOW_SIZE, specs)
+            </pre>
+        </section>
+
+        <section id="security">
+            <h2>4. Security Architecture</h2>
+            <ul>
+                <li><strong>Secret Management:</strong> All credentials (WinRM/SNMP) are encrypted using AES-256 before being written to the database.</li>
+                <li><strong>RBAC:</strong> Roles are enforced at the API Middleware level. Permissions are checked against the <code>model_roles</code> pivot table.</li>
+                <li><strong>Socket Isolation:</strong> User rooms prevent data leakage between different tenants/users monitoring different sets of devices.</li>
+            </ul>
+        </section>
+
+        <section id="appendix">
+            <h2>5. Non-Functional Requirements</h2>
+            <ul>
+                <li><strong>Scalability:</strong> Polling engine is designed to handle up to 500 concurrent Windows targets.</li>
+                <li><strong>Latency:</strong> Dashboard live updates must reflect in the UI within 1s of database insertion.</li>
+                <li><strong>Retention:</strong> Historical metrics are automatically downsampled or purged after 30 days to maintain DB performance.</li>
+            </ul>
+        </section>
+    </div>
+
+</body>
+</html>

@@ -88,7 +88,7 @@ pipeline {
                     dir(backendPath) {
                         sh 'npm install --production'
                         sh 'node ace migration:run --force'
-                        sh 'node ace db:seed'
+                        // sh 'node ace db:seed'
                     }
 
                     // Deploy Frontend (Vue)
