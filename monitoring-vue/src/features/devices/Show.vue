@@ -448,11 +448,11 @@ provide("deviceContext", {
         </div>
       </div>
       <div class="device-skeleton__body">
-        <div style="flex: 1">
+        <div class="device-skeleton__main">
           <v-skeleton-loader type="card" class="mb-4" />
           <v-skeleton-loader type="card" />
         </div>
-        <div style="width: 300px">
+        <div class="device-skeleton__side">
           <v-skeleton-loader type="card" class="mb-4" height="280" />
           <v-skeleton-loader type="card" height="180" />
         </div>
@@ -920,16 +920,43 @@ provide("deviceContext", {
   display: flex;
   gap: 24px;
 }
+.device-skeleton__main {
+  flex: 1;
+}
+.device-skeleton__side {
+  width: 300px;
+}
+
+@media (max-width: 960px) {
+  .device-skeleton__header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+  .device-skeleton__body {
+    flex-direction: column;
+  }
+  .device-skeleton__side {
+    width: 100%;
+  }
+}
 
 /* ─── Hero header ──────────────────────────────────────── */
 .device-hero {
   display: flex;
   align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 20px;
   margin-bottom: 28px;
   padding-bottom: 24px;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
+}
+
+@media (max-width: 768px) {
+  .device-hero {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
 }
 
 .device-hero__back {
@@ -1040,6 +1067,28 @@ provide("deviceContext", {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  gap: 12px;
+}
+
+.device-hero__meta > span {
+  display: flex;
+  align-items: center;
+}
+
+@media (max-width: 600px) {
+  .device-hero__row {
+    gap: 6px;
+  }
+  .device-hero__name {
+    font-size: 1.15rem;
+    width: 100%;
+    margin-bottom: 4px;
+  }
+  .device-hero__meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
 }
 
 /* Status badge */
@@ -1113,6 +1162,20 @@ provide("deviceContext", {
   flex-wrap: wrap;
 }
 
+@media (max-width: 768px) {
+  .device-hero__actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .device-hero__actions > .v-btn {
+    flex: 1;
+    min-width: calc(50% - 4px);
+  }
+}
+
 /* Pulse button for incident report */
 .pulse-btn {
   animation: pulse-red 2s infinite;
@@ -1129,16 +1192,21 @@ provide("deviceContext", {
 @media (max-width: 1100px) {
   .device-body {
     grid-template-columns: 1fr;
+    gap: 20px;
   }
   .device-sidebar {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: 16px;
   }
 }
+
 @media (max-width: 640px) {
   .device-sidebar {
     grid-template-columns: 1fr;
+  }
+  .device-hero__back {
+    margin-bottom: 4px;
   }
 }
 
@@ -1152,6 +1220,12 @@ provide("deviceContext", {
   border-radius: 12px;
   padding: 5px;
   overflow-x: auto;
+  -ms-overflow-style: none; /* IE and Edge */
+  scrollbar-width: none; /* Firefox */
+}
+
+.device-tabs::-webkit-scrollbar {
+  display: none; /* Chrome, Safari and Opera */
 }
 
 .device-tab {
