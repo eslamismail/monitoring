@@ -207,6 +207,13 @@ export default class AgentService implements DeviceProtocolService {
     }))
   }
 
+  /** Safely convert value to number (ports/counts) */
+  private toSafeNumber(value: unknown): number {
+    if (value === null || value === undefined || value === '' || value === '*') return 0
+    const num = Number(value)
+    return Number.isNaN(num) ? 0 : num
+  }
+
   async getNetworkConnections(device: Device): Promise<any[]> {
     const data = await this.getAllMetrics(device)
     let connections = data?.connections
@@ -252,8 +259,8 @@ export default class AgentService implements DeviceProtocolService {
     if (Array.isArray(users)) {
       return users.map((u: any) => ({
         ip: typeof u === 'string' ? u : u.ip ?? u.ip_address ?? u.address ?? 'unknown',
-        local_port: u.local_port ?? u.localPort ?? null,
-        remote_port: u.remote_port ?? u.remotePort ?? u.peerPort ?? null,
+        local_port: this.toSafeNumber(u.local_port ?? u.localPort),
+        remote_port: this.toSafeNumber(u.remote_port ?? u.remotePort ?? u.peerPort),
         protocol: u.protocol ?? 'tcp',
         state: u.state ?? 'ESTABLISHED',
         process_name: u.process_name ?? u.processName ?? u.process ?? null,

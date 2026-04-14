@@ -27,32 +27,128 @@ MonitorApp v3.0 expands beyond simple connectivity to cover:
 
 ---
 
-## 2. Overall Description
+## 2. Architecture
 
-### 2.1 Product Perspective
-MonitorApp v3.0 is a cloud-native platform designed to aggregate heterogenous data from legacy infrastructure (SNMP), modern Windows systems (WinRM), and ephemeral workloads (Docker). It functions as a "Single Pane of Glass" for both operational health and business-critical lifecycle planning.
+This section provides a detailed view of the system’s structure, highlighting the components, data flow, and infrastructure designed for high-availability monitoring.
 
-### 2.2 Product Functions
-- **Unified Discovery**: Automated scanning and classification of assets.
-- **Real-time Telemetry**: High-frequency data ingestion and WebSocket-based visualization.
-- **Predictive Longevity**: AI-driven "Time-to-Failure" forecasting.
-- **Behavioral Anomaly Detection**: Identifying patterns that deviate from historical baselines.
-- **Dynamic Capacity Planning**: Predicting user-load saturation points.
+### 2.1 High-Level System Architecture
+MonitorApp utilizes a **distributed micro-service architecture** to decouple high-frequency metric ingestion from compute-intensive neural inference.
 
-### 2.3 User Classes and Characteristics
-- **Managed Service Providers (MSPs)**: Multiple departments/clients under one pane.
-- **DevOps Engineers**: Focus on real-time performance and container heath.
-- **Infrastructure Managers**: Focus on hardware longevity and CAPEX/OPEX planning.
+```mermaid
+graph TB
+    %% Layer Defines
+    subgraph "External Edge (Data Generation)"
+        Agent[Node.js Local Agent]
+        Device[WinRM/SNMP Targets]
+    end
 
-### 2.4 Operating Environment
-- **Backend**: Containerized (Docker/K8s) environment.
-- **Agents**: Windows OS (Agent/Remote), Linux (Agent/SNMP).
-- **Communication**: gRPC for internal microservices, Socket.io for UI delivery.
+    subgraph "Logic & Orchestration (AdonisJS)"
+        API[REST API Gateway]
+        WS[Real-time WebSocket Hub]
+        Collector[Protocol Ingestion Engine]
+        Alerts[AIOps Alert Engine]
+    end
 
-### 2.5 Constraints, Assumptions, and Dependencies
-- **Security**: Must comply with industry standards (AES-256 for secrets).
-- **Network**: Requires line-of-sight to ports 5985/5986 (WinRM) or local agent deployment.
-- **Dependency**: Highly dependent on historical data volume for ML accuracy.
+    subgraph "Intelligence Hub (Python AI)"
+        Inference[FastAPI Prediction Service]
+        Models[Neural Store - LSTM/Autoencoder]
+    end
+
+    subgraph "Data Backbone (Persistence)"
+        MySQL[(Relational State - MySQL)]
+        Redis[(Real-time Cache - Redis)]
+        TSDB[(Time-Series Store - Timescale)]
+    end
+
+    %% Interactions
+    Agent -->|TLS / encrypted| API
+    Device -->|Bulkhead Polling| Collector
+    Collector -->|Batch Sink| TSDB
+    Collector -->|Event Trigger| Alerts
+    
+    API <-->|Lucid ORM| MySQL
+    WS <-->|Room Sync| Redis
+    
+    Inference <-->|gRPC / REST| API
+    Inference -->|Window Probe| TSDB
+    Inference -->|Load weights| Models
+    
+    WS -.->|Live Feed| Dashboard[Vue.js Dashboard]
+    Alerts -->|Trigger| Notify[Mail / Push / Auto-Fix]
+
+    %% Styling
+    style Inference fill:#f96,stroke:#333,stroke-width:2px
+    style Collector fill:#69f,stroke:#333,stroke-width:2px
+    style TSDB fill:#bbf,stroke:#333,stroke-dasharray: 5 5
+```
+
+#### Architectural Layers:
+
+1.  **Perception Layer (Edge)**: Handles raw data acquisition. Supports both "Push" (Agent) and "Pull" (WinRM/SNMP) models.
+2.  **Orchestration Layer**: The AdonisJS brain that handles security, session-management, and high-speed data routing.
+3.  **Cognitive Layer (AI)**: A dedicated Python microservice that transforms raw metrics into "Neural Guidance" using deep learning.
+4.  **Persistence Layer**: A multi-model storage approach for high-speed time-series data and stable relational records.
+
+### 2.2 System Components
+- **API Core (AdonisJS 6)**: The centralized orchestration hub. It manages the lifecycle of devices, handles RBAC, and maintains the `WsService` for live telemetry.
+- **Intelligence Microservice (Python FastAPI)**: A specialized service running TensorFlow 2.15. It handles all matrix operations and neural network inference, ensuring compute-heavy tasks do not block the main event loop.
+- **Multi-Protocol Collector Service**: A resilient ingestion engine implementing **Circuit Breakers** and **Bulkhead Isolation** to handle diverse network latencies (WinRM/SNMP).
+- **Vue.js Dashboard**: A reactive single-page application (SPA) that provides visibility into system health, AI insights, and incident management.
+
+### 2.3 AI Prediction Flow (Sequence Diagram)
+The following diagram illustrates the multi-stage lifecycle of an AI prediction, from raw data collection to real-time user notification.
+
+```mermaid
+sequenceDiagram
+    participant D as Monitored Device
+    participant B as AdonisJS Backend
+    participant P as Python ML Engine
+    participant DB as MySQL Database
+    participant W as WebSocket / UI
+
+    Note over B, D: Periodic Polling Cycle
+    B->>D: Poll Metrics (WinRM/SNMP)
+    D-->>B: Raw Metric Data
+    B->>DB: Persist Raw Metrics
+    
+    Note over B, P: AI Analysis Trigger
+    B->>P: Request Prediction (DeviceID, Window)
+    P->>DB: Fetch Historical Window (Last 32 Steps)
+    DB-->>P: Dataset
+    P->>P: Neural Inference (LSTM/Autoencoder)
+    P-->>B: Prediction Results (Longevity, Anomaly Score)
+    
+    Note over B, DB: Result Persistence
+    B->>DB: Save to prediction_histories
+    B->>DB: Update Latest Prediction Cache
+    
+    Note over B, W: Real-time Dispatch
+    B->>W: Emit 'ai_insights.updated'
+    W->>W: Update UI Dashboard
+```
+
+### 2.4 Infrastructure Setup
+The system is designed for **containerized portability** using Docker:
+- **Service Orchestration**: Managed via `docker-compose`, isolating the ML Engine on a private bridge network (`172.19.0.0/16`).
+- **Resource Constraints**: The ML Engine is strictly limited (e.g., `1536M` RAM) to prevent memory leaks from starving the core backend.
+- **Persistent Volumes**: Local storage is used for trained weights (`/app/storage/models`) and application logs to ensure durability across container restarts.
+- **CI/CD**: Fully automated pipeline via **Jenkins**, implementing concurrent build locks to maintain environment stability.
+
+### 2.5 Security Considerations
+- **Encryption at Rest**: High-sensitivity credentials (WinRM/SNMP community strings) are encrypted using AES-256 before database persistence.
+- **Transport Security**: Support for WinRM over HTTPS (Port 5986) and SNMPv3 with AuthPriv (SHA/AES) ensures data integrity in transit.
+- **Socket Isolation**: The `WsService` utilizes a strict room-based permission system (`isRoomJoinAllowed`), preventing users from eavesdropping on metrics of devices they do not own.
+
+### 2.6 Data Sovereignty
+To meet the requirements of enterprise and government-grade monitoring:
+- **Local Processing**: All data remains within the bound of the deployed infrastructure. No external SaaS AI APIs are utilized.
+- **Local Persistence**: Metrics and AI models are stored in user-controlled databases and file systems.
+- **Data Retention**: Configurable automated cleanup policies (e.g., 30-day metrics purge) ensure the system remains compliant with internal data lifecycle policies.
+
+### 2.7 Scalability and Performance
+- **Asynchronous Processing**: All metric collection is non-blocking, allowing the system to scale to hundreds of devices without latency accumulation.
+- **Compute Offloading**: The microservice model allows the ML Engine to be horizontally scaled or migrated to GPU-enabled hardware if necessary for large-scale deployments.
+- **Bulkhead Pattern**: Separate concurrency pools per protocol ensure a slow WinRM target does not delay time-critical SNMP alerts.
 
 ---
 

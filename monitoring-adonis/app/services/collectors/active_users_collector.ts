@@ -45,12 +45,15 @@ export default class ActiveUsersCollector implements MetricCollector {
           `[ActiveUsersCollector] Syncing connection for device ${device.id}: ${conn.ip}:${conn.local_port} -> ${conn.remote_port}`
         )
 
+        const localPort = Number(conn.local_port) || 0
+        const remotePort = Number(conn.remote_port) || 0
+
         await DeviceActiveUser.updateOrCreate(
           {
             device_id: device.id,
             ip_address: conn.ip,
-            local_port: conn.local_port,
-            remote_port: conn.remote_port,
+            local_port: localPort,
+            remote_port: remotePort,
             protocol: conn.protocol,
           },
           {

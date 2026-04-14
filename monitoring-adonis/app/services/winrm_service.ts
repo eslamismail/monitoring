@@ -44,6 +44,7 @@ export default class WinrmService implements DeviceProtocolService {
   /** Safely convert value to number */
   private toSafeNumber(value: unknown): number | null {
     if (value === null || value === undefined || value === '') return null
+    if (value === '*') return 0 // Explicitly handle port wildcard
     const num = Number(value)
     return Number.isNaN(num) ? null : num
   }
