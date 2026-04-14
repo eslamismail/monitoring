@@ -129,6 +129,12 @@ class WsService {
       return
     }
 
+    // delete all user sockets
+    UserSocket.query().delete().then(() => {
+      logger.info('Deleted all user sockets')
+    }).catch((error) => {
+      logger.error({ err: error }, 'Failed to delete user sockets')
+    })
     this.io = new Server(server.getNodeServer(), {
       cors: {
         origin: resolveSocketCors(),
