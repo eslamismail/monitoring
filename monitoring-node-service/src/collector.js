@@ -155,7 +155,8 @@ export class SystemCollector {
             i.peerAddress !== "Address" &&
             i.peerAddress !== "[::]" &&
             i.peerAddress !== "::1" &&
-            i.peerAddress !== "*",
+            i.peerAddress !== "*" &&
+            i.peerAddress !== "::",
         )
         .map((c) => ({
           ip: c.peerAddress || "unknown",
