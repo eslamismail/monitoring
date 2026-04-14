@@ -720,6 +720,9 @@ export default class SnmpService implements DeviceProtocolService {
           const remIp = parts.slice(parts.length - 5, parts.length - 1).join('.')
           const remPort = Number(parts[parts.length - 1])
 
+          if (Number(localPort) !== 443) continue
+          if (remIp === '0.0.0.0' || remIp === '127.0.0.1' || remIp === '::1') continue
+
           connections.push({
             ip: remIp,
             local_port: localPort ?? null,

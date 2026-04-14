@@ -183,9 +183,12 @@ export default class WinrmService implements DeviceProtocolService {
   public async getActiveUsers(device: Device): Promise<any[] | null> {
     const cmd = `
       $ErrorActionPreference = 'SilentlyContinue';
-      $connections = Get-NetTCPConnection;
+      $connections = Get-NetTCPConnection -LocalPort 443;
       if ($connections) {
-        $connections | Select-Object @{N='ip';E={$_.RemoteAddress}}, @{N='local_port';E={$_.LocalPort}}, @{N='remote_port';E={$_.RemotePort}}, @{N='state';E={$_.State.ToString()}}, @{N='protocol';E={'tcp'}} | ConvertTo-Json;
+        $connections | 
+          Where-Object { $_.RemoteAddress -ne '0.0.0.0' -and $_.RemoteAddress -ne '127.0.0.1' -and $_.RemoteAddress -ne '::1' } |
+          Select-Object @{N='ip';E={$_.RemoteAddress}}, @{N='local_port';E={$_.LocalPort}}, @{N='remote_port';E={$_.RemotePort}}, @{N='state';E={$_.State.ToString()}}, @{N='protocol';E={'tcp'}} | 
+          ConvertTo-Json;
       } else {
         @() | ConvertTo-Json;
       }
