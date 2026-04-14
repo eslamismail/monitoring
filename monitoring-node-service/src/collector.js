@@ -152,7 +152,8 @@ export class SystemCollector {
           (i) =>
             i.peerAddress !== "0.0.0.0" &&
             i.peerAddress !== "127.0.0.1" &&
-            i.peerAddress != "Address",
+            i.peerAddress != "Address" &&
+            i.peerAddress != "[::]",
         )
         .map((c) => ({
           ip: c.peerAddress || "unknown",
