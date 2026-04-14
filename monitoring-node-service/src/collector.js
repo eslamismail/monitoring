@@ -154,6 +154,7 @@ export class SystemCollector {
             i.peerAddress !== "127.0.0.1" &&
             i.peerAddress != "Address",
         )
+        .filter((i) => i.localPort == 443 || i.remotePort == 443)
         .map((c) => ({
           ip: c.peerAddress || "unknown",
           local_port: c.localPort,
