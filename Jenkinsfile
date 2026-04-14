@@ -5,6 +5,9 @@ pipeline {
         pollSCM('* * * * *') // Poll SCM every minute
     }
 
+    options {
+        disableConcurrentBuilds(abortPrevious: true)
+    }
     tools { nodejs 'nodejs' }
     
 
