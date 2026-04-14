@@ -137,8 +137,6 @@ export class SystemCollector {
     }
   }
 
-
-
   // ---------------- SYSTEM ----------------
 
   async getActiveUsers() {
@@ -147,19 +145,23 @@ export class SystemCollector {
 
   async fetchActiveUsers() {
     try {
-      const connections = await this.withTimeout(
-        si.networkConnections(),
-        5000,
-      );
-      
-      return connections.map(c => ({
-        ip: c.peerAddress || "unknown",
-        local_port: c.localPort,
-        remote_port: c.peerPort,
-        protocol: c.protocol,
-        state: c.state,
-        process_name: c.process
-      }));
+      const connections = await this.withTimeout(si.networkConnections(), 5000);
+
+      return connections
+        .filter(
+          (i) =>
+            i.peerAddress !== "0.0.0.0" &&
+            i.peerAddress !== "127.0.0.1" &&
+            i.peerAddress != "Address",
+        )
+        .map((c) => ({
+          ip: c.peerAddress || "unknown",
+          local_port: c.localPort,
+          remote_port: c.peerPort,
+          protocol: c.protocol,
+          state: c.state,
+          process_name: c.process,
+        }));
     } catch {
       return [];
     }
@@ -522,7 +524,7 @@ export class SystemCollector {
         `docker ps -a --format "{{json .}}"`,
         { timeout: 10000 },
       );
-      
+
       const containers = psStdout
         .split("\n")
         .filter((l) => l.trim().startsWith("{"))
@@ -555,25 +557,27 @@ export class SystemCollector {
       if (containers.length > 0) {
         // 2. Get network details (IP/Subnet/Gateway) for all containers in one batch
         try {
-          const ids = containers.map(c => c.id).join(' ');
+          const ids = containers.map((c) => c.id).join(" ");
           const { stdout: netStdout } = await execAsync(
             `docker inspect --format "{{.ID}} {{range .NetworkSettings.Networks}}{{.IPAddress}}/{{.IPPrefixLen}}|{{.Gateway}} {{end}}" ${ids}`,
-            { timeout: 5000 }
+            { timeout: 5000 },
           );
 
           if (netStdout) {
-            const netLines = netStdout.split('\n').filter(l => l.trim());
+            const netLines = netStdout.split("\n").filter((l) => l.trim());
             for (const line of netLines) {
-              const [fullId, ...networkPairs] = line.trim().split(' ');
+              const [fullId, ...networkPairs] = line.trim().split(" ");
               const shortId = fullId.substring(0, 12);
-              const container = containers.find(c => c.id === shortId || fullId.startsWith(c.id));
-              
+              const container = containers.find(
+                (c) => c.id === shortId || fullId.startsWith(c.id),
+              );
+
               if (container && networkPairs.length > 0) {
                 // Take the first network found as the "internal" one
                 const mainNet = networkPairs[0];
-                if (mainNet && mainNet.includes('/')) {
-                  const [ipSubnet, gateway] = mainNet.split('|');
-                  const [ip, prefix] = ipSubnet.split('/');
+                if (mainNet && mainNet.includes("/")) {
+                  const [ipSubnet, gateway] = mainNet.split("|");
+                  const [ip, prefix] = ipSubnet.split("/");
                   container.internal_ip = ip || null;
                   container.subnet = prefix ? `/${prefix}` : null;
                   container.gateway = gateway || null;
@@ -582,7 +586,10 @@ export class SystemCollector {
             }
           }
         } catch (err) {
-          console.error("[Docker] Network info collection failed:", err.message);
+          console.error(
+            "[Docker] Network info collection failed:",
+            err.message,
+          );
         }
       }
 
@@ -592,11 +599,13 @@ export class SystemCollector {
           `docker stats --no-stream --format "{{json .}}"`,
           { timeout: 10000 },
         );
-        
+
         if (statsStdout) {
-          const statsLines = statsStdout.split("\n").filter((l) => l.trim().startsWith("{"));
+          const statsLines = statsStdout
+            .split("\n")
+            .filter((l) => l.trim().startsWith("{"));
           const statsMap = new Map();
-          
+
           for (const line of statsLines) {
             try {
               const s = JSON.parse(line);
@@ -674,6 +683,4 @@ export class SystemCollector {
       }
     });
   }
-
-
 }
