@@ -136,6 +136,22 @@ const formatRelativeTime = (time) => moment(time).fromNow();
           </div>
         </div>
       </div>
+
+      <!-- Service Detail breakdown -->
+      <div class="service-detail">
+        <div class="service-item">
+          <v-icon size="12" class="mr-1" color="success">mdi-shield-lock</v-icon>
+          <span class="service-label">HTTPS:</span>
+          <span class="service-val">{{ liveLatestMetrics.https_users?.value || 0 }}</span>
+        </div>
+        <div class="service-item ml-4">
+          <v-icon size="12" class="mr-1" color="warning">mdi-shield-outline</v-icon>
+          <span class="service-label">HTTP:</span>
+          <span class="service-val">{{ liveLatestMetrics.http_users?.value || 0 }}</span>
+        </div>
+        <div class="ml-auto opacity-30 text-caption font-weight-bold">PORT 443/80</div>
+      </div>
+
       <div class="metric-card__chart">
         <Line :data="activeUsersChartData" :options="activeUsersChartOptions" />
       </div>
@@ -348,6 +364,31 @@ const formatRelativeTime = (time) => moment(time).fromNow();
 }
 .metric-card__bar-fill--error {
   background: #f87171;
+}
+
+.service-detail {
+  padding: 8px 18px;
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+}
+.service-item {
+  display: flex;
+  align-items: center;
+}
+.service-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  margin-right: 4px;
+}
+.service-val {
+  font-size: 0.85rem;
+  font-weight: 800;
+  font-family: monospace;
 }
 
 .metric-card__chart {

@@ -97,7 +97,9 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
                 "net_in": 0,
                 "net_out": 0,
                 "swap": 0,
-                "active_users": 0
+                "active_users": 0,
+                "http_users": 0,
+                "https_users": 0
             }
 
         val_raw = m.get('value', 0)
@@ -126,6 +128,10 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
             grouped[time_key]['net_out'] += val
         elif m_type in ['active_users', 'connections']:
             grouped[time_key]['active_users'] = max(grouped[time_key]['active_users'], val)
+        elif m_type == 'http_users':
+            grouped[time_key]['http_users'] = max(grouped[time_key]['http_users'], val)
+        elif m_type == 'https_users':
+            grouped[time_key]['https_users'] = max(grouped[time_key]['https_users'], val)
 
     sorted_keys = sorted(grouped.keys(), key=lambda x: grouped[x]['timestamp'])
     sorted_vals = [grouped[k] for k in sorted_keys]
@@ -178,6 +184,8 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
     mem_ts = DoubleExponentialSmoothing()
     net_in_ts = DoubleExponentialSmoothing()
     net_out_ts = DoubleExponentialSmoothing()
+    http_ts = DoubleExponentialSmoothing()
+    https_ts = DoubleExponentialSmoothing()
 
     for i, g in enumerate(sorted_vals):
         cpu = g.get('cpu', ml_config.defaults.cpu)
@@ -212,6 +220,14 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
             forecast_mem = max(0, min(100, mem_ts.predict(ml_config.smoothing.forecastSteps)))
             forecast_net_in = max(0, net_in_ts.predict(ml_config.smoothing.forecastSteps))
             forecast_net_out = max(0, net_out_ts.predict(ml_config.smoothing.forecastSteps))
+            
+            http_ts.update(g.get('http_users', 0))
+            https_ts.update(g.get('https_users', 0))
+            forecast_http = max(0, http_ts.predict(ml_config.smoothing.forecastSteps))
+            forecast_https = max(0, https_ts.predict(ml_config.smoothing.forecastSteps))
+        else:
+            forecast_http = g.get('http_users', 0)
+            forecast_https = g.get('https_users', 0)
 
         cpu_diff = cpu - forecast_cpu
         hour_rad = (2 * np.pi * g['hour']) / 24
@@ -219,11 +235,14 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
         hour_sin = np.sin(hour_rad)
         hour_cos = np.cos(hour_rad)
 
-        # Dynamic Unit of Work
-        cpu_per_user = max(cpu / active_users if active_users > 0 else ml_config.capacity.minCpuPerUser, ml_config.capacity.minCpuPerUser)
+        # Dynamic Unit of Work - Prioritize Service Users (HTTP/HTTPS) if available
+        service_users = g.get('http_users', 0) + g.get('https_users', 0)
+        calc_users = service_users if service_users > 0 else active_users
+        
+        cpu_per_user = max(cpu / calc_users if calc_users > 0 else ml_config.capacity.minCpuPerUser, ml_config.capacity.minCpuPerUser)
         ram_total_gb = float(specs.get('ram_total_gb', 8))
         ram_usage_gb = ram_total_gb * (memory / 100)
-        ram_per_user_gb = max(ram_usage_gb / active_users if active_users > 0 else ml_config.capacity.ramPerUserGb, 0.05)
+        ram_per_user_gb = max(ram_usage_gb / calc_users if calc_users > 0 else ml_config.capacity.ramPerUserGb, 0.05)
 
         # Safe Headroom
         safe_cpu_limit = 80
@@ -307,6 +326,10 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
             "hours_to_failure": hours_to_failure,
             "active_users": active_users,
             "forecast_active_users": active_users,
+            "http_users": g.get('http_users', 0),
+            "https_users": g.get('https_users', 0),
+            "forecast_http_users": forecast_http,
+            "forecast_https_users": forecast_https,
             "cpu_std": g.get('cpu_std', 0),
             "mem_std": g.get('memory_std', 0),
             "usage_intensity": g.get('usage_intensity', 0),
@@ -365,6 +388,10 @@ def create_sequences(data: List[Dict[str, Any]], window_size: int, specs: Dict[s
                 d.get('disk_io', 0),
                 d.get('active_users', 0),
                 d.get('forecast_active_users', 0),
+                d.get('http_users', 0),
+                d.get('forecast_http_users', 0),
+                d.get('https_users', 0),
+                d.get('forecast_https_users', 0),
                 d.get('cpu_std', 0),
                 d.get('mem_std', 0),
                 d.get('usage_intensity', 0),

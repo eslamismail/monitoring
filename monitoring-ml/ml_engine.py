@@ -52,6 +52,8 @@ def calculate_solutions(metrics: Dict[str, Any], anomaly_score: float) -> List[s
     memory = metrics.get('memory', 0)
     disk = metrics.get('disk', 0)
     processes = metrics.get('processes', 0)
+    http_users = metrics.get('http_users', 0)
+    https_users = metrics.get('https_users', 0)
     
     if cpu > 80:
         solutions.append("Optimize CPU intensive tasks")
@@ -61,6 +63,10 @@ def calculate_solutions(metrics: Dict[str, Any], anomaly_score: float) -> List[s
         solutions.append("Cleanup disk space")
     if processes > 500:
         solutions.append("Reduce process overhead")
+    if http_users > 100:
+        solutions.append("High unsecured HTTP traffic - consider forcing HTTPS")
+    if https_users > 200:
+        solutions.append("High service load - consider horizontal scaling")
     if anomaly_score > 0.8:
         solutions.append("Investigate system anomaly")
         

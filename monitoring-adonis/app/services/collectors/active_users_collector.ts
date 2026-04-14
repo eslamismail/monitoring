@@ -20,10 +20,15 @@ export default class ActiveUsersCollector implements MetricCollector {
   }
 
   async collect(device: Device): Promise<CollectorResult | null> {
+    const results = await this.collectAll(device)
+    return results.length > 0 ? results[0] : null
+  }
+
+  async collectAll(device: Device): Promise<CollectorResult[]> {
     const connections = await this.protocol.resolve(device).getActiveUsers(device)
 
     if (!Array.isArray(connections)) {
-      return null
+      return []
     }
 
     // Synchronize with database
@@ -36,7 +41,9 @@ export default class ActiveUsersCollector implements MetricCollector {
       for (const conn of connections) {
         if (!conn.ip || conn.ip === 'unknown') continue
 
-        logger.debug(`[ActiveUsersCollector] Syncing connection for device ${device.id}: ${conn.ip}:${conn.local_port} -> ${conn.remote_port}`)
+        logger.debug(
+          `[ActiveUsersCollector] Syncing connection for device ${device.id}: ${conn.ip}:${conn.local_port} -> ${conn.remote_port}`
+        )
 
         await DeviceActiveUser.updateOrCreate(
           {
@@ -58,9 +65,26 @@ export default class ActiveUsersCollector implements MetricCollector {
       logger.error(`Failed to sync active connections for device ${device.id}: ${err.message}`)
     }
 
-    return {
-      value: connections.length,
-      unit: 'connections',
-    }
+    const httpUsers = connections.filter((c) => parseInt(String(c.local_port)) === 80).length
+    const httpsUsers = connections.filter((c) => parseInt(String(c.local_port)) === 443).length
+
+    return [
+      {
+        value: connections.length,
+        unit: 'connections',
+      },
+      {
+        value: httpUsers,
+        unit: 'connections',
+        identifier: 'port_80',
+        metadata: { type: MetricType.HTTP_USERS },
+      },
+      {
+        value: httpsUsers,
+        unit: 'connections',
+        identifier: 'port_443',
+        metadata: { type: MetricType.HTTPS_USERS },
+      },
+    ]
   }
 }

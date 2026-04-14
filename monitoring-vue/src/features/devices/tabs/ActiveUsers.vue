@@ -145,9 +145,31 @@ const getStateColor = (state) => {
         </template>
 
         <template v-slot:item.local_port="{ item }">
-          <v-chip size="x-small" variant="tonal" color="secondary" class="font-weight-bold">
-            {{ item.local_port }}
-          </v-chip>
+          <div class="d-flex align-center">
+            <v-chip size="x-small" variant="tonal" color="secondary" class="font-weight-bold mr-2">
+              {{ item.local_port }}
+            </v-chip>
+            <v-chip
+              v-if="parseInt(item.local_port) === 443"
+              size="x-small"
+              color="success"
+              variant="flat"
+              class="font-weight-black"
+              density="compact"
+            >
+              HTTPS
+            </v-chip>
+            <v-chip
+              v-else-if="parseInt(item.local_port) === 80"
+              size="x-small"
+              color="warning"
+              variant="flat"
+              class="font-weight-black"
+              density="compact"
+            >
+              HTTP
+            </v-chip>
+          </div>
         </template>
 
         <template v-slot:item.protocol="{ item }">

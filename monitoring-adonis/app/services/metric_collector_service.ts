@@ -182,8 +182,35 @@ export default class MetricCollectorService {
                   result.metadata
                 )
               )
-            } else {
-              logger.debug(`Collector ${collector.getType()} returned null for device ${device.id}`)
+            }
+
+            // Also check for multiple metrics (collectAll) if the collector supports it
+            // but isn't one of the specialized types handled above
+            if (
+              typeof collector.collectAll === 'function' &&
+              !(collector instanceof DiskCollector) &&
+              !(collector instanceof NetworkCollector) &&
+              !(collector instanceof CustomCollector)
+            ) {
+              const results = await collector.collectAll(device)
+              // The first result is already handled by collect() above (usually)
+              // but Disk/Network etc handle their own pushing.
+              // For ActiveUsersCollector, collect() calls collectAll() and returns the first result.
+              // So we should only push from index 1 onwards to avoid duplication.
+              for (let i = 1; i < results.length; i++) {
+                const r = results[i]
+                metricsData.push(
+                  this.buildMetricData(
+                    device,
+                    (r.metadata?.type || collector.getType()) as MetricType,
+                    r.value,
+                    r.unit,
+                    now,
+                    r.identifier,
+                    r.metadata
+                  )
+                )
+              }
             }
           }
         } catch (e: any) {

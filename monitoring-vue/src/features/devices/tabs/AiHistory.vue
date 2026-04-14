@@ -80,8 +80,38 @@ const getQualityColor = (label) => {
         <div class="aih-summary-card__insight pa-4">
           <v-icon size="16" class="mr-2 opacity-50">mdi-brain</v-icon>
           <span class="aih-summary-card__insight-text"
-            ><b>System Insight:</b> {{ latestPrediction.system_insight || "Analyzing patterns..." }}</span
+            ><b>System Insight:</b>
+            {{
+              latestPrediction.system_insight || "Analyzing patterns..."
+            }}</span
           >
+        </div>
+
+        <!-- Neural Solutions List -->
+        <div
+          v-if="
+            latestPrediction.solutions && latestPrediction.solutions.length > 0
+          "
+          class="aih-solutions pa-4"
+        >
+          <div class="aih-solutions__title mb-2">
+            <v-icon size="13" color="success" class="mr-1"
+              >mdi-lightbulb-on</v-icon
+            >
+            Recommended Neural Solutions
+          </div>
+          <div class="aih-solutions__list">
+            <div
+              v-for="(sol, idx) in latestPrediction.solutions"
+              :key="idx"
+              class="aih-solution-item"
+            >
+              <v-icon size="10" class="mr-2" color="success"
+                >mdi-circle-small</v-icon
+              >
+              {{ sol }}
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -125,9 +155,7 @@ const getQualityColor = (label) => {
       </div>
       <div class="aih-chart-card aih-chart-card--half">
         <div class="aih-chart-card__header">
-          <span class="aih-chart-card__title"
-            >Neural Drift (Trace Error)</span
-          >
+          <span class="aih-chart-card__title">Neural Drift (Trace Error)</span>
         </div>
         <div class="aih-chart-card__body">
           <PredictionTraceChart :history="predictionHistory" />
@@ -163,9 +191,17 @@ const getQualityColor = (label) => {
         v-else
         :headers="[
           { title: 'Time', key: 'created_at', sortable: false },
-          { title: 'Failure Forecast', key: 'predicted_hours', sortable: false },
+          {
+            title: 'Failure Forecast',
+            key: 'predicted_hours',
+            sortable: false,
+          },
           { title: 'User Impact', key: 'predicted_users', sortable: false },
-          { title: 'Drift Error', key: 'reconstruction_error', sortable: false },
+          {
+            title: 'Drift Error',
+            key: 'reconstruction_error',
+            sortable: false,
+          },
           { title: 'Anomaly', key: 'anomaly_score', sortable: false },
           { title: 'Status', key: 'status', sortable: false },
         ]"
@@ -328,6 +364,29 @@ const getQualityColor = (label) => {
 .aih-summary-card__insight-text {
   font-size: 0.82rem;
   color: rgba(var(--v-theme-on-surface), 0.7);
+}
+
+.aih-solutions {
+  background: rgba(var(--v-theme-success), 0.03);
+  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+}
+.aih-solutions__title {
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #10b981;
+}
+.aih-solutions__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 4px 12px;
+}
+.aih-solution-item {
+  font-size: 0.78rem;
+  color: rgba(var(--v-theme-on-surface), 0.65);
+  display: flex;
+  align-items: center;
 }
 
 .aih-empty-small {
