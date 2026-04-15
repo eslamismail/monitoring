@@ -52,7 +52,7 @@ instance.interceptors.response.use(
 
     // Unwrap unified { status, data, message, meta } envelope
     if (body && (body.status === "success" || body.status === "error")) {
-      return body;
+      return body.data;
     }
     return body;
   },

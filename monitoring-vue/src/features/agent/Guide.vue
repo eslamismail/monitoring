@@ -32,9 +32,10 @@ const copy = (text: string, key: string) => {
   setTimeout(() => (copiedKey.value = null), 1800);
 };
 
+const token = crypto.randomUUID().replace(/-/g, "").toUpperCase();
 const envScript = `PORT=3001
-AUTH_TOKEN=your_secret_token_here
-AGENT_USE_HTTPS=false`;
+AUTH_TOKEN=${token}
+`;
 
 const pm2Script = `npm install -g pm2
 pm2 start src/index.js --name monitorapp-collector
@@ -207,13 +208,15 @@ const troubleshootingSteps = [
                     size="x-small"
                     variant="outlined"
                     prepend-icon="mdi-linux"
-                    >Linux: <code class="ml-1">/opt/monitorapp-collector</code></v-chip
+                    >Linux:
+                    <code class="ml-1">/opt/monitorapp-collector</code></v-chip
                   >
                   <v-chip
                     size="x-small"
                     variant="outlined"
                     prepend-icon="mdi-microsoft-windows"
-                    >Windows: <code class="ml-1">C:\monitorapp-collector</code></v-chip
+                    >Windows:
+                    <code class="ml-1">C:\monitorapp-collector</code></v-chip
                   >
                 </div>
               </v-timeline-item>
@@ -302,12 +305,8 @@ const troubleshootingSteps = [
 PORT=3001
 
 <span class="code-comment"># Must match the token set in MonitorApp when adding this device</span>
-AUTH_TOKEN=your_secret_token_here
-
-<span class="code-comment"># Set to true if serving over HTTPS (requires cert/key paths below)</span>
-AGENT_USE_HTTPS=false
-<span class="code-comment"># SSL_CERT_PATH=/etc/ssl/certs/agent.crt</span>
-<span class="code-comment"># SSL_KEY_PATH=/etc/ssl/private/agent.key</span></pre>
+AUTH_TOKEN={{token}}
+</pre>
                 </div>
                 <v-alert
                   type="warning"
@@ -423,10 +422,14 @@ pm2 startup</pre>
                     <span><code>pm2 status</code> — view agent status</span>
                     <v-divider vertical class="mx-1" />
                     <span
-                      ><code>pm2 logs monitorapp-collector</code> — tail live logs</span
+                      ><code>pm2 logs monitorapp-collector</code> — tail live
+                      logs</span
                     >
                     <v-divider vertical class="mx-1" />
-                    <span><code>pm2 restart monitorapp-collector</code> — restart</span>
+                    <span
+                      ><code>pm2 restart monitorapp-collector</code> —
+                      restart</span
+                    >
                   </div>
                 </v-expansion-panel-text>
               </v-expansion-panel>
@@ -447,7 +450,8 @@ pm2 startup</pre>
                 <v-expansion-panel-text>
                   <p class="text-body-2 text-medium-emphasis mb-3">
                     Create a unit file at
-                    <code>/etc/systemd/system/monitorapp-collector.service</code>:
+                    <code>/etc/systemd/system/monitorapp-collector.service</code
+                    >:
                   </p>
                   <div class="code-block rounded-lg mb-3 overflow-hidden">
                     <div
@@ -514,7 +518,8 @@ systemctl start monitorapp-collector</pre
                     >
                   </div>
                   <p class="text-caption text-medium-emphasis mt-2 mb-0">
-                    View logs: <code>journalctl -u monitorapp-collector -f</code>
+                    View logs:
+                    <code>journalctl -u monitorapp-collector -f</code>
                   </p>
                 </v-expansion-panel-text>
               </v-expansion-panel>
@@ -595,8 +600,8 @@ nssm start monitorapp-collector</pre
                 </v-expansion-panel-title>
                 <v-expansion-panel-text>
                   <p class="text-body-2 text-medium-emphasis mb-3">
-                    MonitorApp can push agent updates remotely without manual SSH
-                    access. The update cycle runs in three phases:
+                    MonitorApp can push agent updates remotely without manual
+                    SSH access. The update cycle runs in three phases:
                   </p>
                   <v-timeline
                     density="compact"

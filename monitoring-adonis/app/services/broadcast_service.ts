@@ -36,7 +36,7 @@ export default class BroadcastService {
    * When running in a background process (e.g. ace commands) the payload
    * is forwarded to the web server via an internal HTTP endpoint.
    */
-  async emit(room: string, event: string, payload: any): Promise<void> {
+  async emit(room: string, event: string, payload: any = {}): Promise<void> {
     const app = await import('@adonisjs/core/services/app').then((m) => m.default)
     const isBackgroundJob = app.getEnvironment() !== 'web'
 
@@ -66,8 +66,8 @@ export default class BroadcastService {
   /**
    * Emit an event to ALL connected clients (no room filtering).
    */
-  async broadcast(event: string, payload: any): Promise<void> {
-    const userId = payload.user_id || payload.userId
+  async broadcast(event: string, payload: any = {}): Promise<void> {
+    const userId = payload?.user_id || payload?.userId
     if (userId) {
       return this.emitToUser(userId, event, payload)
     }
