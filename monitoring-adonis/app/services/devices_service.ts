@@ -38,7 +38,11 @@ export default class DevicesService {
     const limit = query.limit !== undefined ? Number(query.limit) : 15
 
     const qb = Device.query()
-    if (!(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
+    if (
+      !(await user.hasRole('admin')) &&
+      !(await user.hasRole('super_admin')) &&
+      !(await user.hasRole('superadmin'))
+    ) {
       qb.where('user_id', user.id)
     }
     qb.select('*')
@@ -178,7 +182,11 @@ export default class DevicesService {
   async getAllAiPredictions(user: User) {
     // Fetch devices for the user with necessary relations
     const qb = Device.query()
-    if (!(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
+    if (
+      !(await user.hasRole('admin')) &&
+      !(await user.hasRole('super_admin')) &&
+      !(await user.hasRole('superadmin'))
+    ) {
       qb.where('user_id', user.id)
     }
     const devices = await qb.preload('group').preload('spec')
@@ -204,8 +212,7 @@ export default class DevicesService {
       try {
         const fifteenMinutesAgo = DateTime.now().minus({ minutes: 15 })
         const hasRequiredFields =
-          device.latest_prediction &&
-          device.latest_prediction.predicted_hours !== undefined
+          device.latest_prediction && device.latest_prediction.predicted_hours !== undefined
         const isFresh =
           device.last_predicted_at &&
           device.last_predicted_at > fifteenMinutesAgo &&
@@ -273,7 +280,11 @@ export default class DevicesService {
 
   async show(id: number, user: User) {
     const qb = Device.query().where('id', id)
-    if (!(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
+    if (
+      !(await user.hasRole('admin')) &&
+      !(await user.hasRole('super_admin')) &&
+      !(await user.hasRole('superadmin'))
+    ) {
       qb.where('user_id', user.id)
     }
     const device = await qb.preload('group').preload('custom_oids').preload('spec').firstOrFail()
@@ -331,9 +342,8 @@ export default class DevicesService {
     try {
       const fifteenMinutesAgo = DateTime.now().minus({ minutes: 15 })
       const hasRequiredFields =
-        device.latest_prediction &&
-        device.latest_prediction.predicted_hours !== undefined
-      
+        device.latest_prediction && device.latest_prediction.predicted_hours !== undefined
+
       const isFresh =
         device.last_predicted_at &&
         device.last_predicted_at > fifteenMinutesAgo &&
@@ -654,7 +664,12 @@ export default class DevicesService {
 
   async getDeviceWithMetrics(id: number, user?: User) {
     const qb = Device.query().where('id', id)
-    if (user && !(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
+    if (
+      user &&
+      !(await user.hasRole('admin')) &&
+      !(await user.hasRole('super_admin')) &&
+      !(await user.hasRole('superadmin'))
+    ) {
       qb.where('user_id', user.id)
     }
     const device = await qb.firstOrFail()

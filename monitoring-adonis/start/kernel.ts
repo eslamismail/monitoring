@@ -48,4 +48,3 @@ export const middleware = router.named({
   admin: () => import('#middleware/admin_middleware'),
   throttle: () => import('#middleware/limiter_middleware'),
 })
-

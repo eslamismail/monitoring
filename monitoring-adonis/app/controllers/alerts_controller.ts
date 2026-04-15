@@ -16,7 +16,10 @@ export default class AlertsController extends BaseController {
    * List alerts with optional filtering and pagination.
    */
   async index(ctx: HttpContext) {
-    const data = await this.alertsService.index(ctx.auth.user!, await ctx.request.validateUsing(listQueryValidator))
+    const data = await this.alertsService.index(
+      ctx.auth.user!,
+      await ctx.request.validateUsing(listQueryValidator)
+    )
     return this.paginate(ctx, data)
   }
 

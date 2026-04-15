@@ -19,7 +19,7 @@ export default class CleanupHistory extends BaseCommand {
       // Get retention from settings or default to 30 days
       const retentionSetting = await Setting.findBy('key', 'data_retention_days')
       const retentionDays = retentionSetting ? Number(retentionSetting.value || '30') : 30
-      
+
       const cutoff = DateTime.now().minus({ days: retentionDays }).toSQL()
 
       this.logger.info(`Cleaning up AI history older than ${retentionDays} days (${cutoff})...`)

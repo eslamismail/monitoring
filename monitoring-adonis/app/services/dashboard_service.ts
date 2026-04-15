@@ -46,7 +46,7 @@ export default class DashboardService {
           q.from('devices').select('id')
           if (userId) q.where('user_id', userId)
         })
-        .whereIn('metric_type', ['cpu', 'memory', 'disk'])
+        .whereIn('metric_type', ['cpu', 'memory', 'disk', 'active_users'])
         .groupBy('device_id', 'metric_type')
         .select('device_id', 'metric_type')
         .select(db.raw('MAX(collected_at) as latest_ts'))
@@ -67,11 +67,13 @@ export default class DashboardService {
       let avgCpu = 0
       let avgMemory = 0
       let avgDisk = 0
+      let avgActiveUsers = 0
 
       for (const avgRow of averages) {
         if (avgRow.metric_type === 'cpu') avgCpu = Number(avgRow.avg_value)
         if (avgRow.metric_type === 'memory') avgMemory = Number(avgRow.avg_value)
         if (avgRow.metric_type === 'disk') avgDisk = Number(avgRow.avg_value)
+        if (avgRow.metric_type === 'active_users') avgActiveUsers = Number(avgRow.avg_value)
       }
 
       const dataRange = await db
@@ -97,6 +99,7 @@ export default class DashboardService {
         cpu: avgCpu,
         memory: avgMemory,
         disk: avgDisk,
+        active_users: avgActiveUsers,
         data_range: {
           start: dataRange?.start || null,
           end: dataRange?.end || null,
@@ -114,9 +117,7 @@ export default class DashboardService {
     if (userId) {
       devicesQuery.where('user_id', userId)
     }
-    const devices = await devicesQuery
-      .preload('group')
-      .preload('spec')
+    const devices = await devicesQuery.preload('group').preload('spec')
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
 
     const { default: MetricModel } = await import('#models/metric')
@@ -169,7 +170,7 @@ export default class DashboardService {
           q.from('devices').select('id')
           if (userId) q.where('user_id', userId)
         })
-        .whereIn('metric_type', ['cpu', 'memory', 'disk'])
+        .whereIn('metric_type', ['cpu', 'memory', 'disk', 'active_users'])
         .andWhere('collected_at', '>=', since)
         .groupBy('metric_type')
         .groupByRaw("DATE_FORMAT(collected_at, '%Y-%m-%dT%H:%i:%s.000Z')")
@@ -191,9 +192,7 @@ export default class DashboardService {
     if (userId) {
       devicesQuery.where('user_id', userId)
     }
-    const devices = await devicesQuery
-      .preload('group')
-      .preload('spec')
+    const devices = await devicesQuery.preload('group').preload('spec')
 
     const { default: MetricModel } = await import('#models/metric')
     const latestUptimeMetrics = await MetricModel.query()

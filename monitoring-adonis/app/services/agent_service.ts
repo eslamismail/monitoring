@@ -258,7 +258,7 @@ export default class AgentService implements DeviceProtocolService {
 
     if (Array.isArray(users)) {
       return users.map((u: any) => ({
-        ip: typeof u === 'string' ? u : u.ip ?? u.ip_address ?? u.address ?? 'unknown',
+        ip: typeof u === 'string' ? u : (u.ip ?? u.ip_address ?? u.address ?? 'unknown'),
         local_port: this.toSafeNumber(u.local_port ?? u.localPort),
         remote_port: this.toSafeNumber(u.remote_port ?? u.remotePort ?? u.peerPort),
         protocol: u.protocol ?? 'tcp',

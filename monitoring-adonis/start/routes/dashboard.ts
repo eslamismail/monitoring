@@ -10,4 +10,3 @@ router
     router.get('/dashboard/chart', [DashboardController, 'chart'])
   })
   .use([middleware.auth(), middleware.throttle({ limiter: 'api' })])
-

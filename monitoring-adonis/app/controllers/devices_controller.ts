@@ -22,7 +22,10 @@ export default class DevicesController extends BaseController {
    */
   async index(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const data = await this.devicesService.index(user, await ctx.request.validateUsing(listQueryValidator))
+    const data = await this.devicesService.index(
+      user,
+      await ctx.request.validateUsing(listQueryValidator)
+    )
     return this.paginate(ctx, data)
   }
 

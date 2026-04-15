@@ -65,12 +65,10 @@ const notificationCount = computed(() => monitoringStore.openIncidentsCount);
 const toggleTheme = () => {
   document.documentElement.classList.add("theme-transitioning");
   const newTheme = theme.global.current.value.dark ? "light" : "dark";
-  settingsStore.settings.theme = newTheme;
-  settingsStore.applyTheme();
-  // silent: true suppresses the success toast for background settings saves
-  axios
-    .put("/settings", { settings: { theme: newTheme } }, { silent: true })
-    .catch(() => {});
+
+  // Use the new per-user persistence action
+  settingsStore.updateUserSetting("theme", newTheme);
+
   setTimeout(
     () => document.documentElement.classList.remove("theme-transitioning"),
     500,
@@ -79,14 +77,7 @@ const toggleTheme = () => {
 
 const toggleSound = () => {
   soundEnabled.value = !soundEnabled.value;
-  localStorage.setItem("sound_notifications", soundEnabled.value.toString());
-  axios
-    .put(
-      "/settings",
-      { settings: { sound_notifications: soundEnabled.value } },
-      { silent: true },
-    )
-    .catch(() => {});
+  settingsStore.updateUserSetting("sound_notifications", soundEnabled.value);
 };
 
 const notificationAudio = new Audio("/notification.mp3");
@@ -111,7 +102,7 @@ const fetchIncidentsCount = async () => {
 };
 
 onMounted(async () => {
-  await settingsStore.fetchSettings();
+  await settingsStore.fetchSettings(auth.user?.ui_settings);
   soundEnabled.value = settingsStore.soundEnabled;
   updateTime();
   setInterval(updateTime, 60000);

@@ -102,7 +102,11 @@ export default class BroadcastService {
   /**
    * Convenience method to emit to a user-specific room.
    */
-  async emitToUser(user: number | string | { id: number | string }, event: string, payload: any): Promise<void> {
+  async emitToUser(
+    user: number | string | { id: number | string },
+    event: string,
+    payload: any
+  ): Promise<void> {
     const id = typeof user === 'object' ? user.id : user
     return this.emit(`user:${id}`, event, payload)
   }

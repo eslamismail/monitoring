@@ -124,17 +124,18 @@ class WsService {
     }
   }
 
-  public boot() {
+  public async boot() {
     if (this.io) {
       return
     }
 
     // delete all user sockets
-    UserSocket.query().delete().then(() => {
+    try {
       logger.info('Deleted all user sockets')
-    }).catch((error) => {
+      await UserSocket.query().delete()
+    } catch (error) {
       logger.error({ err: error }, 'Failed to delete user sockets')
-    })
+    }
     this.io = new Server(server.getNodeServer(), {
       cors: {
         origin: resolveSocketCors(),
@@ -259,22 +260,22 @@ class WsService {
         const currentSubs = socket.data.subscriptions as Set<string>
         if (currentSubs) {
           for (const room of currentSubs) {
-          const deviceMatch = /^device\.(\d+)$/.exec(room)
-          if (deviceMatch) {
-            const deviceId = Number.parseInt(deviceMatch[1]!, 10)
-            // Use a short delay or process.nextTick to ensure the socket is counted as "gone" from the room
-            process.nextTick(async () => {
-              await this.stopDockerPolling(deviceId)
-              await this.stopConnectionsPolling(deviceId)
-            })
-          } else if (room === 'admin:logs') {
-            process.nextTick(async () => {
-              await this.stopLogPolling()
-            })
+            const deviceMatch = /^device\.(\d+)$/.exec(room)
+            if (deviceMatch) {
+              const deviceId = Number.parseInt(deviceMatch[1]!, 10)
+              // Use a short delay or process.nextTick to ensure the socket is counted as "gone" from the room
+              process.nextTick(async () => {
+                await this.stopDockerPolling(deviceId)
+                await this.stopConnectionsPolling(deviceId)
+              })
+            } else if (room === 'admin:logs') {
+              process.nextTick(async () => {
+                await this.stopLogPolling()
+              })
+            }
           }
         }
-      }
-    })
+      })
 
       socket.on('disconnect', async () => {
         logger.info(`Client disconnected: ${socket.id}`)
@@ -454,7 +455,9 @@ class WsService {
     try {
       const DevicesService = (await import('#services/devices_service')).default
       const devicesService = await app.container.make(DevicesService)
-      const user = await User.query().whereHas('userRoles', q => q.where('slug', 'admin')).first() 
+      const user = await User.query()
+        .whereHas('userRoles', (q) => q.where('slug', 'admin'))
+        .first()
       if (!user) return
 
       const connections = await devicesService.getActiveUsers(deviceId, user)

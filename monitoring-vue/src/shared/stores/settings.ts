@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { settingsService } from "@api";
+import { authService, settingsService } from "@api";
 import { vuetify } from "@plugins/vuetify";
 
 export const useSettingsStore = defineStore("settings", {
@@ -31,22 +31,47 @@ export const useSettingsStore = defineStore("settings", {
     secondaryColor: (state): string =>
       state.settings.secondary_color ?? "#424242",
     appName: (state): string => state.settings.app_name ?? "MonitorApp",
-    displayDensity: (state): string => state.settings.display_density ?? "comfortable",
+    displayDensity: (state): string =>
+      state.settings.display_density ?? "comfortable",
   },
   actions: {
-    async fetchSettings() {
+    async fetchSettings(userSettings?: Record<string, any>) {
       try {
         const data = await settingsService.getAll();
-        // Merge fetched settings over defaults
+        // Merge fetched system settings over defaults
         Object.keys(data).forEach((key) => {
           if (data[key] !== undefined && data[key] !== null) {
             this.settings[key] = data[key];
           }
         });
+
+        // Merge user-specific settings if provided (takes precedence)
+        if (userSettings) {
+          Object.keys(userSettings).forEach((key) => {
+            if (userSettings[key] !== undefined && userSettings[key] !== null) {
+              this.settings[key] = userSettings[key];
+            }
+          });
+        }
+
         this.loaded = true;
         this.applyTheme();
       } catch {
         // silently ignore — defaults remain active
+      }
+    },
+
+    async updateUserSetting(key: string, value: any) {
+      // Optimistically update local state
+      this.settings[key] = value;
+      if (key === "theme") this.applyTheme();
+
+      try {
+        await authService.updateProfile({
+          ui_settings: { [key]: value },
+        });
+      } catch (err) {
+        console.error("Failed to persist user setting:", err);
       }
     },
 

@@ -710,7 +710,7 @@ export default class SnmpService implements DeviceProtocolService {
         9: 'LAST_ACK',
         10: 'CLOSING',
         11: 'TIME_WAIT',
-        12: 'DELETE_TCB'
+        12: 'DELETE_TCB',
       }
 
       for (const [oid, state] of Object.entries(states)) {
@@ -729,7 +729,7 @@ export default class SnmpService implements DeviceProtocolService {
             remote_port: remPort ?? null,
             protocol: 'tcp',
             state: stateMap[Number(state)] || 'ESTABLISHED',
-            process_name: null
+            process_name: null,
           })
         }
       }

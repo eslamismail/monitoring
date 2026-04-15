@@ -104,7 +104,9 @@ export default class CollectorProvider {
       await this.runAiTrainingCycle(logger, mlService)
     })
 
-    logger.info('[CollectorProvider] Scheduler active: Metrics (10s), AI Prediction (30m), AI Training (60s).')
+    logger.info(
+      '[CollectorProvider] Scheduler active: Metrics (10s), AI Prediction (30m), AI Training (60s).'
+    )
   }
 
   /**
@@ -132,10 +134,7 @@ export default class CollectorProvider {
    * Logic for processing the AI training queue.
    * Staggers requests to the ML service to prevent CPU/RAM pressure.
    */
-  private async runAiTrainingCycle(
-    logger: any,
-    mlService: MlPredictionService
-  ) {
+  private async runAiTrainingCycle(logger: any, mlService: MlPredictionService) {
     try {
       const aiTrainInterval = await this.getAiTrainInterval()
       const threshold = DateTime.now().minus({ hours: aiTrainInterval }).toSQL()

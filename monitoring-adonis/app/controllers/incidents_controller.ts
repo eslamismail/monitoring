@@ -18,7 +18,10 @@ export default class IncidentsController extends BaseController {
    */
   async index(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const data = await this.incidentsService.index(user, await ctx.request.validateUsing(listQueryValidator))
+    const data = await this.incidentsService.index(
+      user,
+      await ctx.request.validateUsing(listQueryValidator)
+    )
     return this.paginate(ctx, data)
   }
 

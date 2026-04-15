@@ -6,7 +6,11 @@ import User from '#models/user'
 export default class DeviceGroupsService {
   async index(user: User) {
     const qb = DeviceGroup.query()
-    if (!(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
+    if (
+      !(await user.hasRole('admin')) &&
+      !(await user.hasRole('super_admin')) &&
+      !(await user.hasRole('superadmin'))
+    ) {
       qb.where('user_id', user.id)
     }
     return qb.orderBy('name', 'asc')
@@ -14,7 +18,11 @@ export default class DeviceGroupsService {
 
   async show(id: number, user: User) {
     const qb = DeviceGroup.query().where('id', id)
-    if (!(await user.hasRole('admin')) && !(await user.hasRole('super_admin')) && !(await user.hasRole('superadmin'))) {
+    if (
+      !(await user.hasRole('admin')) &&
+      !(await user.hasRole('super_admin')) &&
+      !(await user.hasRole('superadmin'))
+    ) {
       qb.where('user_id', user.id)
     }
     return qb.preload('devices').firstOrFail()

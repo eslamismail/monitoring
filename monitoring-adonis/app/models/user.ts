@@ -50,6 +50,9 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
   @column({ serializeAs: null })
   declare password: string
 
+  @column()
+  declare ui_settings: Record<string, any> | null
+
   @column.dateTime({ autoCreate: true })
   declare created_at: DateTime
 

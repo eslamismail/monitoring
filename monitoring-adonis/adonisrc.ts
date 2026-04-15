@@ -56,7 +56,7 @@ export default defineConfig({
     () => import('#providers/acl_provider'),
     () => import('@adonisjs/mail/mail_provider'),
     () => import('@holoyan/adonisjs-permissions/role_permission_provider'),
-    () => import('@adonisjs/limiter/limiter_provider')
+    () => import('@adonisjs/limiter/limiter_provider'),
   ],
 
   /*

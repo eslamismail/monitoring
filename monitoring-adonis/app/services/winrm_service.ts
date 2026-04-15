@@ -198,14 +198,14 @@ export default class WinrmService implements DeviceProtocolService {
     try {
       const raw = await this.executePs(device, cmd)
       const list = Array.isArray(raw) ? raw : raw ? [raw] : []
-      
+
       return list.map((c: any) => ({
         ip: c.ip || 'unknown',
         local_port: this.toSafeNumber(c.local_port),
         remote_port: this.toSafeNumber(c.remote_port),
         protocol: c.protocol || 'tcp',
         state: c.state || 'ESTABLISHED',
-        process_name: null // WinRM Get-NetTCPConnection doesn't easily show process name in one cmd
+        process_name: null, // WinRM Get-NetTCPConnection doesn't easily show process name in one cmd
       }))
     } catch (err: any) {
       logger.debug(`getActiveUsers failed for WinRM device ${device.id}: ${err.message}`)

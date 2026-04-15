@@ -1,7 +1,7 @@
 <template>
   <div
     class="stat-card"
-    :class="{ 'is-clickable': clickable && !loading }"
+    :class="[{ 'is-clickable': clickable && !loading }, `stat-card--${color}`]"
     @click="!loading && clickable && $emit('click')"
   >
     <div v-if="loading" class="stat-card__skeleton">
@@ -32,10 +32,11 @@
           <v-progress-circular
             :model-value="Number(value)"
             :color="color"
-            :size="36"
+            :size="38"
             :width="3"
+            class="stat-card__progress"
           >
-            <span class="stat-card__circle-val">{{ value }}</span>
+            <!-- Removed redundant inner text -->
           </v-progress-circular>
         </div>
       </div>
@@ -63,30 +64,79 @@ defineEmits(["click"]);
 <style scoped>
 .stat-card {
   height: 100%;
-  border-radius: 14px;
+  border-radius: 20px;
   background: rgba(var(--v-theme-on-surface), 0.03);
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
-  padding: 18px 20px;
-  transition: all 0.2s ease;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  padding: 24px;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   overflow: hidden;
+  box-shadow: 0 4px 24px -8px rgba(0, 0, 0, 0.12);
 }
 
+/* Subtle background glow */
 .stat-card::before {
   content: "";
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(var(--v-theme-primary), 0.2),
-    transparent
+  top: -20%;
+  right: -10%;
+  width: 100px;
+  height: 100px;
+  background: radial-gradient(
+    circle,
+    rgba(var(--v-theme-primary), 0.05) 0%,
+    transparent 70%
   );
-  opacity: 0;
-  transition: opacity 0.2s ease;
+  z-index: 0;
+  pointer-events: none;
+}
+.stat-card--info::before {
+  background: radial-gradient(
+    circle,
+    rgba(var(--v-theme-info), 0.05) 0%,
+    transparent 70%
+  );
+}
+.stat-card--warning::before {
+  background: radial-gradient(
+    circle,
+    rgba(var(--v-theme-warning), 0.05) 0%,
+    transparent 70%
+  );
+}
+.stat-card--error::before {
+  background: radial-gradient(
+    circle,
+    rgba(var(--v-theme-error), 0.05) 0%,
+    transparent 70%
+  );
+}
+
+.stat-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    145deg,
+    rgba(var(--v-theme-on-surface), 0.12),
+    transparent 40%,
+    transparent 60%,
+    rgba(var(--v-theme-on-surface), 0.06)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: xor;
+  -webkit-mask-composite: destination-out;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .is-clickable {
@@ -95,111 +145,109 @@ defineEmits(["click"]);
 
 .is-clickable:hover {
   background: rgba(var(--v-theme-on-surface), 0.05);
-  border-color: rgba(var(--v-theme-primary), 0.2);
-  transform: translateY(-2px);
-}
-
-.is-clickable:hover::before {
-  opacity: 1;
-}
-
-.stat-card__skeleton {
-  height: 80px;
+  border-color: rgba(var(--v-theme-on-surface), 0.15);
+  transform: translateY(-5px);
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.2);
 }
 
 .stat-card__inner {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .stat-card__top {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .stat-card__icon-wrap {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.06);
+  transition: all 0.3s ease;
+}
+
+.stat-card:hover .stat-card__icon-wrap {
+  transform: scale(1.1) rotate(-5deg);
 }
 
 .stat-card__icon-wrap--primary {
-  background: rgba(var(--v-theme-primary), 0.15);
-}
-.stat-card__icon-wrap--success {
-  background: rgba(var(--v-theme-success), 0.15);
-}
-.stat-card__icon-wrap--warning {
-  background: rgba(var(--v-theme-warning), 0.15);
-}
-.stat-card__icon-wrap--error {
-  background: rgba(var(--v-theme-error), 0.15);
+  background: rgba(var(--v-theme-primary), 0.08);
+  border-color: rgba(var(--v-theme-primary), 0.15);
 }
 .stat-card__icon-wrap--info {
-  background: rgba(var(--v-theme-info), 0.15);
+  background: rgba(var(--v-theme-info), 0.08);
+  border-color: rgba(var(--v-theme-info), 0.15);
 }
-.stat-card__icon-wrap--secondary {
-  background: rgba(var(--v-theme-secondary), 0.15);
+.stat-card__icon-wrap--warning {
+  background: rgba(var(--v-theme-warning), 0.08);
+  border-color: rgba(var(--v-theme-warning), 0.15);
+}
+.stat-card__icon-wrap--error {
+  background: rgba(var(--v-theme-error), 0.08);
+  border-color: rgba(var(--v-theme-error), 0.15);
 }
 
 .stat-card__label {
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-size: 0.7rem;
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: rgba(var(--v-theme-on-surface), 0.45);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  letter-spacing: 0.15em;
+  color: rgba(var(--v-theme-on-surface), 0.35);
 }
 
 .stat-card__bottom {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
 }
 
 .stat-card__value-group {
   display: flex;
   align-items: baseline;
-  gap: 3px;
+  gap: 4px;
 }
 
 .stat-card__value {
-  font-size: 1.6rem;
-  font-weight: 800;
+  font-size: 2.2rem;
+  font-weight: 900;
   line-height: 1;
-  color: rgba(var(--v-theme-on-surface), 0.95);
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  color: rgba(var(--v-theme-on-surface), 0.9);
+  font-family: "Outfit", "Inter", sans-serif;
 }
 
 .stat-card__suffix {
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: 0.9rem;
+  font-weight: 700;
   color: rgba(var(--v-theme-on-surface), 0.3);
 }
 
 .stat-card__sparkline {
-  width: 80px;
-  height: 36px;
-  flex-shrink: 0;
+  flex: 1;
+  height: 40px;
+  max-width: 120px;
 }
 
 .stat-card__circle {
-  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.stat-card__circle-val {
-  font-size: 0.65rem;
-  font-weight: 800;
-  color: rgba(var(--v-theme-on-surface), 0.9);
+.stat-card__progress {
+  opacity: 0.8;
+  filter: drop-shadow(0 0 4px rgba(var(--v-theme-on-surface), 0.1));
 }
 </style>

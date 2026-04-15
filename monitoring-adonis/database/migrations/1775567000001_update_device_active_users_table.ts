@@ -20,13 +20,19 @@ export default class extends BaseSchema {
     await runSafe(`ALTER TABLE ${this.tableName} ADD COLUMN process_name VARCHAR(255) NULL`)
 
     // Satisfy FK by adding a plain index before dropping the unique one
-    await runSafe(`CREATE INDEX device_active_users_device_id_index ON ${this.tableName} (device_id)`)
+    await runSafe(
+      `CREATE INDEX device_active_users_device_id_index ON ${this.tableName} (device_id)`
+    )
 
     // Drop old unique constraint
-    await runSafe(`ALTER TABLE ${this.tableName} DROP INDEX device_active_users_device_id_ip_address_unique`)
+    await runSafe(
+      `ALTER TABLE ${this.tableName} DROP INDEX device_active_users_device_id_ip_address_unique`
+    )
 
     // Add new unique composite constraint
-    await runSafe(`ALTER TABLE ${this.tableName} ADD UNIQUE INDEX device_active_users_conn_unique (device_id, ip_address, local_port, remote_port, protocol)`)
+    await runSafe(
+      `ALTER TABLE ${this.tableName} ADD UNIQUE INDEX device_active_users_conn_unique (device_id, ip_address, local_port, remote_port, protocol)`
+    )
   }
 
   async down() {
@@ -37,7 +43,7 @@ export default class extends BaseSchema {
       table.dropColumn('protocol')
       table.dropColumn('state')
       table.dropColumn('process_name')
-      
+
       table.unique(['device_id', 'ip_address'])
     })
   }

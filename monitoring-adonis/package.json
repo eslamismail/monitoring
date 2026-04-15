@@ -48,6 +48,7 @@
     "fs-extra": "^11.3.4",
     "hot-hook": "^0.4.0",
     "prettier": "^3.5.3",
+    "prettier-edgejs": "^0.2.16",
     "rimraf": "^6.1.3",
     "ts-node-maintained": "^10.9.5",
     "ts-prune": "^0.10.3",

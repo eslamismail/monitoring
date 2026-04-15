@@ -49,7 +49,8 @@ export default class MlPredictionService {
 
     const rows = metrics.map((row) => {
       const start = row.$extras.interval_start
-      const collectedAt = start instanceof Date ? start.toISOString() : String(start).replace(' ', 'T')
+      const collectedAt =
+        start instanceof Date ? start.toISOString() : String(start).replace(' ', 'T')
 
       return {
         collected_at: collectedAt,
@@ -230,7 +231,7 @@ export default class MlPredictionService {
       const reconstructionError = result.reconstruction_error || 0
       let blendedHours = result.predicted_hours
 
-      // STRICT BLENDING: 
+      // STRICT BLENDING:
       // 1. If trust is low (< 60)
       // 2. OR if reconstruction error is extreme (> 1.0)
       // 3. OR if data history is very short (< 3 days)
@@ -240,7 +241,8 @@ export default class MlPredictionService {
       } else if (trust < 80) {
         // Smooth transition between Sanity and Neural for medium-trust models
         const weight = (trust - 60) / 20
-        blendedHours = (result.sanity_predicted_hours || 0) * (1 - weight) + result.predicted_hours * weight
+        blendedHours =
+          (result.sanity_predicted_hours || 0) * (1 - weight) + result.predicted_hours * weight
       }
 
       // Ensure hours to failure is never negative
@@ -259,7 +261,8 @@ export default class MlPredictionService {
         predicted_date: protectedDate,
         predicted_users: result.predicted_capacity ?? result.current_capacity ?? 1,
         expected_capacity: result.predicted_capacity ?? result.current_capacity ?? 1,
-        system_insight: reconstructionError > 1.0 ? 'Anomaly Detected' : (result.system_insight || 'Stable'),
+        system_insight:
+          reconstructionError > 1.0 ? 'Anomaly Detected' : result.system_insight || 'Stable',
         status: this.calculateStatus(blendedHours, latestMetrics),
         anomaly_score: Number((result.anomaly_score || 0).toFixed(2)),
         feature_importance: result.feature_importance || {
@@ -268,16 +271,21 @@ export default class MlPredictionService {
           disk: 25,
           network: 25,
         },
-        based_on_data_days: result.based_on_data_days !== undefined
-          ? result.based_on_data_days
-          : Number(Math.max(0, DateTime.now().diff(device.created_at, 'days').days).toFixed(2)),
+        based_on_data_days:
+          result.based_on_data_days !== undefined
+            ? result.based_on_data_days
+            : Number(Math.max(0, DateTime.now().diff(device.created_at, 'days').days).toFixed(2)),
         confidence_score: trust,
         consecutive_anomalies: device.consecutive_anomalies || 0,
-        trigger_heavy_logging: reconstructionError > 0.5 || result.anomaly_score > 0.8 || !result.is_validated,
+        trigger_heavy_logging:
+          reconstructionError > 0.5 || result.anomaly_score > 0.8 || !result.is_validated,
         total_rows: history.length,
         is_validated: result.is_validated && reconstructionError < 1.0,
         reconstruction_error: Math.min(999999, Number(reconstructionError.toFixed(4))),
-        quality_label: this.calculateQualityLabel(reconstructionError, result.is_validated && reconstructionError < 1.0),
+        quality_label: this.calculateQualityLabel(
+          reconstructionError,
+          result.is_validated && reconstructionError < 1.0
+        ),
         data_start_date: result.data_start_date,
         data_end_date: result.data_end_date,
         solutions: result.solutions || [],
@@ -320,7 +328,9 @@ export default class MlPredictionService {
           feature_importance: prediction.feature_importance,
         })
       } catch (historyErr) {
-        logger.error(`[MlPredictionService] Failed to save prediction history: ${historyErr.message}`)
+        logger.error(
+          `[MlPredictionService] Failed to save prediction history: ${historyErr.message}`
+        )
       }
 
       return prediction
@@ -414,7 +424,9 @@ export default class MlPredictionService {
             }
           : null,
         metrics: {
-          cpu: latestMetrics.cpu?.value ? Number(latestMetrics.cpu.value).toFixed(2) : (0).toFixed(2),
+          cpu: latestMetrics.cpu?.value
+            ? Number(latestMetrics.cpu.value).toFixed(2)
+            : (0).toFixed(2),
           memory: latestMetrics.memory?.value
             ? Number(latestMetrics.memory.value).toFixed(2)
             : (0).toFixed(2),
@@ -424,7 +436,9 @@ export default class MlPredictionService {
         next_train_at: nextTrainAt.toISO(),
       })
     } catch (err: any) {
-      logger.error(`[MlPredictionService] Failed to notify frontend for device ${device.id}: ${err.message}`)
+      logger.error(
+        `[MlPredictionService] Failed to notify frontend for device ${device.id}: ${err.message}`
+      )
     }
   }
 }

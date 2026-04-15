@@ -25,4 +25,3 @@ router
     router.post('/devices/:id/agent-update', [AgentController, 'update'])
   })
   .use([middleware.auth(), middleware.throttle({ limiter: 'api' })])
-
