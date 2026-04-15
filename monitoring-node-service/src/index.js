@@ -41,9 +41,9 @@ app.use((req, res, next) => {
   const token = req.headers["x-auth-token"];
 
   if (!token || token !== AUTH_TOKEN) {
-    // return res
-    //   .status(401)
-    //   .json({ error: "Unauthorized: Invalid or missing token" });
+    return res
+      .status(401)
+      .json({ error: "Unauthorized: Invalid or missing token" });
   }
 
   next();
