@@ -309,11 +309,11 @@ export class SystemCollector {
     try {
       const mem = await this.withTimeout(si.mem(), 5000);
 
-      const total = mem.total;
-      const used = mem.used;
+      const { total, used, available } = mem;
 
+      const mem_percent = ((total - available) / total) * 100;
       return {
-        value: Number(((used / total) * 100).toFixed(2)),
+        value: Number(mem_percent.toFixed(2)),
         unit: "%",
         metadata: {
           total_kb: Math.round(total / 1024),
