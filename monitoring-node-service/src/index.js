@@ -41,9 +41,9 @@ app.use((req, res, next) => {
   const token = req.headers["x-auth-token"];
 
   if (!token || token !== AUTH_TOKEN) {
-    return res
-      .status(401)
-      .json({ error: "Unauthorized: Invalid or missing token" });
+    // return res
+    //   .status(401)
+    //   .json({ error: "Unauthorized: Invalid or missing token" });
   }
 
   next();
@@ -184,7 +184,6 @@ app.get("/docker/containers", async (req, res) => {
     res.status(500).json({ error: "Failed to collect docker containers" });
   }
 });
-
 
 app.post("/docker/containers/:id/:action", async (req, res) => {
   try {

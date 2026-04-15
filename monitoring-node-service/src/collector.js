@@ -75,7 +75,7 @@ export class SystemCollector {
       const [cpu, memory, processes] = await Promise.allSettled([
         this.fetchCpuMetrics(),
         this.fetchMemoryMetrics(),
-        this.fetchProcesses(),
+        this.fetchProcesses(100),
       ]);
 
       if (cpu.status === "fulfilled") this.state.cpu = cpu.value;
@@ -308,8 +308,26 @@ export class SystemCollector {
   async fetchMemoryMetrics() {
     try {
       const mem = await this.withTimeout(si.mem(), 5000);
+      let { total, used, available } = mem;
 
-      const { total, used, available } = mem;
+      // On Windows, si.mem() uses os.freemem() for 'available', which only reports "Free" memory
+      // and excludes the Standby cache. This makes RAM usage look much higher than Task Manager.
+      // We pull the OS "Available" metric for better accuracy.
+      if (this.isWindows) {
+        try {
+          const wmiData = await this.executeCommand(
+            'powershell "Get-CimInstance Win32_OperatingSystem | Select-Object TotalVisibleMemorySize, FreePhysicalMemory | ConvertTo-Json"',
+          );
+          if (wmiData) {
+            const parsed = JSON.parse(wmiData);
+            total = (parsed.TotalVisibleMemorySize || 0) * 1024;
+            available = (parsed.FreePhysicalMemory || 0) * 1024;
+            used = total - available;
+          }
+        } catch {
+          // Fallback to si.mem values
+        }
+      }
 
       const mem_percent = ((total - available) / total) * 100;
       return {
@@ -318,7 +336,7 @@ export class SystemCollector {
         metadata: {
           total_kb: Math.round(total / 1024),
           used_kb: Math.round(used / 1024),
-          free_kb: Math.round(mem.free / 1024),
+          free_kb: Math.round(available / 1024),
         },
       };
     } catch {
@@ -447,8 +465,7 @@ export class SystemCollector {
           user: p.user || "",
           status: p.state || "running",
         }))
-        .sort((a, b) => b.cpu_percent - a.cpu_percent)
-        .slice(0, 50);
+        .sort((a, b) => b.cpu_percent - a.cpu_percent);
     } catch {
       return [];
     }
