@@ -12,7 +12,7 @@ const mailConfig = defineConfig({
   mailers: {
     smtp: transports.smtp({
       host: env.get('SMTP_HOST') || '127.0.0.1',
-      port: env.get('SMTP_PORT') || '25',
+      port: Number(env.get('SMTP_PORT') || 25),
       auth: {
         type: 'login',
         user: env.get('SMTP_USERNAME') || '',
