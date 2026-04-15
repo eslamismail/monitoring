@@ -530,7 +530,7 @@ const setPort = (val) => emit("update:currentPort", val);
               </div>
 
               <div
-                class="test-panel py-12 px-6 rounded-lg text-center bg-surface-variant-light"
+                class="test-panel py-12 px-6 rounded-lg text-center bg-surface-light"
               >
                 <div
                   v-if="!testing && !testResult"
@@ -805,7 +805,7 @@ const setPort = (val) => emit("update:currentPort", val);
 .wizard-sidebar {
   height: 100%;
   border-radius: 16px;
-  background: linear-gradient(135deg, #ffffff 0%, #f9f9fb 100%);
+  background-color: rgb(var(--v-theme-surface-light));
 }
 
 .wizard-content {
@@ -829,8 +829,8 @@ const setPort = (val) => emit("update:currentPort", val);
   justify-content: center;
   font-weight: bold;
   font-size: 14px;
-  border: 2px solid #e0e0e0;
-  color: #9e9e9e;
+  border: 2px solid rgba(var(--v-border-color), 0.12);
+  color: rgba(var(--v-theme-on-surface), 0.38);
   transition: all 0.3s ease;
 }
 
@@ -873,8 +873,8 @@ const setPort = (val) => emit("update:currentPort", val);
 }
 
 .test-panel {
-  border: 2px dashed #e0e6ed;
-  background-color: #f8fafc;
+  border: 2px dashed rgba(var(--v-border-color), 0.12);
+  background-color: rgb(var(--v-theme-surface-variant));
 }
 
 .max-width-400 {

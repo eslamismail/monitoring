@@ -19,7 +19,6 @@ const form = reactive({
   sound_notifications: true,
   dashboard_refresh_rate: 5,
   chart_time_window: 60,
-  theme: "dark",
   primary_color: "#2196F3",
   secondary_color: "#424242",
   app_name: "MonitorApp",
@@ -38,11 +37,10 @@ const defaults = { ...form };
 const primaryMenu = ref(false);
 const secondaryMenu = ref(false);
 
-// Live-preview theme/color/name changes as user edits the form
+// Live-preview color/name changes as user edits the form
 watch(
-  () => [form.theme, form.primary_color, form.secondary_color, form.app_name, form.display_density],
+  () => [form.primary_color, form.secondary_color, form.app_name, form.display_density],
   () => {
-    settingsStore.settings.theme = form.theme;
     settingsStore.settings.primary_color = form.primary_color;
     settingsStore.settings.secondary_color = form.secondary_color;
     settingsStore.settings.app_name = form.app_name;
@@ -96,7 +94,6 @@ const testSmtpConnection = async () => {
 
 const resetDefaults = () => {
   Object.assign(form, defaults);
-  settingsStore.settings.theme = defaults.theme;
   settingsStore.settings.primary_color = defaults.primary_color;
   settingsStore.settings.secondary_color = defaults.secondary_color;
   settingsStore.settings.display_density = defaults.display_density;
@@ -475,31 +472,6 @@ const resetDefaults = () => {
                     </div>
 
                     <v-row>
-                      <!-- Theme Toggle -->
-                      <v-col cols="12" md="6">
-                        <div class="text-body-1 font-weight-medium mb-1">
-                          Theme
-                        </div>
-                        <div class="text-caption text-medium-emphasis mb-3">
-                          Choose between dark and light mode
-                        </div>
-                        <v-btn-toggle
-                          v-model="form.theme"
-                          mandatory
-                          color="primary"
-                          variant="outlined"
-                          density="comfortable"
-                          rounded="lg"
-                        >
-                          <v-btn value="light" prepend-icon="mdi-weather-sunny">
-                            Light
-                          </v-btn>
-                          <v-btn value="dark" prepend-icon="mdi-weather-night">
-                            Dark
-                          </v-btn>
-                        </v-btn-toggle>
-                      </v-col>
-
                       <!-- App Name -->
                       <v-col cols="12" md="6">
                         <v-text-field

@@ -101,9 +101,25 @@ const fetchIncidentsCount = async () => {
   }
 };
 
+// Watch for user profile changes (especially loading on refresh)
+watch(
+  () => auth.user,
+  async (user) => {
+    if (user) {
+      await settingsStore.fetchSettings(user.ui_settings);
+      soundEnabled.value = settingsStore.soundEnabled;
+    }
+  },
+  { immediate: true },
+);
+
 onMounted(async () => {
-  await settingsStore.fetchSettings(auth.user?.ui_settings);
-  soundEnabled.value = settingsStore.soundEnabled;
+  // Initial fetch if user already exists
+  if (auth.user) {
+    await settingsStore.fetchSettings(auth.user?.ui_settings);
+    soundEnabled.value = settingsStore.soundEnabled;
+  }
+
   updateTime();
   setInterval(updateTime, 60000);
 
