@@ -85,6 +85,10 @@
             >Create account</router-link
           >
         </div>
+
+        <div class="auth-form__copyright">
+          © 2026 Eslam Ismail. All Rights Reserved.
+        </div>
       </div>
     </div>
   </div>
@@ -277,5 +281,14 @@ const handleLogin = async () => {
 
 .auth-form__footer-link:hover {
   text-decoration: underline;
+}
+
+.auth-form__copyright {
+  margin-top: 48px;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface), 0.2);
+  text-align: center;
+  letter-spacing: 0.02em;
 }
 </style>

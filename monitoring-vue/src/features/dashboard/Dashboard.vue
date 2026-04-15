@@ -143,12 +143,17 @@ const flashStat = (key: "cpu" | "memory" | "disk" | "active_users") => {
 // ─── Data Fetching ────────────────────────────────────────────────
 const fetchData = async () => {
   try {
-    const [statsRes, devicesRes, incidentsRes, chartRes] = await Promise.all([
+    const [statsEnvelope, devicesEnvelope, incidentsEnvelope, chartEnvelope] = await Promise.all([
       dashboardService.getStats(),
       dashboardService.getDevices(),
       dashboardService.getActiveIncidents(),
       dashboardService.getChartData(),
     ]);
+
+    const statsRes = (statsEnvelope as any)?.data ?? statsEnvelope;
+    const devicesRes = (devicesEnvelope as any)?.data ?? devicesEnvelope;
+    const incidentsRes = (incidentsEnvelope as any)?.data ?? incidentsEnvelope;
+    const chartRes = (chartEnvelope as any)?.data ?? chartEnvelope;
 
     liveStats.value.avg_cpu = Math.round(statsRes.cpu || 0);
     liveStats.value.avg_memory = Math.round(statsRes.memory || 0);

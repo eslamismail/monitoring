@@ -37,7 +37,9 @@ export const useSettingsStore = defineStore("settings", {
   actions: {
     async fetchSettings(userSettings?: Record<string, any>) {
       try {
-        const data = await settingsService.getAll();
+        const res = await settingsService.getAll();
+        const data = (res as any)?.data ?? res;
+
         // Merge fetched system settings over defaults
         Object.keys(data).forEach((key) => {
           if (data[key] !== undefined && data[key] !== null) {

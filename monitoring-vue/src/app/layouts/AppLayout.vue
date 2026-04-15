@@ -368,6 +368,11 @@ const routerViewKey = computed(() => {
               <span v-if="!rail" class="sidebar__collapse-label">Collapse</span>
             </transition>
           </button>
+          <transition name="fade">
+            <div v-if="!rail" class="sidebar__copyright">
+              © 2026 Eslam Ismail. All Rights Reserved.
+            </div>
+          </transition>
         </div>
       </template>
     </v-navigation-drawer>
@@ -806,6 +811,19 @@ const routerViewKey = computed(() => {
 
 .sidebar__collapse-label {
   white-space: nowrap;
+}
+
+.sidebar__copyright {
+  font-size: 0.65rem;
+  font-weight: 500;
+  color: rgba(var(--v-theme-on-surface), 0.2);
+  padding: 8px 10px 4px;
+  line-height: 1.2;
+  transition: all 0.3s ease;
+}
+
+.sidebar:hover .sidebar__copyright {
+  color: rgba(var(--v-theme-on-surface), 0.4);
 }
 
 /* ── Main ────────────────────────────────────────── */

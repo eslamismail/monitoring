@@ -31,7 +31,9 @@ export const useAuthStore = defineStore("auth", {
     async login(credentials: any) {
       this.loading = true;
       try {
-        const data = await authService.login(credentials);
+        const res = await authService.login(credentials);
+        const data = (res as any)?.data ?? res;
+
         if (data.token) {
           this.token = data.token;
           localStorage.setItem("token", this.token!);
@@ -50,7 +52,8 @@ export const useAuthStore = defineStore("auth", {
     async fetchUser() {
       if (!this.token) return;
       try {
-        this.user = await authService.getCurrentUser();
+        const res = await authService.getCurrentUser();
+        this.user = res?.data ?? res;
       } catch {
         this.logout();
       }

@@ -50,7 +50,17 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
   @column({ serializeAs: null })
   declare password: string
 
-  @column()
+  @column({
+    prepare: (value: any) => (value ? JSON.stringify(value) : null),
+    consume: (value: any) => {
+      if (!value) return null
+      try {
+        return typeof value === 'string' ? JSON.parse(value) : value
+      } catch {
+        return value
+      }
+    },
+  })
   declare ui_settings: Record<string, any> | null
 
   @column.dateTime({ autoCreate: true })

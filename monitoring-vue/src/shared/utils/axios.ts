@@ -50,7 +50,9 @@ instance.interceptors.response.use(
       notify()?.success(body.message);
     }
 
-    // Unwrap unified { status, data, message, meta } envelope
+    // Unwrap unified { status, data, message, meta } envelope.
+    // CRITICAL: DO NOT REVERT TO "return body".
+    // The backend sends an envelope, but stores/components expect raw data.
     if (body && (body.status === "success" || body.status === "error")) {
       return body;
     }
