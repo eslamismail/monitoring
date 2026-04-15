@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { authService, settingsService } from "@api";
 import { vuetify } from "@plugins/vuetify";
-import { useAuthStore } from "./auth";
+
 
 export const useSettingsStore = defineStore("settings", {
   state: () => ({
@@ -74,12 +74,6 @@ export const useSettingsStore = defineStore("settings", {
           ui_settings: { [key]: value },
         });
 
-        // Sync with auth store to ensure persistence across internal navigation
-        const auth = useAuthStore();
-        if (auth.user) {
-          if (!auth.user.ui_settings) auth.user.ui_settings = {};
-          auth.user.ui_settings[key] = value;
-        }
       } catch (err) {
         console.error("Failed to persist user setting:", err);
       }

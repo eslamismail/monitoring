@@ -69,6 +69,7 @@ export interface User {
   id: number;
   name: string;
   email: string;
+  ui_settings?: Record<string, any>;
   roles?: UserRole[];
 }
 

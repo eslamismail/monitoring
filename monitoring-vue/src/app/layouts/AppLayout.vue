@@ -110,7 +110,6 @@ watch(
       soundEnabled.value = settingsStore.soundEnabled;
     }
   },
-  { immediate: true },
 );
 
 onMounted(async () => {
