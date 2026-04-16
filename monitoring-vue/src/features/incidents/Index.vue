@@ -35,11 +35,17 @@ const stats = ref({ open: 0, acknowledged: 0, resolved: 0 });
 const devices = ref<any[]>([]);
 const loading = ref(false);
 
-const filterStatus = ref<string>("");
-const filterSeverity = ref<string | null>(null);
-const filterDevice = ref<number | null>(null);
-const filterMetricType = ref<string | null>(null);
-const filterSource = ref<string>("all");
+const filterStatus = ref<string>((route.query.status as string) || "");
+const filterSeverity = ref<string | null>(
+  (route.query.severity as string) || null,
+);
+const filterDevice = ref<number | null>(
+  parseInt(route.query.device_id as string) || null,
+);
+const filterMetricType = ref<string | null>(
+  (route.query.metric_type as string) || null,
+);
+const filterSource = ref<string>((route.query.source as string) || "all");
 
 const fetchData = async (page = 1) => {
   loading.value = true;
@@ -120,8 +126,6 @@ const onIncidentUpdated = (event: any) => {
 };
 
 onMounted(() => {
-  const initialPage = parseInt(route.query.page as string) || 1;
-  fetchData(initialPage);
   on("alert.triggered", onAlertTriggered);
   on("incident.updated", onIncidentUpdated);
 });
@@ -130,17 +134,42 @@ onUnmounted(() => {});
 watch(
   [filterStatus, filterSeverity, filterDevice, filterMetricType, filterSource],
   () => {
-    router.push({ query: { ...route.query, page: "1" } });
-    fetchData(1);
+    const query: any = {
+      ...route.query,
+      page: "1",
+      status: filterStatus.value || undefined,
+      severity: filterSeverity.value || undefined,
+      device_id: filterDevice.value?.toString() || undefined,
+      metric_type: filterMetricType.value || undefined,
+      source: filterSource.value !== "all" ? filterSource.value : undefined,
+    };
+
+    // Clean up undefined/null keys
+    Object.keys(query).forEach((key) => {
+      if (query[key] === undefined || query[key] === null) delete query[key];
+    });
+
+    // Only push if query actually changed to avoid redundant history entries
+    router.push({ query });
   },
 );
 
 watch(
-  () => route.query.page,
-  (newPage) => {
-    const p = parseInt(newPage as string) || 1;
-    if (p !== incidents.value.meta?.current_page) fetchData(p);
+  () => route.query,
+  () => {
+    // Update refs from query if they differ (e.g. on browser back/forward or initial load)
+    filterStatus.value = (route.query.status as string) || "";
+    filterSeverity.value = (route.query.severity as string) || null;
+    filterDevice.value = route.query.device_id
+      ? parseInt(route.query.device_id as string)
+      : null;
+    filterMetricType.value = (route.query.metric_type as string) || null;
+    filterSource.value = (route.query.source as string) || "all";
+
+    const p = parseInt(route.query.page as string) || 1;
+    fetchData(p);
   },
+  { deep: true, immediate: true },
 );
 
 const acknowledgeIncident = async (id: number | string) => {
