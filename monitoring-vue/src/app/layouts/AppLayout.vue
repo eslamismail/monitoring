@@ -470,7 +470,14 @@ const routerViewKey = computed(() => {
         <template v-slot:activator="{ props }">
           <v-btn v-bind="props" variant="text" class="topbar__user-btn px-2">
             <div class="topbar__avatar">
-              {{ auth.user?.name?.charAt(0)?.toUpperCase() }}
+              <img
+                v-if="auth.user?.avatar_url"
+                :src="auth.user.avatar_url"
+                :alt="auth.user.name"
+              />
+              <template v-else>
+                {{ auth.user?.name?.charAt(0)?.toUpperCase() }}
+              </template>
             </div>
             <span class="d-none d-md-inline topbar__username">{{
               auth.user?.name
@@ -483,7 +490,14 @@ const routerViewKey = computed(() => {
         <div class="user-menu">
           <div class="user-menu__profile">
             <div class="user-menu__avatar">
-              {{ auth.user?.name?.charAt(0)?.toUpperCase() }}
+              <img
+                v-if="auth.user?.avatar_url"
+                :src="auth.user.avatar_url"
+                :alt="auth.user.name"
+              />
+              <template v-else>
+                {{ auth.user?.name?.charAt(0)?.toUpperCase() }}
+              </template>
             </div>
             <div class="user-menu__info">
               <div class="user-menu__name">{{ auth.user?.name }}</div>
@@ -585,6 +599,13 @@ const routerViewKey = computed(() => {
   justify-content: center;
   font-size: 0.75rem;
   font-weight: 800;
+  overflow: hidden;
+}
+
+.topbar__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .topbar__username {
@@ -622,6 +643,13 @@ const routerViewKey = computed(() => {
   font-size: 0.875rem;
   font-weight: 800;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.user-menu__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .user-menu__name {
