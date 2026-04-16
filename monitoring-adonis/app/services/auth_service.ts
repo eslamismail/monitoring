@@ -13,27 +13,23 @@ export default class AuthService {
   }
 
   async findOrCreateSocialUser(googleUser: any) {
-    let user = await User.query()
-      .where('email', googleUser.email)
-      .orWhere('googleId', googleUser.id)
-      .first()
+    const user = await User.firstOrNew({ email: googleUser.email })
+    const isNew = !user.$isPersisted
 
-    if (!user) {
-      user = await User.create({
-        name: googleUser.name,
-        email: googleUser.email,
-        googleId: googleUser.id,
-        avatarUrl: googleUser.avatarUrl,
-        // Since it's social login, password won't be used, but database requires it
-        // We'll set a random high-entropy strings
-        password: Math.random().toString(36).slice(-10) + Math.random().toString(36).slice(-10),
-      })
+    user.merge({
+      googleId: googleUser.id,
+      avatarUrl: googleUser.avatarUrl,
+      name: googleUser.name,
+    })
+
+    if (isNew) {
+      user.password = Math.random().toString(36).slice(-10) + Math.random().toString(36).slice(-10)
+    }
+
+    await user.save()
+
+    if (isNew) {
       await user.syncRoles(['user'])
-    } else {
-      // Update google info if found by email but not linked yet
-      user.googleId = googleUser.id
-      user.avatarUrl = googleUser.avatarUrl
-      await user.save()
     }
 
     return user
