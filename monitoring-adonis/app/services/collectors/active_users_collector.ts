@@ -68,8 +68,21 @@ export default class ActiveUsersCollector implements MetricCollector {
       logger.error(`Failed to sync active connections for device ${device.id}: ${err.message}`)
     }
 
-    const httpUsers = connections.filter((c) => parseInt(String(c.local_port)) === 80).length
-    const httpsUsers = connections.filter((c) => parseInt(String(c.local_port)) === 443).length
+    const httpUsers = connections.filter((c) => {
+      const lp = Number(c.local_port)
+      const rp = Number(c.remote_port)
+      return lp === 80 || rp === 80
+    }).length
+
+    const httpsUsers = connections.filter((c) => {
+      const lp = Number(c.local_port)
+      const rp = Number(c.remote_port)
+      return lp === 443 || rp === 443
+    }).length
+
+    logger.debug(
+      `[ActiveUsersCollector] Device ${device.id}: Total=${connections.length}, HTTP=${httpUsers}, HTTPS=${httpsUsers}`
+    )
 
     return [
       {

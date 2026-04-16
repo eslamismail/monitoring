@@ -94,7 +94,14 @@ export default class WinrmService implements DeviceProtocolService {
 
       return this.normalizeKeys(result)
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Unknown WinRM error'
+      let message = error instanceof Error ? error.message : 'Unknown WinRM error'
+
+      // Detailed troubleshooting for 401 Unauthorized errors
+      if (message.includes('401')) {
+        message = `WinRM Auth Failed (401). Troubleshooting: Run these on target as Admin: 
+        winrm set winrm/config/service/auth '@{Basic="true"}'; 
+        winrm set winrm/config/service '@{AllowUnencrypted="true"}'`
+      }
 
       logger.error(
         `WinRM execution failed for device ${device.id}: ${message}. Command sent: [${sanitizedCommand}]`
@@ -184,10 +191,14 @@ export default class WinrmService implements DeviceProtocolService {
   public async getActiveUsers(device: Device): Promise<any[] | null> {
     const cmd = `
       $ErrorActionPreference = 'SilentlyContinue';
-      $connections = Get-NetTCPConnection -LocalPort 443;
+      $exclude = @('0.0.0.0', '127.0.0.1', 'Address', '[::]', '::1', '*', '::', '[::1]');
+      $connections = Get-NetTCPConnection -State Established | 
+                     Where-Object { 
+                        $exclude -notcontains $_.RemoteAddress -and 
+                        $exclude -notcontains $_.LocalAddress 
+                     };
       if ($connections) {
         $connections | 
-          Where-Object { $_.RemoteAddress -ne '0.0.0.0' -and $_.RemoteAddress -ne '127.0.0.1' -and $_.RemoteAddress -ne '::1' } |
           Select-Object @{N='ip';E={$_.RemoteAddress}}, @{N='local_port';E={$_.LocalPort}}, @{N='remote_port';E={$_.RemotePort}}, @{N='state';E={$_.State.ToString()}}, @{N='protocol';E={'tcp'}} | 
           ConvertTo-Json;
       } else {

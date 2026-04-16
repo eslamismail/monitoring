@@ -720,8 +720,9 @@ export default class SnmpService implements DeviceProtocolService {
           const remIp = parts.slice(parts.length - 5, parts.length - 1).join('.')
           const remPort = Number(parts[parts.length - 1])
 
-          if (Number(localPort) !== 443) continue
-          if (remIp === '0.0.0.0' || remIp === '127.0.0.1' || remIp === '::1') continue
+          const excludedIps = ['0.0.0.0', '127.0.0.1', 'Address', '[::]', '::1', '*', '::', '[::1]']
+          if (excludedIps.includes(remIp)) continue
+          if (excludedIps.includes(String(localPort))) continue // Just in case a wildcard is in port (though unlikely here)
 
           connections.push({
             ip: remIp,
