@@ -89,7 +89,7 @@ pipeline {
                     
                   
                     dir(backendPath) {
-                        sh 'npm install --production'
+                        sh 'npm install'
                         sh 'node ace migration:run --force'
                         // sh 'node ace db:seed'
                     }
