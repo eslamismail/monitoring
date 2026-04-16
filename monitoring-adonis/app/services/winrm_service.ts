@@ -96,12 +96,6 @@ export default class WinrmService implements DeviceProtocolService {
     } catch (error: unknown) {
       let message = error instanceof Error ? error.message : 'Unknown WinRM error'
 
-      // Detailed troubleshooting for 401 Unauthorized errors
-      if (message.includes('401')) {
-        message = `WinRM Auth Failed (401). Troubleshooting: Run these on target as Admin: 
-        winrm set winrm/config/service/auth '@{Basic="true"}'; 
-        winrm set winrm/config/service '@{AllowUnencrypted="true"}'`
-      }
 
       logger.error(
         `WinRM execution failed for device ${device.id}: ${message}. Command sent: [${sanitizedCommand}]`
@@ -192,18 +186,25 @@ export default class WinrmService implements DeviceProtocolService {
     const cmd = `
       $ErrorActionPreference = 'SilentlyContinue';
       $exclude = @('0.0.0.0', '127.0.0.1', 'Address', '[::]', '::1', '*', '::', '[::1]');
-      $connections = Get-NetTCPConnection -State Established | 
-                     Where-Object { 
-                        $exclude -notcontains $_.RemoteAddress -and 
-                        $exclude -notcontains $_.LocalAddress 
-                     };
-      if ($connections) {
-        $connections | 
-          Select-Object @{N='ip';E={$_.RemoteAddress}}, @{N='local_port';E={$_.LocalPort}}, @{N='remote_port';E={$_.RemotePort}}, @{N='state';E={$_.State.ToString()}}, @{N='protocol';E={'tcp'}} | 
-          ConvertTo-Json;
-      } else {
-        @() | ConvertTo-Json;
-      }
+      $processes = @{};
+      Get-Process | ForEach-Object { $processes[$_.Id] = $_.ProcessName };
+      
+      $tcp = Get-NetTCPConnection | Select-Object LocalPort, RemoteAddress, RemotePort, State, OwningProcess, @{N='Protocol';E={'tcp'}};
+      $udp = Get-NetUDPEndpoint | Select-Object LocalPort, @{N='RemoteAddress';E={''}}, @{N='RemotePort';E={''}}, @{N='State';E={''}}, OwningProcess, @{N='Protocol';E={'udp'}};
+      
+      $results = ($tcp + $udp) | Where-Object { $exclude -notcontains $_.RemoteAddress } | ForEach-Object {
+          $pName = if ($processes.ContainsKey($_.OwningProcess)) { $processes[$_.OwningProcess] } else { 'unknown' };
+          [PSCustomObject]@{
+              ip = if ($_.RemoteAddress) { $_.RemoteAddress } else { 'unknown' };
+              local_port = $_.LocalPort;
+              remote_port = if ($_.RemotePort) { $_.RemotePort } else { 0 };
+              protocol = $_.Protocol;
+              state = if ($_.State) { $_.State.ToString() } else { '' };
+              process_name = $pName;
+          }
+      };
+      
+      if ($results) { $results | ConvertTo-Json } else { @() | ConvertTo-Json }
     `.trim()
 
     try {
@@ -215,8 +216,8 @@ export default class WinrmService implements DeviceProtocolService {
         local_port: this.toSafeNumber(c.local_port),
         remote_port: this.toSafeNumber(c.remote_port),
         protocol: c.protocol || 'tcp',
-        state: c.state || 'ESTABLISHED',
-        process_name: null, // WinRM Get-NetTCPConnection doesn't easily show process name in one cmd
+        state: c.state || '',
+        process_name: c.process_name || 'unknown',
       }))
     } catch (err: any) {
       logger.debug(`getActiveUsers failed for WinRM device ${device.id}: ${err.message}`)
