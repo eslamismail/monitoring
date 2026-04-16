@@ -120,7 +120,7 @@ const memoryChartData = computed(() => ({
 const activeUsersChartData = computed(() => ({
   datasets: [
     createLineDataset(
-      "Active Users",
+      "Active Connections",
       history.active_users.map((p) => ({ x: p[0], y: p[1] })),
       metricColors.active_users.light,
       metricColors.active_users.dark,
@@ -602,16 +602,16 @@ provide("deviceContext", {
             </router-link>
             <router-link
               :to="{
-                name: 'devices.show.users',
+                name: 'devices.show.connections',
                 params: { id: route.params.id },
               }"
               class="device-tab"
               :class="{
-                'device-tab--active': route.name === 'devices.show.users',
+                'device-tab--active': route.name === 'devices.show.connections',
               }"
             >
               <v-icon size="14">mdi-account-network-outline</v-icon>
-              Users
+              Connections
             </router-link>
             <router-link
               :to="{

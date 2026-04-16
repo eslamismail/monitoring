@@ -50,9 +50,9 @@ const routes: Array<RouteRecordRaw> = [
         meta: { feature: "device-details" },
       },
       {
-        path: "users",
-        name: "devices.show.users",
-        component: () => import("@features/devices/tabs/ActiveUsers.vue"),
+        path: "connections",
+        name: "devices.show.connections",
+        component: () => import("@features/devices/tabs/ActiveConnections.vue"),
         meta: { feature: "device-details" },
       },
       {

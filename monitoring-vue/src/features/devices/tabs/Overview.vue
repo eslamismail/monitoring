@@ -108,20 +108,20 @@ const formatRelativeTime = (time) => moment(time).fromNow();
       </div>
     </div>
 
-    <!-- ─── Active Users chart ──────────────────────── -->
+    <!-- ─── Active Connections chart ──────────────────────── -->
     <div class="metric-card mb-4" v-if="liveLatestMetrics.active_users !== null && liveLatestMetrics.active_users !== undefined">
       <div class="metric-card__header">
         <div class="metric-card__icon" style="background: rgba(245, 158, 11, 0.12); color: #F59E0B;">
           <v-icon size="14">mdi-account-multiple</v-icon>
         </div>
         <div>
-          <div class="metric-card__label">Active Users</div>
+          <div class="metric-card__label">Active Connections</div>
           <div
             class="metric-card__value"
             :class="`metric-card__value--${getMetricColor(Math.min((parseFloat(liveLatestMetrics.active_users?.value) / 100) * 100, 100))}`"
           >
             {{ liveLatestMetrics.active_users?.value || 0 }}
-            <span class="text-caption font-weight-medium ml-1" style="color: rgba(var(--v-theme-on-surface), 0.35);">users</span>
+            <span class="text-caption font-weight-medium ml-1" style="color: rgba(var(--v-theme-on-surface), 0.35);">connections</span>
           </div>
         </div>
         <div class="metric-card__bar-wrap">
@@ -628,6 +628,7 @@ const formatRelativeTime = (time) => moment(time).fromNow();
     white-space: normal;
     display: -webkit-box;
     -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
   }
 }

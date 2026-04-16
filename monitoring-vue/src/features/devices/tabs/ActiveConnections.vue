@@ -1,11 +1,11 @@
 <script setup>
 import { ref, onMounted, onUnmounted, inject, computed } from "vue";
+import { useSocket } from "@composables/useSocket";
 import axios from "@utils/axios";
 import { formatRelativeTime } from "@utils/format";
-import moment from "moment";
 
 const { device, isPolling, pollNow } = inject("deviceContext");
-const socket = inject("socket");
+const { on, join } = useSocket();
 
 const loading = ref(true);
 const connections = ref([]);
@@ -23,29 +23,12 @@ const fetchConnections = async () => {
   }
 };
 
-const joinRoom = () => {
-  if (socket?.value) {
-    socket.value.emit("join", `device.${device.value.id}`);
-    socket.value.on("connections.updated", (data) => {
-      connections.value = data;
-    });
-  }
-};
-
-const leaveRoom = () => {
-  if (socket?.value) {
-    socket.value.emit("leave", `device.${device.value.id}`);
-    socket.value.off("connections.updated");
-  }
-};
-
 onMounted(() => {
   fetchConnections();
-  joinRoom();
-});
-
-onUnmounted(() => {
-  leaveRoom();
+  on("connections.updated", (data) => {
+    connections.value = data;
+  });
+  join(`device.${device.value.id}`);
 });
 
 const filteredConnections = computed(() => {
@@ -55,8 +38,10 @@ const filteredConnections = computed(() => {
     (c) =>
       String(c.ip_address).toLowerCase().includes(s) ||
       String(c.local_port).includes(s) ||
-      String(c.process_name || "").toLowerCase().includes(s) ||
-      String(c.state).toLowerCase().includes(s)
+      String(c.process_name || "")
+        .toLowerCase()
+        .includes(s) ||
+      String(c.state).toLowerCase().includes(s),
   );
 });
 
@@ -92,7 +77,7 @@ const getStateColor = (state) => {
           Real-time monitoring of all active and listening connections
         </span>
       </div>
-      
+
       <div class="d-flex align-center gap-2">
         <v-text-field
           v-model="search"
@@ -106,7 +91,7 @@ const getStateColor = (state) => {
           class="search-field"
           style="width: 300px"
         />
-        
+
         <v-btn
           variant="tonal"
           size="small"
@@ -141,12 +126,19 @@ const getStateColor = (state) => {
         no-data-text="No live connections detected on this device."
       >
         <template v-slot:item.ip_address="{ item }">
-          <span class="mono font-weight-bold text-primary">{{ item.ip_address }}</span>
+          <span class="mono font-weight-bold text-primary">{{
+            item.ip_address
+          }}</span>
         </template>
 
         <template v-slot:item.local_port="{ item }">
           <div class="d-flex align-center">
-            <v-chip size="x-small" variant="tonal" color="secondary" class="font-weight-bold mr-2">
+            <v-chip
+              size="x-small"
+              variant="tonal"
+              color="secondary"
+              class="font-weight-bold mr-2"
+            >
               {{ item.local_port }}
             </v-chip>
             <v-chip
@@ -173,11 +165,13 @@ const getStateColor = (state) => {
         </template>
 
         <template v-slot:item.protocol="{ item }">
-          <span class="text-caption font-weight-black text-uppercase">{{ item.protocol }}</span>
+          <span class="text-caption font-weight-black text-uppercase">{{
+            item.protocol
+          }}</span>
         </template>
 
         <template v-slot:item.process_name="{ item }">
-          <span class="text-body-2">{{ item.process_name || 'unknown' }}</span>
+          <span class="text-body-2">{{ item.process_name || "unknown" }}</span>
         </template>
 
         <template v-slot:item.remote_port="{ item }">
@@ -215,21 +209,22 @@ const getStateColor = (state) => {
       icon="mdi-shield-search"
     >
       <div class="text-caption">
-        Monitoring all network states including <b>LISTEN</b> and <b>ESTABLISHED</b>. 
-        Use the search bar to isolate activity on sensitive ports like 22 (SSH), 3389 (RDP), or 8080.
+        Monitoring all network states including <b>LISTEN</b> and
+        <b>ESTABLISHED</b>. Use the search bar to isolate activity on sensitive
+        ports like 22 (SSH), 3389 (RDP), or 8080.
       </div>
     </v-alert>
   </div>
 </template>
 
 <style scoped>
-.users-toolbar {
+.connections-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 16px;
 }
-.users-toolbar__title {
+.connections-toolbar__title {
   font-size: 0.8rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -239,18 +234,18 @@ const getStateColor = (state) => {
   align-items: center;
 }
 
-.users-card {
+.connections-card {
   background: rgba(var(--v-theme-on-surface), 0.02);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   border-radius: 12px;
   overflow: hidden;
 }
 
-.users-table :deep(thead) {
+.connections-table :deep(thead) {
   background: rgba(var(--v-theme-on-surface), 0.03);
 }
 
-.users-table :deep(th) {
+.connections-table :deep(th) {
   font-size: 0.72rem !important;
   font-weight: 700 !important;
   text-transform: uppercase !important;

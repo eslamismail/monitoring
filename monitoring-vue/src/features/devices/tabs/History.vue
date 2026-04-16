@@ -60,7 +60,7 @@ const metricTypeOptions = [
   { title: "All Metrics", value: "all" },
   { title: "CPU", value: "cpu" },
   { title: "RAM", value: "memory" },
-  { title: "Active Users", value: "active_users" },
+  { title: "Active Connections", value: "active_users" },
   { title: "Disk", value: "disk" },
   { title: "Network In", value: "network_in" },
   { title: "Network Out", value: "network_out" },
@@ -81,7 +81,7 @@ const iconMap: Record<string, string> = {
 const labelMap: Record<string, string> = {
   cpu: "CPU",
   memory: "RAM",
-  active_users: "Active Users",
+  active_users: "Active Connections",
   disk: "Disk",
   network_in: "Net In",
   network_out: "Net Out",
@@ -173,7 +173,7 @@ const memoryChartData = computed(() => ({
 const activeUsersChartData = computed(() => ({
   datasets: [
     createLineDataset(
-      "Active Users",
+      "Active Connections",
       getProcessedChartData("active_users"),
       metricColors.active_users.light,
       metricColors.active_users.dark,
@@ -359,7 +359,7 @@ onMounted(() => fetchChartData());
           >
             <v-icon size="13">mdi-account-multiple</v-icon>
           </div>
-          Active Users
+          Active Connections
         </div>
         <div class="hist-chart-card__body">
           <Line
