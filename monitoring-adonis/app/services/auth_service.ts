@@ -3,6 +3,7 @@ import User from '#models/user'
 export default class AuthService {
   async register(data: any) {
     const user = await User.create(data)
+    await user.syncRoles(['user'])
     return user
   }
 
@@ -10,7 +11,7 @@ export default class AuthService {
     const user = await User.verifyCredentials(email, password)
     return user
   }
-  
+
   async findOrCreateSocialUser(googleUser: any) {
     let user = await User.query()
       .where('email', googleUser.email)
@@ -27,6 +28,7 @@ export default class AuthService {
         // We'll set a random high-entropy strings
         password: Math.random().toString(36).slice(-10) + Math.random().toString(36).slice(-10),
       })
+      await user.syncRoles(['user'])
     } else {
       // Update google info if found by email but not linked yet
       user.googleId = googleUser.id

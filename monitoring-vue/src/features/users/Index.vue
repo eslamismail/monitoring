@@ -4,6 +4,7 @@ import { userService } from "@api";
 import { useAuthStore } from "@stores/auth";
 import PageHeader from "@common/PageHeader.vue";
 import ConfirmDialog from "@base/ConfirmDialog.vue";
+import { formatDateTime } from "@shared/utils/format";
 import type { User } from "@shared/types";
 
 const auth = useAuthStore();
@@ -60,9 +61,6 @@ const roleColor = (slug: string) => (slug === "admin" ? "primary" : "default");
 
 const roleLabel = (user: User): string =>
   user.roles?.[0]?.title ?? user.roles?.[0]?.slug ?? "User";
-
-const formatDate = (val?: string) =>
-  val ? new Date(val).toLocaleDateString() : "—";
 
 // ── Current user guard ────────────────────────────────────────────────────────
 const currentUserId = computed(() => auth.user?.id);
@@ -213,7 +211,7 @@ const deleteUser = async () => {
         <!-- Joined date -->
         <template #item.created_at="{ item }">
           <span class="text-caption text-medium-emphasis">
-            {{ formatDate((item as any).created_at) }}
+            {{ formatDateTime((item as any).created_at) }}
           </span>
         </template>
 
