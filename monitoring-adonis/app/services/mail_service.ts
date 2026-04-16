@@ -60,7 +60,7 @@ export default class MailService {
         // Do not fail on invalid certs (common for internal/dev relays)
         rejectUnauthorized: false,
         // Only use TLSv1.2 or higher for better security and compatibility
-        minVersion: 'TLSv1.2',
+        // minVersion: 'TLSv1.2',
       },
     } as any)
   }
