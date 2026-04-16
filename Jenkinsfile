@@ -24,6 +24,8 @@ pipeline {
             steps {
                 dir('monitoring-adonis') {
                     echo 'Building MonitorApp Backend...'
+                    // Ensure .env exists in the workspace
+                    sh 'if [ ! -f .env ]; then cp .env.example .env; fi'
                     sh 'npm install'
                     sh 'LOG_FILE=/tmp/adonis_jenkins.log npm run build'
                     sh 'free -m || true'
