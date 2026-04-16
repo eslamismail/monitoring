@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { inject } from '@adonisjs/core'
+import env from '#start/env'
 import AuthService from '#services/auth_service'
 import BaseController from '#controllers/base_controller'
 
@@ -61,9 +62,8 @@ export default class SocialAuthController extends BaseController {
 
     /**
      * Redirect back to frontend with the token
-     * In a production environment, you might want a more secure way to pass the token,
-     * but for this dev setup, query params or a temporary receipt is common.
      */
-    return response.redirect().toPath(`http://localhost:5173/auth/google/callback?token=${session.token}`)
+    const frontendUrl = env.get('FRONTEND_URL') || 'http://localhost:5173'
+    return response.redirect().toPath(`${frontendUrl}/auth/google/callback?token=${session.token}`)
   }
 }
