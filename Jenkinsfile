@@ -86,11 +86,10 @@ pipeline {
                     // Stop service before sync to avoid file locks
                     sh "sudo systemctl stop monitoring-backend || true"
                     sh "rsync -rlptD --delete monitoring-adonis/build/ ${backendPath}/"
-                    
+                    sh "cp ../monitoring-adonis/.env ${backendPath}/.env"
                   
                     dir(backendPath) {
                         sh 'npm install'
-                        sh "rsync -rlptD --delete monitoring-adonis/.env ${backendPath}/.env"
                         sh 'node ace migration:run --force'
                         // sh 'node ace db:seed'
                     }
