@@ -75,7 +75,9 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updated_at: DateTime | null
 
-  static accessTokens = DbAccessTokensProvider.forModel(User)
+  static accessTokens = DbAccessTokensProvider.forModel(User, {
+    expiresIn: '5 mins',
+  })
 
   @hasMany(() => Alert, {
     foreignKey: 'user_id',
