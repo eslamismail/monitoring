@@ -102,8 +102,6 @@ onMounted(() => {
   fetchPredictions();
   connect();
   on("ai_insights.updated", (event: any) => {
-    console.log(event, "ai_insights.updated");
-
     const deviceId = event.device_id || event.id;
 
     // 1. If we have a message, show it in the UI notification
@@ -332,7 +330,9 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
         </div>
       </div>
       <v-spacer class="d-none d-md-block"></v-spacer>
-      <div class="d-flex align-center justify-space-between w-100 w-md-auto gap-3">
+      <div
+        class="d-flex align-center justify-space-between w-100 w-md-auto gap-3"
+      >
         <v-btn
           @click="fetchPredictions"
           :loading="loading || isRefreshing"
@@ -582,7 +582,9 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
 
                     <!-- Primary Driver (New) -->
                     <div
-                      v-if="getPrimaryDriver(server.prediction.feature_importance)"
+                      v-if="
+                        getPrimaryDriver(server.prediction.feature_importance)
+                      "
                       class="diagnostics-hud d-flex align-center rounded-pill py-1 px-3 border border-primary-20 bg-primary-5"
                     >
                       <v-icon size="10" color="primary" class="mr-2"
@@ -630,7 +632,9 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                     <div
                       class="d-flex align-center text-[9px] font-black opacity-40 uppercase tracking-widest mb-1"
                     >
-                      <v-icon size="12" class="mr-1">mdi-chat-processing</v-icon>
+                      <v-icon size="12" class="mr-1"
+                        >mdi-chat-processing</v-icon
+                      >
                       Neural Guidance
                     </div>
                     <div class="text-[11px] font-weight-medium opacity-80">
@@ -765,7 +769,12 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                       <div
                         class="text-h3 text-sm-h2 font-weight-black font-mono d-flex align-baseline leading-none mb-1"
                       >
-                        <template v-if="server.prediction?.total_rows && server.prediction.total_rows > 0">
+                        <template
+                          v-if="
+                            server.prediction?.total_rows &&
+                            server.prediction.total_rows > 0
+                          "
+                        >
                           {{
                             formatHoursHuman(
                               server.prediction.predicted_hours,
@@ -781,7 +790,9 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                           >
                         </template>
                         <template v-else>
-                          <span class="text-h5 text-sm-h4 opacity-30">COLLECTING...</span>
+                          <span class="text-h5 text-sm-h4 opacity-30"
+                            >COLLECTING...</span
+                          >
                         </template>
                       </div>
                       <div
@@ -835,8 +846,10 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                     class="mt-2 text-[10px] opacity-40 font-italic text-right"
                   >
                     Trust calibrated on
-                    <b>{{ formatDaysHuman(server.prediction.based_on_data_days) }}</b> of
-                    operational history
+                    <b>{{
+                      formatDaysHuman(server.prediction.based_on_data_days)
+                    }}</b>
+                    of operational history
                   </div>
                   <div
                     class="panel-accent"
@@ -954,7 +967,10 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                       Intelligence Horizon
                     </div>
                     <div class="text-[10px] font-mono opacity-60">
-                      {{ formatDaysHuman(server.prediction.based_on_data_days) }} History
+                      {{
+                        formatDaysHuman(server.prediction.based_on_data_days)
+                      }}
+                      History
                     </div>
                   </div>
                 </div>

@@ -74,6 +74,8 @@ const liveLatestMetrics = reactive({
   cpu: null,
   memory: null,
   active_users: null,
+  http_users: null,
+  https_users: null,
   disk: {},
   custom: {},
   uptime: null,
@@ -211,6 +213,8 @@ const fetchData = async () => {
         liveLatestMetrics.memory = latest.memory;
         liveLatestMetrics.uptime = latest.uptime;
         liveLatestMetrics.active_users = latest.active_users;
+        liveLatestMetrics.http_users = latest.http_users;
+        liveLatestMetrics.https_users = latest.https_users;
 
         const latestTs =
           latest.cpu?.collected_at ||
@@ -324,6 +328,10 @@ onMounted(() => {
             while (history.active_users.length > 0 && history.active_users[0][0] < oneHourAgo)
               history.active_users.shift();
           }
+        } else if (m.metric_type === "http_users") {
+          liveLatestMetrics.http_users = m;
+        } else if (m.metric_type === "https_users") {
+          liveLatestMetrics.https_users = m;
         } else if (m.metric_type === "disk" && m.identifier) {
           newDiskMetrics[m.identifier] = m;
         } else if (m.metric_type === "custom" && m.identifier) {

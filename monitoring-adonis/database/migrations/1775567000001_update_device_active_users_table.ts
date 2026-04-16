@@ -8,9 +8,7 @@ export default class extends BaseSchema {
     const runSafe = async (sql: string) => {
       try {
         await this.db.rawQuery(sql)
-      } catch (err) {
-        // console.log(`Migration notice: ${err.message}`)
-      }
+      } catch (err) {}
     }
 
     await runSafe(`ALTER TABLE ${this.tableName} ADD COLUMN local_port INT NULL`)
