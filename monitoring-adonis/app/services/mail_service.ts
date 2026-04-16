@@ -55,7 +55,7 @@ export default class MailService {
       socketTimeout: 10000,
       // Force IPv4 if IPv6 is unreachable in the current environment
       // Cast to any because '@types/nodemailer' is missing this property
-      family: 4,
+      // family: 4,
       tls: {
         // Do not fail on invalid certs (common for internal/dev relays)
         rejectUnauthorized: false,

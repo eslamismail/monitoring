@@ -13,12 +13,13 @@ const mailConfig = defineConfig({
     smtp: transports.smtp({
       host: env.get('SMTP_HOST') || '127.0.0.1',
       port: Number(env.get('SMTP_PORT') || 25),
+      family: 4,
       auth: {
         type: 'login',
         user: env.get('SMTP_USERNAME') || '',
         pass: env.get('SMTP_PASSWORD') || '',
       },
-    }),
+    } as any),
   },
 })
 

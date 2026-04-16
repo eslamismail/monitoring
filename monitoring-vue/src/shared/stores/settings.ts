@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { authService, settingsService } from "@api";
 import { vuetify } from "@plugins/vuetify";
+import { useAuthStore } from "./auth";
 
 
 export const useSettingsStore = defineStore("settings", {
@@ -48,11 +49,17 @@ export const useSettingsStore = defineStore("settings", {
           }
         });
 
-        // Merge user-specific settings if provided (takes precedence)
-        if (userSettings) {
-          Object.keys(userSettings).forEach((key) => {
-            if (userSettings[key] !== undefined && userSettings[key] !== null) {
-              this.settings[key] = userSettings[key];
+        // Merge user-specific settings if provided or from authStore (takes precedence)
+        let uiSettings = userSettings;
+        if (!uiSettings) {
+          const authStore = useAuthStore();
+          uiSettings = authStore.user?.ui_settings;
+        }
+
+        if (uiSettings) {
+          Object.keys(uiSettings).forEach((key) => {
+            if (uiSettings[key] !== undefined && uiSettings[key] !== null) {
+              this.settings[key] = uiSettings[key];
             }
           });
         }
