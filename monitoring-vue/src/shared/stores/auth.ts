@@ -49,6 +49,20 @@ export const useAuthStore = defineStore("auth", {
         this.loading = false;
       }
     },
+    async socialLogin(token: string) {
+      this.loading = true;
+      try {
+        this.token = token;
+        localStorage.setItem("token", this.token);
+        socket.auth = { token: this.token };
+        if (!socket.connected) {
+          socket.connect();
+        }
+        await this.fetchUser();
+      } finally {
+        this.loading = false;
+      }
+    },
     async fetchUser() {
       if (!this.token) return;
       try {

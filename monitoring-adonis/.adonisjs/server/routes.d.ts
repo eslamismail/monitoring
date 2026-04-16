@@ -6,6 +6,8 @@ export type ScannedRoutes = {
   ALL: {
     'auth.register': { paramsTuple?: []; params?: {} }
     'auth.login': { paramsTuple?: []; params?: {} }
+    'social_auth.redirect': { paramsTuple?: []; params?: {} }
+    'social_auth.callback': { paramsTuple?: []; params?: {} }
     'auth.me': { paramsTuple?: []; params?: {} }
     'auth.update_profile': { paramsTuple?: []; params?: {} }
     'auth.logout': { paramsTuple?: []; params?: {} }
@@ -79,6 +81,8 @@ export type ScannedRoutes = {
     'docker.action': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue,'action': ParamValue} }
   }
   GET: {
+    'social_auth.redirect': { paramsTuple?: []; params?: {} }
+    'social_auth.callback': { paramsTuple?: []; params?: {} }
     'auth.me': { paramsTuple?: []; params?: {} }
     'dashboard.index': { paramsTuple?: []; params?: {} }
     'dashboard.devices': { paramsTuple?: []; params?: {} }
@@ -109,6 +113,8 @@ export type ScannedRoutes = {
     'docker.logs': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue} }
   }
   HEAD: {
+    'social_auth.redirect': { paramsTuple?: []; params?: {} }
+    'social_auth.callback': { paramsTuple?: []; params?: {} }
     'auth.me': { paramsTuple?: []; params?: {} }
     'dashboard.index': { paramsTuple?: []; params?: {} }
     'dashboard.devices': { paramsTuple?: []; params?: {} }

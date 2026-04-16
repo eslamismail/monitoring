@@ -10,6 +10,10 @@ router
   .post('/auth/login', [AuthController, 'login'])
   .use([middleware.throttle({ limiter: 'auth' })])
 
+const SocialAuthController = () => import('#controllers/social_auth_controller')
+router.get('/auth/google/redirect', [SocialAuthController, 'redirect'])
+router.get('/auth/google/callback', [SocialAuthController, 'callback'])
+
 router
   .group(() => {
     router.get('/auth/me', [AuthController, 'me'])

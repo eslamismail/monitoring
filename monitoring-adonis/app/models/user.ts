@@ -50,6 +50,12 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
   @column({ serializeAs: null })
   declare password: string
 
+  @column()
+  declare googleId: string | null
+
+  @column()
+  declare avatarUrl: string | null
+
   @column({
     prepare: (value: any) => (value ? JSON.stringify(value) : null),
     consume: (value: any) => {

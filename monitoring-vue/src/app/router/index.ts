@@ -143,6 +143,12 @@ const routes: Array<RouteRecordRaw> = [
     meta: { guest: true },
   },
   {
+    path: "/auth/google/callback",
+    name: "auth.google.callback",
+    component: () => import("@features/auth/GoogleCallback.vue"),
+    meta: { guest: true },
+  },
+  {
     path: "/profile",
     name: "profile",
     component: () => import("@features/profile/Edit.vue"),
