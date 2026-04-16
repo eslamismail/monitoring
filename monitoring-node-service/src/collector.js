@@ -310,25 +310,6 @@ export class SystemCollector {
       const mem = await this.withTimeout(si.mem(), 5000);
       let { total, used, available } = mem;
 
-      // On Windows, si.mem() uses os.freemem() for 'available', which only reports "Free" memory
-      // and excludes the Standby cache. This makes RAM usage look much higher than Task Manager.
-      // We pull the OS "Available" metric for better accuracy.
-      if (this.isWindows) {
-        try {
-          const wmiData = await this.executeCommand(
-            'powershell "Get-CimInstance Win32_OperatingSystem | Select-Object TotalVisibleMemorySize, FreePhysicalMemory | ConvertTo-Json"',
-          );
-          if (wmiData) {
-            const parsed = JSON.parse(wmiData);
-            total = (parsed.TotalVisibleMemorySize || 0) * 1024;
-            available = (parsed.FreePhysicalMemory || 0) * 1024;
-            used = total - available;
-          }
-        } catch {
-          // Fallback to si.mem values
-        }
-      }
-
       const mem_percent = ((total - available) / total) * 100;
       return {
         value: Number(mem_percent.toFixed(2)),
