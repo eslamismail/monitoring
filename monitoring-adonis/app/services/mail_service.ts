@@ -42,8 +42,8 @@ export default class MailService {
     // Port 465: Implicit SSL (secure: true)
     // Port 587/25: STARTTLS (secure: false)
     let finalSecure = smtpSecure
-    if (smtpPort === 465) finalSecure = true
-    if (smtpPort === 587 || smtpPort === 25) finalSecure = false
+    // if (smtpPort === 465) finalSecure = true
+    // if (smtpPort === 587 || smtpPort === 25) finalSecure = false
 
     logger.info(
       `Attempting to create SMTP transport: ${smtpHost}:${smtpPort} (Secure: ${finalSecure})`
