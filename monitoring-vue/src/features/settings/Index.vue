@@ -39,7 +39,12 @@ const secondaryMenu = ref(false);
 
 // Live-preview color/name changes as user edits the form
 watch(
-  () => [form.primary_color, form.secondary_color, form.app_name, form.display_density],
+  () => [
+    form.primary_color,
+    form.secondary_color,
+    form.app_name,
+    form.display_density,
+  ],
   () => {
     settingsStore.settings.primary_color = form.primary_color;
     settingsStore.settings.secondary_color = form.secondary_color;
@@ -378,7 +383,7 @@ const resetDefaults = () => {
                       variant="outlined"
                       color="primary"
                       :loading="testingSmtp"
-                      :disabled="!form.smtp_host || !form.notification_email"
+                      :disabled="!form.smtp_host"
                       prepend-icon="mdi-email-check-outline"
                       @click="testSmtpConnection"
                     >
@@ -438,7 +443,8 @@ const resetDefaults = () => {
                           Layout Density
                         </div>
                         <div class="text-caption text-medium-emphasis mb-3">
-                          Adjust how much information is displayed on the dashboard
+                          Adjust how much information is displayed on the
+                          dashboard
                         </div>
                         <v-btn-toggle
                           v-model="form.display_density"
@@ -448,13 +454,22 @@ const resetDefaults = () => {
                           density="comfortable"
                           rounded="lg"
                         >
-                          <v-btn value="comfortable" prepend-icon="mdi-view-headline">
+                          <v-btn
+                            value="comfortable"
+                            prepend-icon="mdi-view-headline"
+                          >
                             Comfortable
                           </v-btn>
-                          <v-btn value="standard" prepend-icon="mdi-view-sequential">
+                          <v-btn
+                            value="standard"
+                            prepend-icon="mdi-view-sequential"
+                          >
                             Standard
                           </v-btn>
-                          <v-btn value="compact" prepend-icon="mdi-view-grid-outline">
+                          <v-btn
+                            value="compact"
+                            prepend-icon="mdi-view-grid-outline"
+                          >
                             Compact
                           </v-btn>
                         </v-btn-toggle>

@@ -7,6 +7,7 @@ import Device from '#models/device'
 import { AlertSeverity } from '../enums/alert_enums.js'
 import { Edge } from 'edge.js'
 import app from '@adonisjs/core/services/app'
+import User from '#models/user'
 
 /**
  * Centralized mail service.
@@ -37,12 +38,31 @@ export default class MailService {
       throw new Error('SMTP host is not configured.')
     }
 
+    // Auto-detect secure mode based on standard ports if it seems misconfigured
+    // Port 465: Implicit SSL (secure: true)
+    // Port 587/25: STARTTLS (secure: false)
+    let finalSecure = smtpSecure
+    if (smtpPort === 465) finalSecure = true
+    if (smtpPort === 587 || smtpPort === 25) finalSecure = false
+
     return nodemailer.createTransport({
       host: smtpHost,
       port: smtpPort,
-      secure: smtpSecure,
+      secure: finalSecure,
       auth: smtpUsername && smtpPassword ? { user: smtpUsername, pass: smtpPassword } : undefined,
-    })
+      connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 10000,
+      // Force IPv4 if IPv6 is unreachable in the current environment
+      // Cast to any because '@types/nodemailer' is missing this property
+      family: 4,
+      tls: {
+        // Do not fail on invalid certs (common for internal/dev relays)
+        rejectUnauthorized: false,
+        // Only use TLSv1.2 or higher for better security and compatibility
+        minVersion: 'TLSv1.2',
+      },
+    } as any)
   }
 
   /**
@@ -53,7 +73,16 @@ export default class MailService {
       'smtp_from_address',
       'monitoring@localhost'
     )
-    const notificationEmail = await this.settingsService.get<string>('notification_email', '')
+
+    const admin = await User.query()
+      .whereHas('userRoles', (q) => q.where('slug', 'admin'))
+      .first()
+    const notificationEmail = await this.settingsService.get<string>(
+      'notification_email',
+      admin?.email || ''
+    )
+
+    logger.info(`Notification email: ${notificationEmail}`)
 
     if (!notificationEmail) {
       throw new Error('Notification email is required. Set it in the Notifications tab.')
