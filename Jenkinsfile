@@ -90,6 +90,7 @@ pipeline {
                   
                     dir(backendPath) {
                         sh 'npm install'
+                        sh "rsync -rlptD --delete monitoring-adonis/.env ${backendPath}/.env"
                         sh 'node ace migration:run --force'
                         // sh 'node ace db:seed'
                     }
