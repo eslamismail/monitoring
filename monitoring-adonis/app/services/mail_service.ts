@@ -45,7 +45,9 @@ export default class MailService {
     if (smtpPort === 465) finalSecure = true
     if (smtpPort === 587 || smtpPort === 25) finalSecure = false
 
-    logger.info(`Attempting to create SMTP transport: ${smtpHost}:${smtpPort} (Secure: ${finalSecure})`)
+    logger.info(
+      `Attempting to create SMTP transport: ${smtpHost}:${smtpPort} (Secure: ${finalSecure})`
+    )
 
     return nodemailer.createTransport({
       host: smtpHost,
@@ -108,6 +110,11 @@ export default class MailService {
    */
   async sendAlertNotification(incident: Incident, device: Device): Promise<void> {
     const emailEnabled = await this.settingsService.get<boolean>('email_notifications', false)
+
+    const admin = await User.query()
+      .whereHas('userRoles', (q) => q.where('slug', 'admin'))
+      .first()
+
     if (!emailEnabled) {
       logger.debug('Email notifications disabled in settings, skipping.')
       return
@@ -132,7 +139,7 @@ export default class MailService {
     )
     const adminEmail = await this.settingsService.get<string>(
       'notification_email',
-      process.env.ADMIN_EMAIL || 'admin@localhost'
+      device?.user?.email || admin?.email || 'admin@localhost'
     )
 
     const transport = await this.createTransport()
