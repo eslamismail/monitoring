@@ -45,22 +45,21 @@ export default class MailService {
     if (smtpPort === 465) finalSecure = true
     if (smtpPort === 587 || smtpPort === 25) finalSecure = false
 
+    logger.info(`Attempting to create SMTP transport: ${smtpHost}:${smtpPort} (Secure: ${finalSecure})`)
+
     return nodemailer.createTransport({
       host: smtpHost,
       port: smtpPort,
       secure: finalSecure,
       auth: smtpUsername && smtpPassword ? { user: smtpUsername, pass: smtpPassword } : undefined,
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 10000,
+      connectionTimeout: 20000,
+      greetingTimeout: 20000,
+      socketTimeout: 20000,
       // Force IPv4 if IPv6 is unreachable in the current environment
-      // Cast to any because '@types/nodemailer' is missing this property
-      // family: 4,
+      family: 4,
       tls: {
         // Do not fail on invalid certs (common for internal/dev relays)
         rejectUnauthorized: false,
-        // Only use TLSv1.2 or higher for better security and compatibility
-        // minVersion: 'TLSv1.2',
       },
     } as any)
   }
