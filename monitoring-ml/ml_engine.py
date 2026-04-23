@@ -69,6 +69,12 @@ def calculate_solutions(metrics: Dict[str, Any], anomaly_score: float) -> List[s
         solutions.append("High service load - consider horizontal scaling")
     if anomaly_score > 0.8:
         solutions.append("Investigate system anomaly")
+    
+    # Network saturation policy (Primary Driver detection)
+    net_in = metrics.get('net_in', 0)
+    net_out = metrics.get('net_out', 0)
+    if (net_in + net_out) > 100 * ml_config.defaults.netDivisor: # 100MB/s threshold
+        solutions.append("Network bandwidth saturation detected - Check for heavy payloads or DDoS signs")
         
     if not solutions:
         if cpu > 60 or memory > 60:

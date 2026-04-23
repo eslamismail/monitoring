@@ -27,10 +27,10 @@ class DefaultsConfig(BaseModel):
 
 class CapacityConfig(BaseModel):
     cpuPerUserMultiplier: float = 0.5
-    ramPerUserGb: float = 0.5
+    ramPerUserGb: float = 0.25 # Optimized default
     baseCpuCores: int = 4
-    minCpuPerUser: float = 0.1
-    absoluteMaxUsers: int = 500
+    minCpuPerUser: float = 0.05
+    absoluteMaxUsers: int = 2000 # Increased for larger server specs
 
 class LongevityConfig(BaseModel):
     baseLifeYears: int = 3

@@ -239,30 +239,43 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
         service_users = g.get('http_users', 0) + g.get('https_users', 0)
         calc_users = service_users if service_users > 0 else active_users
         
-        cpu_per_user = max(cpu / calc_users if calc_users > 0 else ml_config.capacity.minCpuPerUser, ml_config.capacity.minCpuPerUser)
+        # ─── Refined Concurrent Users Capacity (Non-linear Logic) ───
+        current_users = max(calc_users, 1)
         ram_total_gb = float(specs.get('ram_total_gb', 8))
         ram_usage_gb = ram_total_gb * (memory / 100)
-        ram_per_user_gb = max(ram_usage_gb / calc_users if calc_users > 0 else ml_config.capacity.ramPerUserGb, 0.05)
+        
+        # Calculate real-time consumption per user with defensive minimums
+        cpu_usage_per_user = max(cpu / current_users if current_users > 0 else ml_config.capacity.minCpuPerUser, ml_config.capacity.minCpuPerUser)
+        ram_usage_per_user = max(ram_usage_gb / current_users if current_users > 0 else ml_config.capacity.ramPerUserGb, 0.01)
 
-        # Safe Headroom
-        safe_cpu_limit = 80
-        safe_mem_limit = 80
-        usable_cpu = max(safe_cpu_limit - cpu, 0)
-        usable_ram_gb = max(ram_total_gb * (safe_mem_limit / 100) - ram_usage_gb, 0)
+        # Efficiency & Stress Penalty: System overhead increases exponentially with load
+        # We factor in Network as a primary driver for capacity degradation
+        network_load = (net_in + net_out) / (ml_config.defaults.netDivisor * 100) # Load percentage relative to 100MB/s (divisor * 100)
+        network_penalty = 1.0 + (network_load * 0.5) # Efficiency drops by up to 50% under heavy net load
 
-        capacity_from_cpu = int(usable_cpu / cpu_per_user)
-        capacity_from_ram = int(usable_ram_gb / ram_per_user_gb)
+        # Safe Headroom (80% rule)
+        usable_cpu = max(80 - cpu, 0)
+        usable_ram_gb = max((ram_total_gb * 0.8) - ram_usage_gb, 0)
+
+        # Apply Penalty Factor to Capacity
+        capacity_from_cpu = int(usable_cpu / (cpu_usage_per_user * network_penalty))
+        capacity_from_ram = int(usable_ram_gb / (ram_usage_per_user * network_penalty))
         current_capacity = min(capacity_from_cpu, capacity_from_ram)
 
-        # Future Capacity
-        future_free_cpu = max(safe_cpu_limit - forecast_cpu, 0)
+        # Future Capacity (using forecast values and current user consumption)
+        future_free_cpu = max(80 - forecast_cpu, 0)
         future_ram_usage_gb = ram_total_gb * (forecast_mem / 100)
-        future_free_ram_gb = max(ram_total_gb * (safe_mem_limit / 100) - future_ram_usage_gb, 0)
-        future_capacity_from_cpu = int(future_free_cpu / cpu_per_user)
-        future_capacity_from_ram = int(future_free_ram_gb / ram_per_user_gb)
+        future_free_ram_gb = max((ram_total_gb * 0.8) - future_ram_usage_gb, 0)
+        
+        # Future network factor
+        future_net_load = (forecast_net_in + forecast_net_out) / (ml_config.defaults.netDivisor * 100)
+        future_penalty = 1.0 + (future_net_load * 0.5)
+
+        future_capacity_from_cpu = int(future_free_cpu / (cpu_usage_per_user * future_penalty))
+        future_capacity_from_ram = int(future_free_ram_gb / (ram_usage_per_user * future_penalty))
         expected_capacity = min(future_capacity_from_cpu, future_capacity_from_ram)
 
-        # Capacity should always be at least 1 for a functioning server
+        # Final constraints
         final_capacity = max(1, min(current_capacity, ml_config.capacity.absoluteMaxUsers))
         final_expected_capacity = max(1, min(expected_capacity, ml_config.capacity.absoluteMaxUsers))
 
