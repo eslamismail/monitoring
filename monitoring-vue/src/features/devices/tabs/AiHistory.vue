@@ -333,10 +333,17 @@ const getQualityColor = (label) => {
 }
 .aih-summary-card__inner {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  padding: 20px;
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  padding: 16px;
+  gap: 16px;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+}
+@media (max-width: 600px) {
+  .aih-summary-card__inner {
+    grid-template-columns: 1fr;
+    padding: 12px;
+    gap: 12px;
+  }
 }
 .aih-summary-card__stat {
   display: flex;
@@ -413,6 +420,11 @@ const getQualityColor = (label) => {
 }
 .aih-chart-card__body {
   padding: 16px 18px;
+}
+@media (max-width: 600px) {
+  .aih-chart-card__body {
+    padding: 12px 10px;
+  }
 }
 
 /* ─── Badges ─────────────────────────────────────────────── */

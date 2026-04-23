@@ -307,7 +307,7 @@ onMounted(() => {
         if (m.metric_type === "cpu") {
           liveLatestMetrics.cpu = m;
           // Deduplicate: don't push if timestamp already exists
-          if (!history.cpu.some(p => p[0] === ts)) {
+          if (!history.cpu.some((p) => p[0] === ts)) {
             history.cpu.push([ts, m.value]);
             while (history.cpu.length > 0 && history.cpu[0][0] < oneHourAgo)
               history.cpu.shift();
@@ -315,17 +315,23 @@ onMounted(() => {
         } else if (m.metric_type === "memory") {
           liveLatestMetrics.memory = m;
           // Deduplicate
-          if (!history.memory.some(p => p[0] === ts)) {
+          if (!history.memory.some((p) => p[0] === ts)) {
             history.memory.push([ts, m.value]);
-            while (history.memory.length > 0 && history.memory[0][0] < oneHourAgo)
+            while (
+              history.memory.length > 0 &&
+              history.memory[0][0] < oneHourAgo
+            )
               history.memory.shift();
           }
         } else if (m.metric_type === "active_users") {
           liveLatestMetrics.active_users = m;
           // Deduplicate
-          if (!history.active_users.some(p => p[0] === ts)) {
+          if (!history.active_users.some((p) => p[0] === ts)) {
             history.active_users.push([ts, m.value]);
-            while (history.active_users.length > 0 && history.active_users[0][0] < oneHourAgo)
+            while (
+              history.active_users.length > 0 &&
+              history.active_users[0][0] < oneHourAgo
+            )
               history.active_users.shift();
           }
         } else if (m.metric_type === "http_users") {
@@ -581,107 +587,109 @@ provide("deviceContext", {
         <!-- Left: tabs + router-view -->
         <div class="device-body__main">
           <!-- Custom tab bar -->
-          <div class="device-tabs">
-            <router-link
-              :to="{
-                name: 'devices.show.overview',
-                params: { id: route.params.id },
-              }"
-              class="device-tab"
-              :class="{
-                'device-tab--active': route.name === 'devices.show.overview',
-              }"
-            >
-              <v-icon size="14">mdi-view-dashboard-outline</v-icon>
-              Overview
-            </router-link>
-            <router-link
-              :to="{
-                name: 'devices.show.network',
-                params: { id: route.params.id },
-              }"
-              class="device-tab"
-              :class="{
-                'device-tab--active': route.name === 'devices.show.network',
-              }"
-            >
-              <v-icon size="14">mdi-lan</v-icon>
-              Network
-            </router-link>
-            <router-link
-              :to="{
-                name: 'devices.show.connections',
-                params: { id: route.params.id },
-              }"
-              class="device-tab"
-              :class="{
-                'device-tab--active': route.name === 'devices.show.connections',
-              }"
-            >
-              <v-icon size="14">mdi-account-network-outline</v-icon>
-              Connections
-            </router-link>
-            <router-link
-              :to="{
-                name: 'devices.show.processes',
-                params: { id: route.params.id },
-              }"
-              class="device-tab"
-              :class="{
-                'device-tab--active': route.name === 'devices.show.processes',
-              }"
-            >
-              <v-icon size="14">mdi-application-cog-outline</v-icon>
-              Processes
-            </router-link>
-            <router-link
-              :to="{
-                name: 'devices.show.ai-history',
-                params: { id: route.params.id },
-              }"
-              class="device-tab"
-              :class="{
-                'device-tab--active': route.name === 'devices.show.ai-history',
-              }"
-            >
-              <v-icon size="14">mdi-robot-outline</v-icon>
-              AI History
-            </router-link>
-            <router-link
-              :to="{
-                name: 'devices.show.history',
-                params: { id: route.params.id },
-              }"
-              class="device-tab"
-              :class="{
-                'device-tab--active': route.name === 'devices.show.history',
-              }"
-            >
-              <v-icon size="14">mdi-chart-timeline-variant</v-icon>
-              History
-            </router-link>
-
-            <router-link
-              :to="{
-                name: 'devices.show.docker',
-                params: { id: route.params.id },
-              }"
-              class="device-tab"
-              :class="{
-                'device-tab--active': route.name === 'devices.show.docker',
-              }"
-            >
-              <v-icon size="14">mdi-docker</v-icon>
-              Docker
-              <v-chip
-                v-if="!device?.has_docker"
-                size="x-small"
-                color="warning"
-                class="ml-1"
-                variant="flat"
-                >Not Found</v-chip
+          <div class="device-tabs-container">
+            <div class="device-tabs">
+              <router-link
+                :to="{
+                  name: 'devices.show.overview',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.overview',
+                }"
               >
-            </router-link>
+                <v-icon size="14">mdi-view-dashboard-outline</v-icon>
+                Overview
+              </router-link>
+              <router-link
+                :to="{
+                  name: 'devices.show.network',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.network',
+                }"
+              >
+                <v-icon size="14">mdi-lan</v-icon>
+                Network
+              </router-link>
+              <router-link
+                :to="{
+                  name: 'devices.show.connections',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.connections',
+                }"
+              >
+                <v-icon size="14">mdi-account-network-outline</v-icon>
+                Connections
+              </router-link>
+              <router-link
+                :to="{
+                  name: 'devices.show.processes',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.processes',
+                }"
+              >
+                <v-icon size="14">mdi-application-cog-outline</v-icon>
+                Processes
+              </router-link>
+              <router-link
+                :to="{
+                  name: 'devices.show.ai-history',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.ai-history',
+                }"
+              >
+                <v-icon size="14">mdi-robot-outline</v-icon>
+                AI History
+              </router-link>
+              <router-link
+                :to="{
+                  name: 'devices.show.history',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.history',
+                }"
+              >
+                <v-icon size="14">mdi-chart-timeline-variant</v-icon>
+                History
+              </router-link>
+
+              <router-link
+                :to="{
+                  name: 'devices.show.docker',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.docker',
+                }"
+              >
+                <v-icon size="14">mdi-docker</v-icon>
+                Docker
+                <v-chip
+                  v-if="!device?.has_docker"
+                  size="x-small"
+                  color="warning"
+                  class="ml-1"
+                  variant="flat"
+                  >Not Found</v-chip
+                >
+              </router-link>
+            </div>
           </div>
 
           <!-- Tab content -->
@@ -1093,9 +1101,15 @@ provide("deviceContext", {
     margin-bottom: 4px;
   }
   .device-hero__meta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.72rem;
+  }
+  .device-hero__meta > span {
+    background: rgba(var(--v-theme-on-surface), 0.05);
+    padding: 2px 8px;
+    border-radius: 6px;
   }
 }
 
@@ -1178,9 +1192,21 @@ provide("deviceContext", {
 }
 
 @media (max-width: 480px) {
+  .device-hero__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
   .device-hero__actions > .v-btn {
-    flex: 1;
-    min-width: calc(50% - 4px);
+    width: 100%;
+    margin: 0 !important;
+  }
+  .device-hero__actions > .pulse-btn {
+    grid-column: span 2;
+  }
+  .device-hero__actions > .v-btn:last-child:not(:first-child) {
+    grid-column: span 2;
   }
 }
 
@@ -1219,43 +1245,75 @@ provide("deviceContext", {
 }
 
 /* ─── Custom tabs ──────────────────────────────────────── */
+.device-tabs-container {
+  position: relative;
+  margin-bottom: 20px;
+}
+.device-tabs-container::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 100%;
+  background: linear-gradient(to left, rgb(var(--v-theme-background)), transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+@media (max-width: 600px) {
+  .device-tabs-container::after {
+    opacity: 1;
+  }
+}
+
 .device-tabs {
   display: flex;
   gap: 4px;
-  margin-bottom: 20px;
   background: rgba(var(--v-theme-on-surface), 0.03);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.06);
   border-radius: 12px;
-  padding: 5px;
+  padding: 4px;
   overflow-x: auto;
-  -ms-overflow-style: none; /* IE and Edge */
-  scrollbar-width: none; /* Firefox */
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
 }
 
 .device-tabs::-webkit-scrollbar {
-  display: none; /* Chrome, Safari and Opera */
+  display: none;
 }
 
 .device-tab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 14px;
-  border-radius: 8px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: rgba(var(--v-theme-on-surface), 0.45);
+  padding: 8px 16px;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.4);
   text-decoration: none;
   white-space: nowrap;
-  transition: all 0.15s;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
+
 .device-tab:hover {
-  color: rgba(var(--v-theme-on-surface), 0.75);
-  background: rgba(var(--v-theme-on-surface), 0.05);
+  color: rgba(var(--v-theme-on-surface), 0.8);
+  background: rgba(var(--v-theme-on-surface), 0.04);
 }
+
 .device-tab--active {
-  background: rgba(var(--v-theme-primary), 0.12);
+  background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-primary));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+@media (max-width: 600px) {
+  .device-tab {
+    padding: 7px 12px;
+    font-size: 0.78rem;
+  }
 }
 
 /* ─── Sidebar cards ────────────────────────────────────── */

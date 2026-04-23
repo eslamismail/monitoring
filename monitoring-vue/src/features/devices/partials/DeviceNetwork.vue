@@ -277,6 +277,13 @@ const interfaces = computed(() => Object.keys(props.networkMetrics).sort());
   gap: 0;
 }
 
+@media (max-width: 480px) {
+  .net-card__stats {
+    flex-direction: column;
+    gap: 16px;
+  }
+}
+
 .net-stat {
   flex: 1;
 }
@@ -285,6 +292,12 @@ const interfaces = computed(() => Object.keys(props.networkMetrics).sort());
   width: 1px;
   background: rgba(var(--v-theme-on-surface), 0.07);
   margin: 0 14px;
+}
+
+@media (max-width: 480px) {
+  .net-stat-divider {
+    display: none;
+  }
 }
 
 .net-stat__label {

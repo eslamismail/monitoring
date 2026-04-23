@@ -69,30 +69,32 @@ export function useChartOptions() {
         type: "time" as const,
         time: {
           unit: "second" as const,
-          displayFormats: { second: "hh:mm:ss a" },
-          tooltipFormat: "MMM d, hh:mm:ss a",
+          displayFormats: { second: "HH:mm:ss" },
+          tooltipFormat: "MMM d, HH:mm:ss",
         },
         ticks: {
           color: isDark.value ? "#94A3B8" : "#64748B",
-          font: { size: 10 },
-          maxTicksLimit: 6,
+          font: { size: 9 },
+          maxTicksLimit: 5,
+          maxRotation: 0,
         },
         grid: {
-          color: isDark.value
-            ? "rgba(30, 48, 72, 0.5)"
-            : "rgba(226, 232, 240, 0.5)",
+          display: false,
         },
-        border: { color: isDark.value ? "#334155" : "#CBD5E1" },
+        border: { display: false },
       },
       y: {
         min: 0,
         max: 100,
         ticks: {
           color: isDark.value ? "#94A3B8" : "#64748B",
+          font: { size: 9 },
+          maxTicksLimit: 5,
           callback: (val: string | number) => `${Number(val)}%`,
         },
         grid: {
-          color: isDark.value ? "#1E3048" : "#E2E8F0",
+          color: isDark.value ? "rgba(30, 48, 72, 0.4)" : "rgba(226, 232, 240, 0.4)",
+          lineWidth: 1,
         },
         border: { display: false },
       },

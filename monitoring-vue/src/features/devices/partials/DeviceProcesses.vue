@@ -223,6 +223,18 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 1;
+  justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+  .processes-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .processes-toolbar__right {
+    width: 100%;
+  }
 }
 
 .processes-table-wrap {

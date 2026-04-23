@@ -266,7 +266,7 @@ onMounted(() => fetchChartData());
             density="compact"
             variant="outlined"
             rounded="lg"
-            style="width: 160px"
+            class="hist-select"
             @update:model-value="handleFilterChange"
           />
           <v-select
@@ -277,7 +277,7 @@ onMounted(() => fetchChartData());
             density="compact"
             variant="outlined"
             rounded="lg"
-            style="width: 160px"
+            class="hist-select"
             @update:model-value="handleFilterChange"
           />
         </div>
@@ -447,6 +447,22 @@ onMounted(() => fetchChartData());
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  flex: 1;
+}
+.hist-select {
+  width: 160px;
+}
+@media (max-width: 600px) {
+  .hist-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hist-toolbar__selects {
+    flex-direction: column;
+  }
+  .hist-select {
+    width: 100%;
+  }
 }
 
 /* ─── Summary bar ──────────────────────────────────────── */
@@ -537,6 +553,17 @@ onMounted(() => fetchChartData());
 .hist-chart-card__body {
   padding: 16px 18px;
   height: 240px;
+}
+@media (max-width: 768px) {
+  .hist-chart-card__body {
+    height: 180px;
+    padding: 12px 14px;
+  }
+}
+@media (max-width: 480px) {
+  .hist-chart-card__body {
+    height: 140px;
+  }
 }
 
 /* ─── Table card ───────────────────────────────────────── */

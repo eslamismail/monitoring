@@ -74,43 +74,44 @@ const getStateColor = (state) => {
           Live Network Forensics
         </span>
         <span class="text-caption text-medium-emphasis">
-          Real-time monitoring of all active and listening connections
+          Real-time monitoring
         </span>
       </div>
 
-      <div class="d-flex align-center gap-2">
+      <div class="connections-toolbar__actions">
         <v-text-field
           v-model="search"
           prepend-inner-icon="mdi-magnify"
-          placeholder="Filter by Port, IP or Process..."
+          placeholder="Filter..."
           variant="solo-filled"
           density="compact"
           hide-details
           rounded="lg"
           flat
           class="search-field"
-          style="width: 300px"
         />
 
-        <v-btn
-          variant="tonal"
-          size="small"
-          rounded="lg"
-          :loading="loading"
-          @click="fetchConnections"
-        >
-          <v-icon start size="13">mdi-refresh</v-icon>Refresh
-        </v-btn>
-        <v-btn
-          variant="tonal"
-          size="small"
-          rounded="lg"
-          :loading="isPolling"
-          @click="pollNow"
-          color="primary"
-        >
-          <v-icon start size="13">mdi-sync</v-icon>Force Poll
-        </v-btn>
+        <div class="d-flex gap-2">
+          <v-btn
+            variant="tonal"
+            size="small"
+            rounded="lg"
+            :loading="loading"
+            @click="fetchConnections"
+          >
+            <v-icon start size="13">mdi-refresh</v-icon>Refresh
+          </v-btn>
+          <v-btn
+            variant="tonal"
+            size="small"
+            rounded="lg"
+            :loading="isPolling"
+            @click="pollNow"
+            color="primary"
+          >
+            <v-icon start size="13">mdi-sync</v-icon>Poll
+          </v-btn>
+        </div>
       </div>
     </div>
 
@@ -223,7 +224,35 @@ const getStateColor = (state) => {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 16px;
+  gap: 16px;
 }
+.connections-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.search-field {
+  width: 300px;
+}
+
+@media (max-width: 960px) {
+  .connections-toolbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .connections-toolbar__actions {
+    width: 100%;
+    flex-direction: column;
+  }
+  .search-field {
+    width: 100%;
+  }
+  .connections-toolbar__actions > div {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
 .connections-toolbar__title {
   font-size: 0.8rem;
   font-weight: 700;

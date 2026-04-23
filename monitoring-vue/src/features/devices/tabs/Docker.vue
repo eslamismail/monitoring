@@ -731,6 +731,16 @@ onMounted(() => {
   gap: 1px;
   background: rgba(var(--v-theme-on-surface), 0.06);
 }
+@media (max-width: 960px) {
+  .custom-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .custom-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .custom-tile {
   padding: 14px 16px;
   background: rgba(var(--v-theme-on-surface), 0.015);
