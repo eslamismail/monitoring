@@ -147,8 +147,12 @@ const goToAiInsights = () => {
 }
 
 @keyframes scan-line {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
 }
 
 .pulse-icon {
@@ -156,8 +160,17 @@ const goToAiInsights = () => {
 }
 
 @keyframes pulse-op {
-  0%, 100% { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 2px rgb(var(--v-theme-error))); }
-  50% { opacity: 0.5; transform: scale(0.9); filter: drop-shadow(0 0 0 transparent); }
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: drop-shadow(0 0 2px rgb(var(--v-theme-error)));
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(0.9);
+    filter: drop-shadow(0 0 0 transparent);
+  }
 }
 
 .anomaly-scroll-area {
@@ -222,16 +235,29 @@ const goToAiInsights = () => {
 
 .neural-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, rgba(var(--v-theme-error), 0.7), rgb(var(--v-theme-error)));
+  background: linear-gradient(
+    90deg,
+    rgba(var(--v-theme-error), 0.7),
+    rgb(var(--v-theme-error))
+  );
   box-shadow: 0 0 12px rgba(var(--v-theme-error), 0.4);
   transition: width 1s ease-out;
 }
 
-.text-\[10px\] { font-size: 10px; margin-top: 2px; }
-.text-\[11px\] { font-size: 11px; }
+.text-\[10px\] {
+  font-size: 10px;
+  margin-top: 2px;
+}
+.text-\[11px\] {
+  font-size: 11px;
+}
 
-.gap-4 { gap: 16px; }
-.gap-2 { gap: 8px; }
+.gap-4 {
+  gap: 16px;
+}
+.gap-2 {
+  gap: 8px;
+}
 
 .widget-header span {
   letter-spacing: 0.12rem !important;

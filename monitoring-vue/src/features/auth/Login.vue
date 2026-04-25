@@ -135,7 +135,7 @@ const handleLogin = async () => {
 
 const handleGoogleLogin = () => {
   // Redirect to backend OAuth route
-  const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:3333'
+  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3333";
   window.location.href = `${apiUrl}/auth/google/redirect`;
 };
 </script>

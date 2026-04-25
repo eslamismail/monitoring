@@ -3,7 +3,6 @@ import { authService, settingsService } from "@api";
 import { vuetify } from "@plugins/vuetify";
 import { useAuthStore } from "./auth";
 
-
 export const useSettingsStore = defineStore("settings", {
   state: () => ({
     settings: {
@@ -80,7 +79,6 @@ export const useSettingsStore = defineStore("settings", {
         await authService.updateProfile({
           ui_settings: { [key]: value },
         });
-
       } catch (err) {
         console.error("Failed to persist user setting:", err);
       }

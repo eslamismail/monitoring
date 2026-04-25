@@ -1,5 +1,13 @@
 <script setup>
-import { ref, onMounted, onUnmounted, inject, computed, watch, nextTick } from "vue";
+import {
+  ref,
+  onMounted,
+  onUnmounted,
+  inject,
+  computed,
+  watch,
+  nextTick,
+} from "vue";
 
 import { useSocket } from "@composables/useSocket";
 import axios from "@utils/axios";
@@ -173,17 +181,17 @@ const renderMap = () => {
         joinBy: "hc-key",
         dataLabels: {
           enabled: true,
-          format: '{point.name}\n{point.value}',
+          format: "{point.name}\n{point.value}",
           style: {
-            color: '#e0e0e0',
-            fontSize: '10px',
-            fontWeight: '600',
-            textOutline: '1px rgba(0,0,0,0.7)',
+            color: "#e0e0e0",
+            fontSize: "10px",
+            fontWeight: "600",
+            textOutline: "1px rgba(0,0,0,0.7)",
           },
           // Only show labels for countries that have connection data
           filter: {
-            property: 'value',
-            operator: '>',
+            property: "value",
+            operator: ">",
             value: 0,
           },
         },
@@ -492,10 +500,7 @@ const getStateColor = (state) => {
     </v-alert>
 
     <!-- ─── Highcharts World Map ───────────────────────── -->
-    <div
-      v-if="showMap"
-      class="connections-map-container mt-6"
-    >
+    <div v-if="showMap" class="connections-map-container mt-6">
       <div class="map-toolbar">
         <v-icon size="16" class="mr-2" color="primary">mdi-earth</v-icon>
         <span class="map-toolbar__title">Global Traffic Map</span>

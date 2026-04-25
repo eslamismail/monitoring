@@ -622,7 +622,8 @@ provide("deviceContext", {
                 }"
                 class="device-tab"
                 :class="{
-                  'device-tab--active': route.name === 'devices.show.connections',
+                  'device-tab--active':
+                    route.name === 'devices.show.connections',
                 }"
               >
                 <v-icon size="14">mdi-account-network-outline</v-icon>
@@ -648,7 +649,8 @@ provide("deviceContext", {
                 }"
                 class="device-tab"
                 :class="{
-                  'device-tab--active': route.name === 'devices.show.ai-history',
+                  'device-tab--active':
+                    route.name === 'devices.show.ai-history',
                 }"
               >
                 <v-icon size="14">mdi-robot-outline</v-icon>
@@ -1256,7 +1258,11 @@ provide("deviceContext", {
   right: 0;
   width: 40px;
   height: 100%;
-  background: linear-gradient(to left, rgb(var(--v-theme-background)), transparent);
+  background: linear-gradient(
+    to left,
+    rgb(var(--v-theme-background)),
+    transparent
+  );
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.3s;

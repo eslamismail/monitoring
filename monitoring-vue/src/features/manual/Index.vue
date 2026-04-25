@@ -1907,8 +1907,8 @@ const filteredSections = computed(() => {
                 </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
                   The following specifications apply to the host running the
-                  <strong>MonitorApp backend</strong>. The frontend is served as a
-                  static SPA and has no dedicated server requirements beyond a
+                  <strong>MonitorApp backend</strong>. The frontend is served as
+                  a static SPA and has no dedicated server requirements beyond a
                   web server (Nginx / Apache / Caddy).
                 </p>
 

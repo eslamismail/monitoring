@@ -93,7 +93,9 @@ export function useChartOptions() {
           callback: (val: string | number) => `${Number(val)}%`,
         },
         grid: {
-          color: isDark.value ? "rgba(30, 48, 72, 0.4)" : "rgba(226, 232, 240, 0.4)",
+          color: isDark.value
+            ? "rgba(30, 48, 72, 0.4)"
+            : "rgba(226, 232, 240, 0.4)",
           lineWidth: 1,
         },
         border: { display: false },

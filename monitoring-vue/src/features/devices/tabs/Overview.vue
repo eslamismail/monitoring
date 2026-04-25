@@ -109,9 +109,18 @@ const formatRelativeTime = (time) => moment(time).fromNow();
     </div>
 
     <!-- ─── Active Connections chart ──────────────────────── -->
-    <div class="metric-card mb-4" v-if="liveLatestMetrics.active_users !== null && liveLatestMetrics.active_users !== undefined">
+    <div
+      class="metric-card mb-4"
+      v-if="
+        liveLatestMetrics.active_users !== null &&
+        liveLatestMetrics.active_users !== undefined
+      "
+    >
       <div class="metric-card__header">
-        <div class="metric-card__icon" style="background: rgba(245, 158, 11, 0.12); color: #F59E0B;">
+        <div
+          class="metric-card__icon"
+          style="background: rgba(245, 158, 11, 0.12); color: #f59e0b"
+        >
           <v-icon size="14">mdi-account-multiple</v-icon>
         </div>
         <div>
@@ -121,7 +130,11 @@ const formatRelativeTime = (time) => moment(time).fromNow();
             :class="`metric-card__value--${getMetricColor(Math.min((parseFloat(liveLatestMetrics.active_users?.value) / 100) * 100, 100))}`"
           >
             {{ liveLatestMetrics.active_users?.value || 0 }}
-            <span class="text-caption font-weight-medium ml-1" style="color: rgba(var(--v-theme-on-surface), 0.35);">connections</span>
+            <span
+              class="text-caption font-weight-medium ml-1"
+              style="color: rgba(var(--v-theme-on-surface), 0.35)"
+              >connections</span
+            >
           </div>
         </div>
         <div class="metric-card__bar-wrap">
@@ -140,16 +153,26 @@ const formatRelativeTime = (time) => moment(time).fromNow();
       <!-- Service Detail breakdown -->
       <div class="service-detail">
         <div class="service-item">
-          <v-icon size="12" class="mr-1" color="success">mdi-shield-lock</v-icon>
+          <v-icon size="12" class="mr-1" color="success"
+            >mdi-shield-lock</v-icon
+          >
           <span class="service-label">HTTPS:</span>
-          <span class="service-val">{{ liveLatestMetrics.https_users?.value || 0 }}</span>
+          <span class="service-val">{{
+            liveLatestMetrics.https_users?.value || 0
+          }}</span>
         </div>
         <div class="service-item ml-4">
-          <v-icon size="12" class="mr-1" color="warning">mdi-shield-outline</v-icon>
+          <v-icon size="12" class="mr-1" color="warning"
+            >mdi-shield-outline</v-icon
+          >
           <span class="service-label">HTTP:</span>
-          <span class="service-val">{{ liveLatestMetrics.http_users?.value || 0 }}</span>
+          <span class="service-val">{{
+            liveLatestMetrics.http_users?.value || 0
+          }}</span>
         </div>
-        <div class="ml-auto opacity-30 text-caption font-weight-bold">PORT 443/80</div>
+        <div class="ml-auto opacity-30 text-caption font-weight-bold">
+          PORT 443/80
+        </div>
       </div>
 
       <div class="metric-card__chart">

@@ -4,6 +4,12 @@ import { useAuthStore } from "@stores/auth";
 const routes: Array<RouteRecordRaw> = [
   {
     path: "/",
+    name: "landing",
+    component: () => import("@features/landing/Landing.vue"),
+    meta: { guest: true },
+  },
+  {
+    path: "/dashboard",
     name: "dashboard",
     component: () => import("@features/dashboard/Dashboard.vue"),
     meta: { requiresAuth: true },

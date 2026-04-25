@@ -2,15 +2,26 @@
   <div class="callback-page">
     <div class="callback-card">
       <template v-if="loading">
-        <v-progress-circular indeterminate color="primary" size="48" class="mb-4" />
+        <v-progress-circular
+          indeterminate
+          color="primary"
+          size="48"
+          class="mb-4"
+        />
         <h2 class="text-h6 font-weight-bold">Authenticating...</h2>
-        <p class="text-body-2 text-medium-emphasis">Completing your secure sign-in</p>
+        <p class="text-body-2 text-medium-emphasis">
+          Completing your secure sign-in
+        </p>
       </template>
       <template v-else-if="error">
-        <v-icon color="error" size="48" class="mb-4">mdi-alert-circle-outline</v-icon>
+        <v-icon color="error" size="48" class="mb-4"
+          >mdi-alert-circle-outline</v-icon
+        >
         <h2 class="text-h6 font-weight-bold">Authentication Failed</h2>
         <p class="text-body-2 text-medium-emphasis mb-6">{{ error }}</p>
-        <v-btn color="primary" block @click="redirectToLogin"> Back to Login </v-btn>
+        <v-btn color="primary" block @click="redirectToLogin">
+          Back to Login
+        </v-btn>
       </template>
     </div>
   </div>
