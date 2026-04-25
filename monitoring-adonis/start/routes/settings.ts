@@ -3,6 +3,9 @@ import { middleware } from '#start/kernel'
 
 const SettingsController = () => import('#controllers/settings_controller')
 
+// Public settings (theme, app name)
+router.get('/settings/public', [SettingsController, 'public'])
+
 router
   .group(() => {
     router.get('/settings', [SettingsController, 'index'])

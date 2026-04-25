@@ -70,6 +70,25 @@ export const useSettingsStore = defineStore("settings", {
       }
     },
 
+    async fetchPublicSettings() {
+      try {
+        const res = await settingsService.getPublic();
+        const data = (res as any)?.data ?? res;
+
+        // Merge fetched public settings over defaults
+        Object.keys(data).forEach((key) => {
+          if (data[key] !== undefined && data[key] !== null) {
+            this.settings[key] = data[key];
+          }
+        });
+
+        // Don't mark as loaded since full settings aren't fetched
+        this.applyTheme();
+      } catch {
+        // silently ignore — defaults remain active
+      }
+    },
+
     async updateUserSetting(key: string, value: any) {
       // Optimistically update local state
       this.settings[key] = value;

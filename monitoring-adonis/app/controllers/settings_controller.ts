@@ -24,6 +24,19 @@ export default class SettingsController extends BaseController {
   }
 
   /**
+   * Get public settings.
+   */
+  async public(ctx: HttpContext) {
+    const data = await this.settingsService.getAll()
+    return this.success(ctx, {
+      app_name: data.app_name,
+      theme: data.theme,
+      primary_color: data.primary_color,
+      secondary_color: data.secondary_color,
+    })
+  }
+
+  /**
    * Update multiple settings at once.
    */
   async update(ctx: HttpContext) {

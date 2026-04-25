@@ -6,6 +6,11 @@ export const settingsService = {
     return data;
   },
 
+  async getPublic(): Promise<any> {
+    const { data } = await axios.get("/settings/public");
+    return data;
+  },
+
   async update(settings: any): Promise<any> {
     const { data } = await axios.put("/settings", { settings });
     return data;

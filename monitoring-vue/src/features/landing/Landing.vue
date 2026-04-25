@@ -7,7 +7,7 @@
       <div class="d-flex align-center">
         <v-icon color="primary" size="28" class="mr-2">mdi-pulse</v-icon>
         <span class="text-h6 font-weight-bold text-on-background">
-          MonitorApp
+          {{ settingsStore.appName }}
         </span>
       </div>
 
@@ -117,6 +117,10 @@
 </template>
 
 <script setup lang="ts">
+import { useSettingsStore } from "@stores/settings";
+
+const settingsStore = useSettingsStore();
+
 const features = [
   {
     icon: "mdi-security-network",

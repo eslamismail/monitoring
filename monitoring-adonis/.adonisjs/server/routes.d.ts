@@ -49,6 +49,7 @@ export type ScannedRoutes = {
     'incidents.forensic': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'incidents.acknowledge': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'incidents.resolve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.public': { paramsTuple?: []; params?: {} }
     'settings.index': { paramsTuple?: []; params?: {} }
     'settings.update': { paramsTuple?: []; params?: {} }
     'settings.test_smtp': { paramsTuple?: []; params?: {} }
@@ -106,6 +107,7 @@ export type ScannedRoutes = {
     'incidents.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'incidents.history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'incidents.forensic': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.public': { paramsTuple?: []; params?: {} }
     'settings.index': { paramsTuple?: []; params?: {} }
     'users.index': { paramsTuple?: []; params?: {} }
     'users.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -138,6 +140,7 @@ export type ScannedRoutes = {
     'incidents.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'incidents.history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'incidents.forensic': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'settings.public': { paramsTuple?: []; params?: {} }
     'settings.index': { paramsTuple?: []; params?: {} }
     'users.index': { paramsTuple?: []; params?: {} }
     'users.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

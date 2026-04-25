@@ -7,14 +7,20 @@
 <script setup>
 import { onMounted } from "vue";
 import { useAuthStore } from "@stores/auth";
+import { useSettingsStore } from "@stores/settings";
 import AppLayout from "@app/layouts/AppLayout.vue";
 import AppNotification from "@base/AppNotification.vue";
 
 const auth = useAuthStore();
+const settingsStore = useSettingsStore();
 
 onMounted(async () => {
-  if (auth.isAuthenticated && !auth.user) {
-    await auth.fetchUser();
+  if (auth.isAuthenticated) {
+    if (!auth.user) {
+      await auth.fetchUser();
+    }
+  } else {
+    await settingsStore.fetchPublicSettings();
   }
 });
 </script>
