@@ -49,6 +49,7 @@ pipeline {
                 dir('monitoring-node-service') {
                     echo 'Installing MonitorApp Collector dependencies...'
                     sh 'npm install'
+                    sh 'npm run build'
                     sh 'free -m || true'
                 }
             }
@@ -109,7 +110,7 @@ pipeline {
                     sh "sudo chown -R jenkins:jenkins ${nodeServicePath}"
                     // Stop service before sync to avoid file locks
                     sh "sudo systemctl stop monitoring-node-service || true"
-                    sh "rsync -rlptD --delete --exclude 'node_modules' monitoring-node-service/ ${nodeServicePath}/"
+                    sh "rsync -rlptD --delete --exclude 'node_modules' --exclude 'src' --exclude 'build.js' monitoring-node-service/ ${nodeServicePath}/"
                    
                     dir(nodeServicePath) {
                         sh 'npm install --production'
