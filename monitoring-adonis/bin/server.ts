@@ -9,6 +9,9 @@
 |
 */
 
+import { setDefaultResultOrder } from 'dns'
+setDefaultResultOrder('ipv4first')
+
 import 'reflect-metadata'
 import { Ignitor, prettyPrintError } from '@adonisjs/core'
 
