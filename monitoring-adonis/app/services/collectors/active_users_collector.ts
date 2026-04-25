@@ -2,14 +2,19 @@ import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
 import logger from '@adonisjs/core/services/logger'
 import Device from '#models/device'
+
 import DeviceActiveUser from '#models/device_active_user'
 import { MetricType } from '../../enums/metric_type.js'
 import { CollectorResult, MetricCollector } from '#services/collectors/collector_interface'
 import ProtocolResolver from '#services/protocol_resolver'
+import IpService from '#services/ip_service'
 
 @inject()
 export default class ActiveUsersCollector implements MetricCollector {
-  constructor(private protocol: ProtocolResolver) {}
+  constructor(
+    private protocol: ProtocolResolver,
+    private ipService: IpService
+  ) {}
 
   getType(): string {
     return MetricType.ACTIVE_USERS
@@ -48,6 +53,43 @@ export default class ActiveUsersCollector implements MetricCollector {
         const localPort = Number(conn.local_port) || 0
         const remotePort = Number(conn.remote_port) || 0
 
+        // Attempt to fetch geo info if this is a new IP
+        let existingGeo = await DeviceActiveUser.query()
+          .where('ip_address', conn.ip)
+          .whereNotNull('city')
+          .whereNotNull('latitude') // Ensure we have coordinates
+          .first()
+
+        let geoData = {}
+        if (existingGeo) {
+          logger.debug(`[ActiveUsersCollector] Using cached geo for ${conn.ip}`)
+          geoData = {
+            city: existingGeo.city,
+            region: existingGeo.region,
+            country: existingGeo.country,
+            country_code: existingGeo.country_code,
+            isp: existingGeo.isp,
+            latitude: existingGeo.latitude,
+            longitude: existingGeo.longitude,
+          }
+        } else {
+          const lookup = await this.ipService.lookup(conn.ip)
+          if (lookup) {
+            logger.debug(
+              `[ActiveUsersCollector] Enriched ${conn.ip} with lat: ${lookup.lat}, lon: ${lookup.lon}`
+            )
+            geoData = {
+              city: lookup.city,
+              region: lookup.regionName,
+              country: lookup.country,
+              country_code: lookup.countryCode,
+              isp: lookup.isp,
+              latitude: lookup.lat,
+              longitude: lookup.lon,
+            }
+          }
+        }
+
         await DeviceActiveUser.updateOrCreate(
           {
             device_id: device.id,
@@ -57,6 +99,7 @@ export default class ActiveUsersCollector implements MetricCollector {
             protocol: conn.protocol,
           },
           {
+            ...geoData,
             state: conn.state,
             process_name: conn.process_name,
             last_access: now,

@@ -1,8 +1,18 @@
 <script setup>
-import { ref, onMounted, onUnmounted, inject, computed } from "vue";
+import { ref, onMounted, onUnmounted, inject, computed, watch, nextTick } from "vue";
+
 import { useSocket } from "@composables/useSocket";
 import axios from "@utils/axios";
 import { formatRelativeTime } from "@utils/format";
+
+import Highcharts from "highcharts";
+import HighchartsMap from "highcharts/modules/map.js";
+import worldTopo from "@highcharts/map-collection/custom/world.topo.json";
+
+// Initialize Highmaps module (guard against double-init on HMR)
+if (!Highcharts.mapChart) {
+  HighchartsMap(Highcharts);
+}
 
 const { device, isPolling, pollNow } = inject("deviceContext");
 const { on, join } = useSocket();
@@ -11,16 +21,208 @@ const loading = ref(true);
 const connections = ref([]);
 const search = ref("");
 
-const fetchConnections = async () => {
-  loading.value = true;
-  try {
-    const res = await axios.get(`/devices/${device.value.id}/active-users`);
-    connections.value = res.data || [];
-  } catch (err) {
-    console.error("Failed to fetch connections:", err);
-  } finally {
-    loading.value = false;
+// Use a plain DOM id instead of a Vue ref to avoid Vue/Highcharts DOM conflict
+const mapContainerId = `hc-map-${Date.now()}`;
+let chartInstance = null;
+
+const mapConnections = computed(() => {
+  return connections.value.filter((c) => c.latitude && c.longitude);
+});
+
+// Aggregate connections by country for country-level coloring
+const countryData = computed(() => {
+  const map = {};
+  for (const c of mapConnections.value) {
+    const code = (c.country_code || "").toLowerCase();
+    if (!code) continue;
+    if (!map[code]) {
+      map[code] = { code, country: c.country, count: 0 };
+    }
+    map[code].count++;
   }
+  return Object.values(map);
+});
+
+// Keep unique locations (deduplicated by lat/lon) for the bubble series
+const bubbleData = computed(() => {
+  const seen = new Map();
+  for (const c of mapConnections.value) {
+    const key = `${Number(c.latitude).toFixed(4)}_${Number(c.longitude).toFixed(4)}`;
+    if (!seen.has(key)) {
+      seen.set(key, {
+        lat: Number(c.latitude),
+        lon: Number(c.longitude),
+        z: 1,
+        city: c.city || "Unknown",
+        country: c.country || "Unknown",
+        isp: c.isp || "Unknown",
+      });
+    } else {
+      seen.get(key).z++;
+    }
+  }
+  return Array.from(seen.values());
+});
+
+const showMap = computed(() => mapConnections.value.length > 0);
+
+const renderMap = () => {
+  const el = document.getElementById(mapContainerId);
+  if (!el) return;
+
+  const bData = bubbleData.value;
+  const cData = countryData.value;
+
+  if (bData.length === 0) return;
+
+  // Map country data to Highcharts format
+  const countrySeriesData = cData.map((c) => ({
+    "hc-key": c.code,
+    value: c.count,
+    name: c.country,
+  }));
+
+  const options = {
+    chart: {
+      map: worldTopo,
+      backgroundColor: "#0d1117",
+      style: {
+        fontFamily: "'Inter', 'Outfit', sans-serif",
+      },
+      height: 480,
+    },
+    title: { text: null },
+    subtitle: { text: null },
+    credits: { enabled: false },
+
+    mapNavigation: {
+      enabled: true,
+      enableMouseWheelZoom: true,
+      buttonOptions: {
+        theme: {
+          fill: "rgba(255,255,255,0.06)",
+          stroke: "rgba(255,255,255,0.12)",
+          "stroke-width": 1,
+          style: { color: "#ccc" },
+          states: {
+            hover: { fill: "rgba(255,255,255,0.15)" },
+            select: { fill: "rgba(255,255,255,0.2)" },
+          },
+        },
+        verticalAlign: "top",
+      },
+    },
+
+    colorAxis: {
+      min: 1,
+      type: "logarithmic",
+      stops: [
+        [0, "rgba(100, 181, 246, 0.15)"],
+        [0.3, "rgba(66, 165, 245, 0.3)"],
+        [0.6, "rgba(33, 150, 243, 0.45)"],
+        [1, "rgba(25, 118, 210, 0.65)"],
+      ],
+      labels: { style: { color: "#aaa", fontSize: "10px" } },
+    },
+
+    legend: {
+      enabled: false,
+    },
+
+    tooltip: {
+      useHTML: true,
+      headerFormat: "",
+      style: {
+        fontSize: "12px",
+      },
+    },
+
+    plotOptions: {
+      map: {
+        allAreas: true,
+        nullColor: "rgba(255, 255, 255, 0.03)",
+        borderColor: "rgba(255, 255, 255, 0.08)",
+        borderWidth: 0.5,
+        states: {
+          hover: {
+            color: "rgba(100, 181, 246, 0.25)",
+            borderColor: "rgba(255,255,255,0.2)",
+          },
+        },
+      },
+      mapbubble: {
+        minSize: 6,
+        maxSize: 35,
+        tooltip: {
+          pointFormat:
+            '<div style="padding:4px;">' +
+            '<span style="font-weight:700;font-size:13px;color:#64B5F6;">{point.city}</span><br/>' +
+            '<span style="color:#aaa;">{point.country}</span><br/>' +
+            '<span style="color:#888;">ISP: {point.isp}</span><br/>' +
+            '<span style="color:#fff;font-weight:600;">{point.z} connection(s)</span>' +
+            "</div>",
+        },
+      },
+    },
+
+    series: [
+      {
+        // Base world map layer (choropleth by connection count)
+        name: "Countries",
+        data: countrySeriesData,
+        joinBy: "hc-key",
+        dataLabels: {
+          enabled: true,
+          format: '{point.name}\n{point.value}',
+          style: {
+            color: '#e0e0e0',
+            fontSize: '10px',
+            fontWeight: '600',
+            textOutline: '1px rgba(0,0,0,0.7)',
+          },
+          // Only show labels for countries that have connection data
+          filter: {
+            property: 'value',
+            operator: '>',
+            value: 0,
+          },
+        },
+        tooltip: {
+          pointFormat:
+            '<span style="font-weight:600;">{point.name}</span>: <b>{point.value}</b> connection(s)',
+        },
+      },
+      {
+        // Bubble layer for individual locations
+        type: "mapbubble",
+        name: "Connections",
+        data: bData,
+        color: "rgba(100, 181, 246, 0.6)",
+        marker: {
+          fillColor: "rgba(100, 181, 246, 0.55)",
+          fillOpacity: 0.6,
+          lineWidth: 1.5,
+          lineColor: "rgba(100, 181, 246, 0.9)",
+        },
+        states: {
+          hover: {
+            marker: {
+              fillColor: "rgba(66, 165, 245, 0.85)",
+              lineColor: "#fff",
+            },
+          },
+        },
+      },
+    ],
+  };
+
+  // Destroy existing chart before re-rendering
+  if (chartInstance) {
+    chartInstance.destroy();
+    chartInstance = null;
+  }
+
+  chartInstance = Highcharts.mapChart(el, options);
 };
 
 onMounted(() => {
@@ -30,6 +232,35 @@ onMounted(() => {
   });
   join(`device.${device.value.id}`);
 });
+
+onUnmounted(() => {
+  if (chartInstance) {
+    chartInstance.destroy();
+    chartInstance = null;
+  }
+});
+
+// When bubble data changes (e.g. from websocket update), re-render the map
+watch(bubbleData, () => {
+  // Small delay so the DOM for the map section is present (v-if may toggle it)
+  setTimeout(() => renderMap(), 100);
+});
+
+const fetchConnections = async () => {
+  loading.value = true;
+  try {
+    const res = await axios.get(`/devices/${device.value.id}/active-users`);
+    connections.value = res.data || [];
+    // Render map after data loads and DOM updates
+    nextTick(() => {
+      setTimeout(() => renderMap(), 150);
+    });
+  } catch (err) {
+    console.error("Failed to fetch connections:", err);
+  } finally {
+    loading.value = false;
+  }
+};
 
 const filteredConnections = computed(() => {
   if (!search.value) return connections.value;
@@ -41,13 +272,25 @@ const filteredConnections = computed(() => {
       String(c.process_name || "")
         .toLowerCase()
         .includes(s) ||
-      String(c.state).toLowerCase().includes(s),
+      String(c.state).toLowerCase().includes(s) ||
+      String(c.city || "")
+        .toLowerCase()
+        .includes(s) ||
+      String(c.country || "")
+        .toLowerCase()
+        .includes(s) ||
+      String(c.isp || "")
+        .toLowerCase()
+        .includes(s),
   );
 });
 
 const headers = [
   { title: "Remote IP", key: "ip_address", align: "start" },
+  { title: "Location", key: "location", align: "start" },
+  { title: "ISP", key: "isp", align: "start" },
   { title: "Target (Local) Port", key: "local_port", align: "start" },
+
   { title: "Remote Port", key: "remote_port", align: "start" },
   { title: "Protocol", key: "protocol", align: "start", width: "80px" },
   { title: "Process", key: "process_name", align: "start" },
@@ -72,7 +315,11 @@ const getStateColor = (state) => {
         <span class="connections-toolbar__title">
           <v-icon size="15" class="mr-1">mdi-lan-connect</v-icon>
           Live Network Forensics
+          <v-chip size="x-small" density="compact" class="ml-2" color="primary">
+            {{ connections.length }} Connections
+          </v-chip>
         </span>
+
         <span class="text-caption text-medium-emphasis">
           Real-time monitoring
         </span>
@@ -130,6 +377,34 @@ const getStateColor = (state) => {
           <span class="mono font-weight-bold text-primary">{{
             item.ip_address
           }}</span>
+        </template>
+
+        <template v-slot:item.location="{ item }">
+          <div v-if="item.country" class="d-flex align-center">
+            <v-icon size="14" color="secondary" class="mr-1"
+              >mdi-map-marker</v-icon
+            >
+            <span class="text-caption font-weight-medium">
+              {{ item.city }}, {{ item.country }}
+            </span>
+          </div>
+          <span v-else class="text-caption text-disabled font-italic"
+            >Internal / Private</span
+          >
+        </template>
+
+        <template v-slot:item.isp="{ item }">
+          <div class="d-flex align-center">
+            <v-icon v-if="item.isp" size="14" color="grey" class="mr-1"
+              >mdi-server-network</v-icon
+            >
+            <span
+              class="text-caption text-truncate d-inline-block"
+              style="max-width: 150px"
+            >
+              {{ item.isp || "-" }}
+            </span>
+          </div>
         </template>
 
         <template v-slot:item.local_port="{ item }">
@@ -215,6 +490,30 @@ const getStateColor = (state) => {
         ports like 22 (SSH), 3389 (RDP), or 8080.
       </div>
     </v-alert>
+
+    <!-- ─── Highcharts World Map ───────────────────────── -->
+    <div
+      v-if="showMap"
+      class="connections-map-container mt-6"
+    >
+      <div class="map-toolbar">
+        <v-icon size="16" class="mr-2" color="primary">mdi-earth</v-icon>
+        <span class="map-toolbar__title">Global Traffic Map</span>
+        <v-spacer />
+        <span class="text-caption text-medium-emphasis">
+          {{ mapConnections.length }} geo-located connections &middot;
+          {{ countryData.length }} countries
+        </span>
+      </div>
+      <!-- 
+        IMPORTANT: The inner div uses a raw id, NOT a Vue ref.
+        Highcharts replaces the container's innerHTML which breaks 
+        Vue's virtual DOM tracking if it's tracked via ref.
+      -->
+      <div class="map-card">
+        <div :id="mapContainerId" class="highcharts-map-slot"></div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -289,5 +588,52 @@ const getStateColor = (state) => {
 
 .gap-2 {
   gap: 8px;
+}
+
+/* Map Styling */
+.connections-map-container {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+}
+
+.map-toolbar {
+  padding: 12px 16px;
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+}
+
+.map-toolbar__title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+
+.map-card {
+  background: #0d1117;
+  padding: 0;
+}
+
+.highcharts-map-slot {
+  width: 100%;
+  height: 480px;
+}
+
+/* Highcharts dark theme overrides */
+:deep(.highcharts-background) {
+  fill: #0d1117;
+}
+
+:deep(.highcharts-map-navigation) {
+  fill: rgba(255, 255, 255, 0.06);
+}
+
+:deep(.highcharts-tooltip-box) {
+  fill: rgba(13, 17, 23, 0.92);
+  stroke: rgba(100, 181, 246, 0.3);
 }
 </style>

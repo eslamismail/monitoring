@@ -32,6 +32,27 @@ export default class DeviceActiveUser extends BaseModel {
   @column()
   declare process_name: string | null
 
+  @column()
+  declare city: string | null
+
+  @column()
+  declare region: string | null
+
+  @column()
+  declare country: string | null
+
+  @column()
+  declare country_code: string | null
+
+  @column()
+  declare isp: string | null
+
+  @column()
+  declare latitude: number | null
+
+  @column()
+  declare longitude: number | null
+
   @column.dateTime()
   declare last_access: DateTime
 

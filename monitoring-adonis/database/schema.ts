@@ -92,8 +92,14 @@ export class CustomOidSchema extends BaseModel {
 }
 
 export class DeviceActiveUserSchema extends BaseModel {
-  static $columns = ['createdAt', 'deviceId', 'id', 'ipAddress', 'isActive', 'lastAccess', 'localPort', 'processName', 'protocol', 'remotePort', 'state', 'updatedAt'] as const
+  static $columns = ['city', 'country', 'countryCode', 'createdAt', 'deviceId', 'id', 'ipAddress', 'isActive', 'isp', 'lastAccess', 'latitude', 'localPort', 'longitude', 'processName', 'protocol', 'region', 'remotePort', 'state', 'updatedAt'] as const
   $columns = DeviceActiveUserSchema.$columns
+  @column()
+  declare city: string | null
+  @column()
+  declare country: string | null
+  @column()
+  declare countryCode: string | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
@@ -104,14 +110,22 @@ export class DeviceActiveUserSchema extends BaseModel {
   declare ipAddress: string
   @column()
   declare isActive: boolean | null
+  @column()
+  declare isp: string | null
   @column.dateTime()
   declare lastAccess: DateTime
   @column()
+  declare latitude: string | null
+  @column()
   declare localPort: number | null
+  @column()
+  declare longitude: string | null
   @column()
   declare processName: string | null
   @column()
   declare protocol: string | null
+  @column()
+  declare region: string | null
   @column()
   declare remotePort: number | null
   @column()

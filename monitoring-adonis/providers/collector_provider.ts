@@ -72,10 +72,10 @@ export default class CollectorProvider {
 
     /**
      * JOB 2: Background Prediction
-     * Frequency: Every 15 minutes.
+     * Frequency: Every 30 minutes.
      * Ensures all active devices have fresh AI insights even if no one is viewing them.
      */
-    cron.schedule('*/15 * * * *', async () => {
+    cron.schedule('*/30 * * * *', async () => {
       if (this.isPredicting) return
       this.isPredicting = true
 
