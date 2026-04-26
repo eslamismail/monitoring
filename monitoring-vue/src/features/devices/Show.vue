@@ -64,7 +64,7 @@ const updatingAgent = ref(false);
 const updateConfirmDialog = ref(false);
 const reScanningDocker = ref(false);
 
-const currentTime = ref(moment());
+const currentTime = ref(Date.now());
 let timer = null;
 
 const deleteDialog = ref(false);
@@ -248,7 +248,7 @@ watch(
 
 onMounted(() => {
   timer = setInterval(() => {
-    currentTime.value = moment();
+    currentTime.value = Date.now();
   }, 1000);
 
   on("connect", () => {

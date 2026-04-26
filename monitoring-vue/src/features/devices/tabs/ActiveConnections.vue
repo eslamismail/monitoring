@@ -28,13 +28,45 @@ const { on, join } = useSocket();
 const loading = ref(true);
 const connections = ref([]);
 const search = ref("");
+const selectedPorts = ref([]);
 
 // Use a plain DOM id instead of a Vue ref to avoid Vue/Highcharts DOM conflict
 const mapContainerId = `hc-map-${Date.now()}`;
 let chartInstance = null;
 
+const filteredConnections = computed(() => {
+  let result = connections.value;
+
+  if (selectedPorts.value.length > 0) {
+    const selectedStrings = selectedPorts.value.map(String);
+    result = result.filter((c) => selectedStrings.includes(String(c.local_port)));
+  }
+
+  if (!search.value) return result;
+
+  const s = search.value.toLowerCase();
+  return result.filter(
+    (c) =>
+      String(c.ip_address).toLowerCase().includes(s) ||
+      String(c.local_port).includes(s) ||
+      String(c.process_name || "")
+        .toLowerCase()
+        .includes(s) ||
+      String(c.state).toLowerCase().includes(s) ||
+      String(c.city || "")
+        .toLowerCase()
+        .includes(s) ||
+      String(c.country || "")
+        .toLowerCase()
+        .includes(s) ||
+      String(c.isp || "")
+        .toLowerCase()
+        .includes(s),
+  );
+});
+
 const mapConnections = computed(() => {
-  return connections.value.filter((c) => c.latitude && c.longitude);
+  return filteredConnections.value.filter((c) => c.latitude && c.longitude);
 });
 
 // Aggregate connections by country for country-level coloring
@@ -51,6 +83,12 @@ const countryData = computed(() => {
   return Object.values(map);
 });
 
+const localPorts = computed(() => {
+  const ports = connections.value
+    .filter(c => c.local_port)
+    .map(c => String(c.local_port));
+  return [...new Set(ports)].sort((a, b) => Number(a) - Number(b));
+});
 // Aggregate connections by country and port for the summary card
 const countryPortData = computed(() => {
   const map = {};
@@ -59,7 +97,7 @@ const countryPortData = computed(() => {
     if (!country) continue;
     const port = c.local_port || "Unknown";
     const countryCode = (c.country_code || "").toLowerCase();
-    
+
     if (!map[country]) {
       map[country] = { country, countryCode, total: 0, ports: {} };
     }
@@ -123,6 +161,7 @@ const renderMap = () => {
     title: { text: null },
     subtitle: { text: null },
     credits: { enabled: false },
+    accessibility: { enabled: false },
 
     mapNavigation: {
       enabled: true,
@@ -291,28 +330,6 @@ const fetchConnections = async () => {
   }
 };
 
-const filteredConnections = computed(() => {
-  if (!search.value) return connections.value;
-  const s = search.value.toLowerCase();
-  return connections.value.filter(
-    (c) =>
-      String(c.ip_address).toLowerCase().includes(s) ||
-      String(c.local_port).includes(s) ||
-      String(c.process_name || "")
-        .toLowerCase()
-        .includes(s) ||
-      String(c.state).toLowerCase().includes(s) ||
-      String(c.city || "")
-        .toLowerCase()
-        .includes(s) ||
-      String(c.country || "")
-        .toLowerCase()
-        .includes(s) ||
-      String(c.isp || "")
-        .toLowerCase()
-        .includes(s),
-  );
-});
 
 const headers = [
   { title: "Remote IP", key: "ip_address", align: "start" },
@@ -355,6 +372,22 @@ const getStateColor = (state) => {
       </div>
 
       <div class="connections-toolbar__actions">
+        <v-autocomplete
+          v-model="selectedPorts"
+          :items="localPorts"
+          label="Filter by Port"
+          multiple
+          chips
+          closable-chips
+          variant="solo-filled"
+          density="compact"
+          hide-details
+          rounded="lg"
+          flat
+          class="port-select-field"
+          prepend-inner-icon="mdi-lan-connect"
+        ></v-autocomplete>
+
         <v-text-field
           v-model="search"
           prepend-inner-icon="mdi-magnify"
@@ -528,16 +561,42 @@ const getStateColor = (state) => {
       </div>
       <div class="pa-4">
         <v-row>
-          <v-col v-for="item in countryPortData" :key="item.country" cols="12" sm="6" md="4" lg="3">
-            <div class="pa-4 rounded-lg border d-flex flex-column h-100" style="background: rgba(var(--v-theme-on-surface), 0.02); border-color: rgba(var(--v-theme-on-surface), 0.08) !important;">
+          <v-col
+            v-for="item in countryPortData"
+            :key="item.country"
+            cols="12"
+            sm="6"
+            md="4"
+            lg="3"
+          >
+            <div
+              class="pa-4 rounded-lg border d-flex flex-column h-100"
+              style="
+                background: rgba(var(--v-theme-on-surface), 0.02);
+                border-color: rgba(var(--v-theme-on-surface), 0.08) !important;
+              "
+            >
               <div class="d-flex align-center justify-space-between mb-3">
                 <div class="d-flex align-center gap-2">
-                  <span v-if="item.countryCode" class="fi" :class="`fi-${item.countryCode}`" style="font-size: 1.2rem; border-radius: 2px;"></span>
-                  <span class="text-subtitle-2 font-weight-bold text-primary">{{ item.country }}</span>
+                  <span
+                    v-if="item.countryCode"
+                    class="fi"
+                    :class="`fi-${item.countryCode}`"
+                    style="font-size: 1.2rem; border-radius: 2px"
+                  ></span>
+                  <span class="text-subtitle-2 font-weight-bold text-primary">{{
+                    item.country
+                  }}</span>
                 </div>
-                <v-chip size="small" color="primary" variant="flat" class="font-weight-black">{{ item.total }}</v-chip>
+                <v-chip
+                  size="small"
+                  color="primary"
+                  variant="flat"
+                  class="font-weight-black"
+                  >{{ item.total }}</v-chip
+                >
               </div>
-              
+
               <v-divider class="mb-3" style="opacity: 0.1"></v-divider>
 
               <div class="d-flex flex-column gap-2 flex-grow-1">
@@ -545,18 +604,33 @@ const getStateColor = (state) => {
                   v-for="(count, port) in item.ports"
                   :key="port"
                   class="d-flex align-center justify-space-between pa-2 rounded"
-                  style="background: rgba(var(--v-theme-on-surface), 0.04);"
+                  style="background: rgba(var(--v-theme-on-surface), 0.04)"
                 >
                   <div class="d-flex align-center gap-2">
                     <v-icon
                       size="14"
-                      :color="parseInt(port) === 443 ? 'success' : parseInt(port) === 80 ? 'warning' : 'grey'"
-                    >mdi-lan-connect</v-icon>
+                      :color="
+                        parseInt(port) === 443
+                          ? 'success'
+                          : parseInt(port) === 80
+                            ? 'warning'
+                            : 'grey'
+                      "
+                      >mdi-lan-connect</v-icon
+                    >
                     <span class="text-caption font-weight-medium">
-                      {{ parseInt(port) === 443 ? 'HTTPS (443)' : parseInt(port) === 80 ? 'HTTP (80)' : `Port ${port}` }}
+                      {{
+                        parseInt(port) === 443
+                          ? "HTTPS (443)"
+                          : parseInt(port) === 80
+                            ? "HTTP (80)"
+                            : `Port ${port}`
+                      }}
                     </span>
                   </div>
-                  <span class="text-caption font-weight-black">{{ count }}</span>
+                  <span class="text-caption font-weight-black">{{
+                    count
+                  }}</span>
                 </div>
               </div>
             </div>
@@ -604,6 +678,9 @@ const getStateColor = (state) => {
 .search-field {
   width: 300px;
 }
+.port-select-field {
+  width: 260px;
+}
 
 @media (max-width: 960px) {
   .connections-toolbar {
@@ -614,7 +691,8 @@ const getStateColor = (state) => {
     width: 100%;
     flex-direction: column;
   }
-  .search-field {
+  .search-field,
+  .port-select-field {
     width: 100%;
   }
   .connections-toolbar__actions > div {
