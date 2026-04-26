@@ -543,14 +543,24 @@ export default class MetricCollectorService {
         try {
           const stats = await this.dashboardService.getStats(uid)
           const snapshot = await this.dashboardService.getLiveSnapshot(uid)
-          await this.broadcastService.emit(`user:${uid}`, 'dashboard.updated', {
-            global_stats: stats,
-            devices: snapshot.devices,
-            incidents: snapshot.incidents,
-            updated_at: new Date().toISOString(),
-          })
+
+          // Deep clean the payload to ensure no circular references or internal Lucid/Luxon objects
+          // are passed to the IPC relay, which can cause cryptic 'writeSym' errors in fetch/undici.
+          const cleanPayload = JSON.parse(
+            JSON.stringify({
+              global_stats: stats,
+              devices: snapshot.devices,
+              incidents: snapshot.incidents,
+              updated_at: new Date().toISOString(),
+            })
+          )
+
+          await this.broadcastService.emit(`user:${uid}`, 'dashboard.updated', cleanPayload)
         } catch (e: any) {
-          logger.error(`Failed to emit bulk dashboard update for user ${uid}: ${e.message}`)
+          logger.error(
+            e,
+            `Failed to emit bulk dashboard update for user ${uid}: ${e.message}${e.stack ? `\n${e.stack}` : ''}`
+          )
         }
       }
     }
@@ -582,18 +592,26 @@ export default class MetricCollectorService {
     try {
       const stats = await this.dashboardService.getStats(device.user_id)
       const snapshot = await this.dashboardService.getLiveSnapshot(device.user_id)
-      await this.broadcastService.emit(`user:${device.user_id}`, 'dashboard.updated', {
-        device_id: device.id,
-        device_name: device.name,
-        last_polled_at: device.last_polled_at,
-        status: device.status,
-        global_stats: stats,
-        devices: snapshot.devices,
-        incidents: snapshot.incidents,
-        updated_at: new Date().toISOString(),
-      })
+
+      const cleanPayload = JSON.parse(
+        JSON.stringify({
+          device_id: device.id,
+          device_name: device.name,
+          last_polled_at: device.last_polled_at,
+          status: device.status,
+          global_stats: stats,
+          devices: snapshot.devices,
+          incidents: snapshot.incidents,
+          updated_at: new Date().toISOString(),
+        })
+      )
+
+      await this.broadcastService.emit(`user:${device.user_id}`, 'dashboard.updated', cleanPayload)
     } catch (e: any) {
-      logger.error(`Failed to emit dashboard update for device ${device.id}: ${e.message}`)
+      logger.error(
+        e,
+        `Failed to emit dashboard update for device ${device.id}: ${e.message}${e.stack ? `\n${e.stack}` : ''}`
+      )
     }
   }
 

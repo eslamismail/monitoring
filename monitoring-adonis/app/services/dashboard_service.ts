@@ -28,6 +28,7 @@ export default class DashboardService {
       const activeIncidents = await activeIncidentsQuery
         .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
         .count('* as total')
+      const activeIncidentsTotal = activeIncidents.length > 0 ? Number(activeIncidents[0].$extras.total || 0) : 0
 
       const recentIncidentsQuery = IncidentModel.query()
       if (userId) {
@@ -94,7 +95,7 @@ export default class DashboardService {
           warning: Number(row.warning ?? 0),
           critical: Number(row.critical ?? 0),
         },
-        active_incidents: Number(activeIncidents[0].$extras.total),
+        active_incidents: activeIncidentsTotal,
         recent_incidents: recentIncidents,
         cpu: avgCpu,
         memory: avgMemory,
@@ -196,24 +197,25 @@ export default class DashboardService {
 
     const { default: MetricModel } = await import('#models/metric')
     const latestUptimeMetrics = await MetricModel.query()
-      .whereIn('device_id', (q) => {
+      .joinRaw(
+        'INNER JOIN (SELECT MAX(id) as max_id FROM metrics WHERE metric_type = "uptime" GROUP BY device_id) as latest ON metrics.id = latest.max_id'
+      )
+      .whereIn('metrics.device_id', (q) => {
         q.from('devices').select('id')
         if (userId) q.where('user_id', userId)
       })
-      .whereIn('id', (query) => {
-        query
-          .from('metrics')
-          .select(db.raw('MAX(id)'))
-          .where('metric_type', 'uptime')
-          .groupBy('device_id')
-      })
-      .select('device_id', 'value', 'collected_at')
+      .select('metrics.device_id', 'metrics.value', 'metrics.collected_at')
 
     const uptimeMap: Record<number, { value: number; collected_at: string }> = {}
     for (const m of latestUptimeMetrics) {
       uptimeMap[m.device_id] = {
         value: Number(m.value),
-        collected_at: m.collected_at ? m.collected_at.toISO()! : '',
+        collected_at:
+          m.collected_at && typeof m.collected_at.toISO === 'function'
+            ? m.collected_at.toISO()!
+            : m.collected_at
+              ? new Date(m.collected_at as any).toISOString()
+              : '',
       }
     }
 

@@ -90,14 +90,11 @@ export default class DevicesService {
       const deviceIds = allDevices.map((d) => d.id)
       if (deviceIds.length > 0) {
         const uptimes = await Metric.query()
-          .whereIn('id', (q) => {
-            q.from('metrics')
-              .select(db.raw('MAX(id)'))
-              .whereIn('device_id', deviceIds)
-              .where('metric_type', 'uptime')
-              .groupBy('device_id')
-          })
-          .select('device_id', 'value', 'collected_at')
+          .joinRaw(
+            'INNER JOIN (SELECT MAX(id) as max_id FROM metrics WHERE device_id IN (?) AND metric_type = "uptime" GROUP BY device_id) as latest ON metrics.id = latest.max_id',
+            [deviceIds]
+          )
+          .select('metrics.device_id', 'metrics.value', 'metrics.collected_at')
 
         const uptimeMap: Record<number, any> = {}
         for (const m of uptimes) {
@@ -140,14 +137,11 @@ export default class DevicesService {
     const deviceIds = result.map((d) => d.id)
     if (deviceIds.length > 0) {
       const uptimes = await Metric.query()
-        .whereIn('id', (q) => {
-          q.from('metrics')
-            .select(db.raw('MAX(id)'))
-            .whereIn('device_id', deviceIds)
-            .where('metric_type', 'uptime')
-            .groupBy('device_id')
-        })
-        .select('device_id', 'value', 'collected_at')
+        .joinRaw(
+          'INNER JOIN (SELECT MAX(id) as max_id FROM metrics WHERE device_id IN (?) AND metric_type = "uptime" GROUP BY device_id) as latest ON metrics.id = latest.max_id',
+          [deviceIds]
+        )
+        .select('metrics.device_id', 'metrics.value', 'metrics.collected_at')
 
       const uptimeMap: Record<number, any> = {}
       for (const m of uptimes) {
@@ -394,14 +388,19 @@ export default class DevicesService {
     if (ids.length === 0) return {}
 
     const rows = await Metric.query()
-      .whereIn('device_id', ids)
-      .whereIn('id', (qb) => {
-        qb.from('metrics')
-          .select(db.raw('MAX(id)'))
-          .whereIn('device_id', ids)
-          .groupBy('device_id', 'metric_type', 'identifier')
-      })
-      .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at', 'metadata')
+      .joinRaw(
+        'INNER JOIN (SELECT MAX(id) as max_id FROM metrics WHERE device_id IN (?) GROUP BY device_id, metric_type, identifier) as latest ON metrics.id = latest.max_id',
+        [ids]
+      )
+      .select(
+        'metrics.device_id',
+        'metrics.metric_type',
+        'metrics.value',
+        'metrics.unit',
+        'metrics.identifier',
+        'metrics.collected_at',
+        'metrics.metadata'
+      )
 
     const result: Record<number, Record<string, any>> = {}
     for (const m of rows) {
