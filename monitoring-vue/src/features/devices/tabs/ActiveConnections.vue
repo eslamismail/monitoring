@@ -392,7 +392,7 @@ const getStateColor = (state) => {
         <v-autocomplete
           v-model="selectedStates"
           :items="connectionStates"
-          label="Filter by Activity"
+          label="Filter by State"
           multiple
           chips
           closable-chips

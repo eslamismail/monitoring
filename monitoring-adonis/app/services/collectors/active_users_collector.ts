@@ -41,6 +41,39 @@ export default class ActiveUsersCollector implements MetricCollector {
       // Mark all as inactive first for this device
       await DeviceActiveUser.query().where('device_id', device.id).update({ is_active: false })
 
+      // Gather IPs that need geo lookup
+      const ipsToLookup: string[] = []
+      const existingGeoCache = new Map<string, any>()
+
+      for (const conn of connections) {
+        if (!conn.ip || conn.ip === 'unknown' || this.ipService.isPrivate(conn.ip)) continue
+
+        if (!existingGeoCache.has(conn.ip)) {
+          const existingGeo = await DeviceActiveUser.query()
+            .where('ip_address', conn.ip)
+            .whereNotNull('city')
+            .whereNotNull('latitude') // Ensure we have coordinates
+            .first()
+
+          if (existingGeo) {
+            existingGeoCache.set(conn.ip, {
+              city: existingGeo.city,
+              region: existingGeo.region,
+              country: existingGeo.country,
+              country_code: existingGeo.country_code,
+              isp: existingGeo.isp,
+              latitude: existingGeo.latitude,
+              longitude: existingGeo.longitude,
+            })
+          } else {
+            ipsToLookup.push(conn.ip)
+          }
+        }
+      }
+
+      // Batch lookup missing IPs
+      const batchResults = ipsToLookup.length > 0 ? await this.ipService.batchLookup(ipsToLookup) : new Map()
+
       // Update or create active entries
       const now = DateTime.now()
       for (const conn of connections) {
@@ -53,27 +86,12 @@ export default class ActiveUsersCollector implements MetricCollector {
         const localPort = Number(conn.local_port) || 0
         const remotePort = Number(conn.remote_port) || 0
 
-        // Attempt to fetch geo info if this is a new IP
-        let existingGeo = await DeviceActiveUser.query()
-          .where('ip_address', conn.ip)
-          .whereNotNull('city')
-          .whereNotNull('latitude') // Ensure we have coordinates
-          .first()
-
         let geoData = {}
-        if (existingGeo) {
+        if (existingGeoCache.has(conn.ip)) {
           logger.debug(`[ActiveUsersCollector] Using cached geo for ${conn.ip}`)
-          geoData = {
-            city: existingGeo.city,
-            region: existingGeo.region,
-            country: existingGeo.country,
-            country_code: existingGeo.country_code,
-            isp: existingGeo.isp,
-            latitude: existingGeo.latitude,
-            longitude: existingGeo.longitude,
-          }
+          geoData = existingGeoCache.get(conn.ip)
         } else {
-          const lookup = await this.ipService.lookup(conn.ip)
+          const lookup = batchResults.get(conn.ip)
           if (lookup) {
             logger.debug(
               `[ActiveUsersCollector] Enriched ${conn.ip} with lat: ${lookup.lat}, lon: ${lookup.lon}`
