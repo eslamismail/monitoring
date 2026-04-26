@@ -298,7 +298,6 @@ export default class DevicesService {
           .orderBy('collected_at', 'asc'),
         Incident.query()
           .where('device_id', id)
-          .preload('alert')
           .orderBy('triggered_at', 'desc')
           .limit(10),
         Incident.query()
@@ -331,33 +330,7 @@ export default class DevicesService {
       })
     }
 
-    // Determine AI prediction (reuse recent prediction if still fresh)
-    let aiPrediction = null
-    try {
-      const fifteenMinutesAgo = DateTime.now().minus({ minutes: 15 })
-      const hasRequiredFields =
-        device.latest_prediction && device.latest_prediction.predicted_hours !== undefined
 
-      const isFresh =
-        device.last_predicted_at &&
-        device.last_predicted_at > fifteenMinutesAgo &&
-        hasRequiredFields &&
-        predictionHistory.length > 0
-
-      if (isFresh && device.latest_prediction) {
-        aiPrediction = device.latest_prediction
-      } else {
-        // Per user feedback: Strictly await fresh prediction if stale
-        aiPrediction = await this.mlPredictionService
-          .predictForDevice(device, latestMetrics)
-          .catch((err) => {
-            logger.error(`Failed to get fresh AI prediction for device ${device.id}`, err)
-            return null
-          })
-      }
-    } catch (err) {
-      logger.error('Failed to get AI prediction:', err)
-    }
 
     const latestForensicId = forensicIncident ? forensicIncident.id : null
 
@@ -366,7 +339,6 @@ export default class DevicesService {
       metrics,
       latestMetrics,
       incidents,
-      aiPrediction: aiPrediction ?? device?.latest_prediction ?? null,
       latestForensicId,
       predictionHistory,
     }
