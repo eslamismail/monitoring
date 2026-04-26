@@ -5,7 +5,7 @@ import vine from '@vinejs/vine'
  */
 export const storeDeviceValidator = vine.compile(
   vine.object({
-    name: vine.string().trim().minLength(2).maxLength(100),
+    name: vine.string().trim().minLength(2).maxLength(100).optional(),
     connection_type: vine.enum(['snmp', 'winrm', 'local_agent']).optional(),
     hostname: vine.string().trim().optional(),
     ip_address: vine.string().trim(),
