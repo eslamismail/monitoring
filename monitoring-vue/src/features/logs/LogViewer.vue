@@ -21,7 +21,7 @@ const clearing = ref(false);
 
 const options = ref({
   page: 1,
-  itemsPerPage: 15,
+  itemsPerPage: 10,
 });
 //
 const totalItems = ref(0);
@@ -39,9 +39,9 @@ const fetchLogs = async () => {
     const response = (await axios.get("/logs", {
       params: {
         page: options.value.page,
-        perPage: options.value.itemsPerPage,
+        limit: options.value.itemsPerPage,
         search: search.value,
-        level: selectedLevel.value,
+        status: selectedLevel.value,
       },
     })) as UnifiedResponse<LogEntry[]>;
     logs.value = response.data || [];

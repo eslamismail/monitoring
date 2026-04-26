@@ -34,7 +34,11 @@ export class SystemCollector {
   updateDbConfig(config) {
     if (config && typeof config === "object") {
       for (const key in config) {
-        if (config[key] !== undefined && config[key] !== null && config[key] !== "") {
+        if (
+          config[key] !== undefined &&
+          config[key] !== null &&
+          config[key] !== ""
+        ) {
           this.dbConfig[key] = config[key];
         }
       }

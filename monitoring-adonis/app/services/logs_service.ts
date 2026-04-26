@@ -135,7 +135,7 @@ export default class LogsService {
 
     const files = fs.readdirSync(dir).filter((file) => file.startsWith('app') && file.endsWith('.log'))
     for (const file of files) {
-      fs.unlinkSync(join(dir, file))
+      fs.truncateSync(join(dir, file), 0)
     }
   }
 }

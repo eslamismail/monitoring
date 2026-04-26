@@ -14,9 +14,9 @@ export default class LogsController extends BaseController {
     const query = await ctx.request.validateUsing(listQueryValidator)
     const result = await this.logsService.getLogs({
       page: query.page || 1,
-      perPage: query.limit || 50,
+      perPage: query.per_page || query.limit || 10,
       search: (query.search || '').toLowerCase(),
-      level: query.status, // mapping status to level for logs
+      level: query.level || query.status,
     })
     return this.paginate(ctx, result)
   }

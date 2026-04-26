@@ -9,6 +9,8 @@ export const listQueryValidator = vine.compile(
     limit: vine.number().min(-1).optional(), // -1 usually means "all" in this system
     search: vine.string().trim().optional(),
     status: vine.string().trim().optional(),
+    level: vine.string().trim().optional(),
+    per_page: vine.number().min(1).optional(),
     group: vine.number().optional(),
     device_id: vine.number().optional(),
     severity: vine.string().trim().optional(),
