@@ -1,7 +1,7 @@
 <script setup>
 import { inject, computed, ref } from "vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
-import { formatRelativeTime } from "@utils/format";
+import { formatRelativeTime, formatUptime } from "@utils/format";
 import axios from "@utils/axios";
 
 const { liveLatestMetrics, device, currentTime, pollNow, isPolling } =
@@ -111,6 +111,10 @@ const activeDatabases = computed(() => {
   return dbMetrics.value.active_databases_list?.metadata?.databases || [];
 });
 
+const slowQueries = computed(() => {
+  return dbMetrics.value.slow_queries_list?.metadata?.queries || [];
+});
+
 const dbHeaders = [
   { title: "Database", key: "name", align: "start", sortable: true },
   { title: "Connections", key: "connections", align: "center", sortable: true },
@@ -122,6 +126,15 @@ const dbHeaders = [
   },
 ];
 
+const slowHeaders = [
+  { title: "ID", key: "id", align: "start", width: "70px" },
+  { title: "User/Host", key: "user", align: "start" },
+  { title: "DB", key: "db", align: "start" },
+  { title: "Time", key: "time", align: "center", width: "90px" },
+  { title: "State", key: "state", align: "start" },
+  { title: "Query", key: "query", align: "start" },
+];
+
 const formatNumber = (val) => {
   if (val === undefined || val === null) return "0";
   const num = Number(val);
@@ -130,16 +143,7 @@ const formatNumber = (val) => {
   return num % 1 === 0 ? num.toString() : num.toFixed(2);
 };
 
-const formatDuration = (seconds) => {
-  if (!seconds) return "0s";
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
 
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${s}s`;
-  return `${s}s`;
-};
 </script>
 
 <template>
@@ -304,7 +308,7 @@ const formatDuration = (seconds) => {
             <div class="db-card__label">{{ m.label }}</div>
             <div class="db-card__value">
               <template v-if="m.label === 'Uptime'">
-                {{ formatDuration(m.value) }}
+                {{ formatUptime(m.value) }}
               </template>
               <template v-else>
                 {{ formatNumber(m.value) }}{{ m.unit }}
@@ -356,6 +360,55 @@ const formatDuration = (seconds) => {
               >
                 {{ item.active_queries }}
               </v-chip>
+            </template>
+          </v-data-table>
+        </div>
+      </div>
+
+      <!-- Slow Queries List -->
+      <div v-if="slowQueries.length > 0" class="db-section mt-8">
+        <div class="db-section__title text-error">
+          <v-icon size="18" class="mr-2" color="error">mdi-alert-octagon</v-icon>
+          Live Slow Queries ({{ slowQueries.length }})
+        </div>
+        <p class="text-caption text-medium-emphasis mb-1">
+          Queries currently running for more than 5 seconds.
+        </p>
+        <div class="db-table-wrap mt-2 border-error">
+          <v-data-table
+            :headers="slowHeaders"
+            :items="slowQueries"
+            density="compact"
+            class="db-table"
+            hide-default-footer
+            hover
+          >
+            <template v-slot:item.user="{ item }">
+              <div class="d-flex flex-column">
+                <span class="text-caption font-weight-bold">{{ item.user }}</span>
+                <span class="text-grey text-caption" style="font-size: 10px !important">{{ item.host }}</span>
+              </div>
+            </template>
+
+            <template v-slot:item.time="{ item }">
+              <v-chip
+                size="small"
+                :color="item.time > 30 ? 'error' : 'warning'"
+                variant="flat"
+                class="font-weight-bold"
+              >
+                {{ item.time }}s
+              </v-chip>
+            </template>
+
+            <template v-slot:item.state="{ item }">
+              <span class="text-caption font-italic text-medium-emphasis">{{ item.state || '—' }}</span>
+            </template>
+
+            <template v-slot:item.query="{ item }">
+              <div class="query-cell">
+                <code>{{ item.query }}</code>
+              </div>
             </template>
           </v-data-table>
         </div>
@@ -479,6 +532,25 @@ const formatDuration = (seconds) => {
 .db-table th {
   background: rgba(var(--v-theme-on-surface), 0.03) !important;
   color: rgba(var(--v-theme-on-surface), 0.6) !important;
+}
+
+.query-cell {
+  max-width: 400px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: monospace;
+  font-size: 11px;
+}
+
+.query-cell code {
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.border-error {
+  border: 1px solid rgba(var(--v-theme-error), 0.3) !important;
 }
 
 .border-left-primary {

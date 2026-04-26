@@ -3,28 +3,18 @@ import moment from "moment";
 export const formatUptime = (seconds: number): string => {
   if (seconds === null || seconds === undefined) return "—";
 
-  const months = Math.floor(seconds / (30 * 24 * 3600));
-  const remainingSeconds = months > 0 ? seconds % (30 * 24 * 3600) : seconds;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
 
-  const days = Math.floor(remainingSeconds / (24 * 3600));
-  const hours = Math.floor((remainingSeconds % (24 * 3600)) / 3600);
-  const minutes = Math.floor((remainingSeconds % 3600) / 60);
-  const secs = Math.floor(remainingSeconds % 60);
-
-  const parts = [];
-  if (months > 0) parts.push(`${months}mo`);
-  if (days > 0) parts.push(`${days}d`);
-  if (hours > 0) parts.push(`${hours}h`);
-  if (minutes > 0) parts.push(`${minutes}m`);
-
-  if (
-    parts.length === 0 ||
-    (months === 0 && days === 0 && hours === 0 && minutes < 5)
-  ) {
-    parts.push(`${secs}s`);
+  if (h > 0) {
+    const d = Math.floor(h / 24);
+    const remH = h % 24;
+    if (d > 0) return `${d}d ${remH}h`;
+    return `${h}h ${m}m`;
   }
-
-  return parts.join(" ");
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
 };
 
 export const getCountdownParts = (seconds: number) => {

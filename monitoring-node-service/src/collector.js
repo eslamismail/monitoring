@@ -277,26 +277,41 @@ export class SystemCollector {
           });
       }
 
-      // 3. Get active databases with connection counts
-      const cmdProcessList = `mysqladmin ${auth} processlist`;
-      const processOutput = await this.executeCommand(cmdProcessList, env, {
+      // 3. Get active databases with connection counts and find slow queries
+      const cmdFullProcessList = `mysql ${auth} -e "SHOW FULL PROCESSLIST\\G"`;
+      const processOutput = await this.executeCommand(cmdFullProcessList, env, {
         silent: true,
       }).catch((err) => null);
 
       if (processOutput) {
-        const lines = processOutput.trim().split("\n");
+        const blocks = processOutput.split("***************************");
         const dbCounts = {};
         const activeQueries = {};
+        const slowQueriesList = [];
 
-        // mysqladmin processlist returns a formatted table with | separators
-        lines.forEach((line) => {
-          if (!line.includes("|") || line.includes("Id")) return;
+        blocks.forEach((block) => {
+          if (!block.trim()) return;
 
-          const parts = line.split("|").map((p) => p.trim());
-          if (parts.length >= 6) {
-            // parts: [empty, Id, User, Host, db, Command, Time, State, Info]
-            const dbName = parts[4] || "system";
-            const command = parts[5] || "Sleep";
+          const idMatch = block.match(/Id:\s+(\d+)/);
+          const userMatch = block.match(/User:\s+([^\n]+)/);
+          const hostMatch = block.match(/Host:\s+([^\n]+)/);
+          const dbMatch = block.match(/db:\s+([^\n]+)/);
+          const commandMatch = block.match(/Command:\s+([^\n]+)/);
+          const timeMatch = block.match(/Time:\s+(\d+)/);
+          const stateMatch = block.match(/State:\s+([^\n]+)/);
+          const infoMatch = block.match(/Info:\s+([\s\S]+)$/);
+
+          if (idMatch) {
+            const dbName =
+              !dbMatch || dbMatch[1].trim() === "NULL"
+                ? "system"
+                : dbMatch[1].trim();
+            const command = commandMatch ? commandMatch[1].trim() : "Sleep";
+            const time = timeMatch ? parseInt(timeMatch[1]) : 0;
+            const info = infoMatch ? infoMatch[1].trim() : "";
+            const user = userMatch ? userMatch[1].trim() : "";
+            const host = hostMatch ? hostMatch[1].trim() : "";
+            const state = stateMatch ? stateMatch[1].trim() : "";
 
             dbCounts[dbName] = (dbCounts[dbName] || 0) + 1;
             if (
@@ -305,6 +320,23 @@ export class SystemCollector {
               command !== "Binlog Dump"
             ) {
               activeQueries[dbName] = (activeQueries[dbName] || 0) + 1;
+
+              // If query takes more than 5 seconds, consider it slow for the live view
+              if (
+                time >= 5 &&
+                info &&
+                !info.includes("SHOW FULL PROCESSLIST")
+              ) {
+                slowQueriesList.push({
+                  id: idMatch[1],
+                  user,
+                  host,
+                  db: dbName,
+                  time,
+                  state,
+                  query: info,
+                });
+              }
             }
           }
         });
@@ -321,6 +353,15 @@ export class SystemCollector {
             value: databases.length,
             unit: "databases",
             metadata: { databases },
+          });
+        }
+
+        if (slowQueriesList.length > 0) {
+          metrics.push({
+            identifier: "slow_queries_list",
+            value: slowQueriesList.length,
+            unit: "queries",
+            metadata: { queries: slowQueriesList },
           });
         }
       }
