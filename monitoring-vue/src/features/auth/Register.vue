@@ -4,7 +4,7 @@
     <div class="auth-page__brand d-none d-md-flex">
       <div class="auth-page__brand-inner">
         <div class="auth-page__brand-logo">
-          <v-icon color="white" size="28">mdi-pulse</v-icon>
+          <BrandLogo color="white" size="28" />
         </div>
         <h1 class="auth-page__brand-title">Join the<br />Network</h1>
         <p class="auth-page__brand-desc">
@@ -117,6 +117,7 @@
 import { ref, reactive } from "vue";
 import { useRouter } from "vue-router";
 import axios from "@utils/axios";
+import BrandLogo from "@shared/components/BrandLogo.vue";
 
 const router = useRouter();
 const loading = ref(false);

@@ -9,6 +9,7 @@ import { useMonitoringStore } from "@stores/monitoring";
 import { useSocket } from "@composables/useSocket";
 import socketInstance from "@utils/socket";
 import axios from "@utils/axios";
+import BrandLogo from "@shared/components/BrandLogo.vue";
 
 const auth = useAuthStore();
 const settingsStore = useSettingsStore();
@@ -309,7 +310,7 @@ const routerViewKey = computed(() => {
       <!-- Logo area -->
       <div class="sidebar__logo" :class="{ 'sidebar__logo--collapsed': rail }">
         <div class="sidebar__logo-icon">
-          <v-icon color="primary" size="20">mdi-brain</v-icon>
+          <BrandLogo color="primary" size="20" />
         </div>
         <transition name="fade">
           <span v-if="!rail" class="sidebar__logo-text">MonitorApp</span>

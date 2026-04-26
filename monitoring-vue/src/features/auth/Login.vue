@@ -4,7 +4,7 @@
     <div class="auth-page__brand d-none d-md-flex">
       <div class="auth-page__brand-inner">
         <div class="auth-page__brand-logo">
-          <v-icon color="white" size="28">mdi-pulse</v-icon>
+          <BrandLogo color="white" size="28" />
         </div>
         <h1 class="auth-page__brand-title">Infrastructure<br />at a Glance</h1>
         <p class="auth-page__brand-desc">
@@ -117,6 +117,7 @@
 import { ref, reactive } from "vue";
 import { useRouter } from "vue-router";
 import { useAuthStore } from "@stores/auth";
+import BrandLogo from "@shared/components/BrandLogo.vue";
 
 const auth = useAuthStore();
 const router = useRouter();

@@ -532,7 +532,7 @@ const getStateColor = (state) => {
             <div class="pa-4 rounded-lg border d-flex flex-column h-100" style="background: rgba(var(--v-theme-on-surface), 0.02); border-color: rgba(var(--v-theme-on-surface), 0.08) !important;">
               <div class="d-flex align-center justify-space-between mb-3">
                 <div class="d-flex align-center gap-2">
-                  <img v-if="item.countryCode" :src="`https://flagcdn.com/24x18/${item.countryCode}.png`" width="20" height="15" style="border-radius: 2px;" alt="flag" />
+                  <span v-if="item.countryCode" class="fi" :class="`fi-${item.countryCode}`" style="font-size: 1.2rem; border-radius: 2px;"></span>
                   <span class="text-subtitle-2 font-weight-bold text-primary">{{ item.country }}</span>
                 </div>
                 <v-chip size="small" color="primary" variant="flat" class="font-weight-black">{{ item.total }}</v-chip>
