@@ -51,6 +51,27 @@ const countryData = computed(() => {
   return Object.values(map);
 });
 
+// Aggregate connections by country and port for the summary card
+const countryPortData = computed(() => {
+  const map = {};
+  for (const c of mapConnections.value) {
+    const country = c.country;
+    if (!country) continue;
+    const port = c.local_port || "Unknown";
+    const countryCode = (c.country_code || "").toLowerCase();
+    
+    if (!map[country]) {
+      map[country] = { country, countryCode, total: 0, ports: {} };
+    }
+    map[country].total++;
+    if (!map[country].ports[port]) {
+      map[country].ports[port] = 0;
+    }
+    map[country].ports[port]++;
+  }
+  return Object.values(map).sort((a, b) => b.total - a.total);
+});
+
 // Keep unique locations (deduplicated by lat/lon) for the bubble series
 const bubbleData = computed(() => {
   const seen = new Map();
@@ -498,6 +519,51 @@ const getStateColor = (state) => {
         ports like 22 (SSH), 3389 (RDP), or 8080.
       </div>
     </v-alert>
+
+    <!-- ─── Country Port Stats ────────────────────────── -->
+    <div v-if="showMap" class="connections-card mt-6">
+      <div class="map-toolbar">
+        <v-icon size="16" class="mr-2" color="secondary">mdi-chart-pie</v-icon>
+        <span class="map-toolbar__title">Connections by Country & Port</span>
+      </div>
+      <div class="pa-4">
+        <v-row>
+          <v-col v-for="item in countryPortData" :key="item.country" cols="12" sm="6" md="4" lg="3">
+            <div class="pa-4 rounded-lg border d-flex flex-column h-100" style="background: rgba(var(--v-theme-on-surface), 0.02); border-color: rgba(var(--v-theme-on-surface), 0.08) !important;">
+              <div class="d-flex align-center justify-space-between mb-3">
+                <div class="d-flex align-center gap-2">
+                  <img v-if="item.countryCode" :src="`https://flagcdn.com/24x18/${item.countryCode}.png`" width="20" height="15" style="border-radius: 2px;" alt="flag" />
+                  <span class="text-subtitle-2 font-weight-bold text-primary">{{ item.country }}</span>
+                </div>
+                <v-chip size="small" color="primary" variant="flat" class="font-weight-black">{{ item.total }}</v-chip>
+              </div>
+              
+              <v-divider class="mb-3" style="opacity: 0.1"></v-divider>
+
+              <div class="d-flex flex-column gap-2 flex-grow-1">
+                <div
+                  v-for="(count, port) in item.ports"
+                  :key="port"
+                  class="d-flex align-center justify-space-between pa-2 rounded"
+                  style="background: rgba(var(--v-theme-on-surface), 0.04);"
+                >
+                  <div class="d-flex align-center gap-2">
+                    <v-icon
+                      size="14"
+                      :color="parseInt(port) === 443 ? 'success' : parseInt(port) === 80 ? 'warning' : 'grey'"
+                    >mdi-lan-connect</v-icon>
+                    <span class="text-caption font-weight-medium">
+                      {{ parseInt(port) === 443 ? 'HTTPS (443)' : parseInt(port) === 80 ? 'HTTP (80)' : `Port ${port}` }}
+                    </span>
+                  </div>
+                  <span class="text-caption font-weight-black">{{ count }}</span>
+                </div>
+              </div>
+            </div>
+          </v-col>
+        </v-row>
+      </div>
+    </div>
 
     <!-- ─── Highcharts World Map ───────────────────────── -->
     <div v-if="showMap" class="connections-map-container mt-6">
