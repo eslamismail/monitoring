@@ -33,7 +33,11 @@ export class SystemCollector {
 
   updateDbConfig(config) {
     if (config && typeof config === "object") {
-      this.dbConfig = { ...this.dbConfig, ...config };
+      for (const key in config) {
+        if (config[key] !== undefined && config[key] !== null && config[key] !== "") {
+          this.dbConfig[key] = config[key];
+        }
+      }
     }
   }
 
@@ -82,16 +86,18 @@ export class SystemCollector {
 
   async refreshCriticalMetrics() {
     return this.trace("refreshCriticalMetrics", async () => {
-      const [cpu, memory, processes] = await Promise.allSettled([
+      const [cpu, memory, processes, database] = await Promise.allSettled([
         this.fetchCpuMetrics(),
         this.fetchMemoryMetrics(),
         this.fetchProcesses(100),
+        this.fetchDatabaseMetrics(this.dbConfig),
       ]);
 
       if (cpu.status === "fulfilled") this.state.cpu = cpu.value;
       if (memory.status === "fulfilled") this.state.memory = memory.value;
       if (processes.status === "fulfilled")
         this.state.processes = processes.value;
+      if (database.status === "fulfilled") this.state.database = database.value;
 
       this.state.lastUpdate = new Date().toISOString();
     });
@@ -99,7 +105,7 @@ export class SystemCollector {
 
   async refreshSlowMetrics() {
     return this.trace("refreshSlowMetrics", async () => {
-      const [system, disk, network, connections, logs, users, database] =
+      const [system, disk, network, connections, logs, users] =
         await Promise.allSettled([
           this.fetchSystemInfo(),
           this.fetchDiskMetrics(),
@@ -107,7 +113,6 @@ export class SystemCollector {
           this.fetchNetworkConnections(),
           this.fetchSystemLogs(50),
           this.fetchActiveUsers(),
-          this.fetchDatabaseMetrics(this.dbConfig),
         ]);
 
       if (system.status === "fulfilled") this.state.systemInfo = system.value;
@@ -117,7 +122,6 @@ export class SystemCollector {
         this.state.connections = connections.value;
       if (logs.status === "fulfilled") this.state.logs = logs.value;
       if (users.status === "fulfilled") this.state.activeUsers = users.value;
-      if (database.status === "fulfilled") this.state.database = database.value;
     });
   }
 
@@ -155,14 +159,14 @@ export class SystemCollector {
   }
 
   async fetchDatabaseMetrics(config = {}) {
-    const { host, port, username, password } = config;
+    const mergedConfig = { ...this.dbConfig, ...config };
+    const { host, port, username, password } = mergedConfig;
     const metrics = [];
 
-    // Use config or environment variables
-    const dbUser = username || process.env.DB_USER;
-    const dbPass = password || process.env.DB_PASSWORD || process.env.DB_PASS;
-    const dbPort = port || process.env.DB_PORT;
-    const dbHost = host || process.env.DB_HOST || "127.0.0.1";
+    const dbUser = username;
+    const dbPass = password;
+    const dbPort = port;
+    const dbHost = host || "127.0.0.1";
 
     const env = {};
     if (dbPass) env.MYSQL_PWD = dbPass;
@@ -271,6 +275,54 @@ export class SystemCollector {
             value: parseInt(behind[1]),
             unit: "seconds",
           });
+      }
+
+      // 3. Get active databases with connection counts
+      const cmdProcessList = `mysqladmin ${auth} processlist`;
+      const processOutput = await this.executeCommand(cmdProcessList, env, {
+        silent: true,
+      }).catch((err) => null);
+
+      if (processOutput) {
+        const lines = processOutput.trim().split("\n");
+        const dbCounts = {};
+        const activeQueries = {};
+
+        // mysqladmin processlist returns a formatted table with | separators
+        lines.forEach((line) => {
+          if (!line.includes("|") || line.includes("Id")) return;
+
+          const parts = line.split("|").map((p) => p.trim());
+          if (parts.length >= 6) {
+            // parts: [empty, Id, User, Host, db, Command, Time, State, Info]
+            const dbName = parts[4] || "system";
+            const command = parts[5] || "Sleep";
+
+            dbCounts[dbName] = (dbCounts[dbName] || 0) + 1;
+            if (
+              command !== "Sleep" &&
+              command !== "Connect" &&
+              command !== "Binlog Dump"
+            ) {
+              activeQueries[dbName] = (activeQueries[dbName] || 0) + 1;
+            }
+          }
+        });
+
+        const databases = Object.keys(dbCounts).map((name) => ({
+          name,
+          connections: dbCounts[name],
+          active_queries: activeQueries[name] || 0,
+        }));
+
+        if (databases.length > 0) {
+          metrics.push({
+            identifier: "active_databases_list",
+            value: databases.length,
+            unit: "databases",
+            metadata: { databases },
+          });
+        }
       }
     } catch (err) {
       // Still log but only if it's not a silenced command error

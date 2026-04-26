@@ -15,7 +15,10 @@ const dbMetrics = computed(() => {
 const lastUpdate = computed(() => {
   const metrics = Object.values(dbMetrics.value);
   if (metrics.length === 0) return null;
-  return Math.max(...metrics.map((m) => m.collected_at || 0));
+  const timestamps = metrics
+    .map((m) => new Date(m.collected_at || m.timestamp || 0).getTime())
+    .filter((t) => t > 0);
+  return timestamps.length > 0 ? Math.max(...timestamps) : null;
 });
 
 const replicationMetrics = computed(() => {
@@ -32,7 +35,18 @@ const generalMetrics = computed(() => {
   return [
     {
       label: "Uptime",
-      value: metrics.uptime?.value,
+      value: metrics.uptime
+        ? metrics.uptime.value +
+          Math.floor(
+            (currentTime.value -
+              new Date(
+                metrics.uptime.collected_at ||
+                  metrics.uptime.timestamp ||
+                  Date.now(),
+              ).getTime()) /
+              1000,
+          )
+        : 0,
       unit: "s",
       icon: "mdi-clock-outline",
       color: "primary",
@@ -93,6 +107,29 @@ const isSlave = computed(() => {
   );
 });
 
+const activeDatabases = computed(() => {
+  return dbMetrics.value.active_databases_list?.metadata?.databases || [];
+});
+
+const dbHeaders = [
+  { title: "Database", key: "name", align: "start", sortable: true },
+  { title: "Connections", key: "connections", align: "center", sortable: true },
+  {
+    title: "Active Queries",
+    key: "active_queries",
+    align: "center",
+    sortable: true,
+  },
+];
+
+const formatNumber = (val) => {
+  if (val === undefined || val === null) return "0";
+  const num = Number(val);
+  if (isNaN(num)) return val;
+  // If it's a whole number, don't show decimals. Otherwise show up to 2.
+  return num % 1 === 0 ? num.toString() : num.toFixed(2);
+};
+
 const formatDuration = (seconds) => {
   if (!seconds) return "0s";
   const h = Math.floor(seconds / 3600);
@@ -129,7 +166,7 @@ const formatDuration = (seconds) => {
             >
           </div>
           <span v-if="lastUpdate" class="text-caption text-medium-emphasis">
-            Updated {{ formatRelativeTime(lastUpdate, currentTime) }}
+            Updated {{ formatRelativeTime(lastUpdate, currentTime.value) }}
           </span>
         </div>
 
@@ -269,10 +306,58 @@ const formatDuration = (seconds) => {
               <template v-if="m.label === 'Uptime'">
                 {{ formatDuration(m.value) }}
               </template>
-              <template v-else> {{ m.value }}{{ m.unit }} </template>
+              <template v-else>
+                {{ formatNumber(m.value) }}{{ m.unit }}
+              </template>
             </div>
             <v-icon :color="m.color" class="db-card__icon">{{ m.icon }}</v-icon>
           </div>
+        </div>
+      </div>
+
+      <!-- Active Databases List -->
+      <div v-if="activeDatabases.length > 0" class="db-section mt-6">
+        <div class="db-section__title">
+          <v-icon size="16" class="mr-2">mdi-database-search</v-icon>
+          Active Databases ({{ activeDatabases.length }})
+        </div>
+        <div class="db-table-wrap mt-3">
+          <v-data-table
+            :headers="dbHeaders"
+            :items="activeDatabases"
+            density="compact"
+            class="db-table"
+            hide-default-footer
+            hover
+          >
+            <template v-slot:item.name="{ item }">
+              <span class="text-subtitle-2 font-weight-bold text-primary">{{
+                item.name
+              }}</span>
+            </template>
+
+            <template v-slot:item.connections="{ item }">
+              <v-chip
+                size="small"
+                color="info"
+                variant="tonal"
+                class="font-weight-bold"
+              >
+                {{ item.connections }}
+              </v-chip>
+            </template>
+
+            <template v-slot:item.active_queries="{ item }">
+              <v-chip
+                size="small"
+                :color="item.active_queries > 0 ? 'warning' : 'grey-lighten-1'"
+                :variant="item.active_queries > 0 ? 'flat' : 'tonal'"
+                class="font-weight-bold"
+              >
+                {{ item.active_queries }}
+              </v-chip>
+            </template>
+          </v-data-table>
         </div>
       </div>
     </template>

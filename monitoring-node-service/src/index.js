@@ -30,12 +30,22 @@ const AUTH_TOKEN = process.env.AUTH_TOKEN || "secure-token";
 app.use((req, res, next) => {
   const start = Date.now();
 
-  // res.on("finish", () => {});
+  res.on("finish", () => {
+    const duration = Date.now() - start;
+    if (res.statusCode < 400) {
+      console.log(
+        `[${new Date().toISOString()}] ${req.method} ${req.originalUrl} - ${res.statusCode} (${duration}ms)`,
+      );
+    }
+  });
 
   // Enforce x-auth-token header
   const token = req.headers["x-auth-token"];
 
   if (!token || token !== AUTH_TOKEN) {
+    console.warn(
+      `[${new Date().toISOString()}] ${req.method} ${req.originalUrl} - 401 Unauthorized (Invalid Token)`,
+    );
     return res
       .status(401)
       .json({ error: "Unauthorized: Invalid or missing token" });
@@ -131,6 +141,11 @@ app.get("/users", async (req, res) => {
 app.get("/database", async (req, res) => {
   try {
     if (req.query.db_username || req.query.db_password || req.query.db_port) {
+      console.log(`[${new Date().toISOString()}] Updating DB config from request params:`, {
+        host: req.query.db_host,
+        user: req.query.db_username,
+        port: req.query.db_port
+      });
       collector.updateDbConfig({
         username: req.query.db_username,
         password: req.query.db_password,
@@ -139,7 +154,10 @@ app.get("/database", async (req, res) => {
         type: req.query.db_type,
       });
     }
+
+    console.log(`[${new Date().toISOString()}] GET /database - Collecting database metrics...`);
     const data = await collector.getDatabaseMetrics();
+    console.log(`[${new Date().toISOString()}] GET /database - Success: ${data?.length || 0} metrics found`);
     res.json(data);
   } catch (error) {
     console.error("Database error:", error);
@@ -237,10 +255,12 @@ app.get("/all", async (req, res) => {
         type: req.query.db_type,
       });
     }
+    console.log(`[${new Date().toISOString()}] GET /all - Collecting all metrics snapshot...`);
     res.json({
       timestamp: new Date().toISOString(),
       ...collector.state,
     });
+    console.log(`[${new Date().toISOString()}] GET /all - Success`);
   } catch (error) {
     console.error("All metrics error:", error);
     res.status(500).json({ error: "Failed to collect all metrics" });
