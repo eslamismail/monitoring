@@ -49,7 +49,9 @@ router.get('test', async () => {
   const metrics = await Metric.query()
     .select('metric_type')
     .select(db.raw('AVG(CAST(value AS DECIMAL(15,4))) as avg_value'))
-    .select(db.raw('FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(collected_at) / 300) * 300) as interval_start'))
+    .select(
+      db.raw('FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(collected_at) / 300) * 300) as interval_start')
+    )
     .where('device_id', device.id)
     .andWhere('collected_at', '>=', cutoff!)
     .whereIn('metric_type', [
@@ -66,7 +68,8 @@ router.get('test', async () => {
 
   const rawMetrics = metrics.map((row) => {
     const start = row.$extras.interval_start
-    const collectedAt = start instanceof Date ? start.toISOString() : String(start).replace(' ', 'T')
+    const collectedAt =
+      start instanceof Date ? start.toISOString() : String(start).replace(' ', 'T')
     return {
       collected_at: collectedAt,
       metric_type: row.metric_type,
