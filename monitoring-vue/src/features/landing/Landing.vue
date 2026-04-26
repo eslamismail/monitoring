@@ -210,6 +210,7 @@ const vFadeIn = {
     rgb(var(--v-theme-secondary))
   );
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 

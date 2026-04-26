@@ -29,6 +29,7 @@ const loading = ref(true);
 const connections = ref([]);
 const search = ref("");
 const selectedPorts = ref([]);
+const selectedStates = ref([]);
 
 // Use a plain DOM id instead of a Vue ref to avoid Vue/Highcharts DOM conflict
 const mapContainerId = `hc-map-${Date.now()}`;
@@ -39,7 +40,16 @@ const filteredConnections = computed(() => {
 
   if (selectedPorts.value.length > 0) {
     const selectedStrings = selectedPorts.value.map(String);
-    result = result.filter((c) => selectedStrings.includes(String(c.local_port)));
+    result = result.filter((c) =>
+      selectedStrings.includes(String(c.local_port)),
+    );
+  }
+
+  if (selectedStates.value.length > 0) {
+    const selectedStrings = selectedStates.value.map(String);
+    result = result.filter((c) =>
+      selectedStrings.includes(String(c.state)),
+    );
   }
 
   if (!search.value) return result;
@@ -85,10 +95,18 @@ const countryData = computed(() => {
 
 const localPorts = computed(() => {
   const ports = connections.value
-    .filter(c => c.local_port)
-    .map(c => String(c.local_port));
+    .filter((c) => c.local_port)
+    .map((c) => String(c.local_port));
   return [...new Set(ports)].sort((a, b) => Number(a) - Number(b));
 });
+
+const connectionStates = computed(() => {
+  const states = connections.value
+    .filter((c) => c.state)
+    .map((c) => String(c.state));
+  return [...new Set(states)].sort();
+});
+
 // Aggregate connections by country and port for the summary card
 const countryPortData = computed(() => {
   const map = {};
@@ -330,7 +348,6 @@ const fetchConnections = async () => {
   }
 };
 
-
 const headers = [
   { title: "Remote IP", key: "ip_address", align: "start" },
   { title: "Location", key: "location", align: "start" },
@@ -372,6 +389,21 @@ const getStateColor = (state) => {
       </div>
 
       <div class="connections-toolbar__actions">
+        <v-autocomplete
+          v-model="selectedStates"
+          :items="connectionStates"
+          label="Filter by Activity"
+          multiple
+          chips
+          closable-chips
+          variant="solo-filled"
+          density="compact"
+          hide-details
+          rounded="lg"
+          flat
+          class="port-select-field"
+          prepend-inner-icon="mdi-shield-search"
+        ></v-autocomplete>
         <v-autocomplete
           v-model="selectedPorts"
           :items="localPorts"
