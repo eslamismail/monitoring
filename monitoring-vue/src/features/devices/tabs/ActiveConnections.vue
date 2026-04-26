@@ -48,7 +48,7 @@ const filteredConnections = computed(() => {
   if (selectedStates.value.length > 0) {
     const selectedStrings = selectedStates.value.map(String);
     result = result.filter((c) =>
-      selectedStrings.includes(String(c.state)),
+      selectedStrings.includes(c.is_active ? "Active" : "Inactive"),
     );
   }
 
@@ -101,9 +101,9 @@ const localPorts = computed(() => {
 });
 
 const connectionStates = computed(() => {
-  const states = connections.value
-    .filter((c) => c.state)
-    .map((c) => String(c.state));
+  const states = connections.value.map((c) =>
+    c.is_active ? "Active" : "Inactive"
+  );
   return [...new Set(states)].sort();
 });
 
