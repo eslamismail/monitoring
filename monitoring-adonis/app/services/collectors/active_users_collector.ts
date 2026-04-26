@@ -52,7 +52,7 @@ export default class ActiveUsersCollector implements MetricCollector {
           const existingGeo = await DeviceActiveUser.query()
             .where('ip_address', conn.ip)
             .whereNotNull('city')
-            .whereNotNull('latitude') // Ensure we have coordinates
+            .orWhereNotNull('latitude') // Ensure we have coordinates
             .first()
 
           if (existingGeo) {
@@ -73,7 +73,8 @@ export default class ActiveUsersCollector implements MetricCollector {
       }
 
       // Batch lookup missing IPs
-      const batchResults = ipsToLookup.length > 0 ? await this.ipService.batchLookup(ipsToLookup) : new Map()
+      const batchResults =
+        ipsToLookup.length > 0 ? await this.ipService.batchLookup(ipsToLookup) : new Map()
 
       // Update or create active entries
       const now = DateTime.now()
