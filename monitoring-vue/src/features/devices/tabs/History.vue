@@ -571,7 +571,7 @@ onMounted(() => fetchChartData());
   background: rgba(var(--v-theme-on-surface), 0.02);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
   border-radius: 14px;
-  overflow: hidden;
+  overflow-x: auto;
 }
 .hist-table-card__header {
   display: flex;

@@ -247,6 +247,9 @@ const formatRelativeTime = (time) => moment(time).fromNow();
     grid-template-columns: 40px 1fr;
     row-gap: 8px;
   }
+  .metric-card__bar-wrap {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Icon */

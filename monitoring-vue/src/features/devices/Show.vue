@@ -1195,20 +1195,15 @@ provide("deviceContext", {
 
 @media (max-width: 480px) {
   .device-hero__actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
     gap: 8px;
     width: 100%;
   }
   .device-hero__actions > .v-btn {
     width: 100%;
     margin: 0 !important;
-  }
-  .device-hero__actions > .pulse-btn {
-    grid-column: span 2;
-  }
-  .device-hero__actions > .v-btn:last-child:not(:first-child) {
-    grid-column: span 2;
   }
 }
 
@@ -1235,6 +1230,10 @@ provide("deviceContext", {
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: 16px;
   }
+}
+
+.device-body__main {
+  min-width: 0;
 }
 
 @media (max-width: 640px) {

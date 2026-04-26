@@ -44,7 +44,7 @@ export default class ActiveUsersCollector implements MetricCollector {
       // Update or create active entries
       const now = DateTime.now()
       for (const conn of connections) {
-        if (!conn.ip || conn.ip === 'unknown') continue
+        if (!conn.ip || conn.ip === 'unknown' || this.ipService.isPrivate(conn.ip)) continue
 
         logger.debug(
           `[ActiveUsersCollector] Syncing connection for device ${device.id}: ${conn.ip}:${conn.local_port} -> ${conn.remote_port}`
@@ -107,6 +107,9 @@ export default class ActiveUsersCollector implements MetricCollector {
           }
         )
       }
+
+      // Remove all unused/inactive connections from the database
+      await DeviceActiveUser.query().where('device_id', device.id).where('is_active', false).delete()
     } catch (err: any) {
       logger.error(`Failed to sync active connections for device ${device.id}: ${err.message}`)
     }

@@ -54,7 +54,7 @@ export default class IpService {
   /**
    * Check if an IP address is private/local.
    */
-  private isPrivate(ip: string): boolean {
+  public isPrivate(ip: string): boolean {
     return (
       ip === '127.0.0.1' ||
       ip === '::1' ||

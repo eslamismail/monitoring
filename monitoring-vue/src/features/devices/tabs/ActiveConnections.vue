@@ -571,7 +571,7 @@ const getStateColor = (state) => {
   background: rgba(var(--v-theme-on-surface), 0.02);
   border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   border-radius: 12px;
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .connections-table :deep(thead) {
