@@ -11,6 +11,7 @@ export interface IpInfo {
   lat?: number
   lon?: number
   query?: string
+  reverse?: string
 }
 
 export default class IpService {
@@ -49,7 +50,7 @@ export default class IpService {
       logger.debug(`[IpService] Looking up geo info for IP: ${clean}`)
       const response = await got
         .get(
-          `http://ip-api.com/json/${clean}?fields=status,message,country,countryCode,regionName,city,isp,lat,lon,query`
+          `http://ip-api.com/json/${clean}?fields=status,message,country,countryCode,regionName,city,isp,lat,lon,query,reverse`
         )
         .json<IpInfo>()
 
@@ -101,7 +102,7 @@ export default class IpService {
         logger.debug(`[IpService] Batch looking up geo info for ${chunk.length} IPs`)
         const response = await got
           .post(
-            'http://ip-api.com/batch?fields=status,message,country,countryCode,regionName,city,isp,lat,lon,query',
+            'http://ip-api.com/batch?fields=status,message,country,countryCode,regionName,city,isp,lat,lon,query,reverse',
             {
               json: chunk,
             }

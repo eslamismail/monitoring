@@ -62,6 +62,7 @@ export default class ActiveUsersCollector implements MetricCollector {
               country: existingGeo.country,
               country_code: existingGeo.country_code,
               isp: existingGeo.isp,
+              reverse_dns: existingGeo.reverse_dns,
               latitude: existingGeo.latitude,
               longitude: existingGeo.longitude,
             })
@@ -102,6 +103,7 @@ export default class ActiveUsersCollector implements MetricCollector {
               country: lookup.country,
               country_code: lookup.countryCode,
               isp: lookup.isp,
+              reverse_dns: lookup.reverse,
               latitude: lookup.lat,
               longitude: lookup.lon,
             }

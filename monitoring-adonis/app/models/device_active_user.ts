@@ -48,6 +48,9 @@ export default class DeviceActiveUser extends BaseModel {
   declare isp: string | null
 
   @column()
+  declare reverse_dns: string | null
+
+  @column()
   declare latitude: number | null
 
   @column()

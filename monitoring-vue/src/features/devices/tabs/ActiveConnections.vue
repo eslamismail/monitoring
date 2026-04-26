@@ -71,6 +71,9 @@ const filteredConnections = computed(() => {
         .includes(s) ||
       String(c.isp || "")
         .toLowerCase()
+        .includes(s) ||
+      String(c.reverse_dns || "")
+        .toLowerCase()
         .includes(s),
   );
 });
@@ -102,7 +105,7 @@ const localPorts = computed(() => {
 
 const connectionStates = computed(() => {
   const states = connections.value.map((c) =>
-    c.is_active ? "Active" : "Inactive"
+    c.is_active ? "Active" : "Inactive",
   );
   return [...new Set(states)].sort();
 });
@@ -350,6 +353,7 @@ const fetchConnections = async () => {
 
 const headers = [
   { title: "Remote IP", key: "ip_address", align: "start" },
+  { title: "Domain", key: "reverse_dns", align: "start" },
   { title: "Location", key: "location", align: "start" },
   { title: "ISP", key: "isp", align: "start" },
   { title: "Target (Local) Port", key: "local_port", align: "start" },
@@ -471,6 +475,15 @@ const getStateColor = (state) => {
           <span class="mono font-weight-bold text-primary">{{
             item.ip_address
           }}</span>
+        </template>
+
+        <template v-slot:item.reverse_dns="{ item }">
+          <span
+            class="text-caption text-truncate d-inline-block"
+            style="max-width: 180px"
+          >
+            {{ item.reverse_dns || "-" }}
+          </span>
         </template>
 
         <template v-slot:item.location="{ item }">
