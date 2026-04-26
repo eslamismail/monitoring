@@ -25,11 +25,13 @@ const loggerConfig = defineConfig({
             })
           )
           .push({
-            target: 'pino/file',
+            target: 'pino-roll',
             options: {
-              destination: env.get('LOG_FILE', app.tmpPath('app.log')),
-              append: true,
+              file: `${env.get('STORAGE_PATH', app.tmpPath())}/logs/system/app`,
+              frequency: 'daily',
+              dateFormat: 'yyyy-MM-dd',
               mkdir: true,
+              extension: '.log',
             },
             level: env.get('LOG_LEVEL'),
           })

@@ -7,6 +7,7 @@ import env from '#start/env'
 import logger from '@adonisjs/core/services/logger'
 import app from '@adonisjs/core/services/app'
 import fs from 'node:fs'
+import { join } from 'node:path'
 import DockerService from '#services/docker_service'
 // import DevicesService from '#services/devices_service'
 import UserSocket from '#models/user_socket'
@@ -342,23 +343,59 @@ class WsService {
     }
   }
 
+  private getLatestLogPath(): string | null {
+    try {
+      const storagePath = env.get('STORAGE_PATH', app.tmpPath())
+      const dir = app.makePath(storagePath, 'logs', 'system')
+      if (!fs.existsSync(dir)) return null
+
+      const files = fs
+        .readdirSync(dir)
+        .filter((file) => file.startsWith('app') && file.endsWith('.log'))
+        .map((file) => ({
+          name: file,
+          path: join(dir, file),
+          mtime: fs.statSync(join(dir, file)).mtime.getTime(),
+        }))
+        .sort((a, b) => b.mtime - a.mtime)
+
+      return files.length > 0 ? files[0]!.path : null
+    } catch {
+      return null
+    }
+  }
+
   private startLogPolling() {
     if (this.logPoller) return
 
-    const logPath = app.tmpPath('app.log')
+    let currentLogPath = this.getLatestLogPath()
     try {
-      if (fs.existsSync(logPath)) {
-        this.lastLogSize = fs.statSync(logPath).size
+      if (currentLogPath && fs.existsSync(currentLogPath)) {
+        this.lastLogSize = fs.statSync(currentLogPath).size
+      } else {
+        this.lastLogSize = 0
       }
-    } catch {}
+    } catch {
+      this.lastLogSize = 0
+    }
 
     this.logPoller = setInterval(() => {
       try {
-        if (!fs.existsSync(logPath)) return
-        const stat = fs.statSync(logPath)
+        const latestPath = this.getLatestLogPath()
+        if (!latestPath) return
+
+        // If log file changed (rotation)
+        if (latestPath !== currentLogPath) {
+          logger.info(`Log file rotated to ${latestPath}`)
+          currentLogPath = latestPath
+          this.lastLogSize = 0
+        }
+
+        if (!fs.existsSync(latestPath)) return
+        const stat = fs.statSync(latestPath)
 
         if (stat.size > this.lastLogSize) {
-          const stream = fs.createReadStream(logPath, { start: this.lastLogSize, end: stat.size })
+          const stream = fs.createReadStream(latestPath, { start: this.lastLogSize, end: stat.size })
           this.lastLogSize = stat.size
 
           let buffer = ''
@@ -394,7 +431,7 @@ class WsService {
             }
           })
         } else if (stat.size < this.lastLogSize) {
-          // Log was cleared or rotated
+          // Log was cleared or manually truncated
           this.lastLogSize = stat.size
         }
       } catch (err: any) {

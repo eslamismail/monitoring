@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import readline from 'node:readline'
+import { join } from 'node:path'
 import app from '@adonisjs/core/services/app'
+import env from '#start/env'
 
 export interface LogEntry {
   id: number
@@ -44,11 +46,30 @@ export default class LogsService {
     }
   }
 
+  private getLogDirectory(): string {
+    const storagePath = env.get('STORAGE_PATH', app.tmpPath())
+    return app.makePath(storagePath, 'logs', 'system')
+  }
+
+  private getLogFiles(): string[] {
+    const dir = this.getLogDirectory()
+    if (!fs.existsSync(dir)) return []
+
+    return fs
+      .readdirSync(dir)
+      .filter((file) => file.startsWith('app') && file.endsWith('.log'))
+      .map((file) => join(dir, file))
+      .sort((a, b) => {
+        // Sort by creation time (or filename if date is in it)
+        return fs.statSync(b).mtime.getTime() - fs.statSync(a).mtime.getTime()
+      })
+  }
+
   async getLogs(query: LogsQuery): Promise<PaginatedLogs> {
     const { page, perPage, search, level } = query
-    const logPath = app.tmpPath('app.log')
+    const logFiles = this.getLogFiles()
 
-    if (!fs.existsSync(logPath)) {
+    if (logFiles.length === 0) {
       return {
         data: [],
         meta: { total: 0, current_page: page, per_page: perPage, last_page: 0 },
@@ -56,38 +77,43 @@ export default class LogsService {
     }
 
     const allLogs: LogEntry[] = []
-    const fileStream = fs.createReadStream(logPath)
-    const rl = readline.createInterface({ input: fileStream, crlfDelay: Infinity })
+    let globalIndex = 0
 
-    let lineIndex = 0
-    for await (const line of rl) {
-      if (!line.trim()) continue
+    // To be efficient, we could only read the most recent files, 
+    // but for now let's read all to ensure search/filter works correctly.
+    for (const logPath of logFiles) {
+      const fileStream = fs.createReadStream(logPath)
+      const rl = readline.createInterface({ input: fileStream, crlfDelay: Infinity })
 
-      try {
-        const parsed = JSON.parse(line)
-        const levelString = this.mapPinoLevel(parsed.level)
+      for await (const line of rl) {
+        if (!line.trim()) continue
 
-        if (level && levelString !== level) continue
-        if (search && !(parsed.msg || '').toLowerCase().includes(search)) continue
+        try {
+          const parsed = JSON.parse(line)
+          const levelString = this.mapPinoLevel(parsed.level)
 
-        allLogs.push({
-          id: ++lineIndex,
-          time: parsed.time,
-          level: levelString,
-          message: parsed.msg || '',
-          context: { ...parsed },
-        })
-      } catch {
-        if (search && !line.toLowerCase().includes(search)) continue
-        if (level && level !== 'info') continue
+          if (level && levelString !== level) continue
+          if (search && !(parsed.msg || '').toLowerCase().includes(search)) continue
 
-        allLogs.push({
-          id: ++lineIndex,
-          time: Date.now(),
-          level: 'info',
-          message: line,
-          context: {},
-        })
+          allLogs.push({
+            id: ++globalIndex,
+            time: parsed.time,
+            level: levelString,
+            message: parsed.msg || '',
+            context: { ...parsed },
+          })
+        } catch {
+          if (search && !line.toLowerCase().includes(search)) continue
+          if (level && level !== 'info') continue
+
+          allLogs.push({
+            id: ++globalIndex,
+            time: Date.now(),
+            level: 'info',
+            message: line,
+            context: {},
+          })
+        }
       }
     }
 
@@ -104,9 +130,12 @@ export default class LogsService {
   }
 
   clearLogs(): void {
-    const logPath = app.tmpPath('app.log')
-    if (fs.existsSync(logPath)) {
-      fs.unlinkSync(logPath)
+    const dir = this.getLogDirectory()
+    if (!fs.existsSync(dir)) return
+
+    const files = fs.readdirSync(dir).filter((file) => file.startsWith('app') && file.endsWith('.log'))
+    for (const file of files) {
+      fs.unlinkSync(join(dir, file))
     }
   }
 }
