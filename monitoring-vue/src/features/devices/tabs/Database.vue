@@ -142,8 +142,6 @@ const formatNumber = (val) => {
   // If it's a whole number, don't show decimals. Otherwise show up to 2.
   return num % 1 === 0 ? num.toString() : num.toFixed(2);
 };
-
-
 </script>
 
 <template>
@@ -368,7 +366,9 @@ const formatNumber = (val) => {
       <!-- Slow Queries List -->
       <div v-if="slowQueries.length > 0" class="db-section mt-8">
         <div class="db-section__title text-error">
-          <v-icon size="18" class="mr-2" color="error">mdi-alert-octagon</v-icon>
+          <v-icon size="18" class="mr-2" color="error"
+            >mdi-alert-octagon</v-icon
+          >
           Live Slow Queries ({{ slowQueries.length }})
         </div>
         <p class="text-caption text-medium-emphasis mb-1">
@@ -385,8 +385,14 @@ const formatNumber = (val) => {
           >
             <template v-slot:item.user="{ item }">
               <div class="d-flex flex-column">
-                <span class="text-caption font-weight-bold">{{ item.user }}</span>
-                <span class="text-grey text-caption" style="font-size: 10px !important">{{ item.host }}</span>
+                <span class="text-caption font-weight-bold">{{
+                  item.user
+                }}</span>
+                <span
+                  class="text-grey text-caption"
+                  style="font-size: 10px !important"
+                  >{{ item.host }}</span
+                >
               </div>
             </template>
 
@@ -402,7 +408,9 @@ const formatNumber = (val) => {
             </template>
 
             <template v-slot:item.state="{ item }">
-              <span class="text-caption font-italic text-medium-emphasis">{{ item.state || '—' }}</span>
+              <span class="text-caption font-italic text-medium-emphasis">{{
+                item.state || "—"
+              }}</span>
             </template>
 
             <template v-slot:item.query="{ item }">
@@ -535,10 +543,9 @@ const formatNumber = (val) => {
 }
 
 .query-cell {
-  max-width: 400px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: 600px;
+  word-break: break-all;
+  white-space: normal;
   font-family: monospace;
   font-size: 11px;
 }
