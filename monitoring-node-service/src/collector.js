@@ -55,8 +55,6 @@ export class SystemCollector {
     if (this._pollingActive) return;
     this._pollingActive = true;
 
-    console.log("[POLLING] Starting background metric collection...");
-
     // Initial collection
     await Promise.allSettled([
       this.refreshCriticalMetrics(),
@@ -129,7 +127,6 @@ export class SystemCollector {
     const start = Date.now();
     try {
       const result = await fn();
-      console.log(`[TRACE] ${name} finished in ${Date.now() - start}ms`);
       return result;
     } catch (error) {
       console.error(`[ERROR] ${name}: ${error.message}`);

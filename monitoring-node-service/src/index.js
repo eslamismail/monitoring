@@ -28,14 +28,9 @@ app.use(express.json());
 // Basic Auth & Logging Middleware
 const AUTH_TOKEN = process.env.AUTH_TOKEN || "secure-token";
 app.use((req, res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url} - START`);
   const start = Date.now();
 
-  res.on("finish", () => {
-    console.log(
-      `[${new Date().toISOString()}] ${req.method} ${req.url} - END (${Date.now() - start}ms)`,
-    );
-  });
+  // res.on("finish", () => {});
 
   // Enforce x-auth-token header
   const token = req.headers["x-auth-token"];
