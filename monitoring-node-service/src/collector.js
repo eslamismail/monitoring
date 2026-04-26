@@ -20,7 +20,12 @@ export class SystemCollector {
       database: [],
       lastUpdate: null,
     };
-    this.dbConfig = {};
+    this.dbConfig = {
+      username: process.env.DB_USER,
+      password: process.env.DB_PASSWORD || process.env.DB_PASS,
+      port: process.env.DB_PORT,
+      host: process.env.DB_HOST,
+    };
     this.isWindows = process.platform === "win32";
     this._pollingActive = false;
     this._lastCpuTimes = this.getCpuTicks();
@@ -132,13 +137,15 @@ export class SystemCollector {
     }
   }
 
-  async trace(name, fn) {
+  async trace(name, fn, options = {}) {
     const start = Date.now();
     try {
       const result = await fn();
       return result;
     } catch (error) {
-      console.error(`[ERROR] ${name}: ${error.message}`);
+      if (!options.silent) {
+        console.error(`[ERROR] ${name}: ${error.message}`);
+      }
       throw error;
     }
   }
@@ -151,19 +158,26 @@ export class SystemCollector {
     const { host, port, username, password } = config;
     const metrics = [];
 
+    // Use config or environment variables
+    const dbUser = username || process.env.DB_USER;
+    const dbPass = password || process.env.DB_PASSWORD || process.env.DB_PASS;
+    const dbPort = port || process.env.DB_PORT;
+    const dbHost = host || process.env.DB_HOST || "127.0.0.1";
+
     const env = {};
-    if (password) env.MYSQL_PWD = password;
+    if (dbPass) env.MYSQL_PWD = dbPass;
 
     let auth = "";
-    if (username) auth += ` -u${username}`;
-    if (port) auth += ` -P${port}`;
-    const targetHost = host || "127.0.0.1";
-    auth += ` -h${targetHost}`;
+    if (dbUser) auth += ` -u${dbUser}`;
+    if (dbPort) auth += ` -P${dbPort}`;
+    auth += ` -h${dbHost}`;
 
     try {
       // 1. Try to get general status via mysqladmin (fast)
       const cmdStatus = `mysqladmin ${auth} status`;
-      const statusOutput = await this.executeCommand(cmdStatus, env).catch(() => null);
+      const statusOutput = await this.executeCommand(cmdStatus, env, {
+        silent: true,
+      }).catch(() => null);
 
       if (statusOutput) {
         // Example output: Uptime: 1234  Threads: 5  Questions: 678 ...
@@ -171,42 +185,98 @@ export class SystemCollector {
         const threads = statusOutput.match(/Threads:\s+(\d+)/);
         const questions = statusOutput.match(/Questions:\s+(\d+)/);
         const slowQueries = statusOutput.match(/Slow queries:\s+(\d+)/);
+        const opens = statusOutput.match(/Opens:\s+(\d+)/);
+        const flushTables = statusOutput.match(/Flush tables:\s+(\d+)/);
+        const openTables = statusOutput.match(/Open tables:\s+(\d+)/);
+        const qps = statusOutput.match(/Queries per second avg:\s+([\d.]+)/);
 
-        if (uptime) metrics.push({ identifier: "uptime", value: parseInt(uptime[1]), unit: "seconds" });
-        if (threads) metrics.push({ identifier: "threads", value: parseInt(threads[1]), unit: "threads" });
-        if (questions) metrics.push({ identifier: "questions", value: parseInt(questions[1]), unit: "queries" });
-        if (slowQueries) metrics.push({ identifier: "slow_queries", value: parseInt(slowQueries[1]), unit: "queries" });
+        if (uptime)
+          metrics.push({
+            identifier: "uptime",
+            value: parseInt(uptime[1]),
+            unit: "seconds",
+          });
+        if (threads)
+          metrics.push({
+            identifier: "threads",
+            value: parseInt(threads[1]),
+            unit: "threads",
+          });
+        if (questions)
+          metrics.push({
+            identifier: "questions",
+            value: parseInt(questions[1]),
+            unit: "queries",
+          });
+        if (slowQueries)
+          metrics.push({
+            identifier: "slow_queries",
+            value: parseInt(slowQueries[1]),
+            unit: "queries",
+          });
+        if (opens)
+          metrics.push({
+            identifier: "opens",
+            value: parseInt(opens[1]),
+            unit: "tables",
+          });
+        if (flushTables)
+          metrics.push({
+            identifier: "flush_tables",
+            value: parseInt(flushTables[1]),
+            unit: "tables",
+          });
+        if (openTables)
+          metrics.push({
+            identifier: "open_tables",
+            value: parseInt(openTables[1]),
+            unit: "tables",
+          });
+        if (qps)
+          metrics.push({
+            identifier: "queries_per_second_avg",
+            value: parseFloat(qps[1]),
+            unit: "qps",
+          });
       }
 
       // 2. Try to get replication status (crucial for this project context)
       const cmdSlave = `mysql ${auth} -e "SHOW SLAVE STATUS\\G"`;
-      const slaveOutput = await this.executeCommand(cmdSlave, env).catch(() => null);
+      const slaveOutput = await this.executeCommand(cmdSlave, env, {
+        silent: true,
+      }).catch(() => null);
 
       if (slaveOutput) {
         const ioRunning = slaveOutput.match(/Slave_IO_Running:\s+(\w+)/);
         const sqlRunning = slaveOutput.match(/Slave_SQL_Running:\s+(\w+)/);
         const behind = slaveOutput.match(/Seconds_Behind_Master:\s+(\d+)/);
 
-        if (ioRunning) metrics.push({ 
-          identifier: "slave_io_running", 
-          value: ioRunning[1].toLowerCase() === "yes" ? 1 : 0, 
-          unit: "status",
-          metadata: { text: ioRunning[1] }
-        });
-        if (sqlRunning) metrics.push({ 
-          identifier: "slave_sql_running", 
-          value: sqlRunning[1].toLowerCase() === "yes" ? 1 : 0, 
-          unit: "status",
-          metadata: { text: sqlRunning[1] }
-        });
-        if (behind) metrics.push({ 
-          identifier: "seconds_behind_master", 
-          value: parseInt(behind[1]), 
-          unit: "seconds" 
-        });
+        if (ioRunning)
+          metrics.push({
+            identifier: "slave_io_running",
+            value: ioRunning[1].toLowerCase() === "yes" ? 1 : 0,
+            unit: "status",
+            metadata: { text: ioRunning[1] },
+          });
+        if (sqlRunning)
+          metrics.push({
+            identifier: "slave_sql_running",
+            value: sqlRunning[1].toLowerCase() === "yes" ? 1 : 0,
+            unit: "status",
+            metadata: { text: sqlRunning[1] },
+          });
+        if (behind)
+          metrics.push({
+            identifier: "seconds_behind_master",
+            value: parseInt(behind[1]),
+            unit: "seconds",
+          });
       }
     } catch (err) {
-      console.error("Database metrics collection failed:", err.message);
+      // Still log but only if it's not a silenced command error
+      if (err.message && !err.message.includes("Execution failed")) {
+        console.error("Database metrics collection failed:", err.message);
+      }
     }
     return metrics;
   }
@@ -528,21 +598,25 @@ export class SystemCollector {
 
   // ---------------- COMMANDS ----------------
 
-  async executeCommand(command, env = {}) {
-    return this.trace("executeCommand", async () => {
-      try {
-        const { stdout, stderr } = await execAsync(command, { 
-          timeout: 10000,
-          env: { ...process.env, ...env }
-        });
-        if (stderr && !stdout) {
-          return stderr;
+  async executeCommand(command, env = {}, options = {}) {
+    return this.trace(
+      "executeCommand",
+      async () => {
+        try {
+          const { stdout, stderr } = await execAsync(command, {
+            timeout: 10000,
+            env: { ...process.env, ...env },
+          });
+          if (stderr && !stdout) {
+            return stderr;
+          }
+          return stdout;
+        } catch (error) {
+          throw new Error(`Execution failed: ${error.message}`);
         }
-        return stdout;
-      } catch (error) {
-        throw new Error(`Execution failed: ${error.message}`);
-      }
-    });
+      },
+      options,
+    );
   }
 
   // ---------------- LOGS ----------------

@@ -12,9 +12,8 @@ export default class DatabaseCollector implements MetricCollector {
     return MetricType.DATABASE
   }
 
-  supports(_device: Device): boolean {
-    // For now, support all devices, but we could check for tags or properties
-    return true
+  supports(device: Device): boolean {
+    return !!device.db_monitor
   }
 
   async collect(device: Device): Promise<CollectorResult | null> {

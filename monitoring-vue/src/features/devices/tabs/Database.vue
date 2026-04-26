@@ -3,11 +3,17 @@ import { inject, computed } from "vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { formatRelativeTime } from "@utils/format";
 
-const { liveLatestMetrics, device } = inject("deviceContext");
+const { liveLatestMetrics, device, currentTime, pollNow, isPolling } = inject("deviceContext");
 const { getMetricColor } = useDeviceStatus();
 
 const dbMetrics = computed(() => {
   return liveLatestMetrics.database || {};
+});
+
+const lastUpdate = computed(() => {
+  const metrics = Object.values(dbMetrics.value);
+  if (metrics.length === 0) return null;
+  return Math.max(...metrics.map(m => m.collected_at || 0));
 });
 
 const replicationMetrics = computed(() => {
@@ -22,10 +28,13 @@ const replicationMetrics = computed(() => {
 const generalMetrics = computed(() => {
   const metrics = dbMetrics.value;
   return [
-    { label: "Uptime", value: metrics.uptime?.value, unit: "s", icon: "mdi-clock-outline" },
-    { label: "Threads", value: metrics.threads?.value, unit: "", icon: "mdi-transit-connection" },
-    { label: "Questions", value: metrics.questions?.value, unit: "", icon: "mdi-help-circle-outline" },
-    { label: "Slow Queries", value: metrics.slow_queries?.value, unit: "", icon: "mdi-timer-slow" },
+    { label: "Uptime", value: metrics.uptime?.value, unit: "s", icon: "mdi-clock-outline", color: "primary" },
+    { label: "Threads", value: metrics.threads?.value, unit: "", icon: "mdi-transit-connection", color: "info" },
+    { label: "Questions", value: metrics.questions?.value, unit: "", icon: "mdi-help-circle-outline", color: "secondary" },
+    { label: "Slow Queries", value: metrics.slow_queries?.value, unit: "", icon: "mdi-timer-slow", color: "error" },
+    { label: "Open Tables", value: metrics.open_tables?.value, unit: "", icon: "mdi-file-cabinet", color: "warning" },
+    { label: "Queries / Sec", value: metrics.queries_per_second_avg?.value, unit: "", icon: "mdi-speedometer", color: "success" },
+    { label: "Flush Tables", value: metrics.flush_tables?.value, unit: "", icon: "mdi-refresh", color: "deep-purple" },
   ].filter(m => m.value !== undefined);
 });
 
@@ -50,6 +59,31 @@ const isSlave = computed(() => {
     </div>
 
     <template v-else>
+      <!-- Header / Controls -->
+      <div class="d-flex align-center justify-space-between mb-4">
+        <div class="d-flex align-center">
+          <div class="live-indicator mr-3">
+            <span class="live-indicator__dot"></span>
+            <span class="text-caption font-weight-bold text-uppercase"
+              >Live</span
+            >
+          </div>
+          <span v-if="lastUpdate" class="text-caption text-medium-emphasis">
+            Updated {{ formatRelativeTime(lastUpdate, currentTime) }}
+          </span>
+        </div>
+
+        <v-btn
+          prepend-icon="mdi-refresh"
+          variant="tonal"
+          size="small"
+          rounded="lg"
+          :loading="isPolling"
+          @click="pollNow"
+        >
+          Refresh Now
+        </v-btn>
+      </div>
       <!-- Replication Status -->
       <div v-if="isSlave" class="db-section">
         <div class="db-section__title">
@@ -58,7 +92,7 @@ const isSlave = computed(() => {
         </div>
 
         <div class="db-grid">
-          <div class="db-card">
+          <div class="db-card" :class="replicationMetrics.io_running?.value ? 'border-left-success' : 'border-left-error'">
             <div class="db-card__label">IO Thread</div>
             <div :class="['db-card__value', replicationMetrics.io_running?.value ? 'text-success' : 'text-error']">
               {{ replicationMetrics.io_running?.metadata?.text || (replicationMetrics.io_running?.value ? 'Yes' : 'No') }}
@@ -68,7 +102,7 @@ const isSlave = computed(() => {
             </v-icon>
           </div>
 
-          <div class="db-card">
+          <div class="db-card" :class="replicationMetrics.sql_running?.value ? 'border-left-success' : 'border-left-error'">
             <div class="db-card__label">SQL Thread</div>
             <div :class="['db-card__value', replicationMetrics.sql_running?.value ? 'text-success' : 'text-error']">
               {{ replicationMetrics.sql_running?.metadata?.text || (replicationMetrics.sql_running?.value ? 'Yes' : 'No') }}
@@ -78,7 +112,7 @@ const isSlave = computed(() => {
             </v-icon>
           </div>
 
-          <div class="db-card">
+          <div class="db-card" :class="replicationMetrics.seconds_behind?.value > 60 ? 'border-left-warning' : 'border-left-primary'">
             <div class="db-card__label">Seconds Behind Master</div>
             <div :class="['db-card__value', replicationMetrics.seconds_behind?.value > 60 ? 'text-warning' : 'text-primary']">
               {{ replicationMetrics.seconds_behind?.value ?? '0' }}s
@@ -96,10 +130,22 @@ const isSlave = computed(() => {
         </div>
 
         <div class="db-grid">
-          <div v-for="m in generalMetrics" :key="m.label" class="db-card">
+          <div 
+            v-for="m in generalMetrics" 
+            :key="m.label" 
+            class="db-card"
+            :class="`border-left-${m.color}`"
+          >
             <div class="db-card__label">{{ m.label }}</div>
-            <div class="db-card__value">{{ m.value }}{{ m.unit }}</div>
-            <v-icon color="grey" class="db-card__icon">{{ m.icon }}</v-icon>
+            <div class="db-card__value">
+              <template v-if="m.label === 'Uptime'">
+                {{ formatRelativeTime(currentTime - m.value * 1000, currentTime) }}
+              </template>
+              <template v-else>
+                {{ m.value }}{{ m.unit }}
+              </template>
+            </div>
+            <v-icon :color="m.color" class="db-card__icon">{{ m.icon }}</v-icon>
           </div>
         </div>
       </div>
@@ -175,6 +221,38 @@ const isSlave = computed(() => {
   font-size: 48px !important;
   opacity: 0.05;
 }
+
+.live-indicator {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.live-indicator__dot {
+  width: 6px;
+  height: 6px;
+  background: #10b981;
+  border-radius: 50%;
+  animation: live-pulse 2s infinite;
+}
+
+@keyframes live-pulse {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+.border-left-primary { border-left: 4px solid #3b82f6 !important; }
+.border-left-info { border-left: 4px solid #0ea5e9 !important; }
+.border-left-secondary { border-left: 4px solid #8b5cf6 !important; }
+.border-left-error { border-left: 4px solid #ef4444 !important; }
+.border-left-warning { border-left: 4px solid #f59e0b !important; }
+.border-left-success { border-left: 4px solid #10b981 !important; }
+.border-left-deep-purple { border-left: 4px solid #673ab7 !important; }
 
 .text-success { color: #10b981 !important; }
 .text-error { color: #ef4444 !important; }

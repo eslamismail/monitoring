@@ -302,19 +302,58 @@ const setPort = (val) => emit("update:currentPort", val);
                   />
                 </v-col>
 
-                <v-col cols="12">
-                  <v-card variant="outlined" class="pa-4 bg-surface">
-                    <div class="d-flex align-center justify-space-between">
-                      <div>
-                        <div class="text-subtitle-1 font-weight-bold">Database Monitoring</div>
-                        <div class="text-caption text-medium-emphasis">Enable deep monitoring for MySQL/MariaDB databases.</div>
+                <v-col cols="12" v-if="form.connection_type === 'local_agent'">
+                  <v-card variant="outlined" class="pa-0 bg-surface overflow-hidden">
+                    <div
+                      class="pa-4 d-flex align-center justify-space-between"
+                      :class="form.db_monitor ? 'bg-primary-lighten-5' : ''"
+                    >
+                      <div class="d-flex align-center">
+                        <v-icon color="primary" class="mr-4" size="32">
+                          mdi-database-eye
+                        </v-icon>
+                        <div>
+                          <div class="text-subtitle-1 font-weight-bold">
+                            Database Performance Monitoring
+                          </div>
+                          <div class="text-caption text-medium-emphasis">
+                            Deep visibility into MySQL & MariaDB internals
+                          </div>
+                        </div>
                       </div>
                       <v-switch
                         v-model="form.db_monitor"
+                        :true-value="true"
+                        :false-value="false"
                         color="primary"
                         hide-details
                       />
                     </div>
+                    <v-divider v-if="form.db_monitor" />
+                    <v-expand-transition>
+                      <div v-if="form.db_monitor" class="pa-4 bg-grey-lighten-5">
+                        <v-row dense>
+                          <v-col
+                            cols="6"
+                            sm="3"
+                            v-for="feature in [
+                              'Connections',
+                              'Threads',
+                              'Throughput',
+                              'Replication',
+                            ]"
+                            :key="feature"
+                          >
+                            <div class="d-flex align-center">
+                              <v-icon size="16" color="success" class="mr-2">
+                                mdi-check-circle-outline
+                              </v-icon>
+                              <span class="text-caption">{{ feature }}</span>
+                            </div>
+                          </v-col>
+                        </v-row>
+                      </div>
+                    </v-expand-transition>
                   </v-card>
                 </v-col>
               </v-row>
@@ -536,9 +575,36 @@ const setPort = (val) => emit("update:currentPort", val);
             <!-- Step 3: Database Config (Conditional) -->
             <v-window-item :value="form.db_monitor ? 3 : -1">
               <div class="step-header mb-8">
-                <h3 class="text-h5 font-weight-bold mb-2">Database Configuration</h3>
-                <p class="text-body-2 text-medium-emphasis">Configure connection details for your database.</p>
+                <div class="d-flex align-center mb-2">
+                  <v-avatar color="primary" size="40" class="mr-4">
+                    <v-icon color="white">mdi-database-cog</v-icon>
+                  </v-avatar>
+                  <div>
+                    <h3 class="text-h5 font-weight-bold">
+                      Database Configuration
+                    </h3>
+                    <p class="text-body-2 text-medium-emphasis">
+                      Configure connection details for deep performance
+                      monitoring.
+                    </p>
+                  </div>
+                </div>
               </div>
+
+              <v-alert
+                type="info"
+                variant="tonal"
+                class="mb-6"
+                border="start"
+                density="compact"
+              >
+                <template v-slot:prepend>
+                  <v-icon color="primary">mdi-information-outline</v-icon>
+                </template>
+                Monitoring requires <code>SUPER</code> or
+                <code>REPLICATION CLIENT</code> privileges for full status
+                reporting.
+              </v-alert>
 
               <v-row>
                 <v-col cols="12">
@@ -682,6 +748,21 @@ const setPort = (val) => emit("update:currentPort", val);
                   >
                     {{ testResult.message }}
                   </v-alert>
+
+                  <div v-if="testResult.db_status" class="mt-4 d-flex justify-center">
+                    <v-chip
+                      :color="
+                        testResult.db_status === 'Connected'
+                          ? 'success'
+                          : 'warning'
+                      "
+                      variant="flat"
+                      class="px-4"
+                    >
+                      <v-icon start icon="mdi-database" />
+                      Database Status: {{ testResult.db_status }}
+                    </v-chip>
+                  </div>
 
                   <v-btn
                     variant="text"

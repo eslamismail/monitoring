@@ -457,7 +457,8 @@ provide("deviceContext", {
   isPolling,
   liveNetworkStats,
   predictionHistory,
-  pollNow: () => pollNow(),
+  currentTime,
+  pollNow,
 });
 </script>
 

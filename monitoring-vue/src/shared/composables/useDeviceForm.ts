@@ -89,6 +89,11 @@ export function useDeviceForm() {
       } else {
         form.agent_port = 3001;
       }
+
+      // Database monitoring is only supported via Local Agent
+      if (newType !== "local_agent") {
+        form.db_monitor = false;
+      }
     },
   );
 
@@ -177,18 +182,27 @@ export function useDeviceForm() {
    * Populate form from an existing device (for Edit mode).
    */
   const populateFromDevice = (device: any) => {
-    Object.keys(form).forEach((key) => {
-      if (device[key] !== undefined && device[key] !== null) {
-        form[key] = device[key];
-      } else {
-        const camelKey = key.replace(/_([a-z])/g, (g: string) =>
-          g[1].toUpperCase(),
-        );
-        if (device[camelKey] !== undefined && device[camelKey] !== null) {
-          form[key] = device[camelKey];
+    // Explicitly handle fields that might have different casing or types
+    const fields = Object.keys(form);
+    for (const key of fields) {
+      if (key === 'custom_oids') continue;
+
+      const camelKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase());
+      const val = device[key] !== undefined ? device[key] : device[camelKey];
+
+      if (val !== undefined && val !== null) {
+        if (typeof form[key] === "boolean") {
+          form[key] = val === true || val === 1 || val === "1" || val === "true";
+        } else if (typeof form[key] === "number") {
+          form[key] = Number(val);
+        } else {
+          form[key] = val;
         }
       }
-    });
+    }
+
+    // Force db_monitor to be boolean
+    form.db_monitor = !!(device.db_monitor || device.dbMonitor);
 
     if (device.customOids) {
       form.custom_oids = device.customOids.map((c: any) => ({

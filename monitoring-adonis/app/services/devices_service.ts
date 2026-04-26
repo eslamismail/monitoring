@@ -553,7 +553,24 @@ export default class DevicesService {
     if (tempDevice.connection_type === 'local_agent') {
       const info = await this.protocol.agentService.getSystemInfo(tempDevice)
       if (info) {
-        return { success: true, message: 'Connected to Agent', system_info: info }
+        let dbStatus = null
+        if (data.db_monitor) {
+          try {
+            const dbMetrics = await this.protocol.agentService.getDatabaseMetrics(tempDevice)
+            dbStatus = dbMetrics ? 'Connected' : 'Access Denied / Offline'
+          } catch {
+            dbStatus = 'Failed'
+          }
+        }
+
+        return {
+          success: true,
+          message: dbStatus
+            ? `Connected to Agent (Database: ${dbStatus})`
+            : 'Connected to Agent',
+          system_info: info,
+          db_status: dbStatus,
+        }
       }
       return { success: false, message: 'Failed to connect to Agent' }
     }
