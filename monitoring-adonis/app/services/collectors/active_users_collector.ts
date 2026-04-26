@@ -107,9 +107,6 @@ export default class ActiveUsersCollector implements MetricCollector {
           }
         )
       }
-
-      // Remove all unused/inactive connections from the database
-      await DeviceActiveUser.query().where('device_id', device.id).where('is_active', false).delete()
     } catch (err: any) {
       logger.error(`Failed to sync active connections for device ${device.id}: ${err.message}`)
     }
