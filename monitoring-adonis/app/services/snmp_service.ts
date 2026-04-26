@@ -799,7 +799,6 @@ export default class SnmpService implements DeviceProtocolService {
 
     return { os_name, os_version }
   }
-
   public async getDeviceSpecs(device: Device): Promise<DeviceSpecs | null> {
     let cpu_cores: number | null = null
     try {
@@ -940,5 +939,9 @@ export default class SnmpService implements DeviceProtocolService {
         error: err.message,
       }
     }
+  }
+
+  async getDatabaseMetrics(_device: Device): Promise<any[] | null> {
+    return null
   }
 }

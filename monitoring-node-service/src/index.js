@@ -128,6 +128,25 @@ app.get("/users", async (req, res) => {
   }
 });
 
+app.get("/database", async (req, res) => {
+  try {
+    if (req.query.db_username || req.query.db_password || req.query.db_port) {
+      collector.updateDbConfig({
+        username: req.query.db_username,
+        password: req.query.db_password,
+        port: req.query.db_port,
+        host: req.query.db_host,
+        type: req.query.db_type,
+      });
+    }
+    const data = await collector.getDatabaseMetrics();
+    res.json(data);
+  } catch (error) {
+    console.error("Database error:", error);
+    res.status(500).json({ error: "Failed to collect database metrics" });
+  }
+});
+
 app.get("/logs", async (req, res) => {
   try {
     const data = await collector.getSystemLogs();
@@ -209,6 +228,15 @@ app.get("/docker/containers/:id/logs", async (req, res) => {
 // Aggregate endpoint for full snapshot
 app.get("/all", async (req, res) => {
   try {
+    if (req.query.db_username || req.query.db_password || req.query.db_port) {
+      collector.updateDbConfig({
+        username: req.query.db_username,
+        password: req.query.db_password,
+        port: req.query.db_port,
+        host: req.query.db_host,
+        type: req.query.db_type,
+      });
+    }
     res.json({
       timestamp: new Date().toISOString(),
       ...collector.state,

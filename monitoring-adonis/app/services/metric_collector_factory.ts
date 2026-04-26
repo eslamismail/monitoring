@@ -9,6 +9,7 @@ import UptimeCollector from '#services/collectors/uptime_collector'
 import CustomCollector from '#services/collectors/custom_collector'
 import ProcessCollector from '#services/collectors/process_collector'
 import ActiveUsersCollector from '#services/collectors/active_users_collector'
+import DatabaseCollector from '#services/collectors/database_collector'
 
 @inject()
 export default class MetricCollectorFactory {
@@ -20,7 +21,8 @@ export default class MetricCollectorFactory {
     private uptime: UptimeCollector,
     private custom: CustomCollector,
     private process: ProcessCollector,
-    private activeUsers: ActiveUsersCollector
+    private activeUsers: ActiveUsersCollector,
+    private database: DatabaseCollector
   ) {}
 
   createForDevice(device: Device): MetricCollector[] {
@@ -33,6 +35,7 @@ export default class MetricCollectorFactory {
       this.custom,
       this.process,
       this.activeUsers,
+      this.database,
     ]
     return all.filter((c) => c.supports(device))
   }

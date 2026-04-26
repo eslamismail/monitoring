@@ -289,6 +289,9 @@ export default class MetricCollectorService {
         } else if (m.metric_type === 'custom' && m.identifier) {
           if (!latest_metrics.custom) latest_metrics.custom = {}
           latest_metrics.custom[m.identifier] = data
+        } else if (m.metric_type === 'database' && m.identifier) {
+          if (!latest_metrics.database) latest_metrics.database = {}
+          latest_metrics.database[m.identifier] = data
         } else {
           latest_metrics[m.metric_type] = data
         }

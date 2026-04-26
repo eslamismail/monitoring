@@ -179,7 +179,7 @@ export class DeviceSpecSchema extends BaseModel {
 }
 
 export class DeviceSchema extends BaseModel {
-  static $columns = ['agentPort', 'agentToken', 'agentUseHttps', 'connectionType', 'consecutiveAnomalies', 'createdAt', 'deviceGroupId', 'hasDocker', 'hostname', 'id', 'ipAddress', 'lastHeavyLogAt', 'lastPolledAt', 'lastPredictedAt', 'lastSuccessfulPollAt', 'lastTrainedAt', 'latestPrediction', 'name', 'notes', 'pollingInterval', 'predictionAnomalyScore', 'predictionStatus', 'snmpAuthPassword', 'snmpAuthProtocol', 'snmpCommunity', 'snmpPort', 'snmpPrivPassword', 'snmpPrivProtocol', 'snmpRetries', 'snmpSecurityLevel', 'snmpTimeout', 'snmpUsername', 'snmpVersion', 'status', 'sysContact', 'sysDescr', 'sysLocation', 'sysName', 'tags', 'updatedAt', 'userId', 'winrmPassword', 'winrmPort', 'winrmUseHttps', 'winrmUsername', 'winrmVerifySsl'] as const
+  static $columns = ['agentPort', 'agentToken', 'agentUseHttps', 'connectionType', 'consecutiveAnomalies', 'createdAt', 'dbHost', 'dbMonitor', 'dbPassword', 'dbPort', 'dbType', 'dbUsername', 'deviceGroupId', 'hasDocker', 'hostname', 'id', 'ipAddress', 'lastHeavyLogAt', 'lastPolledAt', 'lastPredictedAt', 'lastSuccessfulPollAt', 'lastTrainedAt', 'latestPrediction', 'name', 'notes', 'pollingInterval', 'predictionAnomalyScore', 'predictionStatus', 'snmpAuthPassword', 'snmpAuthProtocol', 'snmpCommunity', 'snmpPort', 'snmpPrivPassword', 'snmpPrivProtocol', 'snmpRetries', 'snmpSecurityLevel', 'snmpTimeout', 'snmpUsername', 'snmpVersion', 'status', 'sysContact', 'sysDescr', 'sysLocation', 'sysName', 'tags', 'updatedAt', 'userId', 'winrmPassword', 'winrmPort', 'winrmUseHttps', 'winrmUsername', 'winrmVerifySsl'] as const
   $columns = DeviceSchema.$columns
   @column()
   declare agentPort: number | null
@@ -193,6 +193,18 @@ export class DeviceSchema extends BaseModel {
   declare consecutiveAnomalies: number | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
+  @column()
+  declare dbHost: string | null
+  @column()
+  declare dbMonitor: boolean | null
+  @column()
+  declare dbPassword: string | null
+  @column()
+  declare dbPort: number | null
+  @column()
+  declare dbType: string | null
+  @column()
+  declare dbUsername: string | null
   @column()
   declare deviceGroupId: number | null
   @column()

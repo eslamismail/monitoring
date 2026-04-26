@@ -301,6 +301,22 @@ const setPort = (val) => emit("update:currentPort", val);
                     prepend-inner-icon="mdi-folder-outline"
                   />
                 </v-col>
+
+                <v-col cols="12">
+                  <v-card variant="outlined" class="pa-4 bg-surface">
+                    <div class="d-flex align-center justify-space-between">
+                      <div>
+                        <div class="text-subtitle-1 font-weight-bold">Database Monitoring</div>
+                        <div class="text-caption text-medium-emphasis">Enable deep monitoring for MySQL/MariaDB databases.</div>
+                      </div>
+                      <v-switch
+                        v-model="form.db_monitor"
+                        color="primary"
+                        hide-details
+                      />
+                    </div>
+                  </v-card>
+                </v-col>
               </v-row>
             </v-window-item>
 
@@ -517,8 +533,68 @@ const setPort = (val) => emit("update:currentPort", val);
               </template>
             </v-window-item>
 
-            <!-- Step 3: Test Connection -->
-            <v-window-item :value="3">
+            <!-- Step 3: Database Config (Conditional) -->
+            <v-window-item :value="form.db_monitor ? 3 : -1">
+              <div class="step-header mb-8">
+                <h3 class="text-h5 font-weight-bold mb-2">Database Configuration</h3>
+                <p class="text-body-2 text-medium-emphasis">Configure connection details for your database.</p>
+              </div>
+
+              <v-row>
+                <v-col cols="12">
+                  <v-text-field
+                    v-model="form.db_host"
+                    label="Database Host"
+                    placeholder="e.g. 127.0.0.1 or localhost"
+                    variant="outlined"
+                    bg-color="surface"
+                    hint="Use 127.0.0.1 for local connection or the server IP"
+                    persistent-hint
+                    prepend-inner-icon="mdi-ip-network-outline"
+                  />
+                </v-col>
+                <v-col cols="12" sm="8">
+                  <v-select
+                    v-model="form.db_type"
+                    label="Database Type"
+                    :items="['mysql', 'mariadb']"
+                    variant="outlined"
+                    bg-color="surface"
+                  />
+                </v-col>
+                <v-col cols="12" sm="4">
+                  <v-text-field
+                    v-model.number="form.db_port"
+                    label="DB Port"
+                    type="number"
+                    variant="outlined"
+                    bg-color="surface"
+                  />
+                </v-col>
+                <v-col cols="12" sm="6">
+                  <v-text-field
+                    v-model="form.db_username"
+                    label="DB Username"
+                    variant="outlined"
+                    bg-color="surface"
+                    prepend-inner-icon="mdi-account-circle-outline"
+                  />
+                </v-col>
+                <v-col cols="12" sm="6">
+                  <v-text-field
+                    v-model="form.db_password"
+                    label="DB Password"
+                    type="password"
+                    variant="outlined"
+                    bg-color="surface"
+                    prepend-inner-icon="mdi-lock-outline"
+                  />
+                </v-col>
+              </v-row>
+            </v-window-item>
+
+            <!-- Step 3/4: Test Connection -->
+            <v-window-item :value="form.db_monitor ? 4 : 3">
               <div class="step-header mb-8">
                 <h3 class="text-h5 font-weight-bold mb-2">
                   Verify Connectivity
@@ -620,8 +696,8 @@ const setPort = (val) => emit("update:currentPort", val);
               </div>
             </v-window-item>
 
-            <!-- Step 4: Finish -->
-            <v-window-item :value="4">
+            <!-- Step 4/5: Finish -->
+            <v-window-item :value="form.db_monitor ? 5 : 4">
               <div class="step-header mb-8">
                 <h3 class="text-h5 font-weight-bold mb-2">Final Details</h3>
                 <p class="text-body-2 text-medium-emphasis">
@@ -768,7 +844,7 @@ const setPort = (val) => emit("update:currentPort", val);
             </v-btn>
             <v-spacer />
             <v-btn
-              v-if="step < 4"
+              v-if="step < steps.length"
               color="primary"
               size="large"
               append-icon="mdi-arrow-right"

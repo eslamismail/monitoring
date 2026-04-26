@@ -30,6 +30,12 @@ export const storeDeviceValidator = vine.compile(
     agent_port: vine.number().range([1, 65535]).optional(),
     agent_token: vine.string().trim().optional(),
     agent_use_https: vine.boolean().optional(),
+    db_monitor: vine.boolean().optional(),
+    db_type: vine.string().trim().optional(),
+    db_host: vine.string().trim().optional(),
+    db_port: vine.number().range([1, 65535]).optional(),
+    db_username: vine.string().trim().optional(),
+    db_password: vine.string().optional(),
   })
 )
 
@@ -65,6 +71,12 @@ export const updateDeviceValidator = vine.compile(
     agent_port: vine.number().range([1, 65535]).optional(),
     agent_token: vine.string().trim().optional(),
     agent_use_https: vine.boolean().optional(),
+    db_monitor: vine.boolean().optional(),
+    db_type: vine.string().trim().optional(),
+    db_host: vine.string().trim().optional(),
+    db_port: vine.number().range([1, 65535]).optional(),
+    db_username: vine.string().trim().optional(),
+    db_password: vine.string().optional(),
   })
 )
 
@@ -93,6 +105,11 @@ export const testConnectionValidator = vine.compile(
     agent_port: vine.number().range([1, 65535]).optional(),
     agent_token: vine.string().trim().optional(),
     agent_use_https: vine.boolean().optional(),
+    db_monitor: vine.boolean().optional(),
+    db_type: vine.string().trim().optional(),
+    db_port: vine.number().range([1, 65535]).optional(),
+    db_username: vine.string().trim().optional(),
+    db_password: vine.string().optional(),
     connection_type: vine.enum(['snmp', 'winrm', 'local_agent']).optional(),
   })
 )

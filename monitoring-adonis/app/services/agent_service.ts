@@ -60,12 +60,22 @@ export default class AgentService implements DeviceProtocolService {
     }
 
     const url = `${this.getBaseUrl(device)}${endpoint}`
+    const searchParams: Record<string, any> = {}
+
+    if (device.db_monitor) {
+      searchParams.db_type = device.db_type
+      searchParams.db_host = device.db_host
+      searchParams.db_port = device.db_port
+      searchParams.db_username = device.db_username
+      searchParams.db_password = device.db_password
+    }
 
     try {
       const response = await got(url, {
         headers: {
           'x-auth-token': device.agent_token,
         },
+        searchParams,
         timeout: {
           request: 10000,
         },
@@ -429,5 +439,25 @@ export default class AgentService implements DeviceProtocolService {
       os_version: os_version || system?.kernel || null,
       osversion: os_version || system?.kernel || null,
     }
+  }
+
+  async getDatabaseMetrics(device: Device): Promise<any[] | null> {
+    const data = await this.getAllMetrics(device)
+    let database = data?.database
+
+    if (database === undefined) {
+      database = await this.request(device, '/database')
+    }
+
+    if (Array.isArray(database)) {
+      return database.map((db: any) => ({
+        identifier: db.identifier ?? 'mysql',
+        value: Number(db.value) || 0,
+        unit: db.unit || '',
+        metadata: db.metadata || {},
+      }))
+    }
+
+    return null
   }
 }

@@ -617,4 +617,8 @@ export default class WinrmService implements DeviceProtocolService {
       return null
     }
   }
+
+  async getDatabaseMetrics(_device: Device): Promise<any[] | null> {
+    return null
+  }
 }

@@ -26,6 +26,12 @@ export interface DeviceFormData {
   agent_token: string;
   agent_use_https: boolean;
   device_group_id: number | null;
+  db_monitor: boolean;
+  db_type: string;
+  db_host: string;
+  db_port: number;
+  db_username: string;
+  db_password: string;
   notes: string;
   custom_oids: { name: string; oid: string; unit: string }[];
   [key: string]: any;
@@ -63,6 +69,12 @@ export function useDeviceForm() {
     agent_token: "secure-token",
     agent_use_https: false,
     device_group_id: null,
+    db_monitor: false,
+    db_type: "mysql",
+    db_host: "127.0.0.1",
+    db_port: 3306,
+    db_username: "",
+    db_password: "",
     notes: "",
     custom_oids: [],
   });
@@ -89,6 +101,10 @@ export function useDeviceForm() {
       baseSteps.push({ title: "WinRM Config", icon: "mdi-windows" });
     } else {
       baseSteps.push({ title: "Agent Config", icon: "mdi-robot-outline" });
+    }
+
+    if (form.db_monitor) {
+      baseSteps.push({ title: "Database Config", icon: "mdi-database" });
     }
 
     baseSteps.push(

@@ -17,12 +17,19 @@ export class SystemCollector {
       logs: [],
       processes: [],
       activeUsers: [],
+      database: [],
       lastUpdate: null,
     };
-
+    this.dbConfig = {};
     this.isWindows = process.platform === "win32";
     this._pollingActive = false;
     this._lastCpuTimes = this.getCpuTicks();
+  }
+
+  updateDbConfig(config) {
+    if (config && typeof config === "object") {
+      this.dbConfig = { ...this.dbConfig, ...config };
+    }
   }
 
   getCpuTicks() {
@@ -87,7 +94,7 @@ export class SystemCollector {
 
   async refreshSlowMetrics() {
     return this.trace("refreshSlowMetrics", async () => {
-      const [system, disk, network, connections, logs, users] =
+      const [system, disk, network, connections, logs, users, database] =
         await Promise.allSettled([
           this.fetchSystemInfo(),
           this.fetchDiskMetrics(),
@@ -95,6 +102,7 @@ export class SystemCollector {
           this.fetchNetworkConnections(),
           this.fetchSystemLogs(50),
           this.fetchActiveUsers(),
+          this.fetchDatabaseMetrics(this.dbConfig),
         ]);
 
       if (system.status === "fulfilled") this.state.systemInfo = system.value;
@@ -104,6 +112,7 @@ export class SystemCollector {
         this.state.connections = connections.value;
       if (logs.status === "fulfilled") this.state.logs = logs.value;
       if (users.status === "fulfilled") this.state.activeUsers = users.value;
+      if (database.status === "fulfilled") this.state.database = database.value;
     });
   }
 
@@ -132,6 +141,74 @@ export class SystemCollector {
       console.error(`[ERROR] ${name}: ${error.message}`);
       throw error;
     }
+  }
+
+  async getDatabaseMetrics() {
+    return this.state.database;
+  }
+
+  async fetchDatabaseMetrics(config = {}) {
+    const { host, port, username, password } = config;
+    const metrics = [];
+
+    const env = {};
+    if (password) env.MYSQL_PWD = password;
+
+    let auth = "";
+    if (username) auth += ` -u${username}`;
+    if (port) auth += ` -P${port}`;
+    const targetHost = host || "127.0.0.1";
+    auth += ` -h${targetHost}`;
+
+    try {
+      // 1. Try to get general status via mysqladmin (fast)
+      const cmdStatus = `mysqladmin ${auth} status`;
+      const statusOutput = await this.executeCommand(cmdStatus, env).catch(() => null);
+
+      if (statusOutput) {
+        // Example output: Uptime: 1234  Threads: 5  Questions: 678 ...
+        const uptime = statusOutput.match(/Uptime:\s+(\d+)/);
+        const threads = statusOutput.match(/Threads:\s+(\d+)/);
+        const questions = statusOutput.match(/Questions:\s+(\d+)/);
+        const slowQueries = statusOutput.match(/Slow queries:\s+(\d+)/);
+
+        if (uptime) metrics.push({ identifier: "uptime", value: parseInt(uptime[1]), unit: "seconds" });
+        if (threads) metrics.push({ identifier: "threads", value: parseInt(threads[1]), unit: "threads" });
+        if (questions) metrics.push({ identifier: "questions", value: parseInt(questions[1]), unit: "queries" });
+        if (slowQueries) metrics.push({ identifier: "slow_queries", value: parseInt(slowQueries[1]), unit: "queries" });
+      }
+
+      // 2. Try to get replication status (crucial for this project context)
+      const cmdSlave = `mysql ${auth} -e "SHOW SLAVE STATUS\\G"`;
+      const slaveOutput = await this.executeCommand(cmdSlave, env).catch(() => null);
+
+      if (slaveOutput) {
+        const ioRunning = slaveOutput.match(/Slave_IO_Running:\s+(\w+)/);
+        const sqlRunning = slaveOutput.match(/Slave_SQL_Running:\s+(\w+)/);
+        const behind = slaveOutput.match(/Seconds_Behind_Master:\s+(\d+)/);
+
+        if (ioRunning) metrics.push({ 
+          identifier: "slave_io_running", 
+          value: ioRunning[1].toLowerCase() === "yes" ? 1 : 0, 
+          unit: "status",
+          metadata: { text: ioRunning[1] }
+        });
+        if (sqlRunning) metrics.push({ 
+          identifier: "slave_sql_running", 
+          value: sqlRunning[1].toLowerCase() === "yes" ? 1 : 0, 
+          unit: "status",
+          metadata: { text: sqlRunning[1] }
+        });
+        if (behind) metrics.push({ 
+          identifier: "seconds_behind_master", 
+          value: parseInt(behind[1]), 
+          unit: "seconds" 
+        });
+      }
+    } catch (err) {
+      console.error("Database metrics collection failed:", err.message);
+    }
+    return metrics;
   }
 
   // ---------------- SYSTEM ----------------
@@ -451,10 +528,13 @@ export class SystemCollector {
 
   // ---------------- COMMANDS ----------------
 
-  async executeCommand(command) {
+  async executeCommand(command, env = {}) {
     return this.trace("executeCommand", async () => {
       try {
-        const { stdout, stderr } = await execAsync(command, { timeout: 10000 });
+        const { stdout, stderr } = await execAsync(command, { 
+          timeout: 10000,
+          env: { ...process.env, ...env }
+        });
         if (stderr && !stdout) {
           return stderr;
         }

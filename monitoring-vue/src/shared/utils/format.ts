@@ -197,5 +197,18 @@ export const formatValue = (
     return formatUptime(currentUptime);
   }
   if (value === null || value === undefined) return "—";
-  return `${parseFloat(value).toFixed(1)}%`;
+
+  if (type === "active_users" || type === "http_users" || type === "https_users") {
+    return `${Number(value)}`;
+  }
+
+  if (type === "database") {
+    return `${Number(value)}`;
+  }
+
+  if (type === "cpu" || type === "memory" || type === "disk" || type === "custom") {
+    return `${parseFloat(value).toFixed(1)}%`;
+  }
+
+  return `${value}`;
 };

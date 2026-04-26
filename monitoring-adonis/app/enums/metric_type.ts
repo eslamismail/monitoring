@@ -12,4 +12,5 @@ export enum MetricType {
   ACTIVE_USERS = 'active_users',
   HTTP_USERS = 'http_users',
   HTTPS_USERS = 'https_users',
+  DATABASE = 'database',
 }

@@ -79,12 +79,13 @@ const liveLatestMetrics = reactive({
   disk: {},
   custom: {},
   uptime: null,
+  database: {},
   last_polled_at: null,
 });
 const latest_forensic_id = ref(null);
 const liveIncidents = ref([]);
 const liveNetworkStats = reactive({});
-const history = reactive({ cpu: [], memory: [], active_users: [], disk: {} });
+const history = reactive({ cpu: [], memory: [], active_users: [], disk: {}, database: {} });
 const predictionHistory = ref([]);
 
 const monitoringStore = useMonitoringStore();
@@ -206,6 +207,7 @@ const fetchData = async () => {
         data.metrics.memory?.map((m) => [m.collected_at, m.value]) || [];
       history.active_users =
         data.metrics.active_users?.map((m) => [m.collected_at, m.value]) || [];
+      history.database = data.metrics.database || {};
 
       if (data.latestMetrics) {
         const latest = data.latestMetrics;
@@ -225,6 +227,8 @@ const fetchData = async () => {
         if (latest.disk) Object.assign(liveLatestMetrics.disk, latest.disk);
         if (latest.custom)
           Object.assign(liveLatestMetrics.custom, latest.custom);
+        if (latest.database)
+          Object.assign(liveLatestMetrics.database, latest.database);
       }
     }
   } catch (err) {
@@ -288,12 +292,14 @@ onMounted(() => {
 
       const hasDisk = metricsArray.some((m) => m.metric_type === "disk");
       const hasCustom = metricsArray.some((m) => m.metric_type === "custom");
+      const hasDatabase = metricsArray.some((m) => m.metric_type === "database");
       const hasNetwork = metricsArray.some((m) =>
         m.metric_type?.startsWith("network"),
       );
 
       const newDiskMetrics = hasDisk ? {} : { ...liveLatestMetrics.disk };
       const newCustomMetrics = hasCustom ? {} : { ...liveLatestMetrics.custom };
+      const newDatabaseMetrics = hasDatabase ? {} : { ...liveLatestMetrics.database };
       const newNetworkStats = hasNetwork ? {} : { ...liveNetworkStats };
       let networkChanged = hasNetwork;
       const oneHourAgo = ts - 60 * 60 * 1000;
@@ -342,6 +348,8 @@ onMounted(() => {
           newDiskMetrics[m.identifier] = m;
         } else if (m.metric_type === "custom" && m.identifier) {
           newCustomMetrics[m.identifier] = m;
+        } else if (m.metric_type === "database" && m.identifier) {
+          newDatabaseMetrics[m.identifier] = m;
         } else if (m.metric_type?.startsWith("network")) {
           const iface = m.identifier || "unknown";
           if (!newNetworkStats[iface]) newNetworkStats[iface] = {};
@@ -358,6 +366,9 @@ onMounted(() => {
 
       if (hasCustom) liveLatestMetrics.custom = newCustomMetrics;
       else Object.assign(liveLatestMetrics.custom, newCustomMetrics);
+
+      if (hasDatabase) liveLatestMetrics.database = newDatabaseMetrics;
+      else Object.assign(liveLatestMetrics.database, newDatabaseMetrics);
 
       if (networkChanged) {
         if (hasNetwork) {
@@ -668,6 +679,20 @@ provide("deviceContext", {
               >
                 <v-icon size="14">mdi-chart-timeline-variant</v-icon>
                 History
+              </router-link>
+
+              <router-link
+                :to="{
+                  name: 'devices.show.database',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.database',
+                }"
+              >
+                <v-icon size="14">mdi-database</v-icon>
+                Database
               </router-link>
 
               <router-link

@@ -111,6 +111,24 @@ export default class Device extends BaseModel {
   declare tags: string[] | null
 
   @column()
+  declare db_monitor: boolean
+
+  @column()
+  declare db_type: string
+
+  @column()
+  declare db_host: string | null
+
+  @column()
+  declare db_port: number
+
+  @column()
+  declare db_username: string | null
+
+  @column({ serializeAs: null })
+  declare db_password: string | null
+
+  @column()
   declare notes: string | null
 
   @column()
