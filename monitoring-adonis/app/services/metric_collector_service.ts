@@ -35,6 +35,7 @@ export default class MetricCollectorService {
 
   /* ── Circuit breaker state ──────────────────────── */
   private circuitBreakers = new Map<number, { failures: number; lastFailure: number }>()
+  private activePolls = new Set<number>()
 
   constructor(
     private factory: MetricCollectorFactory,
@@ -101,12 +102,20 @@ export default class MetricCollectorService {
     device: Device,
     emitDashboard: boolean = true
   ): Promise<{ success: boolean; device_id: number; metrics_count: number }> {
-    await device.load('spec')
-    const metricsData: any[] = []
-    const now = DateTime.now().toUTC()
-    let success = true
+    if (this.activePolls.has(device.id)) {
+      logger.debug(`Poll already in progress for device ${device.id} — skipping`)
+      return { success: false, device_id: device.id, metrics_count: 0 }
+    }
+
+    this.activePolls.add(device.id)
 
     try {
+      await device.load('spec')
+      const metricsData: any[] = []
+      const now = DateTime.now().toUTC()
+      let success = true
+
+      try {
       const collectors = this.factory.createForDevice(device)
 
       // ── Run all collectors in parallel (Promise.allSettled) ──
@@ -453,6 +462,9 @@ export default class MetricCollectorService {
       await this.emitDashboardUpdate(device)
     }
     return { success, device_id: device.id, metrics_count: metricsData.length }
+    } finally {
+      this.activePolls.delete(device.id)
+    }
   }
 
   /**

@@ -1,6 +1,7 @@
 import { inject } from '@adonisjs/core'
 import { DateTime } from 'luxon'
 import logger from '@adonisjs/core/services/logger'
+import db from '@adonisjs/lucid/services/db'
 import Device from '#models/device'
 
 import DeviceActiveUser from '#models/device_active_user'
@@ -38,10 +39,7 @@ export default class ActiveUsersCollector implements MetricCollector {
 
     // Synchronize with database
     try {
-      // Mark all as inactive first for this device
-      await DeviceActiveUser.query().where('device_id', device.id).update({ is_active: false })
-
-      // Gather IPs that need geo lookup
+      // 1. Gather IPs that need geo lookup and build cache
       const ipsToLookup: string[] = []
       const existingGeoCache = new Map<string, any>()
 
@@ -52,7 +50,7 @@ export default class ActiveUsersCollector implements MetricCollector {
           const existingGeo = await DeviceActiveUser.query()
             .where('ip_address', conn.ip)
             .whereNotNull('city')
-            .orWhereNotNull('latitude') // Ensure we have coordinates
+            .orWhereNotNull('latitude')
             .first()
 
           if (existingGeo) {
@@ -72,61 +70,79 @@ export default class ActiveUsersCollector implements MetricCollector {
         }
       }
 
-      // Batch lookup missing IPs
+      // 2. Batch lookup missing IPs
       const batchResults =
         ipsToLookup.length > 0 ? await this.ipService.batchLookup(ipsToLookup) : new Map()
 
-      // Update or create active entries
+      // 3. Prepare data for database update
       const now = DateTime.now()
-      for (const conn of connections) {
-        if (!conn.ip || conn.ip === 'unknown' || this.ipService.isPrivate(conn.ip)) continue
-
-        logger.debug(
-          `[ActiveUsersCollector] Syncing connection for device ${device.id}: ${conn.ip}:${conn.local_port} -> ${conn.remote_port}`
-        )
-
-        const localPort = Number(conn.local_port) || 0
-        const remotePort = Number(conn.remote_port) || 0
-
-        let geoData = {}
-        if (existingGeoCache.has(conn.ip)) {
-          logger.debug(`[ActiveUsersCollector] Using cached geo for ${conn.ip}`)
-          geoData = existingGeoCache.get(conn.ip)
-        } else {
-          const lookup = batchResults.get(conn.ip)
-          if (lookup) {
-            logger.debug(
-              `[ActiveUsersCollector] Enriched ${conn.ip} with lat: ${lookup.lat}, lon: ${lookup.lon}`
-            )
-            geoData = {
-              city: lookup.city,
-              region: lookup.regionName,
-              country: lookup.country,
-              country_code: lookup.countryCode,
-              isp: lookup.isp,
-              reverse_dns: lookup.reverse,
-              latitude: lookup.lat,
-              longitude: lookup.lon,
+      const syncData = connections
+        .filter((conn) => conn.ip && conn.ip !== 'unknown' && !this.ipService.isPrivate(conn.ip))
+        .map((conn) => {
+          let geoData = {}
+          if (existingGeoCache.has(conn.ip)) {
+            geoData = existingGeoCache.get(conn.ip)
+          } else {
+            const lookup = batchResults.get(conn.ip)
+            if (lookup) {
+              geoData = {
+                city: lookup.city,
+                region: lookup.regionName,
+                country: lookup.country,
+                country_code: lookup.countryCode,
+                isp: lookup.isp,
+                reverse_dns: lookup.reverse,
+                latitude: lookup.lat,
+                longitude: lookup.lon,
+              }
             }
           }
-        }
 
-        await DeviceActiveUser.updateOrCreate(
-          {
-            device_id: device.id,
-            ip_address: conn.ip,
-            local_port: localPort,
-            remote_port: remotePort,
-            protocol: conn.protocol,
-          },
-          {
-            ...geoData,
-            state: conn.state,
-            process_name: conn.process_name,
-            last_access: now,
-            is_active: true,
+          return {
+            search: {
+              device_id: device.id,
+              ip_address: conn.ip,
+              local_port: Number(conn.local_port) || 0,
+              remote_port: Number(conn.remote_port) || 0,
+              protocol: conn.protocol,
+            },
+            values: {
+              ...geoData,
+              state: conn.state,
+              process_name: conn.process_name,
+              last_access: now,
+              is_active: true,
+            },
           }
-        )
+        })
+
+      // 4. Synchronize with database with retry on deadlock
+      let retries = 3
+      while (retries > 0) {
+        try {
+          await db.transaction(async (trx) => {
+            // Mark all as inactive first for this device
+            await DeviceActiveUser.query({ client: trx })
+              .where('device_id', device.id)
+              .update({ is_active: false })
+
+            // Update or create active entries
+            for (const item of syncData) {
+              await DeviceActiveUser.updateOrCreate(item.search, item.values, { client: trx })
+            }
+          })
+          break // Success
+        } catch (err: any) {
+          if (err.message.toLowerCase().includes('deadlock') && retries > 1) {
+            retries--
+            logger.warn(
+              `[ActiveUsersCollector] Deadlock detected for device ${device.id}. Retrying... (${3 - retries}/3)`
+            )
+            await new Promise((resolve) => setTimeout(resolve, 500 * (3 - retries)))
+            continue
+          }
+          throw err
+        }
       }
     } catch (err: any) {
       logger.error(`Failed to sync active connections for device ${device.id}: ${err.message}`)
