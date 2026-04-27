@@ -361,11 +361,72 @@ export class SystemCollector {
         }
 
         if (slowQueriesList.length > 0) {
+          // Identify live queries to avoid duplicates later
+        }
+
+        // 4. Try to get historical slow queries from mysql.slow_log if available
+        const cmdHistory = `mysql ${auth} -e "SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20\\G"`;
+        const historyOutput = await this.executeCommand(cmdHistory, env, {
+          silent: true,
+        }).catch(() => null);
+
+        const historicalSlowQueries = [];
+        if (historyOutput) {
+          const hBlocks = historyOutput.split("***************************");
+          hBlocks.forEach((block) => {
+            if (!block.trim()) return;
+            const timeMatch = block.match(/start_time:\s+([^\n]+)/);
+            const userMatch = block.match(/user_host:\s+([^\n]+)/);
+            const qTimeMatch = block.match(/query_time:\s+([^\n]+)/);
+            const dbMatch = block.match(/db:\s+([^\n]+)/);
+            const queryMatch = block.match(/query:\s+([\s\S]+)$/);
+
+            if (queryMatch) {
+              // Convert query time like '00:00:05.123456' to seconds
+              const qTimeStr = qTimeMatch ? qTimeMatch[1].trim() : "00:00:00";
+              const parts = qTimeStr.split(":");
+              let seconds = 0;
+              if (parts.length === 3) {
+                seconds =
+                  parseFloat(parts[0]) * 3600 +
+                  parseFloat(parts[1]) * 60 +
+                  parseFloat(parts[2]);
+              }
+
+              historicalSlowQueries.push({
+                id: "HIST",
+                user: userMatch ? userMatch[1].trim() : "",
+                db:
+                  !dbMatch || dbMatch[1].trim() === "NULL"
+                    ? "system"
+                    : dbMatch[1].trim(),
+                time: Math.round(seconds),
+                query: queryMatch[1].trim(),
+                start_time: timeMatch ? timeMatch[1].trim() : null,
+                is_historical: true,
+              });
+            }
+          });
+        }
+
+        // Merge Live and Historical (avoid duplicates by query text)
+        const mergedSlowQueries = [...slowQueriesList];
+        const liveQueriesText = new Set(slowQueriesList.map((q) => q.query));
+
+        historicalSlowQueries.forEach((hq) => {
+          // If a query is already in live list, we don't add it as historical
+          // (it's better to show it as "Live")
+          if (!liveQueriesText.has(hq.query)) {
+            mergedSlowQueries.push(hq);
+          }
+        });
+
+        if (mergedSlowQueries.length > 0) {
           metrics.push({
             identifier: "slow_queries_list",
-            value: slowQueriesList.length,
+            value: mergedSlowQueries.length,
             unit: "queries",
-            metadata: { queries: slowQueriesList },
+            metadata: { queries: mergedSlowQueries },
           });
         }
       }

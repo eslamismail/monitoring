@@ -128,10 +128,10 @@ const dbHeaders = [
 
 const slowHeaders = [
   { title: "ID", key: "id", align: "start", width: "70px" },
+  { title: "Status", key: "is_historical", align: "center", width: "100px" },
   { title: "User/Host", key: "user", align: "start" },
   { title: "DB", key: "db", align: "start" },
   { title: "Time", key: "time", align: "center", width: "90px" },
-  { title: "State", key: "state", align: "start" },
   { title: "Query", key: "query", align: "start" },
 ];
 
@@ -369,10 +369,10 @@ const formatNumber = (val) => {
           <v-icon size="18" class="mr-2" color="error"
             >mdi-alert-octagon</v-icon
           >
-          Live Slow Queries ({{ slowQueries.length }})
+          Slow Queries (Total: {{ dbMetrics.slow_queries?.value || 0 }}, Visible: {{ slowQueries.length }})
         </div>
         <p class="text-caption text-medium-emphasis mb-1">
-          Queries currently running for more than 5 seconds.
+          Recent queries that exceeded the slow query threshold.
         </p>
         <div class="db-table-wrap mt-2 border-error">
           <v-data-table
@@ -383,16 +383,32 @@ const formatNumber = (val) => {
             hide-default-footer
             hover
           >
+            <template v-slot:item.is_historical="{ item }">
+              <v-chip
+                size="x-small"
+                :color="item.is_historical ? 'grey' : 'error'"
+                variant="tonal"
+                class="font-weight-bold"
+              >
+                {{ item.is_historical ? "HISTORY" : "LIVE" }}
+              </v-chip>
+            </template>
+
             <template v-slot:item.user="{ item }">
               <div class="d-flex flex-column">
                 <span class="text-caption font-weight-bold">{{
                   item.user
                 }}</span>
                 <span
+                  v-if="item.is_historical"
                   class="text-grey text-caption"
                   style="font-size: 10px !important"
-                  >{{ item.host }}</span
-                >
+                  >{{ item.start_time }}</span>
+                <span
+                  v-else
+                  class="text-grey text-caption"
+                  style="font-size: 10px !important"
+                  >{{ item.host }}</span>
               </div>
             </template>
 
@@ -405,12 +421,6 @@ const formatNumber = (val) => {
               >
                 {{ item.time }}s
               </v-chip>
-            </template>
-
-            <template v-slot:item.state="{ item }">
-              <span class="text-caption font-italic text-medium-emphasis">{{
-                item.state || "—"
-              }}</span>
             </template>
 
             <template v-slot:item.query="{ item }">
