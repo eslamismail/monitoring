@@ -3,18 +3,18 @@ import moment from "moment";
 export const formatUptime = (seconds: number): string => {
   if (seconds === null || seconds === undefined) return "—";
 
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
+  const days = Math.floor(seconds / (24 * 3600));
+  const hours = Math.floor((seconds % (24 * 3600)) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = Math.floor(seconds % 60);
 
-  if (h > 0) {
-    const d = Math.floor(h / 24);
-    const remH = h % 24;
-    if (d > 0) return `${d}d ${remH}h`;
-    return `${h}h ${m}m`;
-  }
-  if (m > 0) return `${m}m ${s}s`;
-  return `${s}s`;
+  const parts = [];
+  if (days > 0) parts.push(`${days}d`);
+  if (hours > 0) parts.push(`${hours}h`);
+  if (minutes > 0) parts.push(`${minutes}m`);
+  if (secs > 0 || parts.length === 0) parts.push(`${secs}s`);
+
+  return parts.join(" ");
 };
 
 export const getCountdownParts = (seconds: number) => {
@@ -188,7 +188,11 @@ export const formatValue = (
   }
   if (value === null || value === undefined) return "—";
 
-  if (type === "active_users" || type === "http_users" || type === "https_users") {
+  if (
+    type === "active_users" ||
+    type === "http_users" ||
+    type === "https_users"
+  ) {
     return `${Number(value)}`;
   }
 
@@ -196,7 +200,12 @@ export const formatValue = (
     return `${Number(value)}`;
   }
 
-  if (type === "cpu" || type === "memory" || type === "disk" || type === "custom") {
+  if (
+    type === "cpu" ||
+    type === "memory" ||
+    type === "disk" ||
+    type === "custom"
+  ) {
     return `${parseFloat(value).toFixed(1)}%`;
   }
 
