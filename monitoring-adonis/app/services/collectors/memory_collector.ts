@@ -16,8 +16,8 @@ export default class MemoryCollector implements MetricCollector {
     return true
   }
 
-  async collect(device: Device): Promise<CollectorResult | null> {
-    const result = await this.protocol.resolve(device).getMemoryUsage(device)
+  async collect(device: Device, force?: boolean): Promise<CollectorResult | null> {
+    const result = await this.protocol.resolve(device).getMemoryUsage(device, force)
     return result ? { value: result.value, unit: result.unit, metadata: result.metadata } : null
   }
 }

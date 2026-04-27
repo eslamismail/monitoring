@@ -18,12 +18,12 @@ export default class CustomCollector implements MetricCollector {
     return !!device.custom_oids && device.custom_oids.length > 0
   }
 
-  async collect(_device: Device): Promise<CollectorResult | null> {
+  async collect(_device: Device, _force?: boolean): Promise<CollectorResult | null> {
     // Standard collect is not used for custom oids as they are multiple
     return null
   }
 
-  async collectAll(device: Device): Promise<(CollectorResult & { identifier: string })[]> {
+  async collectAll(device: Device, _force?: boolean): Promise<(CollectorResult & { identifier: string })[]> {
     const results: (CollectorResult & { identifier: string })[] = []
 
     // Ensure customOids are loaded

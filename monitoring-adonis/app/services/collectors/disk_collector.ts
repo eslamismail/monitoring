@@ -20,12 +20,12 @@ export default class DiskCollector implements MetricCollector {
     return true
   }
 
-  async collect(_device: Device): Promise<null> {
+  async collect(_device: Device, _force?: boolean): Promise<null> {
     return null
   }
 
-  async collectAll(device: Device): Promise<DiskResult[]> {
-    const disks = await this.protocol.resolve(device).getDiskUsage(device)
+  async collectAll(device: Device, force?: boolean): Promise<DiskResult[]> {
+    const disks = await this.protocol.resolve(device).getDiskUsage(device, force)
     return disks.map((d: any) => ({
       identifier: d.identifier || d.metadata?.path || '',
       value: d.value,

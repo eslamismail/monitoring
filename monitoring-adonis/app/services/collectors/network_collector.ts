@@ -23,12 +23,12 @@ export default class NetworkCollector implements MetricCollector {
     return true
   }
 
-  async collect(_device: Device): Promise<null> {
+  async collect(_device: Device, _force?: boolean): Promise<null> {
     return null
   }
 
-  async collectAll(device: Device): Promise<NetworkInterfaceResult[]> {
-    const interfaces = await this.protocol.resolve(device).getNetworkInterfaces(device)
+  async collectAll(device: Device, force?: boolean): Promise<NetworkInterfaceResult[]> {
+    const interfaces = await this.protocol.resolve(device).getNetworkInterfaces(device, force)
     return interfaces.map((i: any) => ({
       name: i.name,
       in_octets: i.in_octets,

@@ -16,8 +16,8 @@ export default class CpuCollector implements MetricCollector {
     return true
   }
 
-  async collect(device: Device): Promise<CollectorResult | null> {
-    const load = await this.protocol.resolve(device).getCpuLoad(device)
+  async collect(device: Device, force?: boolean): Promise<CollectorResult | null> {
+    const load = await this.protocol.resolve(device).getCpuLoad(device, force)
     return load !== null ? { value: load, unit: '%' } : null
   }
 }

@@ -24,20 +24,20 @@ export interface DeviceSpecs {
 export interface MetricCollector {
   getType(): string
   supports(device: Device): boolean
-  collect(device: Device): Promise<CollectorResult | null>
-  collectAll?(device: Device): Promise<any[]>
+  collect(device: Device, force?: boolean): Promise<CollectorResult | null>
+  collectAll?(device: Device, force?: boolean): Promise<any[]>
 }
 
 export interface DeviceProtocolService {
-  getCpuLoad(device: Device): Promise<number | null>
-  getMemoryUsage(device: Device): Promise<{ value: number; unit: string; metadata: any } | null>
-  getDiskUsage(device: Device): Promise<any[]>
-  getNetworkInterfaces(device: Device): Promise<any[]>
-  getProcesses(device: Device): Promise<any[]>
-  getSystemInfo(device: Device): Promise<Record<string, any>>
-  getUptime(device: Device): Promise<number | null>
-  getActiveUsers(device: Device): Promise<any[] | null>
+  getCpuLoad(device: Device, force?: boolean): Promise<number | null>
+  getMemoryUsage(device: Device, force?: boolean): Promise<{ value: number; unit: string; metadata: any } | null>
+  getDiskUsage(device: Device, force?: boolean): Promise<any[]>
+  getNetworkInterfaces(device: Device, force?: boolean): Promise<any[]>
+  getProcesses(device: Device, force?: boolean): Promise<any[]>
+  getSystemInfo(device: Device, force?: boolean): Promise<Record<string, any>>
+  getUptime(device: Device, force?: boolean): Promise<number | null>
+  getActiveUsers(device: Device, force?: boolean): Promise<any[] | null>
   executeCustomQuery(device: Device, query: string): Promise<number | null>
-  getDeviceSpecs(device: Device): Promise<DeviceSpecs | null>
-  getDatabaseMetrics(device: Device): Promise<any[] | null>
+  getDeviceSpecs(device: Device, force?: boolean): Promise<DeviceSpecs | null>
+  getDatabaseMetrics(device: Device, force?: boolean): Promise<any[] | null>
 }

@@ -176,13 +176,13 @@ export default class WinrmService implements DeviceProtocolService {
   }
 
   /** Uptime */
-  public async getUptime(device: Device): Promise<number | null> {
+  public async getUptime(device: Device, _force?: boolean): Promise<number | null> {
     const info = await this.getSystemInfo(device)
     return info.sys_up_time !== undefined ? Number(info.sys_up_time) : null
   }
 
   /** Active Users */
-  public async getActiveUsers(device: Device): Promise<any[] | null> {
+  public async getActiveUsers(device: Device, _force?: boolean): Promise<any[] | null> {
     const cmd = `
       $ErrorActionPreference = 'SilentlyContinue';
       $exclude = @('0.0.0.0', '127.0.0.1', 'Address', '[::]', '::1', '*', '::', '[::1]');
@@ -226,7 +226,7 @@ export default class WinrmService implements DeviceProtocolService {
   }
 
   /** System Info */
-  public async getSystemInfo(device: Device): Promise<Record<string, any>> {
+  public async getSystemInfo(device: Device, _force?: boolean): Promise<Record<string, any>> {
     const cmd = `
       $os = Get-CimInstance Win32_OperatingSystem;
       $registeredOwner = (Get-ItemProperty -Path 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion' -Name 'RegisteredOwner' -ErrorAction SilentlyContinue).RegisteredOwner;
@@ -254,7 +254,7 @@ export default class WinrmService implements DeviceProtocolService {
   }
 
   /** CPU Load - Optimized for Task Manager Parity */
-  public async getCpuLoad(device: Device): Promise<number | null> {
+  public async getCpuLoad(device: Device, _force?: boolean): Promise<number | null> {
     const cmd = `
       try {
         (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop).PercentProcessorTime;
@@ -280,7 +280,8 @@ export default class WinrmService implements DeviceProtocolService {
 
   /** Memory Usage */
   public async getMemoryUsage(
-    device: Device
+    device: Device,
+    _force?: boolean
   ): Promise<{ value: number; unit: string; metadata: any } | null> {
     // Ultra-simplified CSV-style query to bypass JSON issues if they exist
     const cmd = `
@@ -339,7 +340,7 @@ export default class WinrmService implements DeviceProtocolService {
   }
 
   /** Disk Usage */
-  public async getDiskUsage(device: Device): Promise<any[]> {
+  public async getDiskUsage(device: Device, _force?: boolean): Promise<any[]> {
     const cmd = `
       $disks = Get-CimInstance Win32_LogicalDisk | Where-Object { $_.DriveType -eq 3 };
       foreach ($d in $disks) {
@@ -384,7 +385,7 @@ export default class WinrmService implements DeviceProtocolService {
   }
 
   /** Network Interfaces */
-  public async getNetworkInterfaces(device: Device): Promise<any[]> {
+  public async getNetworkInterfaces(device: Device, _force?: boolean): Promise<any[]> {
     const cmd = `
       $nics = Get-CimInstance Win32_PerfRawData_Tcpip_NetworkInterface;
       $states = Get-CimInstance -Namespace root\\StandardCimv2 -ClassName MSFT_NetAdapter | Select-Object Name, State;
@@ -486,7 +487,7 @@ export default class WinrmService implements DeviceProtocolService {
   }
 
   /** Processes - Refined for accuracy and instance handling */
-  public async getProcesses(device: Device): Promise<any[]> {
+  public async getProcesses(device: Device, _force?: boolean): Promise<any[]> {
     const cmd = `
       $cpuCores = (Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum;
       if (!$cpuCores) { $cpuCores = 1 };
@@ -574,7 +575,7 @@ export default class WinrmService implements DeviceProtocolService {
     }
   }
 
-  public async getDeviceSpecs(device: Device) {
+  public async getDeviceSpecs(device: Device, _force?: boolean) {
     const cmd = `
       $ErrorActionPreference = 'SilentlyContinue';
       function Get-SystemData($Class) {
@@ -618,7 +619,7 @@ export default class WinrmService implements DeviceProtocolService {
     }
   }
 
-  async getDatabaseMetrics(_device: Device): Promise<any[] | null> {
+  async getDatabaseMetrics(_device: Device, _force?: boolean): Promise<any[] | null> {
     return null
   }
 }

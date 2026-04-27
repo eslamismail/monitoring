@@ -25,13 +25,13 @@ export default class ActiveUsersCollector implements MetricCollector {
     return true
   }
 
-  async collect(device: Device): Promise<CollectorResult | null> {
-    const results = await this.collectAll(device)
+  async collect(device: Device, force?: boolean): Promise<CollectorResult | null> {
+    const results = await this.collectAll(device, force)
     return results.length > 0 ? results[0] : null
   }
 
-  async collectAll(device: Device): Promise<CollectorResult[]> {
-    const connections = await this.protocol.resolve(device).getActiveUsers(device)
+  async collectAll(device: Device, force?: boolean): Promise<CollectorResult[]> {
+    const connections = await this.protocol.resolve(device).getActiveUsers(device, force)
 
     if (!Array.isArray(connections)) {
       return []

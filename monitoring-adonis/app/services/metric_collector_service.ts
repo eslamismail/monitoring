@@ -100,7 +100,8 @@ export default class MetricCollectorService {
    */
   async collectForDevice(
     device: Device,
-    emitDashboard: boolean = true
+    emitDashboard: boolean = true,
+    force: boolean = false
   ): Promise<{ success: boolean; device_id: number; metrics_count: number }> {
     if (this.activePolls.has(device.id)) {
       logger.debug(`Poll already in progress for device ${device.id} — skipping`)
@@ -122,7 +123,7 @@ export default class MetricCollectorService {
       const collectorTasks = collectors.map(async (collector) => {
         try {
           if (collector instanceof DiskCollector) {
-            const disks = await this.diskCollector.collectAll(device)
+            const disks = await this.diskCollector.collectAll(device, force)
             for (const d of disks) {
               metricsData.push(
                 this.buildMetricData(
@@ -137,7 +138,7 @@ export default class MetricCollectorService {
               )
             }
           } else if (collector instanceof NetworkCollector) {
-            const ifaces = await this.networkCollector.collectAll(device)
+            const ifaces = await this.networkCollector.collectAll(device, force)
             for (const iface of ifaces) {
               metricsData.push(
                 this.buildMetricData(
@@ -163,7 +164,7 @@ export default class MetricCollectorService {
               )
             }
           } else if (collector instanceof CustomCollector) {
-            const customs = await this.customCollector.collectAll(device)
+            const customs = await this.customCollector.collectAll(device, force)
             for (const c of customs) {
               metricsData.push(
                 this.buildMetricData(
@@ -178,7 +179,7 @@ export default class MetricCollectorService {
               )
             }
           } else {
-            const result = await collector.collect(device)
+            const result = await collector.collect(device, force)
             if (result) {
               metricsData.push(
                 this.buildMetricData(
@@ -201,7 +202,7 @@ export default class MetricCollectorService {
               !(collector instanceof NetworkCollector) &&
               !(collector instanceof CustomCollector)
             ) {
-              const results = await collector.collectAll(device)
+              const results = await collector.collectAll(device, force)
               // The first result is already handled by collect() above (usually)
               // but Disk/Network etc handle their own pushing.
               // For ActiveUsersCollector, collect() calls collectAll() and returns the first result.

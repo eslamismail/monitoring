@@ -16,8 +16,8 @@ export default class UptimeCollector implements MetricCollector {
     return true
   }
 
-  async collect(device: Device): Promise<CollectorResult | null> {
-    const uptime = await this.protocol.resolve(device).getUptime(device)
+  async collect(device: Device, force?: boolean): Promise<CollectorResult | null> {
+    const uptime = await this.protocol.resolve(device).getUptime(device, force)
     return uptime !== null ? { value: uptime, unit: 's' } : null
   }
 }

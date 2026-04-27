@@ -16,8 +16,8 @@ export default class ProcessCollector implements MetricCollector {
     return true
   }
 
-  async collect(device: Device): Promise<CollectorResult | null> {
-    const processes = await this.protocol.resolve(device).getProcesses(device)
+  async collect(device: Device, force?: boolean): Promise<CollectorResult | null> {
+    const processes = await this.protocol.resolve(device).getProcesses(device, force)
 
     if (!processes || processes.length === 0) {
       return null

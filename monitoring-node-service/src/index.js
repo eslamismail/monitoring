@@ -162,7 +162,7 @@ app.get("/database", async (req, res) => {
     }
 
     // console.log(`[${new Date().toISOString()}] GET /database - Collecting database metrics...`);
-    const data = await collector.getDatabaseMetrics();
+    const data = await collector.getDatabaseMetrics(collector.dbConfig);
     // console.log(`[${new Date().toISOString()}] GET /database - Success: ${data?.length || 0} metrics found`);
     res.json(data);
   } catch (error) {
@@ -262,9 +262,11 @@ app.get("/all", async (req, res) => {
       });
     }
     // console.log(`[${new Date().toISOString()}] GET /all - Collecting all metrics snapshot...`);
+    const database = await collector.getDatabaseMetrics(collector.dbConfig);
     res.json({
       timestamp: new Date().toISOString(),
       ...collector.state,
+      database,
     });
     // console.log(`[${new Date().toISOString()}] GET /all - Success`);
   } catch (error) {

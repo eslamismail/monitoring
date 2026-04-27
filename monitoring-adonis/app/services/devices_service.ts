@@ -556,7 +556,7 @@ export default class DevicesService {
 
   async poll(id: number, user: User) {
     const device = await this.show(id, user)
-    await this.collectorService.collectForDevice(device)
+    await this.collectorService.collectForDevice(device, true, true)
   }
 
   async trainModel(id: number, user: User) {

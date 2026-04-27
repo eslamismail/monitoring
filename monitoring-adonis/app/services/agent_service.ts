@@ -91,11 +91,11 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  private async getAllMetrics(device: Device): Promise<any | null> {
+  private async getAllMetrics(device: Device, force: boolean = false): Promise<any | null> {
     const cached = AgentService.cache.get(device.id)
 
     // If we have a cached promise (either pending or resolved) and it's fresh, return it
-    if (cached && Date.now() - cached.timestamp < this.cacheTTL) {
+    if (!force && cached && Date.now() - cached.timestamp < this.cacheTTL) {
       return cached.promise
     }
 
@@ -121,8 +121,8 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  async getSystemInfo(device: Device): Promise<Record<string, any>> {
-    const data = await this.getAllMetrics(device)
+  async getSystemInfo(device: Device, force: boolean = false): Promise<Record<string, any>> {
+    const data = await this.getAllMetrics(device, force)
     let system = data?.systemInfo || data?.system
 
     if (!system) {
@@ -144,8 +144,8 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  async getCpuLoad(device: Device): Promise<number | null> {
-    const data = await this.getAllMetrics(device)
+  async getCpuLoad(device: Device, force: boolean = false): Promise<number | null> {
+    const data = await this.getAllMetrics(device, force)
     let cpu = data?.cpu
 
     if (cpu === undefined) {
@@ -163,9 +163,10 @@ export default class AgentService implements DeviceProtocolService {
   }
 
   async getMemoryUsage(
-    device: Device
+    device: Device,
+    force: boolean = false
   ): Promise<{ value: number; unit: string; metadata: any } | null> {
-    const data = await this.getAllMetrics(device)
+    const data = await this.getAllMetrics(device, force)
     let memory = data?.memory
 
     if (!memory) {
@@ -181,8 +182,8 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  async getDiskUsage(device: Device): Promise<any[]> {
-    const data = await this.getAllMetrics(device)
+  async getDiskUsage(device: Device, force: boolean = false): Promise<any[]> {
+    const data = await this.getAllMetrics(device, force)
     let disk = data?.disk
 
     if (!Array.isArray(disk)) {
@@ -199,8 +200,8 @@ export default class AgentService implements DeviceProtocolService {
     }))
   }
 
-  async getNetworkInterfaces(device: Device): Promise<any[]> {
-    const data = await this.getAllMetrics(device)
+  async getNetworkInterfaces(device: Device, force: boolean = false): Promise<any[]> {
+    const data = await this.getAllMetrics(device, force)
     let network = data?.network
 
     if (!Array.isArray(network)) {
@@ -224,8 +225,8 @@ export default class AgentService implements DeviceProtocolService {
     return Number.isNaN(num) ? 0 : num
   }
 
-  async getNetworkConnections(device: Device): Promise<any[]> {
-    const data = await this.getAllMetrics(device)
+  async getNetworkConnections(device: Device, force: boolean = false): Promise<any[]> {
+    const data = await this.getAllMetrics(device, force)
     let connections = data?.connections
 
     if (!Array.isArray(connections)) {
@@ -244,8 +245,8 @@ export default class AgentService implements DeviceProtocolService {
     }))
   }
 
-  async getUptime(device: Device): Promise<number | null> {
-    const data = await this.getAllMetrics(device)
+  async getUptime(device: Device, force: boolean = false): Promise<number | null> {
+    const data = await this.getAllMetrics(device, force)
     let system = data?.systemInfo || data?.system
 
     if (!system) {
@@ -258,8 +259,8 @@ export default class AgentService implements DeviceProtocolService {
     return Number.isNaN(value) ? null : value
   }
 
-  async getActiveUsers(device: Device): Promise<any[] | null> {
-    const data = await this.getAllMetrics(device)
+  async getActiveUsers(device: Device, force: boolean = false): Promise<any[] | null> {
+    const data = await this.getAllMetrics(device, force)
     let users = data?.activeUsers
 
     if (users === undefined) {
@@ -318,7 +319,7 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  async getProcesses(device: Device): Promise<any[]> {
+  async getProcesses(device: Device, _force: boolean = false): Promise<any[]> {
     const data = await this.request(device, '/processes')
 
     if (!Array.isArray(data)) return []
@@ -406,8 +407,8 @@ export default class AgentService implements DeviceProtocolService {
     }))
   }
 
-  async getDeviceSpecs(device: Device) {
-    const data = await this.getAllMetrics(device)
+  async getDeviceSpecs(device: Device, force: boolean = false) {
+    const data = await this.getAllMetrics(device, force)
     if (!data) return null
 
     const cpu = data.cpu
@@ -441,8 +442,8 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  async getDatabaseMetrics(device: Device): Promise<any[] | null> {
-    const data = await this.getAllMetrics(device)
+  async getDatabaseMetrics(device: Device, force: boolean = false): Promise<any[] | null> {
+    const data = await this.getAllMetrics(device, force)
     let database = data?.database
 
     if (database === undefined) {

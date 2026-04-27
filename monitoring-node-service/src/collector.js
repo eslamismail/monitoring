@@ -29,6 +29,7 @@ export class SystemCollector {
     this.isWindows = process.platform === "win32";
     this._pollingActive = false;
     this._lastCpuTimes = this.getCpuTicks();
+    this._dbPromise = null;
   }
 
   updateDbConfig(config) {
@@ -158,36 +159,43 @@ export class SystemCollector {
     }
   }
 
-  async getDatabaseMetrics() {
-    return this.state.database;
+  async getDatabaseMetrics(config = {}) {
+    const metrics = await this.fetchDatabaseMetrics(config);
+    this.state.database = metrics;
+    return metrics;
   }
 
   async fetchDatabaseMetrics(config = {}) {
-    const mergedConfig = { ...this.dbConfig, ...config };
-    const { host, port, username, password } = mergedConfig;
-    const metrics = [];
+    if (this._dbPromise) {
+      return this._dbPromise;
+    }
 
-    const dbUser = username;
-    const dbPass = password;
-    const dbPort = port;
-    const dbHost = host || "127.0.0.1";
+    this._dbPromise = (async () => {
+      const metrics = [];
+      try {
+        const mergedConfig = { ...this.dbConfig, ...config };
+        const { host, port, username, password } = mergedConfig;
 
-    const env = {};
-    if (dbPass) env.MYSQL_PWD = dbPass;
+        const dbUser = username;
+        const dbPass = password;
+        const dbPort = port;
+        const dbHost = host || "127.0.0.1";
 
-    let auth = "";
-    if (dbUser) auth += ` -u${dbUser}`;
-    if (dbPort) auth += ` -P${dbPort}`;
-    auth += ` -h${dbHost}`;
+        const env = {};
+        if (dbPass) env.MYSQL_PWD = dbPass;
 
-    try {
-      // 1. Try to get general status via mysqladmin (fast)
-      const cmdStatus = `mysqladmin ${auth} status`;
-      const statusOutput = await this.executeCommand(cmdStatus, env, {
-        silent: true,
-      }).catch(() => null);
+        let auth = "";
+        if (dbUser) auth += ` -u${dbUser}`;
+        if (dbPort) auth += ` -P${dbPort}`;
+        auth += ` -h${dbHost}`;
 
-      if (statusOutput) {
+        // 1. Try to get general status via mysqladmin (fast)
+        const cmdStatus = `mysqladmin ${auth} status`;
+        const statusOutput = await this.executeCommand(cmdStatus, env, {
+          silent: true,
+        }).catch(() => null);
+
+        if (statusOutput) {
         // Example output: Uptime: 1234  Threads: 5  Questions: 678 ...
         const uptime = statusOutput.match(/Uptime:\s+(\d+)/);
         const threads = statusOutput.match(/Threads:\s+(\d+)/);
@@ -435,9 +443,14 @@ export class SystemCollector {
       if (err.message && !err.message.includes("Execution failed")) {
         console.error("Database metrics collection failed:", err.message);
       }
+    } finally {
+      this._dbPromise = null;
     }
     return metrics;
-  }
+  })();
+
+  return this._dbPromise;
+}
 
   // ---------------- SYSTEM ----------------
 

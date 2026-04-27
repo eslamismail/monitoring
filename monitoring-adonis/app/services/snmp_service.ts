@@ -260,7 +260,7 @@ export default class SnmpService implements DeviceProtocolService {
   }
 
   /** Fetch standard system info OIDs in a single request */
-  public async getSystemInfo(device: Device): Promise<Record<string, any>> {
+  public async getSystemInfo(device: Device, _force?: boolean): Promise<Record<string, any>> {
     const oidMap: Record<string, string> = {
       sys_descr: STANDARD_OIDS.sys_descr,
       sys_name: STANDARD_OIDS.sys_name,
@@ -298,7 +298,7 @@ export default class SnmpService implements DeviceProtocolService {
     })
   }
 
-  public async getProcesses(device: Device): Promise<any[]> {
+  public async getProcesses(device: Device, _force?: boolean): Promise<any[]> {
     try {
       // Use realWalk for hrSWRunPerfCPU and hrSWRunPerfMem because they live in
       // a different SNMP table (hrSWRunPerfTable .1.3.6.1.2.1.25.5.1.1) than the
@@ -453,7 +453,7 @@ export default class SnmpService implements DeviceProtocolService {
     return value
   }
 
-  public async getCpuLoad(device: Device): Promise<number | null> {
+  public async getCpuLoad(device: Device, _force?: boolean): Promise<number | null> {
     try {
       const loads = await this.walk(device, STANDARD_OIDS.hrProcessorLoad)
       if (loads.length > 0) {
@@ -477,7 +477,8 @@ export default class SnmpService implements DeviceProtocolService {
   }
 
   public async getMemoryUsage(
-    device: Device
+    device: Device,
+    _force?: boolean
   ): Promise<{ value: number; unit: string; metadata: any } | null> {
     try {
       const [totalReal, availReal] = await Promise.all([
@@ -542,7 +543,7 @@ export default class SnmpService implements DeviceProtocolService {
     return null
   }
 
-  public async getDiskUsage(device: Device): Promise<any[]> {
+  public async getDiskUsage(device: Device, _force?: boolean): Promise<any[]> {
     try {
       const paths = await this.walk(device, STANDARD_OIDS.dskPath)
       if (paths.length > 0) {
@@ -611,7 +612,7 @@ export default class SnmpService implements DeviceProtocolService {
     return []
   }
 
-  public async getNetworkInterfaces(device: Device): Promise<any[]> {
+  public async getNetworkInterfaces(device: Device, _force?: boolean): Promise<any[]> {
     try {
       // Fetch both 32-bit and 64-bit counters + descriptions and status
       const [descriptions, inOctets, outOctets, inHCOctets, outHCOctets, statuses] =
@@ -679,7 +680,7 @@ export default class SnmpService implements DeviceProtocolService {
     }
   }
 
-  public async getUptime(device: Device): Promise<number | null> {
+  public async getUptime(device: Device, _force?: boolean): Promise<number | null> {
     try {
       const uptime = await this.get(device, STANDARD_OIDS.sys_up_time)
       if (uptime !== null) {
@@ -691,7 +692,7 @@ export default class SnmpService implements DeviceProtocolService {
     return null
   }
 
-  public async getActiveUsers(device: Device): Promise<any[] | null> {
+  public async getActiveUsers(device: Device, _force?: boolean): Promise<any[] | null> {
     try {
       // Walk tcpConnState (.1.3.6.1.2.1.6.13.1.1) to find connections
       // The OID suffix is: tcpConnLocalAddress(4).tcpConnLocalPort(1).tcpConnRemAddress(4).tcpConnRemPort(1)
@@ -799,7 +800,7 @@ export default class SnmpService implements DeviceProtocolService {
 
     return { os_name, os_version }
   }
-  public async getDeviceSpecs(device: Device): Promise<DeviceSpecs | null> {
+  public async getDeviceSpecs(device: Device, _force?: boolean): Promise<DeviceSpecs | null> {
     let cpu_cores: number | null = null
     try {
       const loads = await this.walk(device, STANDARD_OIDS.hrProcessorLoad)
@@ -941,7 +942,7 @@ export default class SnmpService implements DeviceProtocolService {
     }
   }
 
-  async getDatabaseMetrics(_device: Device): Promise<any[] | null> {
+  async getDatabaseMetrics(_device: Device, _force?: boolean): Promise<any[] | null> {
     return null
   }
 }
