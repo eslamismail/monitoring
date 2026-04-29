@@ -654,7 +654,7 @@ export default class WinrmService implements DeviceProtocolService {
     try {
       const result = await this.executePs(device, cmd)
       const data = this.ensureObject(result)
-      
+
       if (!data) return null
 
       const metrics: any[] = []
