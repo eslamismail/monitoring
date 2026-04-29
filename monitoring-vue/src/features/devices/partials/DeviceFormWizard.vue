@@ -302,7 +302,7 @@ const setPort = (val) => emit("update:currentPort", val);
                   />
                 </v-col>
 
-                <v-col cols="12" v-if="form.connection_type === 'local_agent'">
+                <v-col cols="12" v-if="['local_agent', 'winrm'].includes(form.connection_type)">
                   <v-card variant="outlined" class="pa-0 bg-surface overflow-hidden">
                     <div
                       class="pa-4 d-flex align-center justify-space-between"

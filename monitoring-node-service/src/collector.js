@@ -30,6 +30,7 @@ export class SystemCollector {
     this._pollingActive = false;
     this._lastCpuTimes = this.getCpuTicks();
     this._dbPromise = null;
+    this.dbMonitorEnabled = false;
   }
 
   updateDbConfig(config) {
@@ -95,7 +96,7 @@ export class SystemCollector {
         this.fetchCpuMetrics(),
         this.fetchMemoryMetrics(),
         this.fetchProcesses(100),
-        this.fetchDatabaseMetrics(this.dbConfig),
+        this.dbMonitorEnabled ? this.fetchDatabaseMetrics(this.dbConfig) : Promise.resolve([]),
       ]);
 
       if (cpu.status === "fulfilled") this.state.cpu = cpu.value;
@@ -166,6 +167,10 @@ export class SystemCollector {
   }
 
   async fetchDatabaseMetrics(config = {}) {
+    if (!this.dbMonitorEnabled) {
+      return [];
+    }
+
     if (this._dbPromise) {
       return this._dbPromise;
     }

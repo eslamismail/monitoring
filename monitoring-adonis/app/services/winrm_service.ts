@@ -96,7 +96,6 @@ export default class WinrmService implements DeviceProtocolService {
     } catch (error: unknown) {
       let message = error instanceof Error ? error.message : 'Unknown WinRM error'
 
-
       logger.error(
         `WinRM execution failed for device ${device.id}: ${message}. Command sent: [${sanitizedCommand}]`
       )
@@ -619,7 +618,250 @@ export default class WinrmService implements DeviceProtocolService {
     }
   }
 
-  async getDatabaseMetrics(_device: Device, _force?: boolean): Promise<any[] | null> {
-    return null
+  async getDatabaseMetrics(device: Device, _force?: boolean): Promise<any[] | null> {
+    if (!device.db_monitor || device.db_type !== 'mysql') {
+      return null
+    }
+
+    const host = device.db_host || '127.0.0.1'
+    const port = device.db_port || 3306
+    const user = device.db_username || ''
+    const pass = device.db_password || ''
+
+    let auth = ''
+    if (user) auth += `-u ${user} `
+    if (port) auth += `-P ${port} `
+    auth += `-h ${host}`
+
+    const envCmd = pass ? `$env:MYSQL_PWD='${pass}'; ` : ''
+
+    const cmd = `
+      $ErrorActionPreference = 'Continue';
+      ${envCmd}
+      $status = mysqladmin ${auth} status 2>&1 | Out-String;
+      $slave = mysql ${auth} -e 'SHOW SLAVE STATUS\\G' 2>&1 | Out-String;
+      $process = mysql ${auth} -e 'SHOW FULL PROCESSLIST\\G' 2>&1 | Out-String;
+      $history = mysql ${auth} -e 'SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20\\G' 2>&1 | Out-String;
+
+      @{
+        statusoutput = $status;
+        slaveoutput = $slave;
+        processoutput = $process;
+        historyoutput = $history;
+      } | ConvertTo-Json -Depth 3
+    `.trim()
+
+    try {
+      const result = await this.executePs(device, cmd)
+      const data = this.ensureObject(result)
+      
+      if (!data) return null
+
+      const metrics: any[] = []
+
+      // 1. Status
+      if (data.statusoutput && typeof data.statusoutput === 'string') {
+        const statusOutput = data.statusoutput
+        const uptime = statusOutput.match(/Uptime:\s+(\d+)/)
+        const threads = statusOutput.match(/Threads:\s+(\d+)/)
+        const questions = statusOutput.match(/Questions:\s+(\d+)/)
+        const slowQueries = statusOutput.match(/Slow queries:\s+(\d+)/)
+        const opens = statusOutput.match(/Opens:\s+(\d+)/)
+        const flushTables = statusOutput.match(/Flush tables:\s+(\d+)/)
+        const openTables = statusOutput.match(/Open tables:\s+(\d+)/)
+        const qps = statusOutput.match(/Queries per second avg:\s+([\d.]+)/)
+
+        if (uptime)
+          metrics.push({ identifier: 'uptime', value: parseInt(uptime[1], 10), unit: 'seconds' })
+        if (threads)
+          metrics.push({ identifier: 'threads', value: parseInt(threads[1], 10), unit: 'threads' })
+        if (questions)
+          metrics.push({
+            identifier: 'questions',
+            value: parseInt(questions[1], 10),
+            unit: 'queries',
+          })
+        if (slowQueries)
+          metrics.push({
+            identifier: 'slow_queries',
+            value: parseInt(slowQueries[1], 10),
+            unit: 'queries',
+          })
+        if (opens)
+          metrics.push({ identifier: 'opens', value: parseInt(opens[1], 10), unit: 'tables' })
+        if (flushTables)
+          metrics.push({
+            identifier: 'flush_tables',
+            value: parseInt(flushTables[1], 10),
+            unit: 'tables',
+          })
+        if (openTables)
+          metrics.push({
+            identifier: 'open_tables',
+            value: parseInt(openTables[1], 10),
+            unit: 'tables',
+          })
+        if (qps)
+          metrics.push({
+            identifier: 'queries_per_second_avg',
+            value: parseFloat(qps[1]),
+            unit: 'qps',
+          })
+      }
+
+      // 2. Slave Status
+      if (data.slaveoutput && typeof data.slaveoutput === 'string') {
+        const slaveOutput = data.slaveoutput
+        const ioRunning = slaveOutput.match(/Slave_IO_Running:\s+(\w+)/)
+        const sqlRunning = slaveOutput.match(/Slave_SQL_Running:\s+(\w+)/)
+        const behind = slaveOutput.match(/Seconds_Behind_Master:\s+(\d+)/)
+
+        if (ioRunning)
+          metrics.push({
+            identifier: 'slave_io_running',
+            value: ioRunning[1].toLowerCase() === 'yes' ? 1 : 0,
+            unit: 'status',
+            metadata: { text: ioRunning[1] },
+          })
+        if (sqlRunning)
+          metrics.push({
+            identifier: 'slave_sql_running',
+            value: sqlRunning[1].toLowerCase() === 'yes' ? 1 : 0,
+            unit: 'status',
+            metadata: { text: sqlRunning[1] },
+          })
+        if (behind)
+          metrics.push({
+            identifier: 'seconds_behind_master',
+            value: parseInt(behind[1], 10),
+            unit: 'seconds',
+          })
+      }
+
+      const slowQueriesList: any[] = []
+
+      // 3. Process List
+      if (data.processoutput && typeof data.processoutput === 'string') {
+        const processOutput = data.processoutput
+        const blocks = processOutput.split('***************************')
+        const dbCounts: Record<string, number> = {}
+        const activeQueries: Record<string, number> = {}
+
+        blocks.forEach((block: string) => {
+          if (!block.trim()) return
+
+          const idMatch = block.match(/Id:\s+(\d+)/)
+          const userMatch = block.match(/User:\s+([^\n]+)/)
+          const hostMatch = block.match(/Host:\s+([^\n]+)/)
+          const dbMatch = block.match(/db:\s+([^\n]+)/)
+          const commandMatch = block.match(/Command:\s+([^\n]+)/)
+          const timeMatch = block.match(/Time:\s+(\d+)/)
+          const stateMatch = block.match(/State:\s+([^\n]+)/)
+          const infoMatch = block.match(/Info:\s+([\s\S]+)$/)
+
+          if (idMatch) {
+            const dbName = !dbMatch || dbMatch[1].trim() === 'NULL' ? 'system' : dbMatch[1].trim()
+            const command = commandMatch ? commandMatch[1].trim() : 'Sleep'
+            const time = timeMatch ? parseInt(timeMatch[1], 10) : 0
+            const info = infoMatch ? infoMatch[1].trim() : ''
+            const user = userMatch ? userMatch[1].trim() : ''
+            const host = hostMatch ? hostMatch[1].trim() : ''
+            const state = stateMatch ? stateMatch[1].trim() : ''
+
+            dbCounts[dbName] = (dbCounts[dbName] || 0) + 1
+            if (command !== 'Sleep' && command !== 'Connect' && command !== 'Binlog Dump') {
+              activeQueries[dbName] = (activeQueries[dbName] || 0) + 1
+
+              if (time >= 5 && info && !info.includes('SHOW FULL PROCESSLIST')) {
+                slowQueriesList.push({
+                  id: idMatch[1],
+                  user,
+                  host,
+                  db: dbName,
+                  time,
+                  state,
+                  query: info,
+                })
+              }
+            }
+          }
+        })
+
+        const databases = Object.keys(dbCounts).map((name) => ({
+          name,
+          connections: dbCounts[name],
+          active_queries: activeQueries[name] || 0,
+        }))
+
+        if (databases.length > 0) {
+          metrics.push({
+            identifier: 'active_databases_list',
+            value: databases.length,
+            unit: 'databases',
+            metadata: { databases },
+          })
+        }
+      }
+
+      // 4. Historical slow queries
+      const historicalSlowQueries: any[] = []
+      if (data.historyoutput && typeof data.historyoutput === 'string') {
+        const historyOutput = data.historyoutput
+        const hBlocks = historyOutput.split('***************************')
+        hBlocks.forEach((block: string) => {
+          if (!block.trim()) return
+          const timeMatch = block.match(/start_time:\s+([^\n]+)/)
+          const userMatch = block.match(/user_host:\s+([^\n]+)/)
+          const qTimeMatch = block.match(/query_time:\s+([^\n]+)/)
+          const dbMatch = block.match(/db:\s+([^\n]+)/)
+          const queryMatch = block.match(/query:\s+([\s\S]+)$/)
+
+          if (queryMatch) {
+            const qTimeStr = qTimeMatch ? qTimeMatch[1].trim() : '00:00:00'
+            const parts = qTimeStr.split(':')
+            let seconds = 0
+            if (parts.length === 3) {
+              seconds =
+                parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2])
+            }
+
+            historicalSlowQueries.push({
+              id: 'HIST',
+              user: userMatch ? userMatch[1].trim() : '',
+              db: !dbMatch || dbMatch[1].trim() === 'NULL' ? 'system' : dbMatch[1].trim(),
+              time: Math.round(seconds),
+              query: queryMatch[1].trim(),
+              start_time: timeMatch ? timeMatch[1].trim() : null,
+              is_historical: true,
+            })
+          }
+        })
+      }
+
+      const mergedSlowQueries = [...slowQueriesList]
+      const liveQueriesText = new Set(slowQueriesList.map((q) => q.query))
+
+      historicalSlowQueries.forEach((hq) => {
+        if (!liveQueriesText.has(hq.query)) {
+          mergedSlowQueries.push(hq)
+        }
+      })
+
+      if (mergedSlowQueries.length > 0) {
+        metrics.push({
+          identifier: 'slow_queries_list',
+          value: mergedSlowQueries.length,
+          unit: 'queries',
+          metadata: { queries: mergedSlowQueries },
+        })
+      }
+
+      return metrics
+    } catch (err: any) {
+      logger.error(
+        `Database metrics collection failed for WinRM device ${device.id}: ${err.message}`
+      )
+      return null
+    }
   }
 }

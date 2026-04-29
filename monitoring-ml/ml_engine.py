@@ -427,11 +427,11 @@ class MLEngine:
         norm_factor = metadata.get("norm_factor", ml_config.longevity.baseLifeDays * 24)
 
         # Calculate data duration
-        based_on_data_days = 0.0
+        based_on_data_days = metadata.get("based_on_data_days", 0.0)
         data_start_date = metadata.get("data_start_date")
         data_end_date = metadata.get("data_end_date")
         
-        if history_metrics:
+        if not based_on_data_days and history_metrics:
             try:
                 first_ts = get_ts(history_metrics[0])
                 last_ts = get_ts(history_metrics[-1])
@@ -439,8 +439,7 @@ class MLEngine:
                 data_start_date = datetime.fromtimestamp(first_ts).isoformat()
                 data_end_date = datetime.fromtimestamp(last_ts).isoformat()
             except Exception:
-                # Fallback to metadata if available
-                based_on_data_days = metadata.get("based_on_data_days", 0.0)
+                pass
 
         processed_history = process_metrics(history_metrics, specs)
         

@@ -683,6 +683,7 @@ provide("deviceContext", {
               </router-link>
 
               <router-link
+                v-if="device?.db_monitor"
                 :to="{
                   name: 'devices.show.database',
                   params: { id: route.params.id },

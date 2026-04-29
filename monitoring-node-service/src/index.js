@@ -144,6 +144,10 @@ app.get("/users", async (req, res) => {
 
 app.get("/database", async (req, res) => {
   try {
+    if (req.query.db_monitor !== undefined) {
+      collector.dbMonitorEnabled = req.query.db_monitor === "true";
+    }
+
     if (req.query.db_username || req.query.db_password || req.query.db_port) {
       /*
       console.log(`[${new Date().toISOString()}] Updating DB config from request params:`, {
@@ -252,6 +256,10 @@ app.get("/docker/containers/:id/logs", async (req, res) => {
 // Aggregate endpoint for full snapshot
 app.get("/all", async (req, res) => {
   try {
+    if (req.query.db_monitor !== undefined) {
+      collector.dbMonitorEnabled = req.query.db_monitor === "true";
+    }
+
     if (req.query.db_username || req.query.db_password || req.query.db_port) {
       collector.updateDbConfig({
         username: req.query.db_username,

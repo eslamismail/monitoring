@@ -63,11 +63,14 @@ export default class AgentService implements DeviceProtocolService {
     const searchParams: Record<string, any> = {}
 
     if (device.db_monitor) {
+      searchParams.db_monitor = 'true'
       searchParams.db_type = device.db_type
       searchParams.db_host = device.db_host
       searchParams.db_port = device.db_port
       searchParams.db_username = device.db_username
       searchParams.db_password = device.db_password
+    } else {
+      searchParams.db_monitor = 'false'
     }
 
     try {
