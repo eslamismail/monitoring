@@ -104,8 +104,9 @@ export const useSettingsStore = defineStore("settings", {
     },
 
     applyTheme() {
+      const theme = this.settings.theme || "light";
       // Set active theme name (using non-deprecated API)
-      const themeName = this.settings.theme === "light" ? "light" : "dark";
+      const themeName = theme === "light" ? "light" : "dark";
       if (vuetify.theme.change) {
         vuetify.theme.change(themeName);
       } else {
