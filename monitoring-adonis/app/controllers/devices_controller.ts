@@ -154,7 +154,8 @@ export default class DevicesController extends BaseController {
    */
   async activeUsers(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
-    const data = await this.devicesService.getActiveUsers(ctx.params.id, user)
-    return this.success(ctx, data)
+    const query = ctx.request.qs()
+    const data = await this.devicesService.getActiveUsers(ctx.params.id, user, query)
+    return this.paginate(ctx, data)
   }
 }

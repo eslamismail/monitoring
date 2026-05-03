@@ -31,52 +31,14 @@ const search = ref("");
 const selectedPorts = ref([]);
 const selectedStates = ref([]);
 
+const tableOptions = ref({ page: 1, itemsPerPage: 15 });
+const totalItems = ref(0);
+
 // Use a plain DOM id instead of a Vue ref to avoid Vue/Highcharts DOM conflict
 const mapContainerId = `hc-map-${Date.now()}`;
 let chartInstance = null;
 
-const filteredConnections = computed(() => {
-  let result = connections.value;
-
-  if (selectedPorts.value.length > 0) {
-    const selectedStrings = selectedPorts.value.map(String);
-    result = result.filter((c) =>
-      selectedStrings.includes(String(c.local_port)),
-    );
-  }
-
-  if (selectedStates.value.length > 0) {
-    const selectedStrings = selectedStates.value.map(String);
-    result = result.filter((c) =>
-      selectedStrings.includes(c.is_active ? "Active" : "Inactive"),
-    );
-  }
-
-  if (!search.value) return result;
-
-  const s = search.value.toLowerCase();
-  return result.filter(
-    (c) =>
-      String(c.ip_address).toLowerCase().includes(s) ||
-      String(c.local_port).includes(s) ||
-      String(c.process_name || "")
-        .toLowerCase()
-        .includes(s) ||
-      String(c.state).toLowerCase().includes(s) ||
-      String(c.city || "")
-        .toLowerCase()
-        .includes(s) ||
-      String(c.country || "")
-        .toLowerCase()
-        .includes(s) ||
-      String(c.isp || "")
-        .toLowerCase()
-        .includes(s) ||
-      String(c.reverse_dns || "")
-        .toLowerCase()
-        .includes(s),
-  );
-});
+const filteredConnections = computed(() => connections.value);
 
 const mapConnections = computed(() => {
   return filteredConnections.value.filter((c) => c.latitude && c.longitude);
@@ -103,12 +65,7 @@ const localPorts = computed(() => {
   return [...new Set(ports)].sort((a, b) => Number(a) - Number(b));
 });
 
-const connectionStates = computed(() => {
-  const states = connections.value.map((c) =>
-    c.is_active ? "Active" : "Inactive",
-  );
-  return [...new Set(states)].sort();
-});
+const connectionStates = ref(["Active", "Inactive"]);
 
 // Aggregate connections by country and port for the summary card
 const countryPortData = computed(() => {
@@ -355,11 +312,24 @@ watch(bubbleData, () => {
   setTimeout(() => renderMap(), 100);
 });
 
+watch([search, selectedPorts, selectedStates], () => {
+  tableOptions.value.page = 1;
+  fetchConnections();
+}, { deep: true });
+
 const fetchConnections = async () => {
   loading.value = true;
   try {
-    const res = await axios.get(`/devices/${device.value.id}/active-users`);
+    const params = {
+      page: tableOptions.value.page,
+      limit: tableOptions.value.itemsPerPage,
+      search: search.value || undefined,
+      ports: selectedPorts.value.length ? selectedPorts.value.join(',') : undefined,
+      states: selectedStates.value.length ? selectedStates.value.join(',') : undefined,
+    };
+    const res = await axios.get(`/devices/${device.value.id}/active-users`, { params });
     connections.value = res.data || [];
+    totalItems.value = res.meta?.total || (Array.isArray(res.data) ? res.data.length : 0);
     // Render map after data loads and DOM updates
     nextTick(() => {
       setTimeout(() => renderMap(), 150);
@@ -435,7 +405,7 @@ const getStateColor = (state) => {
           class="port-select-field"
           prepend-inner-icon="mdi-shield-search"
         ></v-autocomplete>
-        <v-autocomplete
+        <v-combobox
           v-model="selectedPorts"
           :items="localPorts"
           label="Filter by Port"
@@ -449,7 +419,7 @@ const getStateColor = (state) => {
           flat
           class="port-select-field"
           prepend-inner-icon="mdi-lan-connect"
-        ></v-autocomplete>
+        ></v-combobox>
 
         <v-text-field
           v-model="search"
@@ -489,9 +459,13 @@ const getStateColor = (state) => {
 
     <!-- ─── table ──────────────────────────────────────── -->
     <div class="connections-card">
-      <v-data-table
+      <v-data-table-server
         :headers="headers"
         :items="filteredConnections"
+        :items-length="totalItems"
+        v-model:page="tableOptions.page"
+        v-model:items-per-page="tableOptions.itemsPerPage"
+        @update:options="fetchConnections"
         :loading="loading"
         hover
         density="comfortable"
@@ -607,7 +581,7 @@ const getStateColor = (state) => {
             {{ formatRelativeTime(item.last_access) }}
           </span>
         </template>
-      </v-data-table>
+      </v-data-table-server>
     </div>
 
     <!-- Security Alert -->

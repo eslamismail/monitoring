@@ -783,11 +783,60 @@ export default class DevicesService {
     return await qb
   }
 
-  async getActiveUsers(id: number, user: User) {
+  async getActiveUsers(id: number, user: User, query: any = {}) {
     await this.show(id, user)
-    return await DeviceActiveUser.query()
+    
+    const page = query.page ? Number(query.page) : 1
+    const limit = query.limit !== undefined ? Number(query.limit) : 15
+
+    const qb = DeviceActiveUser.query()
       .where('device_id', id)
       .orderBy('is_active', 'desc')
       .orderBy('last_access', 'desc')
+
+    if (query.search) {
+      const s = `%${query.search}%`
+      qb.where((q) => {
+        q.where('ip_address', 'like', s)
+         .orWhere('local_port', 'like', s)
+         .orWhere('process_name', 'like', s)
+         .orWhere('state', 'like', s)
+         .orWhere('city', 'like', s)
+         .orWhere('country', 'like', s)
+         .orWhere('isp', 'like', s)
+         .orWhere('reverse_dns', 'like', s)
+      })
+    }
+
+    if (query.ports) {
+      const ports = Array.isArray(query.ports) ? query.ports : query.ports.split(',')
+      qb.whereIn('local_port', ports)
+    }
+
+    if (query.states) {
+      const states = Array.isArray(query.states) ? query.states : query.states.split(',')
+      const isActiveFilter: boolean[] = []
+      if (states.includes('Active')) isActiveFilter.push(true)
+      if (states.includes('Inactive')) isActiveFilter.push(false)
+      
+      if (isActiveFilter.length > 0) {
+        qb.whereIn('is_active', isActiveFilter)
+      }
+    }
+
+    if (limit === -1) {
+      const rows = await qb
+      return {
+        data: rows,
+        meta: {
+          total: rows.length,
+          per_page: rows.length,
+          current_page: 1,
+          last_page: 1
+        }
+      }
+    }
+
+    return await qb.paginate(page, limit)
   }
 }
