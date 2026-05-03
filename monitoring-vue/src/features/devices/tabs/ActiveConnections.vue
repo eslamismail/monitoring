@@ -86,26 +86,30 @@ const countryPortData = computed(() => {
     map[country].ports[port]++;
   }
 
-  return Object.values(map).map(item => {
-    const allPorts = Object.entries(item.ports)
-      .map(([port, count]) => ({
-        port,
-        count,
-        isCommon: [80, 443, 22, 21, 3389, 3306, 5432, 27017].includes(parseInt(port))
-      }))
-      .sort((a, b) => {
-        if (a.isCommon && !b.isCommon) return -1;
-        if (!a.isCommon && b.isCommon) return 1;
-        return b.count - a.count;
-      });
+  return Object.values(map)
+    .map((item) => {
+      const allPorts = Object.entries(item.ports)
+        .map(([port, count]) => ({
+          port,
+          count,
+          isCommon: [80, 443, 22, 21, 3389, 3306, 5432, 27017].includes(
+            parseInt(port),
+          ),
+        }))
+        .sort((a, b) => {
+          if (a.isCommon && !b.isCommon) return -1;
+          if (!a.isCommon && b.isCommon) return 1;
+          return b.count - a.count;
+        });
 
-    return {
-      ...item,
-      displayPorts: allPorts.slice(0, 5),
-      othersCount: allPorts.slice(5).reduce((sum, p) => sum + p.count, 0),
-      othersTotal: allPorts.length > 5 ? allPorts.length - 5 : 0
-    };
-  }).sort((a, b) => b.total - a.total);
+      return {
+        ...item,
+        displayPorts: allPorts.slice(0, 5),
+        othersCount: allPorts.slice(5).reduce((sum, p) => sum + p.count, 0),
+        othersTotal: allPorts.length > 5 ? allPorts.length - 5 : 0,
+      };
+    })
+    .sort((a, b) => b.total - a.total);
 });
 
 // Keep unique locations (deduplicated by lat/lon) for the bubble series
@@ -295,9 +299,9 @@ onMounted(() => {
   fetchConnections();
   on("connections.updated", (data) => {
     // Handle both raw arrays and paginated objects
-    const newConnections = Array.isArray(data) ? data : (data.data || []);
+    const newConnections = Array.isArray(data) ? data : data.data || [];
     connections.value = newConnections;
-    
+
     // Update total items if provided in metadata
     if (data.meta?.total !== undefined) {
       totalItems.value = data.meta.total;
@@ -319,10 +323,14 @@ watch(bubbleData, () => {
   setTimeout(() => renderMap(), 100);
 });
 
-watch([search, selectedPorts, selectedStates], () => {
-  tableOptions.value.page = 1;
-  fetchConnections();
-}, { deep: true });
+watch(
+  [search, selectedPorts, selectedStates],
+  () => {
+    tableOptions.value.page = 1;
+    fetchConnections();
+  },
+  { deep: true },
+);
 
 const fetchConnections = async () => {
   loading.value = true;
@@ -331,10 +339,16 @@ const fetchConnections = async () => {
       page: tableOptions.value.page,
       limit: tableOptions.value.itemsPerPage,
       search: search.value || undefined,
-      ports: selectedPorts.value.length ? selectedPorts.value.join(',') : undefined,
-      states: selectedStates.value.length ? selectedStates.value.join(',') : undefined,
+      ports: selectedPorts.value.length
+        ? selectedPorts.value.join(",")
+        : undefined,
+      states: selectedStates.value.length
+        ? selectedStates.value.join(",")
+        : undefined,
     };
-    const res = await axios.get(`/devices/${device.value.id}/active-users`, { params });
+    const res = await axios.get(`/devices/${device.value.id}/active-users`, {
+      params,
+    });
     // In this project, axios is configured to return the response body (the envelope)
     // which already contains { status, data, meta }
     connections.value = res.data || [];
@@ -377,7 +391,7 @@ const getStateColor = (state) => {
   <div>
     <!-- ─── Toolbar ────────────────────────────────────── -->
     <div class="connections-toolbar">
-      <div class="d-flex flex-column" style="min-width: fit-content;">
+      <div class="d-flex flex-column" style="min-width: fit-content">
         <div class="d-flex align-center gap-2 mb-1">
           <span class="connections-toolbar__title">
             <v-icon size="15" class="mr-1">mdi-lan-connect</v-icon>
@@ -687,12 +701,21 @@ const getStateColor = (state) => {
                     p.count
                   }}</span>
                 </div>
-                
-                <div v-if="item.othersTotal > 0" class="mt-2 pt-2 border-top text-center" style="border-top: 1px dashed rgba(var(--v-theme-on-surface), 0.1) !important;">
+
+                <div
+                  v-if="item.othersTotal > 0"
+                  class="mt-2 pt-2 border-top text-center"
+                  style="
+                    border-top: 1px dashed rgba(var(--v-theme-on-surface), 0.1) !important;
+                  "
+                >
                   <span class="text-caption text-medium-emphasis">
                     + {{ item.othersTotal }} more ports
                   </span>
-                  <div class="text-caption text-disabled" style="font-size: 0.65rem !important;">
+                  <div
+                    class="text-caption text-disabled"
+                    style="font-size: 0.65rem !important"
+                  >
                     ({{ item.othersCount }} total connections)
                   </div>
                 </div>
