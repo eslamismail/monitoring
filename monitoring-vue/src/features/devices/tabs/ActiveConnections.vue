@@ -294,7 +294,14 @@ const renderMap = () => {
 onMounted(() => {
   fetchConnections();
   on("connections.updated", (data) => {
-    connections.value = data;
+    // Handle both raw arrays and paginated objects
+    const newConnections = Array.isArray(data) ? data : (data.data || []);
+    connections.value = newConnections;
+    
+    // Update total items if provided in metadata
+    if (data.meta?.total !== undefined) {
+      totalItems.value = data.meta.total;
+    }
   });
   join(`device.${device.value.id}`);
 });
@@ -328,8 +335,10 @@ const fetchConnections = async () => {
       states: selectedStates.value.length ? selectedStates.value.join(',') : undefined,
     };
     const res = await axios.get(`/devices/${device.value.id}/active-users`, { params });
+    // In this project, axios is configured to return the response body (the envelope)
+    // which already contains { status, data, meta }
     connections.value = res.data || [];
-    totalItems.value = res.meta?.total || (Array.isArray(res.data) ? res.data.length : 0);
+    totalItems.value = res.meta?.total || connections.value.length;
     // Render map after data loads and DOM updates
     nextTick(() => {
       setTimeout(() => renderMap(), 150);
