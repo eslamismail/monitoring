@@ -1,4 +1,5 @@
 import Device from '#models/device'
+import DeviceDatabase from '#models/device_database'
 
 export interface CollectorResult {
   value: number
@@ -40,4 +41,6 @@ export interface DeviceProtocolService {
   executeCustomQuery(device: Device, query: string): Promise<number | null>
   getDeviceSpecs(device: Device, force?: boolean): Promise<DeviceSpecs | null>
   getDatabaseMetrics(device: Device, force?: boolean): Promise<any[] | null>
+  getDatabaseMetricsForConfig(device: Device, dbConfig: DeviceDatabase, force?: boolean): Promise<any[] | null>
 }
+

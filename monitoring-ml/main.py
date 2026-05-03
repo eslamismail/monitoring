@@ -148,8 +148,37 @@ async def predict(device_id: int, request: PredictRequest):
         logger.error(f"Prediction failed for device {device_id}: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.delete("/models")
+async def delete_all_models():
+    # Check for any active training
+    active_devices = [d for d, s in training_statuses.items() if s["status"] in ["queued", "training"]]
+    if active_devices:
+        logger.warning(f"Prevented mass model deletion: devices {active_devices} are currently training")
+        return {
+            "success": False, 
+            "error": f"Cannot clear all models: training is in progress for devices {active_devices}. Please wait for completion."
+        }
+
+    result = engine.clear_all_models()
+    if not result.get("success"):
+        raise HTTPException(status_code=500, detail=result.get("error"))
+    
+    # Also clear all training statuses
+    training_statuses.clear()
+        
+    return result
+
 @app.delete("/models/{device_id}")
 async def delete_models(device_id: int):
+    # Check if this specific device is training
+    status = training_statuses.get(device_id)
+    if status and status["status"] in ["queued", "training"]:
+        logger.warning(f"Prevented model deletion for device {device_id}: training in progress")
+        return {
+            "success": False, 
+            "error": f"Cannot delete models for device {device_id}: a background training task is currently active. Please wait or try again later."
+        }
+
     result = engine.delete_models(device_id)
     if not result.get("success"):
         raise HTTPException(status_code=500, detail=result.get("error"))

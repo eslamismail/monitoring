@@ -72,11 +72,11 @@ export const useAuthStore = defineStore("auth", {
         this.logout();
       }
     },
-    logout() {
+    async logout() {
       this.user = null;
       this.token = null;
-      authService.logout();
-      socket.disconnect();
+      await authService.logout();
+      await socket.disconnect();
     },
   },
 });

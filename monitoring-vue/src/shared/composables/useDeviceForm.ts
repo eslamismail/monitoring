@@ -32,6 +32,16 @@ export interface DeviceFormData {
   db_port: number;
   db_username: string;
   db_password: string;
+  databases: Array<{
+    id?: number;
+    label: string;
+    db_type: string;
+    db_host: string;
+    db_port: number;
+    db_username: string;
+    db_password: string;
+    is_active: boolean;
+  }>;
   notes: string;
   custom_oids: { name: string; oid: string; unit: string }[];
   [key: string]: any;
@@ -75,6 +85,7 @@ export function useDeviceForm() {
     db_port: 3306,
     db_username: "",
     db_password: "",
+    databases: [],
     notes: "",
     custom_oids: [],
   });
@@ -211,6 +222,36 @@ export function useDeviceForm() {
         unit: c.unit,
       }));
     }
+
+    // Load database configs
+    if (device.databases && Array.isArray(device.databases)) {
+      form.databases = device.databases.map((db: any) => ({
+        id: db.id,
+        label: db.label || '',
+        db_type: db.db_type || db.dbType || 'mysql',
+        db_host: db.db_host || db.dbHost || '127.0.0.1',
+        db_port: db.db_port || db.dbPort || 3306,
+        db_username: db.db_username || db.dbUsername || '',
+        db_password: db.db_password || db.dbPassword || '',
+        is_active: db.is_active !== undefined ? !!(db.is_active) : true,
+      }));
+    }
+  };
+
+  const addDatabase = () => {
+    form.databases.push({
+      label: `MySQL Server ${form.databases.length + 1}`,
+      db_type: 'mysql',
+      db_host: '127.0.0.1',
+      db_port: 3306,
+      db_username: '',
+      db_password: '',
+      is_active: true,
+    });
+  };
+
+  const removeDatabase = (index: number) => {
+    form.databases.splice(index, 1);
   };
 
   return {
@@ -228,6 +269,8 @@ export function useDeviceForm() {
     testConnection,
     addCustomMetric,
     removeCustomMetric,
+    addDatabase,
+    removeDatabase,
     populateFromDevice,
   };
 }

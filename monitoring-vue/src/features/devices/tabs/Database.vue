@@ -2,18 +2,106 @@
 import { inject, computed, ref } from "vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { formatRelativeTime, formatUptime } from "@utils/format";
-import axios from "@utils/axios";
 
 const { liveLatestMetrics, device, currentTime, pollNow, isPolling } =
   inject("deviceContext");
 const { getMetricColor } = useDeviceStatus();
 
-const dbMetrics = computed(() => {
+const activeDbTab = ref(null);
+
+// Get database configs from device
+const databaseConfigs = computed(() => {
+  return device.value?.databases || [];
+});
+
+// All database metrics (raw)
+const allDbMetrics = computed(() => {
   return liveLatestMetrics.database || {};
 });
 
+// Check if we have multi-database setup (prefixed identifiers like "mysql_server:uptime")
+const isMultiDb = computed(() => {
+  const keys = Object.keys(allDbMetrics.value);
+  return keys.some((k) => k.includes(":"));
+});
+
+// Get unique database prefixes from metric identifiers
+const dbPrefixes = computed(() => {
+  if (!isMultiDb.value) return [];
+  const prefixes = new Set();
+  for (const key of Object.keys(allDbMetrics.value)) {
+    const colonIdx = key.indexOf(":");
+    if (colonIdx > 0) {
+      prefixes.add(key.substring(0, colonIdx));
+    }
+  }
+
+  let result = [...prefixes];
+
+  // If we have "primary" and other prefixes, check if "primary" is redundant
+  // (i.e., user added the same primary DB as a named secondary DB)
+  if (prefixes.has("primary") && databaseConfigs.value.length > 0) {
+    const primaryHost = device.value?.db_host;
+    const primaryPort = device.value?.db_port;
+    const normalizeHost = (h) => (h === "localhost" ? "127.0.0.1" : h);
+
+    const hasDuplicate = databaseConfigs.value.some(
+      (db) =>
+        db.is_active &&
+        normalizeHost(db.db_host) === normalizeHost(primaryHost) &&
+        Number(db.db_port) === Number(primaryPort),
+    );
+
+    if (hasDuplicate) {
+      result = result.filter((p) => p !== "primary");
+    }
+  }
+
+  return result;
+});
+
+// Get metrics for a specific database prefix
+const getMetricsForPrefix = (prefix) => {
+  const result = {};
+  for (const [key, value] of Object.entries(allDbMetrics.value)) {
+    if (key.startsWith(prefix + ":")) {
+      const shortKey = key.substring(prefix.length + 1);
+      result[shortKey] = value;
+    }
+  }
+  return result;
+};
+
+// For single-db legacy mode, use all metrics as-is
+const singleDbMetrics = computed(() => {
+  if (isMultiDb.value) return {};
+  return allDbMetrics.value;
+});
+
+// Set initial tab
+const activeTabMetrics = computed(() => {
+  if (!isMultiDb.value) return singleDbMetrics.value;
+  if (!activeDbTab.value && dbPrefixes.value.length > 0) {
+    activeDbTab.value = dbPrefixes.value[0];
+  }
+  return activeDbTab.value ? getMetricsForPrefix(activeDbTab.value) : {};
+});
+
+// Find the label for a prefix from database configs
+const getLabelForPrefix = (prefix) => {
+  if (prefix === "primary") return "Primary Database";
+  const cfg = databaseConfigs.value.find((db) => {
+    const slug = db.label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "");
+    return slug === prefix;
+  });
+  return cfg?.label || (prefix.charAt(0).toUpperCase() + prefix.slice(1));
+};
+
 const lastUpdate = computed(() => {
-  const metrics = Object.values(dbMetrics.value);
+  const metrics = Object.values(activeTabMetrics.value);
   if (metrics.length === 0) return null;
   const timestamps = metrics
     .map((m) => new Date(m.collected_at || m.timestamp || 0).getTime())
@@ -22,7 +110,7 @@ const lastUpdate = computed(() => {
 });
 
 const replicationMetrics = computed(() => {
-  const metrics = dbMetrics.value;
+  const metrics = activeTabMetrics.value;
   return {
     io_running: metrics.slave_io_running,
     sql_running: metrics.slave_sql_running,
@@ -31,7 +119,7 @@ const replicationMetrics = computed(() => {
 });
 
 const generalMetrics = computed(() => {
-  const metrics = dbMetrics.value;
+  const metrics = activeTabMetrics.value;
   return [
     {
       label: "Uptime",
@@ -97,7 +185,7 @@ const generalMetrics = computed(() => {
 });
 
 const hasDatabase = computed(() => {
-  return Object.keys(dbMetrics.value).length > 0;
+  return Object.keys(allDbMetrics.value).length > 0;
 });
 
 const isSlave = computed(() => {
@@ -108,16 +196,23 @@ const isSlave = computed(() => {
 });
 
 const activeDatabases = computed(() => {
-  return dbMetrics.value.active_databases_list?.metadata?.databases || [];
+  return (
+    activeTabMetrics.value.active_databases_list?.metadata?.databases || []
+  );
 });
 
 const slowQueries = computed(() => {
-  return dbMetrics.value.slow_queries_list?.metadata?.queries || [];
+  return activeTabMetrics.value.slow_queries_list?.metadata?.queries || [];
 });
 
 const dbHeaders = [
   { title: "Database", key: "name", align: "start", sortable: true },
-  { title: "Connections", key: "connections", align: "center", sortable: true },
+  {
+    title: "Connections",
+    key: "connections",
+    align: "center",
+    sortable: true,
+  },
   {
     title: "Active Queries",
     key: "active_queries",
@@ -153,7 +248,8 @@ const formatNumber = (val) => {
       <h3 class="text-h6 mb-2">No Database Metrics</h3>
       <p class="text-body-2 text-medium-emphasis">
         We couldn't detect any database metrics for this device. Make sure
-        MySQL/MariaDB is running and accessible by the agent.
+        MySQL/MariaDB is running and the database config is
+        <strong>active</strong>.
       </p>
     </div>
 
@@ -183,6 +279,25 @@ const formatNumber = (val) => {
           Refresh Now
         </v-btn>
       </div>
+
+      <!-- Multi-DB Tabs -->
+      <v-tabs
+        v-if="isMultiDb && dbPrefixes.length > 1"
+        v-model="activeDbTab"
+        density="compact"
+        class="mb-4"
+        color="primary"
+      >
+        <v-tab
+          v-for="prefix in dbPrefixes"
+          :key="prefix"
+          :value="prefix"
+        >
+          <v-icon start size="18">mdi-database</v-icon>
+          {{ getLabelForPrefix(prefix) }}
+        </v-tab>
+      </v-tabs>
+
       <!-- Replication Status -->
       <div v-if="isSlave" class="db-section">
         <div class="db-section__title">
@@ -369,7 +484,7 @@ const formatNumber = (val) => {
           <v-icon size="18" class="mr-2" color="error"
             >mdi-alert-octagon</v-icon
           >
-          Slow Queries (Total: {{ dbMetrics.slow_queries?.value || 0 }}, Visible: {{ slowQueries.length }})
+          Slow Queries (Total: {{ activeTabMetrics.slow_queries?.value || 0 }}, Visible: {{ slowQueries.length }})
         </div>
         <p class="text-caption text-medium-emphasis mb-1">
           Recent queries that exceeded the slow query threshold.

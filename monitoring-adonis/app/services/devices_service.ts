@@ -17,6 +17,7 @@ import DockerService from '#services/docker_service'
 import DeviceActiveUser from '#models/device_active_user'
 import logger from '@adonisjs/core/services/logger'
 import BroadcastService from '#services/broadcast_service'
+import DeviceDatabase from '#models/device_database'
 
 import { escapeLikePattern } from '#helpers/string_helper'
 
@@ -281,7 +282,7 @@ export default class DevicesService {
     ) {
       qb.where('user_id', user.id)
     }
-    const device = await qb.preload('group').preload('custom_oids').preload('spec').firstOrFail()
+    const device = await qb.preload('group').preload('custom_oids').preload('spec').preload('databases').firstOrFail()
     return device
   }
 
@@ -407,6 +408,11 @@ export default class DevicesService {
       await device.related('custom_oids').createMany(data.custom_oids)
     }
 
+    // Create database configs if provided
+    if (data.databases && Array.isArray(data.databases)) {
+      await device.related('databases').createMany(data.databases)
+    }
+
     // Attempt initial name sync
     try {
       const info = await this.protocol.resolve(device).getSystemInfo(device)
@@ -447,6 +453,52 @@ export default class DevicesService {
     if (data.custom_oids && Array.isArray(data.custom_oids)) {
       await device.related('custom_oids').query().delete()
       await device.related('custom_oids').createMany(data.custom_oids)
+    }
+
+    // Sync database configs: delete removed, update existing, create new
+    if (data.databases && Array.isArray(data.databases)) {
+      const incomingIds = data.databases.filter((d: any) => d.id).map((d: any) => d.id)
+
+      // Delete configs that were removed
+      await DeviceDatabase.query()
+        .where('device_id', device.id)
+        .if(incomingIds.length > 0, (q) => q.whereNotIn('id', incomingIds))
+        .if(incomingIds.length === 0, () => {})
+        .delete()
+
+      if (incomingIds.length === 0 && data.databases.length === 0) {
+        // Delete all if empty array sent
+        await DeviceDatabase.query().where('device_id', device.id).delete()
+      }
+
+      for (const dbData of data.databases) {
+        if (dbData.id) {
+          // Update existing
+          await DeviceDatabase.query()
+            .where('id', dbData.id)
+            .where('device_id', device.id)
+            .update({
+              label: dbData.label,
+              db_type: dbData.db_type,
+              db_host: dbData.db_host,
+              db_port: dbData.db_port,
+              db_username: dbData.db_username,
+              db_password: dbData.db_password,
+              is_active: dbData.is_active ?? true,
+            })
+        } else {
+          // Create new
+          await device.related('databases').create({
+            label: dbData.label,
+            db_type: dbData.db_type,
+            db_host: dbData.db_host,
+            db_port: dbData.db_port,
+            db_username: dbData.db_username,
+            db_password: dbData.db_password,
+            is_active: dbData.is_active ?? true,
+          })
+        }
+      }
     }
 
     try {

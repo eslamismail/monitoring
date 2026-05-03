@@ -6,6 +6,7 @@ import MetricCollectorFactory from '#services/metric_collector_factory'
 import DiskCollector from '#services/collectors/disk_collector'
 import NetworkCollector from '#services/collectors/network_collector'
 import CustomCollector from '#services/collectors/custom_collector'
+import DatabaseCollector from '#services/collectors/database_collector'
 import AlertEngineService from '#services/alert_engine_service'
 import SettingsService from '#services/settings_service'
 import ProtocolResolver from '#services/protocol_resolver'
@@ -23,7 +24,7 @@ import DockerService from '#services/docker_service'
 @inject()
 export default class MetricCollectorService {
   /* ── Resilience constants ───────────────────────── */
-  private static readonly DEVICE_TIMEOUT_MS = 60_000 // 60s max per device
+  private static readonly DEVICE_TIMEOUT_MS = 120_000 // 120s max per device (increased for sequential WinRM)
   private static readonly CIRCUIT_FAILURE_THRESHOLD = 3 // open circuit after N consecutive failures
   private static readonly CIRCUIT_COOLDOWN_MS = 5 * 60_000 // 5-minute cooldown before retry
 
@@ -178,6 +179,21 @@ export default class MetricCollectorService {
                 )
               )
             }
+          } else if (collector instanceof DatabaseCollector) {
+            const results = await collector.collectAll(device, force)
+            for (const r of results) {
+              metricsData.push(
+                this.buildMetricData(
+                  device,
+                  MetricType.DATABASE,
+                  r.value,
+                  r.unit,
+                  now,
+                  r.identifier,
+                  r.metadata
+                )
+              )
+            }
           } else {
             const result = await collector.collect(device, force)
             if (result) {
@@ -192,35 +208,6 @@ export default class MetricCollectorService {
                   result.metadata
                 )
               )
-            }
-
-            // Also check for multiple metrics (collectAll) if the collector supports it
-            // but isn't one of the specialized types handled above
-            if (
-              typeof collector.collectAll === 'function' &&
-              !(collector instanceof DiskCollector) &&
-              !(collector instanceof NetworkCollector) &&
-              !(collector instanceof CustomCollector)
-            ) {
-              const results = await collector.collectAll(device, force)
-              // The first result is already handled by collect() above (usually)
-              // but Disk/Network etc handle their own pushing.
-              // For ActiveUsersCollector, collect() calls collectAll() and returns the first result.
-              // So we should only push from index 1 onwards to avoid duplication.
-              for (let i = 1; i < results.length; i++) {
-                const r = results[i]
-                metricsData.push(
-                  this.buildMetricData(
-                    device,
-                    (r.metadata?.type || collector.getType()) as MetricType,
-                    r.value,
-                    r.unit,
-                    now,
-                    r.identifier,
-                    r.metadata
-                  )
-                )
-              }
             }
           }
         } catch (e: any) {

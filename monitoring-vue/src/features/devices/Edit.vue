@@ -26,6 +26,8 @@ const {
   testConnection,
   addCustomMetric,
   removeCustomMetric,
+  addDatabase,
+  removeDatabase,
   populateFromDevice,
 } = useDeviceForm();
 
@@ -109,6 +111,8 @@ const submit = async () => {
       @submit="submit"
       @add-custom-metric="addCustomMetric"
       @remove-custom-metric="removeCustomMetric"
+      @add-database="addDatabase"
+      @remove-database="removeDatabase"
     />
   </div>
 </template>

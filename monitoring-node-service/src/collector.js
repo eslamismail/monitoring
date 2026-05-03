@@ -30,7 +30,7 @@ export class SystemCollector {
     this._pollingActive = false;
     this._lastCpuTimes = this.getCpuTicks();
     this._dbPromise = null;
-    this.dbMonitorEnabled = false;
+    this.dbMonitorEnabled = true;
   }
 
   updateDbConfig(config) {
@@ -92,18 +92,16 @@ export class SystemCollector {
 
   async refreshCriticalMetrics() {
     return this.trace("refreshCriticalMetrics", async () => {
-      const [cpu, memory, processes, database] = await Promise.allSettled([
+      const [cpu, memory, processes] = await Promise.allSettled([
         this.fetchCpuMetrics(),
         this.fetchMemoryMetrics(),
         this.fetchProcesses(100),
-        this.dbMonitorEnabled ? this.fetchDatabaseMetrics(this.dbConfig) : Promise.resolve([]),
       ]);
 
       if (cpu.status === "fulfilled") this.state.cpu = cpu.value;
       if (memory.status === "fulfilled") this.state.memory = memory.value;
       if (processes.status === "fulfilled")
         this.state.processes = processes.value;
-      if (database.status === "fulfilled") this.state.database = database.value;
 
       this.state.lastUpdate = new Date().toISOString();
     });
@@ -167,40 +165,75 @@ export class SystemCollector {
   }
 
   async fetchDatabaseMetrics(config = {}) {
-    if (!this.dbMonitorEnabled) {
-      return [];
-    }
+    const metrics = [];
+    try {
+      const mergedConfig = { ...this.dbConfig, ...config };
+      const { host, port, username, password, type } = mergedConfig;
 
-    if (this._dbPromise) {
-      return this._dbPromise;
-    }
+      const dbUser = username;
+      const dbPass = password;
+      const dbPort = port || 3306;
+      let dbHost = host || "127.0.0.1";
 
-    this._dbPromise = (async () => {
-      const metrics = [];
-      try {
-        const mergedConfig = { ...this.dbConfig, ...config };
-        const { host, port, username, password } = mergedConfig;
+      // Auto-detect if dbHost is a running Docker container
+      const containerId = await this.executeCommand(
+        `docker ps -q -f name=^${dbHost}$`,
+        {},
+        { silent: true },
+      )
+        .then((out) => out?.trim())
+        .catch(() => null);
 
-        const dbUser = username;
-        const dbPass = password;
-        const dbPort = port;
-        const dbHost = host || "127.0.0.1";
+      const isDocker = !!containerId || type === "docker";
 
-        const env = {};
-        if (dbPass) env.MYSQL_PWD = dbPass;
+      // If host is localhost, force 127.0.0.1 to avoid socket/named pipe issues
+      if (dbHost === "localhost") dbHost = "127.0.0.1";
 
-        let auth = "";
-        if (dbUser) auth += ` -u${dbUser}`;
+      const env = {};
+      if (dbPass) env.MYSQL_PWD = dbPass;
+
+      // Base authentication and connection arguments
+      const commonArgs = `--connect-timeout=5 --protocol=tcp`;
+
+      let auth = `${commonArgs}`;
+      if (dbUser) auth += ` -u${dbUser}`;
+
+      // When using Docker exec, we usually connect to localhost inside the container
+      if (isDocker) {
+        auth += ` -h127.0.0.1`;
+        // Some docker environments prefer -p directly
+        if (dbPass) auth += ` -p${dbPass}`;
+      } else {
         if (dbPort) auth += ` -P${dbPort}`;
         auth += ` -h${dbHost}`;
+      }
 
-        // 1. Try to get general status via mysqladmin (fast)
-        const cmdStatus = `mysqladmin ${auth} status`;
-        const statusOutput = await this.executeCommand(cmdStatus, env, {
-          silent: true,
-        }).catch(() => null);
+      const runCmd = async (baseCmd) => {
+        let fullCmd = baseCmd;
+        let finalEnv = { ...env };
 
-        if (statusOutput) {
+        if (isDocker) {
+          // Explicitly pass MYSQL_PWD to docker exec
+          fullCmd = `docker exec -i -e MYSQL_PWD=${dbPass || ""} ${dbHost} ${baseCmd}`;
+          finalEnv = {}; // Clear host env since we passed it via -e
+        }
+
+        return this.executeCommand(fullCmd, finalEnv, { silent: false }).catch(
+          (err) => {
+            console.error(`[Database] Command failed: ${fullCmd}`, err.message);
+            return null;
+          },
+        );
+      };
+
+      console.log(
+        `[Database] Mode: ${isDocker ? "Docker (exec)" : "Network (TCP)"} for ${dbHost}`,
+      );
+
+      // 1. Try to get general status via mysqladmin (fast)
+      const statusOutput = await runCmd(`mysqladmin ${auth} status`);
+
+      if (statusOutput) {
         // Example output: Uptime: 1234  Threads: 5  Questions: 678 ...
         const uptime = statusOutput.match(/Uptime:\s+(\d+)/);
         const threads = statusOutput.match(/Threads:\s+(\d+)/);
@@ -262,10 +295,9 @@ export class SystemCollector {
       }
 
       // 2. Try to get replication status (crucial for this project context)
-      const cmdSlave = `mysql ${auth} -e "SHOW SLAVE STATUS\\G"`;
-      const slaveOutput = await this.executeCommand(cmdSlave, env, {
-        silent: true,
-      }).catch(() => null);
+      const slaveOutput = await runCmd(
+        `mysql ${auth} -e "SHOW SLAVE STATUS\\G"`,
+      );
 
       if (slaveOutput) {
         const ioRunning = slaveOutput.match(/Slave_IO_Running:\s+(\w+)/);
@@ -295,10 +327,9 @@ export class SystemCollector {
       }
 
       // 3. Get active databases with connection counts and find slow queries
-      const cmdFullProcessList = `mysql ${auth} -e "SHOW FULL PROCESSLIST\\G"`;
-      const processOutput = await this.executeCommand(cmdFullProcessList, env, {
-        silent: true,
-      }).catch((err) => null);
+      const processOutput = await runCmd(
+        `mysql ${auth} -e "SHOW FULL PROCESSLIST\\G"`,
+      );
 
       if (processOutput) {
         const blocks = processOutput.split("***************************");
@@ -378,10 +409,9 @@ export class SystemCollector {
         }
 
         // 4. Try to get historical slow queries from mysql.slow_log if available
-        const cmdHistory = `mysql ${auth} -e "SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20\\G"`;
-        const historyOutput = await this.executeCommand(cmdHistory, env, {
-          silent: true,
-        }).catch(() => null);
+        const historyOutput = await runCmd(
+          `mysql ${auth} -e "SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20\\G"`,
+        );
 
         const historicalSlowQueries = [];
         if (historyOutput) {
@@ -449,13 +479,10 @@ export class SystemCollector {
         console.error("Database metrics collection failed:", err.message);
       }
     } finally {
-      this._dbPromise = null;
+      // No shared promise to clear
     }
     return metrics;
-  })();
-
-  return this._dbPromise;
-}
+  }
 
   // ---------------- SYSTEM ----------------
 

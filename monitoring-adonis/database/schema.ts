@@ -136,6 +136,33 @@ export class DeviceActiveUserSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class DeviceDatabaseSchema extends BaseModel {
+  static $columns = ['createdAt', 'dbHost', 'dbPassword', 'dbPort', 'dbType', 'dbUsername', 'deviceId', 'id', 'isActive', 'label', 'updatedAt'] as const
+  $columns = DeviceDatabaseSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime | null
+  @column()
+  declare dbHost: string | null
+  @column()
+  declare dbPassword: string | null
+  @column()
+  declare dbPort: number | null
+  @column()
+  declare dbType: string | null
+  @column()
+  declare dbUsername: string | null
+  @column()
+  declare deviceId: number | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isActive: boolean | null
+  @column()
+  declare label: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class DeviceGroupSchema extends BaseModel {
   static $columns = ['color', 'createdAt', 'description', 'id', 'name', 'updatedAt', 'userId'] as const
   $columns = DeviceGroupSchema.$columns

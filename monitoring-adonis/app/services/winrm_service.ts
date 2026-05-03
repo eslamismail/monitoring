@@ -1,11 +1,13 @@
 import { runPowershell } from 'winrm-client' // Adjusted path
 import Device from '#models/device'
+import DeviceDatabase from '#models/device_database'
 import logger from '@adonisjs/core/services/logger'
 import { DeviceProtocolService } from '#services/collectors/collector_interface'
 
 export default class WinrmService implements DeviceProtocolService {
   private static readonly WINRM_TIMEOUT_MS = 60_000 // Increased to 60s for slow Windows servers
   private netHistory = new Map<number, Map<string, { rx: number; tx: number; timestamp: number }>>()
+  private deviceQueues = new Map<number, Promise<void>>()
 
   private getOptions(device: Device) {
     if (!device.ip_address) {
@@ -51,57 +53,69 @@ export default class WinrmService implements DeviceProtocolService {
 
   /** Execute PowerShell */
   private async executePs(device: Device, command: string): Promise<any> {
-    const { host, username, password, port, useHttps, rejectUnauthorized } = this.getOptions(device)
+    // Get the current queue for this device (or start with a resolved promise)
+    const currentQueue = this.deviceQueues.get(device.id) || Promise.resolve()
 
-    // NEW: Safely strip comments and join lines with spaces.
-    // We use space instead of semicolon because semicolons after '{' are invalid in PowerShell.
-    // Query authors should ensure statements are semicolon-terminated if they aren't block-delimited.
-    const sanitizedCommand = command
-      .split('\n')
-      .map((line) => {
-        const commentIdx = line.indexOf('#')
-        return (commentIdx !== -1 ? line.substring(0, commentIdx) : line).trim()
-      })
-      .filter((line) => line.length > 0)
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim()
+    // Create the next task in the chain
+    const nextTask = currentQueue.then(async () => {
+      const { host, username, password, port, useHttps, rejectUnauthorized } =
+        this.getOptions(device)
 
-    try {
-      const result = await this.withTimeout(
-        runPowershell(
-          sanitizedCommand,
-          host,
-          username,
-          password,
-          port,
-          useHttps,
-          rejectUnauthorized
+      const sanitizedCommand = command
+        .split('\n')
+        .map((line) => {
+          const commentIdx = line.indexOf('#')
+          return (commentIdx !== -1 ? line.substring(0, commentIdx) : line).trim()
+        })
+        .filter((line) => line.length > 0)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+
+      try {
+        const result = await this.withTimeout(
+          runPowershell(
+            sanitizedCommand,
+            host,
+            username,
+            password,
+            port,
+            useHttps,
+            rejectUnauthorized
+          )
         )
-      )
 
-      if (typeof result === 'string') {
-        const jsonContent = this.tryExtractJson(result)
-        if (jsonContent) {
-          try {
-            return this.normalizeKeys(JSON.parse(jsonContent))
-          } catch {
-            // Fallback if parse fails
+        if (typeof result === 'string') {
+          const jsonContent = this.tryExtractJson(result)
+          if (jsonContent) {
+            try {
+              return this.normalizeKeys(JSON.parse(jsonContent))
+            } catch {
+              // Fallback if parse fails
+            }
           }
+          return result.trim()
         }
-        return result.trim()
+
+        return this.normalizeKeys(result)
+      } catch (error: unknown) {
+        let message = error instanceof Error ? error.message : 'Unknown WinRM error'
+
+        logger.error(
+          `WinRM execution failed for device ${device.id}: ${message}. Command sent: [${sanitizedCommand}]`
+        )
+
+        throw new Error(message)
       }
+    })
 
-      return this.normalizeKeys(result)
-    } catch (error: unknown) {
-      let message = error instanceof Error ? error.message : 'Unknown WinRM error'
+    // Update the queue (ignore errors in the chain so it doesn't stay stuck)
+    this.deviceQueues.set(
+      device.id,
+      nextTask.then(() => {}).catch(() => {})
+    )
 
-      logger.error(
-        `WinRM execution failed for device ${device.id}: ${message}. Command sent: [${sanitizedCommand}]`
-      )
-
-      throw new Error(message)
-    }
+    return nextTask
   }
 
   /** Try to find a JSON block in a string (between [ ] or { }) */
@@ -176,8 +190,13 @@ export default class WinrmService implements DeviceProtocolService {
 
   /** Uptime */
   public async getUptime(device: Device, _force?: boolean): Promise<number | null> {
-    const info = await this.getSystemInfo(device)
-    return info.sys_up_time !== undefined ? Number(info.sys_up_time) : null
+    const cmd = `[Math]::Round((New-TimeSpan -Start (Get-CimInstance Win32_OperatingSystem).LastBootUpTime -End (Get-Date)).TotalSeconds, 0)`
+    try {
+      const result = await this.executePs(device, cmd)
+      return this.toSafeNumber(this.ensureObject(result))
+    } catch {
+      return null
+    }
   }
 
   /** Active Users */
@@ -618,250 +637,339 @@ export default class WinrmService implements DeviceProtocolService {
     }
   }
 
-  async getDatabaseMetrics(device: Device, _force?: boolean): Promise<any[] | null> {
+  async getDatabaseMetrics(device: Device, force?: boolean): Promise<any[] | null> {
     if (!device.db_monitor || device.db_type !== 'mysql') {
       return null
     }
 
-    const host = device.db_host || '127.0.0.1'
-    const port = device.db_port || 3306
-    const user = device.db_username || ''
-    const pass = device.db_password || ''
+    return this.collectDatabaseMetrics(
+      device,
+      {
+        host: device.db_host || '127.0.0.1',
+        port: device.db_port || 3306,
+        user: device.db_username || '',
+        pass: device.db_password || '',
+        type: device.db_type,
+      },
+      force
+    )
+  }
 
-    let auth = ''
-    if (user) auth += `-u ${user} `
-    if (port) auth += `-P ${port} `
-    auth += `-h ${host}`
+  async getDatabaseMetricsForConfig(
+    device: Device,
+    dbConfig: DeviceDatabase,
+    force?: boolean
+  ): Promise<any[] | null> {
+    if (dbConfig.db_type !== 'mysql' && dbConfig.db_type !== 'mariadb') {
+      return null
+    }
 
-    const envCmd = pass ? `$env:MYSQL_PWD='${pass}'; ` : ''
+    return this.collectDatabaseMetrics(
+      device,
+      {
+        host: dbConfig.db_host || '127.0.0.1',
+        port: dbConfig.db_port || 3306,
+        user: dbConfig.db_username || '',
+        pass: dbConfig.db_password || '',
+        type: dbConfig.db_type,
+        label: dbConfig.label,
+      },
+      force
+    )
+  }
 
-    const cmd = `
-      $ErrorActionPreference = 'Continue';
-      ${envCmd}
-      $status = mysqladmin ${auth} status 2>&1 | Out-String;
-      $slave = mysql ${auth} -e 'SHOW SLAVE STATUS\\G' 2>&1 | Out-String;
-      $process = mysql ${auth} -e 'SHOW FULL PROCESSLIST\\G' 2>&1 | Out-String;
-      $history = mysql ${auth} -e 'SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20\\G' 2>&1 | Out-String;
+  /**
+   * Internal helper to collect database metrics with Docker support (parity with local agent)
+   */
+  private dockerCheckCache = new Map<number, { isDocker: boolean; timestamp: number }>()
 
-      @{
-        statusoutput = $status;
-        slaveoutput = $slave;
-        processoutput = $process;
-        historyoutput = $history;
-      } | ConvertTo-Json -Depth 3
-    `.trim()
+  /**
+   * Internal helper to collect database metrics with Docker support (parity with local agent)
+   */
+  private async collectDatabaseMetrics(
+    device: Device,
+    config: { host: string; port: number; user: string; pass: string; type: string; label?: string },
+    _force?: boolean
+  ): Promise<any[] | null> {
+    const { host, port, user, pass } = config
 
     try {
-      const result = await this.executePs(device, cmd)
-      const data = this.ensureObject(result)
+      // 1. Auto-detect if host is a Docker container on the remote Windows machine
+      // Cache the result for 5 minutes per device to avoid redundant expensive WinRM calls
+      const cacheKey = device.id
+      const cached = this.dockerCheckCache.get(cacheKey)
+      let isDocker = false
 
-      if (!data) return null
-
-      const metrics: any[] = []
-
-      // 1. Status
-      if (data.statusoutput && typeof data.statusoutput === 'string') {
-        const statusOutput = data.statusoutput
-        const uptime = statusOutput.match(/Uptime:\s+(\d+)/)
-        const threads = statusOutput.match(/Threads:\s+(\d+)/)
-        const questions = statusOutput.match(/Questions:\s+(\d+)/)
-        const slowQueries = statusOutput.match(/Slow queries:\s+(\d+)/)
-        const opens = statusOutput.match(/Opens:\s+(\d+)/)
-        const flushTables = statusOutput.match(/Flush tables:\s+(\d+)/)
-        const openTables = statusOutput.match(/Open tables:\s+(\d+)/)
-        const qps = statusOutput.match(/Queries per second avg:\s+([\d.]+)/)
-
-        if (uptime)
-          metrics.push({ identifier: 'uptime', value: parseInt(uptime[1], 10), unit: 'seconds' })
-        if (threads)
-          metrics.push({ identifier: 'threads', value: parseInt(threads[1], 10), unit: 'threads' })
-        if (questions)
-          metrics.push({
-            identifier: 'questions',
-            value: parseInt(questions[1], 10),
-            unit: 'queries',
-          })
-        if (slowQueries)
-          metrics.push({
-            identifier: 'slow_queries',
-            value: parseInt(slowQueries[1], 10),
-            unit: 'queries',
-          })
-        if (opens)
-          metrics.push({ identifier: 'opens', value: parseInt(opens[1], 10), unit: 'tables' })
-        if (flushTables)
-          metrics.push({
-            identifier: 'flush_tables',
-            value: parseInt(flushTables[1], 10),
-            unit: 'tables',
-          })
-        if (openTables)
-          metrics.push({
-            identifier: 'open_tables',
-            value: parseInt(openTables[1], 10),
-            unit: 'tables',
-          })
-        if (qps)
-          metrics.push({
-            identifier: 'queries_per_second_avg',
-            value: parseFloat(qps[1]),
-            unit: 'qps',
-          })
-      }
-
-      // 2. Slave Status
-      if (data.slaveoutput && typeof data.slaveoutput === 'string') {
-        const slaveOutput = data.slaveoutput
-        const ioRunning = slaveOutput.match(/Slave_IO_Running:\s+(\w+)/)
-        const sqlRunning = slaveOutput.match(/Slave_SQL_Running:\s+(\w+)/)
-        const behind = slaveOutput.match(/Seconds_Behind_Master:\s+(\d+)/)
-
-        if (ioRunning)
-          metrics.push({
-            identifier: 'slave_io_running',
-            value: ioRunning[1].toLowerCase() === 'yes' ? 1 : 0,
-            unit: 'status',
-            metadata: { text: ioRunning[1] },
-          })
-        if (sqlRunning)
-          metrics.push({
-            identifier: 'slave_sql_running',
-            value: sqlRunning[1].toLowerCase() === 'yes' ? 1 : 0,
-            unit: 'status',
-            metadata: { text: sqlRunning[1] },
-          })
-        if (behind)
-          metrics.push({
-            identifier: 'seconds_behind_master',
-            value: parseInt(behind[1], 10),
-            unit: 'seconds',
-          })
-      }
-
-      const slowQueriesList: any[] = []
-
-      // 3. Process List
-      if (data.processoutput && typeof data.processoutput === 'string') {
-        const processOutput = data.processoutput
-        const blocks = processOutput.split('***************************')
-        const dbCounts: Record<string, number> = {}
-        const activeQueries: Record<string, number> = {}
-
-        blocks.forEach((block: string) => {
-          if (!block.trim()) return
-
-          const idMatch = block.match(/Id:\s+(\d+)/)
-          const userMatch = block.match(/User:\s+([^\n]+)/)
-          const hostMatch = block.match(/Host:\s+([^\n]+)/)
-          const dbMatch = block.match(/db:\s+([^\n]+)/)
-          const commandMatch = block.match(/Command:\s+([^\n]+)/)
-          const timeMatch = block.match(/Time:\s+(\d+)/)
-          const stateMatch = block.match(/State:\s+([^\n]+)/)
-          const infoMatch = block.match(/Info:\s+([\s\S]+)$/)
-
-          if (idMatch) {
-            const dbName = !dbMatch || dbMatch[1].trim() === 'NULL' ? 'system' : dbMatch[1].trim()
-            const command = commandMatch ? commandMatch[1].trim() : 'Sleep'
-            const time = timeMatch ? parseInt(timeMatch[1], 10) : 0
-            const info = infoMatch ? infoMatch[1].trim() : ''
-            const user = userMatch ? userMatch[1].trim() : ''
-            const host = hostMatch ? hostMatch[1].trim() : ''
-            const state = stateMatch ? stateMatch[1].trim() : ''
-
-            dbCounts[dbName] = (dbCounts[dbName] || 0) + 1
-            if (command !== 'Sleep' && command !== 'Connect' && command !== 'Binlog Dump') {
-              activeQueries[dbName] = (activeQueries[dbName] || 0) + 1
-
-              if (time >= 5 && info && !info.includes('SHOW FULL PROCESSLIST')) {
-                slowQueriesList.push({
-                  id: idMatch[1],
-                  user,
-                  host,
-                  db: dbName,
-                  time,
-                  state,
-                  query: info,
-                })
-              }
-            }
-          }
-        })
-
-        const databases = Object.keys(dbCounts).map((name) => ({
-          name,
-          connections: dbCounts[name],
-          active_queries: activeQueries[name] || 0,
-        }))
-
-        if (databases.length > 0) {
-          metrics.push({
-            identifier: 'active_databases_list',
-            value: databases.length,
-            unit: 'databases',
-            metadata: { databases },
-          })
+      if (cached && Date.now() - cached.timestamp < 300_000) {
+        isDocker = cached.isDocker
+      } else {
+        try {
+          // Use double quotes for the filter to avoid PowerShell regex parsing issues with ^ and $
+          const containerIdCmd = `if (Get-Command docker -ErrorAction SilentlyContinue) { (docker ps -q -f "name=^${host}$") | Out-String }`
+          const output = await this.executePs(device, containerIdCmd)
+          const containerId = typeof output === 'string' ? output.trim() : ''
+          isDocker = !!containerId && /^[a-f0-9]+$/.test(containerId)
+          this.dockerCheckCache.set(cacheKey, { isDocker, timestamp: Date.now() })
+        } catch {
+          // Docker not installed or command failed, assume not docker
         }
       }
 
-      // 4. Historical slow queries
-      const historicalSlowQueries: any[] = []
-      if (data.historyoutput && typeof data.historyoutput === 'string') {
-        const historyOutput = data.historyoutput
-        const hBlocks = historyOutput.split('***************************')
-        hBlocks.forEach((block: string) => {
-          if (!block.trim()) return
-          const timeMatch = block.match(/start_time:\s+([^\n]+)/)
-          const userMatch = block.match(/user_host:\s+([^\n]+)/)
-          const qTimeMatch = block.match(/query_time:\s+([^\n]+)/)
-          const dbMatch = block.match(/db:\s+([^\n]+)/)
-          const queryMatch = block.match(/query:\s+([\s\S]+)$/)
+      let dbHost = host
+      if (dbHost === 'localhost') dbHost = '127.0.0.1'
 
-          if (queryMatch) {
-            const qTimeStr = qTimeMatch ? qTimeMatch[1].trim() : '00:00:00'
-            const parts = qTimeStr.split(':')
-            let seconds = 0
-            if (parts.length === 3) {
-              seconds =
-                parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2])
-            }
+      // 2. Prepare authentication and commands
+      const commonArgs = `--connect-timeout=5 --protocol=tcp`
+      let auth = `${commonArgs}`
+      if (user) auth += ` -u${user}`
 
-            historicalSlowQueries.push({
-              id: 'HIST',
-              user: userMatch ? userMatch[1].trim() : '',
-              db: !dbMatch || dbMatch[1].trim() === 'NULL' ? 'system' : dbMatch[1].trim(),
-              time: Math.round(seconds),
-              query: queryMatch[1].trim(),
-              start_time: timeMatch ? timeMatch[1].trim() : null,
-              is_historical: true,
-            })
-          }
-        })
+      if (isDocker) {
+        auth += ` -h127.0.0.1`
+        if (pass) auth += ` -p${pass}`
+      } else {
+        if (port) auth += ` -P${port}`
+        auth += ` -h${dbHost}`
       }
 
-      const mergedSlowQueries = [...slowQueriesList]
-      const liveQueriesText = new Set(slowQueriesList.map((q) => q.query))
+      const escapedPass = pass.replace(/'/g, "''")
+      const envCmd = !isDocker && pass ? `$env:MYSQL_PWD='${escapedPass}'; ` : ''
 
-      historicalSlowQueries.forEach((hq) => {
-        if (!liveQueriesText.has(hq.query)) {
-          mergedSlowQueries.push(hq)
+      const runCmd = (baseCmd: string) => {
+        let fullCmd = baseCmd
+        if (isDocker) {
+          // Pass password via env inside docker exec if available
+          const dockerEnv = pass ? `-e MYSQL_PWD='${escapedPass}'` : ''
+          fullCmd = `docker exec -i ${dockerEnv} ${host} ${baseCmd}`
         }
-      })
-
-      if (mergedSlowQueries.length > 0) {
-        metrics.push({
-          identifier: 'slow_queries_list',
-          value: mergedSlowQueries.length,
-          unit: 'queries',
-          metadata: { queries: mergedSlowQueries },
-        })
+        return `${envCmd}${fullCmd}`
       }
 
-      return metrics
+      const [status, slave, process, history] = await Promise.all([
+        this.executePs(device, runCmd(`mysqladmin ${auth} status`)),
+        this.executePs(device, runCmd(`mysql ${auth} -e 'SHOW SLAVE STATUS\\G'`)),
+        this.executePs(device, runCmd(`mysql ${auth} -e 'SHOW FULL PROCESSLIST\\G'`)),
+        this.executePs(device, runCmd(`mysql ${auth} -e 'SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20\\G'`)),
+      ])
+
+      const data = {
+        statusoutput: status,
+        slaveoutput: slave,
+        processoutput: process,
+        historyoutput: history,
+      }
+
+      return this.parseDatabaseOutput(data, device.id, config.label)
     } catch (err: any) {
       logger.error(
-        `Database metrics collection failed for WinRM device ${device.id}: ${err.message}`
+        `Database metrics collection failed for WinRM device ${device.id}${config.label ? ` config "${config.label}"` : ''}: ${err.message}`
       )
       return null
     }
+  }
+
+  /**
+   * Shared parser for database output from both legacy and per-config collection.
+   */
+  private parseDatabaseOutput(data: any, _deviceId: number, _label?: string): any[] {
+    const metrics: any[] = []
+
+    // 1. Status
+    if (data.statusoutput && typeof data.statusoutput === 'string') {
+      const statusOutput = data.statusoutput
+      const uptime = statusOutput.match(/Uptime:\s+(\d+)/)
+      const threads = statusOutput.match(/Threads:\s+(\d+)/)
+      const questions = statusOutput.match(/Questions:\s+(\d+)/)
+      const slowQueries = statusOutput.match(/Slow queries:\s+(\d+)/)
+      const opens = statusOutput.match(/Opens:\s+(\d+)/)
+      const flushTables = statusOutput.match(/Flush tables:\s+(\d+)/)
+      const openTables = statusOutput.match(/Open tables:\s+(\d+)/)
+      const qps = statusOutput.match(/Queries per second avg:\s+([\d.]+)/)
+
+      if (uptime)
+        metrics.push({ identifier: 'uptime', value: parseInt(uptime[1], 10), unit: 'seconds' })
+      if (threads)
+        metrics.push({ identifier: 'threads', value: parseInt(threads[1], 10), unit: 'threads' })
+      if (questions)
+        metrics.push({
+          identifier: 'questions',
+          value: parseInt(questions[1], 10),
+          unit: 'queries',
+        })
+      if (slowQueries)
+        metrics.push({
+          identifier: 'slow_queries',
+          value: parseInt(slowQueries[1], 10),
+          unit: 'queries',
+        })
+      if (opens)
+        metrics.push({ identifier: 'opens', value: parseInt(opens[1], 10), unit: 'tables' })
+      if (flushTables)
+        metrics.push({
+          identifier: 'flush_tables',
+          value: parseInt(flushTables[1], 10),
+          unit: 'tables',
+        })
+      if (openTables)
+        metrics.push({
+          identifier: 'open_tables',
+          value: parseInt(openTables[1], 10),
+          unit: 'tables',
+        })
+      if (qps)
+        metrics.push({
+          identifier: 'queries_per_second_avg',
+          value: parseFloat(qps[1]),
+          unit: 'qps',
+        })
+    }
+
+    // 2. Slave Status
+    if (data.slaveoutput && typeof data.slaveoutput === 'string') {
+      const slaveOutput = data.slaveoutput
+      const ioRunning = slaveOutput.match(/Slave_IO_Running:\s+(\w+)/)
+      const sqlRunning = slaveOutput.match(/Slave_SQL_Running:\s+(\w+)/)
+      const behind = slaveOutput.match(/Seconds_Behind_Master:\s+(\d+)/)
+
+      if (ioRunning)
+        metrics.push({
+          identifier: 'slave_io_running',
+          value: ioRunning[1].toLowerCase() === 'yes' ? 1 : 0,
+          unit: 'status',
+          metadata: { text: ioRunning[1] },
+        })
+      if (sqlRunning)
+        metrics.push({
+          identifier: 'slave_sql_running',
+          value: sqlRunning[1].toLowerCase() === 'yes' ? 1 : 0,
+          unit: 'status',
+          metadata: { text: sqlRunning[1] },
+        })
+      if (behind)
+        metrics.push({
+          identifier: 'seconds_behind_master',
+          value: parseInt(behind[1], 10),
+          unit: 'seconds',
+        })
+    }
+
+    const slowQueriesList: any[] = []
+
+    // 3. Process List
+    if (data.processoutput && typeof data.processoutput === 'string') {
+      const processOutput = data.processoutput
+      const blocks = processOutput.split('***************************')
+      const dbCounts: Record<string, number> = {}
+      const activeQueries: Record<string, number> = {}
+
+      blocks.forEach((block: string) => {
+        if (!block.trim()) return
+
+        const idMatch = block.match(/Id:\s+(\d+)/)
+        const userMatch = block.match(/User:\s+([^\n]+)/)
+        const hostMatch = block.match(/Host:\s+([^\n]+)/)
+        const dbMatch = block.match(/db:\s+([^\n]+)/)
+        const commandMatch = block.match(/Command:\s+([^\n]+)/)
+        const timeMatch = block.match(/Time:\s+(\d+)/)
+        const stateMatch = block.match(/State:\s+([^\n]+)/)
+        const infoMatch = block.match(/Info:\s+([\s\S]+)$/)
+
+        if (idMatch) {
+          const dbName = !dbMatch || dbMatch[1].trim() === 'NULL' ? 'system' : dbMatch[1].trim()
+          const command = commandMatch ? commandMatch[1].trim() : 'Sleep'
+          const time = timeMatch ? parseInt(timeMatch[1], 10) : 0
+          const info = infoMatch ? infoMatch[1].trim() : ''
+          const user = userMatch ? userMatch[1].trim() : ''
+          const host = hostMatch ? hostMatch[1].trim() : ''
+          const state = stateMatch ? stateMatch[1].trim() : ''
+
+          dbCounts[dbName] = (dbCounts[dbName] || 0) + 1
+          if (command !== 'Sleep' && command !== 'Connect' && command !== 'Binlog Dump') {
+            activeQueries[dbName] = (activeQueries[dbName] || 0) + 1
+
+            if (time >= 5 && info && !info.includes('SHOW FULL PROCESSLIST')) {
+              slowQueriesList.push({
+                id: idMatch[1],
+                user,
+                host,
+                db: dbName,
+                time,
+                state,
+                query: info,
+              })
+            }
+          }
+        }
+      })
+
+      const databases = Object.keys(dbCounts).map((name) => ({
+        name,
+        connections: dbCounts[name],
+        active_queries: activeQueries[name] || 0,
+      }))
+
+      if (databases.length > 0) {
+        metrics.push({
+          identifier: 'active_databases_list',
+          value: databases.length,
+          unit: 'databases',
+          metadata: { databases },
+        })
+      }
+    }
+
+    // 4. Historical slow queries
+    const historicalSlowQueries: any[] = []
+    if (data.historyoutput && typeof data.historyoutput === 'string') {
+      const historyOutput = data.historyoutput
+      const hBlocks = historyOutput.split('***************************')
+      hBlocks.forEach((block: string) => {
+        if (!block.trim()) return
+        const timeMatch = block.match(/start_time:\s+([^\n]+)/)
+        const userMatch = block.match(/user_host:\s+([^\n]+)/)
+        const qTimeMatch = block.match(/query_time:\s+([^\n]+)/)
+        const dbMatch = block.match(/db:\s+([^\n]+)/)
+        const queryMatch = block.match(/query:\s+([\s\S]+)$/)
+
+        if (queryMatch) {
+          const qTimeStr = qTimeMatch ? qTimeMatch[1].trim() : '00:00:00'
+          const parts = qTimeStr.split(':')
+          let seconds = 0
+          if (parts.length === 3) {
+            seconds =
+              parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2])
+          }
+
+          historicalSlowQueries.push({
+            id: 'HIST',
+            user: userMatch ? userMatch[1].trim() : '',
+            db: !dbMatch || dbMatch[1].trim() === 'NULL' ? 'system' : dbMatch[1].trim(),
+            time: Math.round(seconds),
+            query: queryMatch[1].trim(),
+            start_time: timeMatch ? timeMatch[1].trim() : null,
+            is_historical: true,
+          })
+        }
+      })
+    }
+
+    const mergedSlowQueries = [...slowQueriesList]
+    const liveQueriesText = new Set(slowQueriesList.map((q) => q.query))
+
+    historicalSlowQueries.forEach((hq) => {
+      if (!liveQueriesText.has(hq.query)) {
+        mergedSlowQueries.push(hq)
+      }
+    })
+
+    if (mergedSlowQueries.length > 0) {
+      metrics.push({
+        identifier: 'slow_queries_list',
+        value: mergedSlowQueries.length,
+        unit: 'queries',
+        metadata: { queries: mergedSlowQueries },
+      })
+    }
+
+    return metrics
   }
 }

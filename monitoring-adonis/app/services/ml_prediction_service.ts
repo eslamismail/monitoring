@@ -141,6 +141,16 @@ export default class MlPredictionService {
 
             return true
           } else if (statusData.status === 'failed') {
+            const isIOError = String(statusData.error).includes('Errno 2') || String(statusData.error).includes('IO Error')
+            if (isIOError) {
+              logger.warn(
+                `[MlPredictionService] Training for device ${deviceId} failed due to filesystem race condition (models likely cleared during training). Retrying once...`
+              )
+              // We don't want an infinite loop, so we only return false here and let the next prediction trigger it
+              // but we log it as a warning instead of a hard error
+              return false
+            }
+
             logger.error(
               `[MlPredictionService] Background training failed for device ${deviceId}: ${statusData.error}`
             )

@@ -30,6 +30,8 @@ const emit = defineEmits([
   "submit",
   "addCustomMetric",
   "removeCustomMetric",
+  "addDatabase",
+  "removeDatabase",
 ]);
 
 const setStep = (val) => emit("update:step", val);
@@ -584,8 +586,8 @@ const setPort = (val) => emit("update:currentPort", val);
                       Database Configuration
                     </h3>
                     <p class="text-body-2 text-medium-emphasis">
-                      Configure connection details for deep performance
-                      monitoring.
+                      Configure one or more database servers to monitor on this
+                      device.
                     </p>
                   </div>
                 </div>
@@ -601,62 +603,138 @@ const setPort = (val) => emit("update:currentPort", val);
                 <template v-slot:prepend>
                   <v-icon color="primary">mdi-information-outline</v-icon>
                 </template>
-                Monitoring requires <code>SUPER</code> or
-                <code>REPLICATION CLIENT</code> privileges for full status
-                reporting.
+                Only <strong>MySQL / MariaDB</strong> is supported for now.
+                Oracle and SQL Server support is planned for a future release.
               </v-alert>
 
-              <v-row>
-                <v-col cols="12">
-                  <v-text-field
-                    v-model="form.db_host"
-                    label="Database Host"
-                    placeholder="e.g. 127.0.0.1 or localhost"
-                    variant="outlined"
-                    bg-color="surface"
-                    hint="Use 127.0.0.1 for local connection or the server IP"
-                    persistent-hint
-                    prepend-inner-icon="mdi-ip-network-outline"
-                  />
-                </v-col>
-                <v-col cols="12" sm="8">
-                  <v-select
-                    v-model="form.db_type"
-                    label="Database Type"
-                    :items="['mysql', 'mariadb']"
-                    variant="outlined"
-                    bg-color="surface"
-                  />
-                </v-col>
-                <v-col cols="12" sm="4">
-                  <v-text-field
-                    v-model.number="form.db_port"
-                    label="DB Port"
-                    type="number"
-                    variant="outlined"
-                    bg-color="surface"
-                  />
-                </v-col>
-                <v-col cols="12" sm="6">
-                  <v-text-field
-                    v-model="form.db_username"
-                    label="DB Username"
-                    variant="outlined"
-                    bg-color="surface"
-                    prepend-inner-icon="mdi-account-circle-outline"
-                  />
-                </v-col>
-                <v-col cols="12" sm="6">
-                  <v-text-field
-                    v-model="form.db_password"
-                    label="DB Password"
-                    type="password"
-                    variant="outlined"
-                    bg-color="surface"
-                    prepend-inner-icon="mdi-lock-outline"
-                  />
-                </v-col>
-              </v-row>
+              <!-- Database entries list -->
+              <div
+                v-for="(db, index) in form.databases"
+                :key="index"
+                class="mb-5"
+              >
+                <v-card variant="outlined" class="pa-5 bg-surface">
+                  <div
+                    class="d-flex justify-space-between align-center mb-4"
+                  >
+                    <div class="d-flex align-center flex-grow-1 mr-4">
+                      <v-icon
+                        color="primary"
+                        class="mr-3"
+                        size="24"
+                        >mdi-database</v-icon
+                      >
+                      <v-text-field
+                        v-model="db.label"
+                        label="Database Label"
+                        placeholder="e.g. Production MySQL"
+                        variant="outlined"
+                        bg-color="surface"
+                        density="compact"
+                        hide-details
+                        class="flex-grow-1"
+                      />
+                    </div>
+                    <div class="d-flex align-center">
+                      <v-switch
+                        v-model="db.is_active"
+                        :true-value="true"
+                        :false-value="false"
+                        color="success"
+                        hide-details
+                        density="compact"
+                        class="mr-2"
+                      />
+                      <v-btn
+                        icon="mdi-delete-outline"
+                        color="error"
+                        variant="text"
+                        size="small"
+                        @click="emit('removeDatabase', index)"
+                      />
+                    </div>
+                  </div>
+
+                  <v-chip
+                    v-if="!db.is_active"
+                    color="warning"
+                    variant="tonal"
+                    size="small"
+                    class="mb-3"
+                    prepend-icon="mdi-pause-circle-outline"
+                  >
+                    Monitoring paused — activate to start collecting
+                  </v-chip>
+
+                  <v-row dense>
+                    <v-col cols="12" sm="6">
+                      <v-select
+                        v-model="db.db_type"
+                        label="Database Type"
+                        :items="['mysql', 'mariadb']"
+                        variant="outlined"
+                        bg-color="surface"
+                        density="compact"
+                      />
+                    </v-col>
+                    <v-col cols="12" sm="6">
+                      <v-text-field
+                        v-model="db.db_host"
+                        label="Database Host"
+                        placeholder="127.0.0.1"
+                        variant="outlined"
+                        bg-color="surface"
+                        density="compact"
+                        prepend-inner-icon="mdi-ip-network-outline"
+                      />
+                    </v-col>
+                    <v-col cols="12" sm="4">
+                      <v-text-field
+                        v-model.number="db.db_port"
+                        label="Port"
+                        type="number"
+                        variant="outlined"
+                        bg-color="surface"
+                        density="compact"
+                      />
+                    </v-col>
+                    <v-col cols="12" sm="4">
+                      <v-text-field
+                        v-model="db.db_username"
+                        label="Username"
+                        variant="outlined"
+                        bg-color="surface"
+                        density="compact"
+                        prepend-inner-icon="mdi-account-circle-outline"
+                      />
+                    </v-col>
+                    <v-col cols="12" sm="4">
+                      <v-text-field
+                        v-model="db.db_password"
+                        label="Password"
+                        type="password"
+                        variant="outlined"
+                        bg-color="surface"
+                        density="compact"
+                        prepend-inner-icon="mdi-lock-outline"
+                      />
+                    </v-col>
+                  </v-row>
+                </v-card>
+              </div>
+
+              <!-- Add Database Button -->
+              <v-btn
+                @click="emit('addDatabase')"
+                prepend-icon="mdi-plus-circle-outline"
+                color="primary"
+                variant="tonal"
+                block
+                size="large"
+                class="mt-2"
+              >
+                Add Database Server
+              </v-btn>
             </v-window-item>
 
             <!-- Step 3/4: Test Connection -->

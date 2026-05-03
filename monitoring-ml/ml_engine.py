@@ -103,8 +103,19 @@ def get_ts(m: Dict[str, Any]) -> float:
 
 def get_device_path(device_id: int) -> str:
     path = os.path.join(STORAGE_PATH, str(device_id))
-    os.makedirs(path, exist_ok=True)
-    return path
+    try:
+        if not os.path.exists(path):
+            logger.info(f"Creating storage directory for device {device_id}: {path}")
+            os.makedirs(path, exist_ok=True)
+        elif not os.path.isdir(path):
+            logger.warning(f"Storage path {path} exists but is not a directory! Attempting to fix...")
+            os.remove(path)
+            os.makedirs(path, exist_ok=True)
+        return path
+    except Exception as e:
+        logger.error(f"Failed to ensure storage directory {path}: {e}")
+        # Still return path and let the caller handle the IO error if it persists
+        return path
 
 class MLEngine:
     def __init__(self):
@@ -210,8 +221,8 @@ class MLEngine:
                 pass
 
         grouped_data = process_metrics(raw_metrics, specs)
-        if len(grouped_data) < WINDOW_SIZE + 5:
-            return {"success": False, "error": "Insufficient data"}
+        if len(grouped_data) < WINDOW_SIZE + 1:
+            return {"success": False, "error": f"Insufficient data (need {WINDOW_SIZE + 1} intervals, have {len(grouped_data)})"}
 
         # 0. Calculate Initial Solutions
         latest = grouped_data[-1]
@@ -312,8 +323,16 @@ class MLEngine:
                 "firstTs": int(first_ts)
             }
             
-        with open(os.path.join(device_path, "capacity_model.json"), "w") as f:
-            json.dump(cap_model, f)
+        # 3. Save Capacity Model
+        # Ensure path still exists (might have been deleted during long training)
+        device_path = get_device_path(device_id)
+        
+        try:
+            with open(os.path.join(device_path, "capacity_model.json"), "w") as f:
+                json.dump(cap_model, f)
+        except Exception as e:
+            logger.error(f"Failed to save capacity_model for device {device_id}: {e}")
+            return {"success": False, "error": f"IO Error saving capacity model: {str(e)}"}
 
         # 4. Train Symmetric Bottleneck Autoencoder
         ae_model = Sequential([
@@ -348,9 +367,9 @@ class MLEngine:
         anomaly_threshold = err_mean + (3 * err_std)
         logger.info(f"Dynamic anomaly threshold for device {device_id}: {anomaly_threshold:.6f} (μ={err_mean:.6f}, σ={err_std:.6f})")
 
-        # Save all results
-        model.save(os.path.join(device_path, "model.keras"))
-        ae_model.save(os.path.join(device_path, "autoencoder.keras"))
+        # 5. Final Save and Cleanup
+        # Final directory check before bulk saves
+        device_path = get_device_path(device_id)
         
         metadata = {
             "anomaly_threshold": anomaly_threshold,
@@ -362,11 +381,19 @@ class MLEngine:
             "solutions": solutions,
             "last_training": datetime.now().isoformat()
         }
-        with open(os.path.join(device_path, "metadata.json"), "w") as f:
-            json.dump(metadata, f)
+        
+        try:
+            model.save(os.path.join(device_path, "model.keras"))
+            ae_model.save(os.path.join(device_path, "autoencoder.keras"))
             
-        with open(os.path.join(device_path, "scaler.json"), "w") as f:
-            json.dump(scaler.to_json(), f)
+            with open(os.path.join(device_path, "metadata.json"), "w") as f:
+                json.dump(metadata, f)
+                
+            with open(os.path.join(device_path, "scaler.json"), "w") as f:
+                json.dump(scaler.to_json(), f)
+        except Exception as e:
+            logger.error(f"Failed to save model files for device {device_id}: {e}")
+            return {"success": False, "error": f"IO Error saving final models: {str(e)}"}
 
         # Clear memory after heavy training session
         import gc
@@ -540,5 +567,32 @@ class MLEngine:
             except Exception as e:
                 return {"success": False, "error": str(e)}
         return {"success": True, "message": f"No models found for device {device_id}"}
+
+    def clear_all_models(self):
+        import shutil
+        try:
+            # Clear in-memory caches
+            self._model_cache.clear()
+            self._scaler_cache.clear()
+            
+            # Delete all subdirectories in STORAGE_PATH
+            if os.path.exists(STORAGE_PATH):
+                for item in os.listdir(STORAGE_PATH):
+                    item_path = os.path.join(STORAGE_PATH, item)
+                    if os.path.isdir(item_path):
+                        shutil.rmtree(item_path)
+                    elif item.endswith('.keras') or item.endswith('.onnx') or item.endswith('.json'):
+                        # Optional: delete root level models if any (like anomaly_model.onnx)
+                        # but maybe we should keep them? The user said "metrics, logs, and models".
+                        # Usually anomaly_model.onnx is a base model.
+                        # I'll only delete per-device directories and per-device specific models.
+                        pass
+                
+                # Reload anomaly model if it still exists
+                self._load_anomaly_model()
+                
+            return {"success": True, "message": "All device models cleared"}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
 
 engine = MLEngine()

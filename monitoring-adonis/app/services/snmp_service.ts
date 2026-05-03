@@ -261,41 +261,26 @@ export default class SnmpService implements DeviceProtocolService {
 
   /** Fetch standard system info OIDs in a single request */
   public async getSystemInfo(device: Device, _force?: boolean): Promise<Record<string, any>> {
-    const oidMap: Record<string, string> = {
-      sys_descr: STANDARD_OIDS.sys_descr,
-      sys_name: STANDARD_OIDS.sys_name,
-      sys_location: STANDARD_OIDS.sys_location,
-      sys_contact: STANDARD_OIDS.sys_contact,
-      sys_up_time: STANDARD_OIDS.sys_up_time,
-    }
+    const names: (keyof typeof STANDARD_OIDS)[] = [
+      'sys_descr',
+      'sys_name',
+      'sys_location',
+      'sys_contact',
+      'sys_up_time',
+    ]
 
-    const oids = Object.values(oidMap).map((o) => (o.startsWith('.') ? o.slice(1) : o))
-    const names = Object.keys(oidMap)
     const result: Record<string, any> = {}
-
-    return new Promise((resolve) => {
-      const session = this.getSession(device)
-      session.get(oids, (error: any, varbinds: any[]) => {
-        this.releaseSession(device)
-
-        if (error) {
-          logger.debug(
-            `SNMP getSystemInfo batched failed for device ${device.id}: ${error.message}`
-          )
-          return resolve({})
+    await Promise.all(
+      names.map(async (name) => {
+        try {
+          result[name] = await this.get(device, STANDARD_OIDS[name])
+        } catch (err) {
+          result[name] = null
         }
-
-        for (const [i, name] of names.entries()) {
-          const vb = varbinds[i]
-          if (vb && !snmp.isVarbindError(vb)) {
-            result[name] = this.cleanValue(vb.value)
-          } else {
-            result[name] = null
-          }
-        }
-        resolve(result)
       })
-    })
+    )
+
+    return result
   }
 
   public async getProcesses(device: Device, _force?: boolean): Promise<any[]> {
@@ -943,6 +928,15 @@ export default class SnmpService implements DeviceProtocolService {
   }
 
   async getDatabaseMetrics(_device: Device, _force?: boolean): Promise<any[] | null> {
+    return null
+  }
+
+  async getDatabaseMetricsForConfig(
+    _device: Device,
+    _dbConfig: any,
+    _force?: boolean
+  ): Promise<any[] | null> {
+    // DB monitoring is not supported via SNMP
     return null
   }
 }

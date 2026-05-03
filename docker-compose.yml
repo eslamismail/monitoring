@@ -18,6 +18,30 @@ services:
       ml-network:
         ipv4_address: 172.19.0.2
 
+  database-replication:
+    image: mysql:8.0
+    container_name: database-replication
+    restart: unless-stopped
+    ports:
+      - "3307:3306"
+    volumes:
+      - database-data:/var/lib/mysql
+      - database-config:/etc/mysql/conf.d
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=tasks_db
+      - MYSQL_USER=monitor
+      - MYSQL_PASSWORD=monitor
+    deploy:
+      resources:
+        limits:
+          memory: 3072M
+        reservations:
+          memory: 1536M
+    networks:
+      ml-network:
+        ipv4_address: 172.19.0.3
+
 networks:
   ml-network:
     driver: bridge
@@ -25,3 +49,7 @@ networks:
       driver: default
       config:
         - subnet: 172.19.0.0/16
+
+volumes:
+  database-data:
+  database-config:

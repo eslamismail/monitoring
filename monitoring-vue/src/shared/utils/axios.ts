@@ -65,7 +65,7 @@ instance.interceptors.response.use(
     if (status === 401) {
       localStorage.removeItem("token");
       if (!window.location.pathname.includes("/login")) {
-        window.location.href = "/login";
+        window.location.href = "/";
       }
     }
 

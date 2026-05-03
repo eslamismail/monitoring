@@ -8,6 +8,7 @@ import Metric from '#models/metric'
 import Incident from '#models/incident'
 import CustomOid from '#models/custom_oid'
 import DeviceSpec from '#models/device_spec'
+import DeviceDatabase from '#models/device_database'
 import IncidentLog from '#models/incident_log'
 import PredictionHistory from '#models/prediction_history'
 import DeviceActiveUser from '#models/device_active_user'
@@ -245,4 +246,10 @@ export default class Device extends BaseModel {
     foreignKey: 'device_id',
   })
   declare active_users: HasMany<typeof DeviceActiveUser>
+
+  // @ts-ignore
+  @hasMany(() => DeviceDatabase, {
+    foreignKey: 'device_id',
+  })
+  declare databases: HasMany<typeof DeviceDatabase>
 }

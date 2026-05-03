@@ -2,6 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import archiver from 'archiver'
 import Device from '#models/device'
+import DeviceDatabase from '#models/device_database'
 import got from 'got'
 import FormData from 'form-data'
 import logger from '@adonisjs/core/services/logger'
@@ -10,8 +11,6 @@ import { DeviceProtocolService } from '#services/collectors/collector_interface'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default class AgentService implements DeviceProtocolService {
-  private static cache = new Map<number, { promise: Promise<any | null>; timestamp: number }>()
-  private cacheTTL = 5000 // 5 seconds
   // private data: any = {}
 
   constructor() {
@@ -60,25 +59,23 @@ export default class AgentService implements DeviceProtocolService {
     }
 
     const url = `${this.getBaseUrl(device)}${endpoint}`
-    const searchParams: Record<string, any> = {}
 
-    if (device.db_monitor) {
-      searchParams.db_monitor = 'true'
-      searchParams.db_type = device.db_type
-      searchParams.db_host = device.db_host
-      searchParams.db_port = device.db_port
-      searchParams.db_username = device.db_username
-      searchParams.db_password = device.db_password
-    } else {
-      searchParams.db_monitor = 'false'
+    // We no longer send DB credentials in general requests like /all or /system
+    // This keeps the URLs clean and prevents accidental credential exposure
+    const data: Record<string, any> = {
+      db_monitor: device.db_monitor ? 'true' : 'false',
     }
 
     try {
+      // Use POST only for the /database endpoint which actually needs to process potential config overrides
+      const usePost = endpoint === '/database'
+
       const response = await got(url, {
+        method: usePost ? 'POST' : 'GET',
         headers: {
-          'x-auth-token': device.agent_token,
+          'x-auth-token': device.agent_token!,
         },
-        searchParams,
+        [usePost ? 'json' : 'searchParams']: data,
         timeout: {
           request: 10000,
         },
@@ -94,43 +91,8 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  private async getAllMetrics(device: Device, force: boolean = false): Promise<any | null> {
-    const cached = AgentService.cache.get(device.id)
-
-    // If we have a cached promise (either pending or resolved) and it's fresh, return it
-    if (!force && cached && Date.now() - cached.timestamp < this.cacheTTL) {
-      return cached.promise
-    }
-
-    // Create a new promise for the request
-    const promise = this.request(device, '/all')
-
-    // Cache the promise immediately so concurrent calls wait on the same promise
-    AgentService.cache.set(device.id, {
-      promise,
-      timestamp: Date.now(),
-    })
-
-    try {
-      const data = await promise
-      // If the request failed, we might want to clear it from cache so the next call retries immediately
-      if (!data) {
-        AgentService.cache.delete(device.id)
-      }
-      return data
-    } catch (error) {
-      AgentService.cache.delete(device.id)
-      throw error
-    }
-  }
-
-  async getSystemInfo(device: Device, force: boolean = false): Promise<Record<string, any>> {
-    const data = await this.getAllMetrics(device, force)
-    let system = data?.systemInfo || data?.system
-
-    if (!system) {
-      system = await this.request(device, '/system')
-    }
+  async getSystemInfo(device: Device, _force: boolean = false): Promise<Record<string, any>> {
+    const system = await this.request(device, '/system')
 
     if (!system) return {}
 
@@ -147,13 +109,8 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  async getCpuLoad(device: Device, force: boolean = false): Promise<number | null> {
-    const data = await this.getAllMetrics(device, force)
-    let cpu = data?.cpu
-
-    if (cpu === undefined) {
-      cpu = await this.request(device, '/cpu')
-    }
+  async getCpuLoad(device: Device, _force: boolean = false): Promise<number | null> {
+    const cpu = await this.request(device, '/cpu')
 
     if (typeof cpu === 'number') return cpu
 
@@ -167,14 +124,9 @@ export default class AgentService implements DeviceProtocolService {
 
   async getMemoryUsage(
     device: Device,
-    force: boolean = false
+    _force: boolean = false
   ): Promise<{ value: number; unit: string; metadata: any } | null> {
-    const data = await this.getAllMetrics(device, force)
-    let memory = data?.memory
-
-    if (!memory) {
-      memory = await this.request(device, '/memory')
-    }
+    const memory = await this.request(device, '/memory')
 
     if (!memory) return null
 
@@ -185,13 +137,8 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  async getDiskUsage(device: Device, force: boolean = false): Promise<any[]> {
-    const data = await this.getAllMetrics(device, force)
-    let disk = data?.disk
-
-    if (!Array.isArray(disk)) {
-      disk = await this.request(device, '/disk')
-    }
+  async getDiskUsage(device: Device, _force: boolean = false): Promise<any[]> {
+    const disk = await this.request(device, '/disk')
 
     if (!Array.isArray(disk)) return []
 
@@ -203,13 +150,8 @@ export default class AgentService implements DeviceProtocolService {
     }))
   }
 
-  async getNetworkInterfaces(device: Device, force: boolean = false): Promise<any[]> {
-    const data = await this.getAllMetrics(device, force)
-    let network = data?.network
-
-    if (!Array.isArray(network)) {
-      network = await this.request(device, '/network')
-    }
+  async getNetworkInterfaces(device: Device, _force: boolean = false): Promise<any[]> {
+    const network = await this.request(device, '/network')
 
     if (!Array.isArray(network)) return []
 
@@ -228,13 +170,8 @@ export default class AgentService implements DeviceProtocolService {
     return Number.isNaN(num) ? 0 : num
   }
 
-  async getNetworkConnections(device: Device, force: boolean = false): Promise<any[]> {
-    const data = await this.getAllMetrics(device, force)
-    let connections = data?.connections
-
-    if (!Array.isArray(connections)) {
-      connections = await this.request(device, '/connections')
-    }
+  async getNetworkConnections(device: Device, _force: boolean = false): Promise<any[]> {
+    const connections = await this.request(device, '/connections')
 
     if (!Array.isArray(connections)) return []
 
@@ -248,13 +185,8 @@ export default class AgentService implements DeviceProtocolService {
     }))
   }
 
-  async getUptime(device: Device, force: boolean = false): Promise<number | null> {
-    const data = await this.getAllMetrics(device, force)
-    let system = data?.systemInfo || data?.system
-
-    if (!system) {
-      system = await this.request(device, '/system')
-    }
+  async getUptime(device: Device, _force: boolean = false): Promise<number | null> {
+    const system = await this.request(device, '/system')
 
     if (!system?.sysUpTime && !system?.sysuptime) return null
 
@@ -262,13 +194,8 @@ export default class AgentService implements DeviceProtocolService {
     return Number.isNaN(value) ? null : value
   }
 
-  async getActiveUsers(device: Device, force: boolean = false): Promise<any[] | null> {
-    const data = await this.getAllMetrics(device, force)
-    let users = data?.activeUsers
-
-    if (users === undefined) {
-      users = await this.request(device, '/users')
-    }
+  async getActiveUsers(device: Device, _force: boolean = false): Promise<any[] | null> {
+    const users = await this.request(device, '/users')
 
     if (Array.isArray(users)) {
       return users.map((u: any) => ({
@@ -296,7 +223,7 @@ export default class AgentService implements DeviceProtocolService {
       const response = await got
         .post(url, {
           headers: {
-            'x-auth-token': device.agent_token,
+            'x-auth-token': device.agent_token!,
           },
           json: {
             command: query,
@@ -381,7 +308,7 @@ export default class AgentService implements DeviceProtocolService {
       const response = await got
         .post(url, {
           headers: {
-            'x-auth-token': device.agent_token,
+            'x-auth-token': device.agent_token!,
             ...form.getHeaders(),
           },
           body: form,
@@ -410,14 +337,15 @@ export default class AgentService implements DeviceProtocolService {
     }))
   }
 
-  async getDeviceSpecs(device: Device, force: boolean = false) {
-    const data = await this.getAllMetrics(device, force)
-    if (!data) return null
+  async getDeviceSpecs(device: Device, _force: boolean = false) {
+    const [cpu, memory, disks, system] = await Promise.all([
+      this.request(device, '/cpu'),
+      this.request(device, '/memory'),
+      this.request(device, '/disk'),
+      this.request(device, '/system'),
+    ])
 
-    const cpu = data.cpu
-    const memory = data.memory
-    const disks = data.disk
-    const system = data.systemInfo || data.system
+    if (!cpu && !memory && !disks && !system) return null
 
     let storageTotalGb = 0
     if (Array.isArray(disks)) {
@@ -445,23 +373,109 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  async getDatabaseMetrics(device: Device, force: boolean = false): Promise<any[] | null> {
-    const data = await this.getAllMetrics(device, force)
-    let database = data?.database
+  async getDatabaseMetrics(device: Device, _force: boolean = false): Promise<any[] | null> {
+    // Only call /database if db_monitor is enabled for the device
+    if (!device.db_monitor || !device.agent_token) return null
 
-    if (database === undefined) {
-      database = await this.request(device, '/database')
+    const url = `${this.getBaseUrl(device)}/database`
+
+    // Explicitly send credentials only when requesting database metrics
+    const data = {
+      db_monitor: 'true',
+      db_type: device.db_type,
+      db_host: device.db_host,
+      db_port: device.db_port,
+      db_username: device.db_username,
+      db_password: device.db_password,
     }
 
-    if (Array.isArray(database)) {
-      return database.map((db: any) => ({
-        identifier: db.identifier ?? 'mysql',
-        value: Number(db.value) || 0,
-        unit: db.unit || '',
-        metadata: db.metadata || {},
-      }))
+    try {
+      const response = await got
+        .post(url, {
+          headers: {
+            'x-auth-token': device.agent_token!,
+          },
+          json: data,
+          timeout: {
+            request: 10000,
+          },
+          https: {
+            rejectUnauthorized: false,
+          },
+        })
+        .json<any>()
+
+      if (Array.isArray(response)) {
+        return response.map((db: any) => ({
+          identifier: db.identifier ?? 'mysql',
+          value: Number(db.value) || 0,
+          unit: db.unit || '',
+          metadata: db.metadata || {},
+        }))
+      }
+      return null
+    } catch (error: any) {
+      logger.error(`Agent DB metrics request failed for device ${device.id}: ${error.message}`)
+      return null
+    }
+  }
+
+  async getDatabaseMetricsForConfig(
+    device: Device,
+    dbConfig: DeviceDatabase,
+    _force?: boolean
+  ): Promise<any[] | null> {
+    // Only MySQL/MariaDB supported for now
+    if (dbConfig.db_type !== 'mysql' && dbConfig.db_type !== 'mariadb') {
+      return null
     }
 
-    return null
+    if (!device.agent_token) {
+      logger.warn(`Device ${device.id} has no agent token configured`)
+      return null
+    }
+
+    const url = `${this.getBaseUrl(device)}/database`
+    const data: Record<string, any> = {
+      db_monitor: 'true',
+      db_type: dbConfig.db_type,
+      db_host: dbConfig.db_host || '127.0.0.1',
+      db_port: dbConfig.db_port || 3306,
+      db_username: dbConfig.db_username || '',
+      db_password: dbConfig.db_password || '',
+    }
+
+    try {
+      const response = await got
+        .post(url, {
+          headers: {
+            'x-auth-token': device.agent_token!,
+          },
+          json: data,
+          timeout: {
+            request: 10000,
+          },
+          https: {
+            rejectUnauthorized: false,
+          },
+        })
+        .json<any>()
+
+      if (Array.isArray(response)) {
+        return response.map((db: any) => ({
+          identifier: db.identifier ?? 'mysql',
+          value: Number(db.value) || 0,
+          unit: db.unit || '',
+          metadata: db.metadata || {},
+        }))
+      }
+
+      return null
+    } catch (error: any) {
+      logger.error(
+        `Agent DB metrics request failed for device ${device.id} config "${dbConfig.label}": ${error.message}`
+      )
+      return null
+    }
   }
 }

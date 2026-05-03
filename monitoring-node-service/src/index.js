@@ -142,32 +142,27 @@ app.get("/users", async (req, res) => {
   }
 });
 
-app.get("/database", async (req, res) => {
+app.all("/database", async (req, res) => {
   try {
-    if (req.query.db_monitor !== undefined) {
-      collector.dbMonitorEnabled = req.query.db_monitor === "true";
+    const params = req.method === "POST" ? req.body : req.query;
+
+    if (params.db_monitor !== undefined) {
+      collector.dbMonitorEnabled =
+        params.db_monitor === "true" || params.db_monitor === true;
     }
 
-    if (req.query.db_username || req.query.db_password || req.query.db_port) {
-      /*
-      console.log(`[${new Date().toISOString()}] Updating DB config from request params:`, {
-        host: req.query.db_host,
-        user: req.query.db_username,
-        port: req.query.db_port
-      });
-      */
-      collector.updateDbConfig({
-        username: req.query.db_username,
-        password: req.query.db_password,
-        port: req.query.db_port,
-        host: req.query.db_host,
-        type: req.query.db_type,
-      });
-    }
+    const config = {
+      username: params.db_username,
+      password: params.db_password,
+      port: params.db_port,
+      host: params.db_host,
+      type: params.db_type,
+    };
 
-    // console.log(`[${new Date().toISOString()}] GET /database - Collecting database metrics...`);
-    const data = await collector.getDatabaseMetrics(collector.dbConfig);
-    // console.log(`[${new Date().toISOString()}] GET /database - Success: ${data?.length || 0} metrics found`);
+    console.log(
+      `[Database] Requesting metrics for ${config.host || "127.0.0.1"}:${config.port} (${config.username})`,
+    );
+    const data = await collector.getDatabaseMetrics(config);
     res.json(data);
   } catch (error) {
     console.error("Database error:", error);
@@ -256,27 +251,10 @@ app.get("/docker/containers/:id/logs", async (req, res) => {
 // Aggregate endpoint for full snapshot
 app.get("/all", async (req, res) => {
   try {
-    if (req.query.db_monitor !== undefined) {
-      collector.dbMonitorEnabled = req.query.db_monitor === "true";
-    }
-
-    if (req.query.db_username || req.query.db_password || req.query.db_port) {
-      collector.updateDbConfig({
-        username: req.query.db_username,
-        password: req.query.db_password,
-        port: req.query.db_port,
-        host: req.query.db_host,
-        type: req.query.db_type,
-      });
-    }
-    // console.log(`[${new Date().toISOString()}] GET /all - Collecting all metrics snapshot...`);
-    const database = await collector.getDatabaseMetrics(collector.dbConfig);
     res.json({
       timestamp: new Date().toISOString(),
       ...collector.state,
-      database,
     });
-    // console.log(`[${new Date().toISOString()}] GET /all - Success`);
   } catch (error) {
     console.error("All metrics error:", error);
     res.status(500).json({ error: "Failed to collect all metrics" });

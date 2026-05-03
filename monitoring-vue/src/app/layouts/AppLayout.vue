@@ -281,10 +281,10 @@ onUnmounted(() => {
   socket.off("connect", fetchIncidentsCount);
 });
 
-const logout = () => {
-  auth.logout();
-  monitoringStore.clearOpenIncidentsCount();
-  router.push({ name: "login" });
+const logout = async () => {
+  await auth.logout();
+  await monitoringStore.clearOpenIncidentsCount();
+  router.push({ name: "landing" });
   disconnect();
 };
 

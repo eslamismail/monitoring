@@ -36,6 +36,20 @@ export const storeDeviceValidator = vine.compile(
     db_port: vine.number().range([1, 65535]).optional(),
     db_username: vine.string().trim().optional(),
     db_password: vine.string().optional(),
+    databases: vine
+      .array(
+        vine.object({
+          id: vine.number().optional(),
+          label: vine.string().trim().maxLength(100),
+          db_type: vine.string().trim(),
+          db_host: vine.string().trim(),
+          db_port: vine.number().range([1, 65535]),
+          db_username: vine.string().trim().optional(),
+          db_password: vine.string().optional(),
+          is_active: vine.boolean().optional(),
+        })
+      )
+      .optional(),
   })
 )
 
@@ -77,6 +91,20 @@ export const updateDeviceValidator = vine.compile(
     db_port: vine.number().range([1, 65535]).optional(),
     db_username: vine.string().trim().optional(),
     db_password: vine.string().optional(),
+    databases: vine
+      .array(
+        vine.object({
+          id: vine.number().optional(),
+          label: vine.string().trim().maxLength(100),
+          db_type: vine.string().trim(),
+          db_host: vine.string().trim(),
+          db_port: vine.number().range([1, 65535]),
+          db_username: vine.string().trim().optional(),
+          db_password: vine.string().optional(),
+          is_active: vine.boolean().optional(),
+        })
+      )
+      .optional(),
   })
 )
 
