@@ -486,12 +486,12 @@ class MLEngine:
             sanity_predicted_hours = float(processed_history[-1].get('hours_to_failure', 0.0))
 
         # Run Predictions
-        raw_prediction = float(model.predict(input_tensor, verbose=0)[0][0])
+        raw_prediction = float(model(input_tensor, training=False)[0][0])
         raw_prediction = max(0.001, raw_prediction)
         neural_predicted_hours = raw_prediction * norm_factor
         
         # Reconstruction Error (Autoencoder)
-        decoded = ae_model.predict(input_tensor, verbose=0)
+        decoded = ae_model(input_tensor, training=False).numpy()
         reconstruction_error = float(np.mean(np.square(scaled_sequence - decoded[0])))
 
         # Anomaly Score relative to dynamic threshold

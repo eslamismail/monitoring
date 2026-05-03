@@ -10,8 +10,13 @@
 import router from '@adonisjs/core/services/router'
 import { MetricType } from '../app/enums/metric_type.js'
 import Metric from '#models/metric'
+import Device from '#models/device'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
+import fs from 'node:fs/promises'
+import { join } from 'node:path'
+import app from '@adonisjs/core/services/app'
+import { fileURLToPath } from 'node:url'
 
 router.get('/', async () => {
   return {
@@ -21,14 +26,8 @@ router.get('/', async () => {
   }
 })
 
-router.get('test', async () => {
-  const { default: Device } = await import('#models/device')
-  const { default: fs } = await import('node:fs/promises')
-  const { join } = await import('node:path')
-  const { default: app } = await import('@adonisjs/core/services/app')
-  const { fileURLToPath } = await import('node:url')
-
-  // 1. Find busiest device
+router.get('test', async ({ response, request }) => {
+  // 1. Find busiest device (CPU load in last 30 mins)
   const busiestDeviceMetric = await Metric.query()
     .where('metric_type', MetricType.CPU)
     .where('collected_at', '>=', DateTime.now().minus({ minutes: 30 }).toSQL()!)
@@ -39,21 +38,19 @@ router.get('test', async () => {
     .first()
 
   if (!busiestDeviceMetric) return { message: 'No active device found' }
+
   const device = await Device.query()
     .where('id', busiestDeviceMetric.device_id)
     .preload('spec')
     .firstOrFail()
 
-  // 2. Aggregate metrics into 5-minute intervals (Replicating ML Service logic)
-  const cutoff = DateTime.now().minus({ days: 30 }).toSQL()
+  // 2. Aggregate metrics into 5-minute intervals (last 30 days)
   const metrics = await Metric.query()
     .select('metric_type')
     .select(db.raw('AVG(CAST(value AS DECIMAL(15,4))) as avg_value'))
-    .select(
-      db.raw('FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(collected_at) / 300) * 300) as interval_start')
-    )
+    .select(db.raw('FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(collected_at) / 300) * 300) as interval_start'))
     .where('device_id', device.id)
-    .andWhere('collected_at', '>=', cutoff!)
+    .where('collected_at', '>=', DateTime.now().minus({ days: 30 }).toSQL()!)
     .whereIn('metric_type', [
       MetricType.CPU,
       MetricType.MEMORY,
@@ -66,19 +63,16 @@ router.get('test', async () => {
     .groupBy('metric_type', 'interval_start')
     .orderBy('interval_start', 'asc')
 
-  const rawMetrics = metrics.map((row) => {
-    const start = row.$extras.interval_start
-    const collectedAt =
-      start instanceof Date ? start.toISOString() : String(start).replace(' ', 'T')
-    return {
-      collected_at: collectedAt,
-      metric_type: row.metric_type,
-      value: Number(row.$extras.avg_value || 0),
-      metadata: {},
-    }
-  })
+  const rawMetrics = metrics.map((row) => ({
+    collected_at: row.$extras.interval_start instanceof Date 
+      ? row.$extras.interval_start.toISOString() 
+      : String(row.$extras.interval_start).replace(' ', 'T'),
+    metric_type: row.metric_type,
+    value: Number(row.$extras.avg_value || 0),
+    metadata: {},
+  }))
 
-  // 3. Get latest metrics snapshot (for /predict endpoint)
+  // 3. Get latest metrics snapshot
   const latestMetricRows = await Metric.query()
     .where('device_id', device.id)
     .whereIn('id', (qb) => {
@@ -88,44 +82,55 @@ router.get('test', async () => {
         .groupBy('metric_type', 'identifier')
     })
 
-  const latestMetrics: Record<string, any> = {}
-  for (const m of latestMetricRows) {
-    latestMetrics[m.metric_type] = {
+  const latestMetrics = latestMetricRows.reduce((acc, m) => {
+    acc[m.metric_type] = {
       value: Number(m.value),
       unit: m.unit,
       collected_at: m.collected_at.toMillis(),
     }
-  }
+    return acc
+  }, {} as Record<string, any>)
 
-  // 4. Construct the COMPREHENSIVE payload (Train + Predict inputs)
+  // 4. Construct payload
   const payload = {
     specs: {
       cpu_cores: Number(device.spec?.cpu_cores) || 4,
       ram_total_gb: Number(device.spec?.ram_total_gb) || 8,
+      storage_total_gb: Number(device.spec?.storage_total_gb) || 50,
     },
-    // Used for /train/{id} (as raw_metrics) OR /predict/{id} (as history_metrics)
     raw_metrics: rawMetrics,
     history_metrics: rawMetrics,
     latest_metrics: latestMetrics,
     throttle_delay_ms: 0,
   }
 
+  // 5. Save to file
   const rootPath = join(fileURLToPath(app.appRoot), '..', 'simple.json')
   await fs.writeFile(rootPath, JSON.stringify(payload, null, 2))
 
+  // If download param is present, serve the file directly
+  if (request.input('download')) {
+    return response.attachment(rootPath, 'simple.json')
+  }
+
   return {
     success: true,
-    message: `Comprehensive ML payload for ${device.name} saved to ${rootPath}`,
+    message: `Comprehensive ML payload for ${device.name} saved and ready.`,
     stats: {
+      device: device.name,
       history_points: rawMetrics.length,
       latest_metrics_types: Object.keys(latestMetrics),
     },
-    postman_endpoints: [
-      `POST http://127.0.0.1:5001/train/${device.id}`,
-      `POST http://127.0.0.1:5001/predict/${device.id}`,
-    ],
+    payload: payload,
+    postman_endpoints: {
+      train: `POST http://127.0.0.1:5001/train/${device.id}`,
+      predict: `POST http://127.0.0.1:5001/predict/${device.id}`,
+      download: `${request.completeUrl()}?download=true`
+    }
   }
 })
+
+
 /**
  * Import modular route files
  */

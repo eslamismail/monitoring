@@ -681,7 +681,7 @@ export default class WinrmService implements DeviceProtocolService {
   /**
    * Internal helper to collect database metrics with Docker support (parity with local agent)
    */
-  private dockerCheckCache = new Map<number, { isDocker: boolean; timestamp: number }>()
+  private dockerCheckCache = new Map<string, { isDocker: boolean; timestamp: number }>()
 
   /**
    * Internal helper to collect database metrics with Docker support (parity with local agent)
@@ -695,8 +695,8 @@ export default class WinrmService implements DeviceProtocolService {
 
     try {
       // 1. Auto-detect if host is a Docker container on the remote Windows machine
-      // Cache the result for 5 minutes per device to avoid redundant expensive WinRM calls
-      const cacheKey = device.id
+      // Cache the result for 5 minutes per device+host to avoid redundant expensive WinRM calls
+      const cacheKey = `${device.id}_${host}`
       const cached = this.dockerCheckCache.get(cacheKey)
       let isDocker = false
 
@@ -719,16 +719,16 @@ export default class WinrmService implements DeviceProtocolService {
       if (dbHost === 'localhost') dbHost = '127.0.0.1'
 
       // 2. Prepare authentication and commands
-      const commonArgs = `--connect-timeout=5 --protocol=tcp`
+      const commonArgs = `--connect-timeout=5`
       let auth = `${commonArgs}`
       if (user) auth += ` -u${user}`
 
       if (isDocker) {
-        auth += ` -h127.0.0.1`
         if (pass) auth += ` -p${pass}`
       } else {
+        auth += ` --protocol=tcp`
         if (port) auth += ` -P${port}`
-        auth += ` -h${dbHost}`
+        auth += ` '-h${dbHost}'`
       }
 
       const escapedPass = pass.replace(/'/g, "''")
@@ -741,14 +741,23 @@ export default class WinrmService implements DeviceProtocolService {
           const dockerEnv = pass ? `-e MYSQL_PWD='${escapedPass}'` : ''
           fullCmd = `docker exec -i ${dockerEnv} ${host} ${baseCmd}`
         }
-        return `${envCmd}${fullCmd}`
+        return `${envCmd}${fullCmd} 2>$null`
+      }
+
+      const safeExecute = async (baseCmd: string) => {
+        try {
+          return await this.executePs(device, runCmd(baseCmd))
+        } catch (err: any) {
+          logger.debug(`Database command failed: ${baseCmd} - ${err.message}`)
+          return ''
+        }
       }
 
       const [status, slave, process, history] = await Promise.all([
-        this.executePs(device, runCmd(`mysqladmin ${auth} status`)),
-        this.executePs(device, runCmd(`mysql ${auth} -e 'SHOW SLAVE STATUS\\G'`)),
-        this.executePs(device, runCmd(`mysql ${auth} -e 'SHOW FULL PROCESSLIST\\G'`)),
-        this.executePs(device, runCmd(`mysql ${auth} -e 'SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20\\G'`)),
+        safeExecute(`mysqladmin ${auth} status`),
+        safeExecute(`mysql ${auth} -e 'SHOW SLAVE STATUS\\G'`),
+        safeExecute(`mysql ${auth} -e 'SHOW FULL PROCESSLIST\\G'`),
+        safeExecute(`mysql ${auth} -e 'SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20\\G'`),
       ])
 
       const data = {

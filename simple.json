@@ -1,959 +1,90 @@
 {
   "specs": {
     "cpu_cores": 22,
-    "ram_total_gb": 31.51
+    "ram_total_gb": 31.51,
+    "storage_total_gb": 951.64
   },
   "raw_metrics": [
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "active_users",
-      "value": 45.2,
+      "value": 171.57142857,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "cpu",
-      "value": 54.8,
+      "value": 43,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "disk",
-      "value": 44.089,
+      "value": 47.26642857,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "memory",
-      "value": 66.742,
+      "value": 61.84428571,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "network_in",
-      "value": 95.3,
+      "value": 17390.6,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "network_out",
-      "value": 75.6,
+      "value": 1790.8,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "process_stats",
       "value": 50,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "active_users",
-      "value": 43.85714286,
+      "value": 157.66666667,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "cpu",
-      "value": 37.28571429,
+      "value": 53,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "disk",
-      "value": 44.08928571,
+      "value": 47.265,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "memory",
-      "value": 67.13571429,
+      "value": 61.31,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "network_in",
-      "value": 3528.78571429,
+      "value": 16129.16666667,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "network_out",
-      "value": 11522.5,
+      "value": 15415.33333333,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "active_users",
-      "value": 171.75,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "cpu",
-      "value": 36,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "disk",
-      "value": 44.09,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "memory",
-      "value": 67.42125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "network_in",
-      "value": 8617.625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "network_out",
-      "value": 2137.875,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "active_users",
-      "value": 161.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "cpu",
-      "value": 33,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "disk",
-      "value": 44.09,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "memory",
-      "value": 65.65428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "network_in",
-      "value": 7949,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "network_out",
-      "value": 2468.57142857,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "active_users",
-      "value": 144.85714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "cpu",
-      "value": 30.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "disk",
-      "value": 44.09071429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "memory",
-      "value": 63.80714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "network_in",
-      "value": 29605.07142857,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "network_out",
-      "value": 2016.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "active_users",
-      "value": 162.25,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "cpu",
-      "value": 26.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "disk",
-      "value": 44.089375,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "memory",
-      "value": 63.82,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "network_in",
-      "value": 118386.5625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "network_out",
-      "value": 8813.8125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "active_users",
-      "value": 178.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "cpu",
-      "value": 30.71428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "disk",
-      "value": 44.09,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "memory",
-      "value": 66.66428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "network_in",
-      "value": 56870.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "network_out",
-      "value": 49325.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T23:45:00.000Z",
-      "metric_type": "active_users",
-      "value": 288,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T23:45:00.000Z",
-      "metric_type": "disk",
-      "value": 46.23,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T23:45:00.000Z",
-      "metric_type": "memory",
-      "value": 69.51,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "active_users",
-      "value": 204.75,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "cpu",
-      "value": 47.75,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "disk",
-      "value": 44.0225,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "memory",
-      "value": 71.17,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "network_in",
-      "value": 54079.125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "network_out",
-      "value": 13899.375,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "active_users",
-      "value": 226.875,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "cpu",
-      "value": 24.625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "disk",
-      "value": 44.039375,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "memory",
-      "value": 71.29625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "network_in",
-      "value": 207842.8125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "network_out",
-      "value": 12838.0625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "active_users",
-      "value": 145.85714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "cpu",
-      "value": 15.57142857,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "disk",
-      "value": 44.04785714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "memory",
-      "value": 70.61285714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "network_in",
-      "value": 36903.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "network_out",
-      "value": 5081.35714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "active_users",
-      "value": 139.28571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "cpu",
-      "value": 17.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "disk",
-      "value": 44.04785714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "memory",
-      "value": 71.07857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "network_in",
-      "value": 6494.21428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "network_out",
-      "value": 4457.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "active_users",
-      "value": 132.75,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "cpu",
-      "value": 17.625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "disk",
-      "value": 44.073125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "memory",
-      "value": 70.9475,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "network_in",
-      "value": 44442.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "network_out",
-      "value": 6870.875,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "active_users",
-      "value": 134.14285714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "cpu",
-      "value": 8.28571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "disk",
-      "value": 44.07,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "memory",
-      "value": 68.85571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "network_in",
-      "value": 1175.78571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "network_out",
-      "value": 1510.71428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "active_users",
-      "value": 154,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "cpu",
-      "value": 70,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "disk",
-      "value": 44.06,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "memory",
-      "value": 69.02,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "network_in",
-      "value": 10333.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "network_out",
-      "value": 5926,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T09:05:00.000Z",
-      "metric_type": "disk",
-      "value": 44.04,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T09:05:00.000Z",
-      "metric_type": "memory",
-      "value": 65.08,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "active_users",
-      "value": 75,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "cpu",
-      "value": 59,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "disk",
-      "value": 43.94,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "memory",
-      "value": 64.88,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "network_in",
-      "value": 0,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "network_out",
-      "value": 0,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "active_users",
-      "value": 340.71428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "cpu",
-      "value": 38.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "disk",
-      "value": 43.775,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "memory",
-      "value": 67.79142857,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "network_in",
-      "value": 156748.85714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "network_out",
-      "value": 14769.07142857,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "active_users",
-      "value": 184.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "cpu",
-      "value": 46.625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "disk",
-      "value": 43.760625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "memory",
-      "value": 67.67375,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "network_in",
-      "value": 103408.0625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "network_out",
-      "value": 6624.3125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "active_users",
-      "value": 148.28571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "cpu",
-      "value": 35.85714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "disk",
-      "value": 43.75928571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "memory",
-      "value": 67.26571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "network_in",
-      "value": 99601.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "network_out",
-      "value": 6769.64285714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "active_users",
-      "value": 167.71428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "cpu",
-      "value": 23.85714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "disk",
-      "value": 43.75857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "memory",
-      "value": 70.11571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "network_in",
-      "value": 112039.35714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "network_out",
-      "value": 8422.64285714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "active_users",
-      "value": 150.125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "cpu",
-      "value": 28.875,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "disk",
-      "value": 43.76,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "memory",
-      "value": 73.6325,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "network_in",
-      "value": 231244.6875,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "network_out",
-      "value": 32007.625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "active_users",
-      "value": 147.28571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "cpu",
-      "value": 28.14285714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "disk",
-      "value": 43.75857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "memory",
-      "value": 76.72714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "network_in",
-      "value": 59953.78571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "network_out",
-      "value": 41675,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
-      "metric_type": "active_users",
-      "value": 144.8,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
-      "metric_type": "cpu",
-      "value": 28,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
-      "metric_type": "disk",
-      "value": 43.76,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
-      "metric_type": "memory",
-      "value": 78.35,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
-      "metric_type": "network_in",
-      "value": 2455.9,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
-      "metric_type": "network_out",
-      "value": 28108.8,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "process_stats",
       "value": 50,
       "metadata": {}
@@ -961,955 +92,85 @@
   ],
   "history_metrics": [
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "active_users",
-      "value": 45.2,
+      "value": 171.57142857,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "cpu",
-      "value": 54.8,
+      "value": 43,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "disk",
-      "value": 44.089,
+      "value": 47.26642857,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "memory",
-      "value": 66.742,
+      "value": 61.84428571,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "network_in",
-      "value": 95.3,
+      "value": 17390.6,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "network_out",
-      "value": 75.6,
+      "value": 1790.8,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:30:00.000Z",
+      "collected_at": "2026-05-03T10:05:00.000Z",
       "metric_type": "process_stats",
       "value": 50,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "active_users",
-      "value": 43.85714286,
+      "value": 157.66666667,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "cpu",
-      "value": 37.28571429,
+      "value": 53,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "disk",
-      "value": 44.08928571,
+      "value": 47.265,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "memory",
-      "value": 67.13571429,
+      "value": 61.31,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "network_in",
-      "value": 3528.78571429,
+      "value": 16129.16666667,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "network_out",
-      "value": 11522.5,
+      "value": 15415.33333333,
       "metadata": {}
     },
     {
-      "collected_at": "2026-04-16T13:35:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "active_users",
-      "value": 171.75,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "cpu",
-      "value": 36,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "disk",
-      "value": 44.09,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "memory",
-      "value": 67.42125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "network_in",
-      "value": 8617.625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "network_out",
-      "value": 2137.875,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:40:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "active_users",
-      "value": 161.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "cpu",
-      "value": 33,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "disk",
-      "value": 44.09,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "memory",
-      "value": 65.65428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "network_in",
-      "value": 7949,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "network_out",
-      "value": 2468.57142857,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:45:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "active_users",
-      "value": 144.85714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "cpu",
-      "value": 30.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "disk",
-      "value": 44.09071429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "memory",
-      "value": 63.80714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "network_in",
-      "value": 29605.07142857,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "network_out",
-      "value": 2016.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:50:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "active_users",
-      "value": 162.25,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "cpu",
-      "value": 26.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "disk",
-      "value": 44.089375,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "memory",
-      "value": 63.82,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "network_in",
-      "value": 118386.5625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "network_out",
-      "value": 8813.8125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T13:55:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "active_users",
-      "value": 178.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "cpu",
-      "value": 30.71428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "disk",
-      "value": 44.09,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "memory",
-      "value": 66.66428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "network_in",
-      "value": 56870.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "network_out",
-      "value": 49325.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T14:00:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T23:45:00.000Z",
-      "metric_type": "active_users",
-      "value": 288,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T23:45:00.000Z",
-      "metric_type": "disk",
-      "value": 46.23,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-16T23:45:00.000Z",
-      "metric_type": "memory",
-      "value": 69.51,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "active_users",
-      "value": 204.75,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "cpu",
-      "value": 47.75,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "disk",
-      "value": 44.0225,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "memory",
-      "value": 71.17,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "network_in",
-      "value": 54079.125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "network_out",
-      "value": 13899.375,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:45:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "active_users",
-      "value": 226.875,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "cpu",
-      "value": 24.625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "disk",
-      "value": 44.039375,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "memory",
-      "value": 71.29625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "network_in",
-      "value": 207842.8125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "network_out",
-      "value": 12838.0625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:50:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "active_users",
-      "value": 145.85714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "cpu",
-      "value": 15.57142857,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "disk",
-      "value": 44.04785714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "memory",
-      "value": 70.61285714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "network_in",
-      "value": 36903.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "network_out",
-      "value": 5081.35714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T07:55:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "active_users",
-      "value": 139.28571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "cpu",
-      "value": 17.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "disk",
-      "value": 44.04785714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "memory",
-      "value": 71.07857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "network_in",
-      "value": 6494.21428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "network_out",
-      "value": 4457.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:00:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "active_users",
-      "value": 132.75,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "cpu",
-      "value": 17.625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "disk",
-      "value": 44.073125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "memory",
-      "value": 70.9475,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "network_in",
-      "value": 44442.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "network_out",
-      "value": 6870.875,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:05:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "active_users",
-      "value": 134.14285714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "cpu",
-      "value": 8.28571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "disk",
-      "value": 44.07,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "memory",
-      "value": 68.85571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "network_in",
-      "value": 1175.78571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "network_out",
-      "value": 1510.71428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:10:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "active_users",
-      "value": 154,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "cpu",
-      "value": 70,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "disk",
-      "value": 44.06,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "memory",
-      "value": 69.02,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "network_in",
-      "value": 10333.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "network_out",
-      "value": 5926,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T08:15:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T09:05:00.000Z",
-      "metric_type": "disk",
-      "value": 44.04,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-20T09:05:00.000Z",
-      "metric_type": "memory",
-      "value": 65.08,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "active_users",
-      "value": 75,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "cpu",
-      "value": 59,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "disk",
-      "value": 43.94,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "memory",
-      "value": 64.88,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "network_in",
-      "value": 0,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "network_out",
-      "value": 0,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:05:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "active_users",
-      "value": 340.71428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "cpu",
-      "value": 38.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "disk",
-      "value": 43.775,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "memory",
-      "value": 67.79142857,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "network_in",
-      "value": 156748.85714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "network_out",
-      "value": 14769.07142857,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:10:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "active_users",
-      "value": 184.5,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "cpu",
-      "value": 46.625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "disk",
-      "value": 43.760625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "memory",
-      "value": 67.67375,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "network_in",
-      "value": 103408.0625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "network_out",
-      "value": 6624.3125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:15:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "active_users",
-      "value": 148.28571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "cpu",
-      "value": 35.85714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "disk",
-      "value": 43.75928571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "memory",
-      "value": 67.26571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "network_in",
-      "value": 99601.42857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "network_out",
-      "value": 6769.64285714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:20:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "active_users",
-      "value": 167.71428571,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "cpu",
-      "value": 23.85714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "disk",
-      "value": 43.75857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "memory",
-      "value": 70.11571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "network_in",
-      "value": 112039.35714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "network_out",
-      "value": 8422.64285714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:25:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "active_users",
-      "value": 150.125,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "cpu",
-      "value": 28.875,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "disk",
-      "value": 43.76,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "memory",
-      "value": 73.6325,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "network_in",
-      "value": 231244.6875,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "network_out",
-      "value": 32007.625,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:30:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "active_users",
-      "value": 147.28571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "cpu",
-      "value": 28.14285714,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "disk",
-      "value": 43.75857143,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "memory",
-      "value": 76.72714286,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "network_in",
-      "value": 59953.78571429,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "network_out",
-      "value": 41675,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:35:00.000Z",
-      "metric_type": "process_stats",
-      "value": 50,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
-      "metric_type": "active_users",
-      "value": 144.8,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
-      "metric_type": "cpu",
-      "value": 28,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
-      "metric_type": "disk",
-      "value": 43.76,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
-      "metric_type": "memory",
-      "value": 78.35,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
-      "metric_type": "network_in",
-      "value": 2455.9,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
-      "metric_type": "network_out",
-      "value": 28108.8,
-      "metadata": {}
-    },
-    {
-      "collected_at": "2026-04-23T11:40:00.000Z",
+      "collected_at": "2026-05-03T10:10:00.000Z",
       "metric_type": "process_stats",
       "value": 50,
       "metadata": {}
@@ -1917,59 +178,54 @@
   ],
   "latest_metrics": {
     "active_users": {
-      "value": 155,
+      "value": 151,
       "unit": "connections",
-      "collected_at": 1776944530000
+      "collected_at": 1777803080000
     },
     "cpu": {
-      "value": 34,
+      "value": 44,
       "unit": "%",
-      "collected_at": 1776944530000
+      "collected_at": 1777803080000
+    },
+    "database": {
+      "value": 8859,
+      "unit": "seconds",
+      "collected_at": 1777803080000
     },
     "disk": {
-      "value": 14.14,
+      "value": 14.66,
       "unit": "%",
-      "collected_at": 1776944530000
-    },
-    "http_users": {
-      "value": 3,
-      "unit": "connections",
-      "collected_at": 1776944530000
-    },
-    "https_users": {
-      "value": 45,
-      "unit": "connections",
-      "collected_at": 1776944530000
+      "collected_at": 1777803080000
     },
     "memory": {
-      "value": 77.76,
+      "value": 61.5,
       "unit": "%",
-      "collected_at": 1776944530000
+      "collected_at": 1777803080000
     },
     "network_in": {
-      "value": 4093,
+      "value": 9913,
       "unit": "bytes",
-      "collected_at": 1776944530000
+      "collected_at": 1777803080000
     },
     "network_out": {
-      "value": 7201,
+      "value": 31433,
       "unit": "bytes",
-      "collected_at": 1776944530000
+      "collected_at": 1777803080000
     },
     "offline": {
       "value": 0,
       "unit": "",
-      "collected_at": 1776944530000
+      "collected_at": 1777803080000
     },
     "process_stats": {
       "value": 50,
       "unit": "count",
-      "collected_at": 1776944530000
+      "collected_at": 1777803080000
     },
     "uptime": {
-      "value": 721401,
+      "value": 8876,
       "unit": "s",
-      "collected_at": 1776944530000
+      "collected_at": 1777803080000
     }
   },
   "throttle_delay_ms": 0
