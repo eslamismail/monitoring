@@ -519,13 +519,19 @@ export class SystemCollector {
     }
   }
 
-  async getSystemInfo() {
-    return this.state.systemInfo || {};
+  async getSystemInfo(force = false) {
+    const data = await this.fetchSystemInfo(force);
+    this.state.systemInfo = data;
+    return data;
   }
 
-  async fetchSystemInfo() {
+  async fetchSystemInfo(force = false) {
     try {
-      if (!this._siOsInfo || !this._siSystem) {
+      const now = Date.now();
+      const isStale =
+        !this._lastSiUpdate || now - this._lastSiUpdate > 3600000; // 1 hour
+
+      if (!this._siOsInfo || !this._siSystem || isStale || force) {
         const [osInfo, system] = await this.withTimeout(
           Promise.all([si.osInfo(), si.system()]),
           5000,
@@ -533,6 +539,7 @@ export class SystemCollector {
 
         this._siOsInfo = osInfo;
         this._siSystem = system;
+        this._lastSiUpdate = now;
       }
 
       const osInfo = this._siOsInfo;
@@ -566,7 +573,12 @@ export class SystemCollector {
 
   // ---------------- CPU ----------------
 
-  async getCpuMetrics() {
+  async getCpuMetrics(force = false) {
+    if (force) {
+      const data = await this.fetchCpuMetrics();
+      this.state.cpu = data;
+      return data;
+    }
     return this.state.cpu;
   }
 
@@ -648,7 +660,12 @@ export class SystemCollector {
 
   // ---------------- MEMORY ----------------
 
-  async getMemoryMetrics() {
+  async getMemoryMetrics(force = false) {
+    if (force) {
+      const data = await this.fetchMemoryMetrics();
+      this.state.memory = data;
+      return data;
+    }
     return this.state.memory;
   }
 
@@ -686,7 +703,12 @@ export class SystemCollector {
 
   // ---------------- DISK ----------------
 
-  async getDiskMetrics() {
+  async getDiskMetrics(force = false) {
+    if (force) {
+      const data = await this.fetchDiskMetrics();
+      this.state.disk = data;
+      return data;
+    }
     return this.state.disk;
   }
 

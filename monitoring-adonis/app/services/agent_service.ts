@@ -91,8 +91,8 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  async getSystemInfo(device: Device, _force: boolean = false): Promise<Record<string, any>> {
-    const system = await this.request(device, '/system')
+  async getSystemInfo(device: Device, force: boolean = false): Promise<Record<string, any>> {
+    const system = await this.request(device, `/system${force ? '?force=true' : ''}`)
 
     if (!system) return {}
 
@@ -337,12 +337,12 @@ export default class AgentService implements DeviceProtocolService {
     }))
   }
 
-  async getDeviceSpecs(device: Device, _force: boolean = false) {
+  async getDeviceSpecs(device: Device, force: boolean = false) {
     const [cpu, memory, disks, system] = await Promise.all([
-      this.request(device, '/cpu'),
-      this.request(device, '/memory'),
-      this.request(device, '/disk'),
-      this.request(device, '/system'),
+      this.request(device, `/cpu${force ? '?force=true' : ''}`),
+      this.request(device, `/memory${force ? '?force=true' : ''}`),
+      this.request(device, `/disk${force ? '?force=true' : ''}`),
+      this.request(device, `/system${force ? '?force=true' : ''}`),
     ])
 
     if (!cpu && !memory && !disks && !system) return null

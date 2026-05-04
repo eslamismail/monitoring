@@ -90,7 +90,7 @@ def run_training_task_sync(device_id: int, specs: Dict[str, Any], raw_metrics: L
 async def train(device_id: int, request: TrainRequest):
     start = time.time()
     current = training_statuses.get(device_id)
-    if current and current["status"] == "training":
+    if current and current["status"] in ["queued", "training"]:
         return {"status": "already_training", "message": f"Training already in progress for device {device_id}"}
     
     # Initialize status
