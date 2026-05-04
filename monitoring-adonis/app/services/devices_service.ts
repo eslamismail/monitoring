@@ -850,8 +850,8 @@ export default class DevicesService {
       .clearOrder()
       .whereNotNull('latitude')
       .select('latitude', 'longitude', 'city', 'country', 'isp')
-      .select(db.raw('count(*) as count'))
       .groupBy('latitude', 'longitude', 'city', 'country', 'isp')
+      .count('* as count')
 
     // Aggregation for Cards (group by country/port)
     const countryStats = await summaryQb
@@ -860,14 +860,20 @@ export default class DevicesService {
       .clearOrder()
       .whereNotNull('country')
       .select('country', 'country_code', 'local_port')
-      .select(db.raw('count(*) as count'))
       .groupBy('country', 'country_code', 'local_port')
+      .count('* as count')
 
     return {
       ...json,
       summary: {
-        bubbles,
-        countryStats,
+        bubbles: bubbles.map((b) => ({
+          ...(typeof b.serialize === 'function' ? b.serialize() : b),
+          count: b.$extras?.count || (b as any).count,
+        })),
+        countryStats: countryStats.map((s) => ({
+          ...(typeof s.serialize === 'function' ? s.serialize() : s),
+          count: s.$extras?.count || (s as any).count,
+        })),
       },
     }
   }

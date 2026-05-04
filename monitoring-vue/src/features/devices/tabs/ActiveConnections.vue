@@ -52,7 +52,8 @@ const countryData = computed(() => {
     if (!map[code]) {
       map[code] = { code, country: s.country, count: 0 };
     }
-    map[code].count += Number(s.count);
+    const count = Number(s.count || s.$extras?.count || 0);
+    map[code].count += count;
   }
   return Object.values(map);
 });
@@ -78,11 +79,12 @@ const countryPortData = computed(() => {
     if (!map[country]) {
       map[country] = { country, countryCode, total: 0, ports: {} };
     }
-    map[country].total += Number(s.count);
+    const count = Number(s.count || s.$extras?.count || 0);
+    map[country].total += count;
     if (!map[country].ports[port]) {
       map[country].ports[port] = 0;
     }
-    map[country].ports[port] += Number(s.count);
+    map[country].ports[port] += count;
   }
 
   return Object.values(map)
@@ -116,7 +118,7 @@ const bubbleData = computed(() => {
   return summary.value.bubbles.map((b) => ({
     lat: Number(b.latitude),
     lon: Number(b.longitude),
-    z: Number(b.count),
+    z: Number(b.count || b.$extras?.count || 1),
     city: b.city || "Unknown",
     country: b.country || "Unknown",
     isp: b.isp || "Unknown",
