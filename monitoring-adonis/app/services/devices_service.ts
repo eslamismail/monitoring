@@ -838,28 +838,37 @@ export default class DevicesService {
     }
 
     // Clone for summary BEFORE pagination to avoid inherited LIMIT/OFFSET
-    const summaryQb = qb.clone()
+    const summaryQb = qb.clone().clearOrder()
 
     const paginated = await qb.paginate(page, limit)
     const json = paginated.toJSON()
 
-    // Fetch all filtered results (summary) for map/cards
-    const summary = await summaryQb
+    // Aggregation for Map Bubbles (group by location)
+    const bubbles = await summaryQb
+      .clone()
       .clearSelect()
-      .select(
-        'id',
-        'latitude',
-        'longitude',
-        'city',
-        'country',
-        'country_code',
-        'isp',
-        'local_port'
-      )
+      .clearOrder()
+      .whereNotNull('latitude')
+      .select('latitude', 'longitude', 'city', 'country', 'isp')
+      .select(db.raw('count(*) as count'))
+      .groupBy('latitude', 'longitude', 'city', 'country', 'isp')
+
+    // Aggregation for Cards (group by country/port)
+    const countryStats = await summaryQb
+      .clone()
+      .clearSelect()
+      .clearOrder()
+      .whereNotNull('country')
+      .select('country', 'country_code', 'local_port')
+      .select(db.raw('count(*) as count'))
+      .groupBy('country', 'country_code', 'local_port')
 
     return {
       ...json,
-      summary,
+      summary: {
+        bubbles,
+        countryStats,
+      },
     }
   }
 }

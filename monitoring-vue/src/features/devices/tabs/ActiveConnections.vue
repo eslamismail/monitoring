@@ -27,7 +27,7 @@ const { on, join } = useSocket();
 
 const loading = ref(true);
 const connections = ref([]); // Paginated results for table
-const summaryConnections = ref([]); // All filtered results for map/cards
+const summary = ref({ bubbles: [], countryStats: [] }); // Aggregated results for map/cards
 const search = ref("");
 const selectedPorts = ref([]);
 const selectedStates = ref([]);
@@ -41,28 +41,26 @@ let chartInstance = null;
 
 const filteredConnections = computed(() => connections.value);
 
-const mapConnections = computed(() => {
-  return summaryConnections.value.filter((c) => c.latitude && c.longitude);
-});
+const mapConnections = computed(() => summary.value.bubbles);
 
 // Aggregate connections by country for country-level coloring
 const countryData = computed(() => {
   const map = {};
-  for (const c of summaryConnections.value) {
-    const code = (c.country_code || "").toLowerCase();
+  for (const s of summary.value.countryStats) {
+    const code = (s.country_code || "").toLowerCase();
     if (!code) continue;
     if (!map[code]) {
-      map[code] = { code, country: c.country, count: 0 };
+      map[code] = { code, country: s.country, count: 0 };
     }
-    map[code].count++;
+    map[code].count += Number(s.count);
   }
   return Object.values(map);
 });
 
 const localPorts = computed(() => {
-  const ports = summaryConnections.value
-    .filter((c) => c.local_port)
-    .map((c) => String(c.local_port));
+  const ports = summary.value.countryStats
+    .filter((s) => s.local_port)
+    .map((s) => String(s.local_port));
   return [...new Set(ports)].sort((a, b) => Number(a) - Number(b));
 });
 
@@ -71,20 +69,20 @@ const connectionStates = ref(["Active", "Inactive"]);
 // Aggregate connections by country and port for the summary card
 const countryPortData = computed(() => {
   const map = {};
-  for (const c of summaryConnections.value) {
-    const country = c.country;
+  for (const s of summary.value.countryStats) {
+    const country = s.country;
     if (!country) continue;
-    const port = c.local_port || "Unknown";
-    const countryCode = (c.country_code || "").toLowerCase();
+    const port = s.local_port || "Unknown";
+    const countryCode = (s.country_code || "").toLowerCase();
 
     if (!map[country]) {
       map[country] = { country, countryCode, total: 0, ports: {} };
     }
-    map[country].total++;
+    map[country].total += Number(s.count);
     if (!map[country].ports[port]) {
       map[country].ports[port] = 0;
     }
-    map[country].ports[port]++;
+    map[country].ports[port] += Number(s.count);
   }
 
   return Object.values(map)
@@ -113,25 +111,16 @@ const countryPortData = computed(() => {
     .sort((a, b) => b.total - a.total);
 });
 
-// Keep unique locations (deduplicated by lat/lon) for the bubble series
+// Map bubbles from summary data
 const bubbleData = computed(() => {
-  const seen = new Map();
-  for (const c of mapConnections.value) {
-    const key = `${Number(c.latitude).toFixed(4)}_${Number(c.longitude).toFixed(4)}`;
-    if (!seen.has(key)) {
-      seen.set(key, {
-        lat: Number(c.latitude),
-        lon: Number(c.longitude),
-        z: 1,
-        city: c.city || "Unknown",
-        country: c.country || "Unknown",
-        isp: c.isp || "Unknown",
-      });
-    } else {
-      seen.get(key).z++;
-    }
-  }
-  return Array.from(seen.values());
+  return summary.value.bubbles.map((b) => ({
+    lat: Number(b.latitude),
+    lon: Number(b.longitude),
+    z: Number(b.count),
+    city: b.city || "Unknown",
+    country: b.country || "Unknown",
+    isp: b.isp || "Unknown",
+  }));
 });
 
 const showMap = computed(() => mapConnections.value.length > 0);
@@ -297,12 +286,12 @@ const renderMap = () => {
 };
 
 onMounted(() => {
-  fetchConnections();
+  // fetchConnections() is handled by v-data-table-server @update:options on mount
   on("connections.updated", (data) => {
     // Handle both raw arrays and paginated objects
     const newConnections = Array.isArray(data) ? data : data.data || [];
     connections.value = newConnections;
-    summaryConnections.value = data.summary || newConnections;
+    summary.value = data.summary || { bubbles: [], countryStats: [] };
 
     // Update total items if provided in metadata
     if (data.meta?.total !== undefined) {
@@ -325,16 +314,25 @@ watch(bubbleData, () => {
   setTimeout(() => renderMap(), 100);
 });
 
+let filterTimeout = null;
 watch(
   [search, selectedPorts, selectedStates],
   () => {
-    tableOptions.value.page = 1;
-    fetchConnections();
+    clearTimeout(filterTimeout);
+    filterTimeout = setTimeout(() => {
+      if (tableOptions.value.page === 1) {
+        fetchConnections();
+      } else {
+        tableOptions.value.page = 1;
+        // Setting page to 1 will trigger @update:options which calls fetchConnections
+      }
+    }, 400);
   },
   { deep: true },
 );
 
 const fetchConnections = async () => {
+  if (loading.value && connections.value.length > 0) return; // Prevent overlapping calls
   loading.value = true;
   try {
     const params = {
@@ -354,7 +352,7 @@ const fetchConnections = async () => {
     // In this project, axios is configured to return the response body (the envelope)
     // which already contains { status, data, meta }
     connections.value = res.data || [];
-    summaryConnections.value = res.summary || res.data || [];
+    summary.value = res.summary || { bubbles: [], countryStats: [] };
     totalItems.value = res.meta?.total || connections.value.length;
     // Render map after data loads and DOM updates
     nextTick(() => {

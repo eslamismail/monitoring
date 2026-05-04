@@ -113,9 +113,7 @@ export default class CollectorProvider {
     cron.schedule('0 * * * *', async () => {
       try {
         const threshold = DateTime.now().minus({ hours: 24 }).toSQL()
-        const result = await DeviceActiveUser.query()
-          .where('last_access', '<', threshold!)
-          .delete()
+        const result = await DeviceActiveUser.query().where('last_access', '<', threshold!).delete()
 
         // In Lucid, delete returns [affectedRowsCount]
         const count = Array.isArray(result) ? result[0] : result
