@@ -104,30 +104,6 @@ export default class CollectorProvider {
       this.isAiTraining = true
       await this.runAiTrainingCycle(logger, mlService)
     })
-
-    /**
-     * JOB 4: Active Connections Cleanup
-     * Frequency: Every hour.
-     * Deletes connections that haven't been active for more than 24 hours.
-     */
-    cron.schedule('0 * * * *', async () => {
-      try {
-        const threshold = DateTime.now().minus({ hours: 24 }).toSQL()
-        const result = await DeviceActiveUser.query().where('last_access', '<', threshold!).delete()
-
-        // In Lucid, delete returns [affectedRowsCount]
-        const count = Array.isArray(result) ? result[0] : result
-        if (count > 0) {
-          logger.info(`[CollectorProvider] Cleaned up ${count} stale active connections.`)
-        }
-      } catch (error: any) {
-        logger.error(`[CollectorProvider] Connections Cleanup error: ${error.message}`)
-      }
-    })
-
-    logger.info(
-      '[CollectorProvider] Scheduler active: Metrics (10s), AI Prediction (15m), AI Training (60s), Connections Cleanup (1h).'
-    )
   }
 
   /**
