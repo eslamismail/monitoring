@@ -1,4 +1,6 @@
 import User from '#models/user'
+import db from '@adonisjs/lucid/services/db'
+import { DateTime } from 'luxon'
 
 export default class AuthService {
   async register(data: any) {
@@ -51,5 +53,22 @@ export default class AuthService {
 
     await user.save()
     return user
+  }
+
+  /**
+   * Extends the expiration of an access token.
+   * Defaults to 1 hour from now.
+   */
+  async renewToken(identifier: any, durationMinutes: number = 60) {
+    try {
+      await db
+        .from('auth_access_tokens')
+        .where('id', identifier as any)
+        .update({
+          expires_at: DateTime.now().plus({ minutes: durationMinutes }).toSQL(),
+        })
+    } catch (error) {
+      // Silently fail if token renewal fails, as it shouldn't block the main request
+    }
   }
 }

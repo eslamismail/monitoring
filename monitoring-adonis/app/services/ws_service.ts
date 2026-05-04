@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import DockerService from '#services/docker_service'
 // import DevicesService from '#services/devices_service'
 import UserSocket from '#models/user_socket'
+import AuthService from '#services/auth_service'
 
 function resolveSocketCors(): boolean | string | string[] {
   const raw = env.get('SOCKET_CORS_ORIGINS')
@@ -182,6 +183,11 @@ class WsService {
 
         socket.data.user = user
         socket.data.subscriptions = new Set<string>()
+
+        // Renew token on activity
+        const authService = await app.container.make(AuthService)
+        await authService.renewToken(parsedToken.identifier)
+
         next()
       } catch (error) {
         logger.error({ err: error }, 'Socket authentication error')

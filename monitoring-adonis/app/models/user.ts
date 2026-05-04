@@ -76,7 +76,7 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
   declare updated_at: DateTime | null
 
   static accessTokens = DbAccessTokensProvider.forModel(User, {
-    expiresIn: '60 mins',
+    expiresIn: '24 hours',
   })
 
   @hasMany(() => Alert, {
