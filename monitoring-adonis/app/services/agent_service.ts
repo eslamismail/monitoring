@@ -36,7 +36,7 @@ export default class AgentService implements DeviceProtocolService {
     })
 
     archive.directory(path.join(agentDir, 'dist/'), 'dist')
-    archive.directory(path.join(agentDir, 'node_modules/'), 'node_modules')
+    // archive.directory(path.join(agentDir, 'node_modules/'), 'node_modules')
     archive.file(path.join(agentDir, 'package.json'), { name: 'package.json' })
     archive.file(path.join(agentDir, 'package-lock.json'), { name: 'package-lock.json' })
     archive.file(path.join(agentDir, '.env.example'), { name: '.env.example' })
