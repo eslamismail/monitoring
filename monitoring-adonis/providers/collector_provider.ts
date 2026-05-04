@@ -5,7 +5,6 @@ import cron from 'node-cron'
 // Static Imports
 import Setting from '#models/setting'
 import Device from '#models/device'
-import DeviceActiveUser from '#models/device_active_user'
 import MetricCollectorService from '#services/metric_collector_service'
 import MlPredictionService from '#services/ml_prediction_service'
 
