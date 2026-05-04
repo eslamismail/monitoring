@@ -26,7 +26,8 @@ const { device, isPolling, pollNow } = inject("deviceContext");
 const { on, join } = useSocket();
 
 const loading = ref(true);
-const connections = ref([]);
+const connections = ref([]); // Paginated results for table
+const summaryConnections = ref([]); // All filtered results for map/cards
 const search = ref("");
 const selectedPorts = ref([]);
 const selectedStates = ref([]);
@@ -41,13 +42,13 @@ let chartInstance = null;
 const filteredConnections = computed(() => connections.value);
 
 const mapConnections = computed(() => {
-  return filteredConnections.value.filter((c) => c.latitude && c.longitude);
+  return summaryConnections.value.filter((c) => c.latitude && c.longitude);
 });
 
 // Aggregate connections by country for country-level coloring
 const countryData = computed(() => {
   const map = {};
-  for (const c of mapConnections.value) {
+  for (const c of summaryConnections.value) {
     const code = (c.country_code || "").toLowerCase();
     if (!code) continue;
     if (!map[code]) {
@@ -59,7 +60,7 @@ const countryData = computed(() => {
 });
 
 const localPorts = computed(() => {
-  const ports = connections.value
+  const ports = summaryConnections.value
     .filter((c) => c.local_port)
     .map((c) => String(c.local_port));
   return [...new Set(ports)].sort((a, b) => Number(a) - Number(b));
@@ -70,7 +71,7 @@ const connectionStates = ref(["Active", "Inactive"]);
 // Aggregate connections by country and port for the summary card
 const countryPortData = computed(() => {
   const map = {};
-  for (const c of mapConnections.value) {
+  for (const c of summaryConnections.value) {
     const country = c.country;
     if (!country) continue;
     const port = c.local_port || "Unknown";
@@ -301,6 +302,7 @@ onMounted(() => {
     // Handle both raw arrays and paginated objects
     const newConnections = Array.isArray(data) ? data : data.data || [];
     connections.value = newConnections;
+    summaryConnections.value = data.summary || newConnections;
 
     // Update total items if provided in metadata
     if (data.meta?.total !== undefined) {
@@ -352,6 +354,7 @@ const fetchConnections = async () => {
     // In this project, axios is configured to return the response body (the envelope)
     // which already contains { status, data, meta }
     connections.value = res.data || [];
+    summaryConnections.value = res.summary || res.data || [];
     totalItems.value = res.meta?.total || connections.value.length;
     // Render map after data loads and DOM updates
     nextTick(() => {
@@ -403,7 +406,7 @@ const getStateColor = (state) => {
             variant="flat"
             class="font-weight-black px-2"
           >
-            {{ connections.length }} Connections
+            {{ totalItems }} Total Connections
           </v-chip>
         </div>
 

@@ -25,14 +25,15 @@ export default class BaseController {
    * Send a paginated response.
    */
   protected paginate({ response }: HttpContext, paginatedData: any, message: string | null = null) {
-    const { data, meta } =
-      typeof paginatedData.toJSON === 'function' ? paginatedData.toJSON() : paginatedData
+    const json = typeof paginatedData.toJSON === 'function' ? paginatedData.toJSON() : paginatedData
+    const { data, meta, ...extras } = json
 
     return response.ok({
       status: 'success',
       data,
       message,
       meta,
+      ...extras,
     })
   }
 

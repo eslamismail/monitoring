@@ -837,6 +837,29 @@ export default class DevicesService {
       }
     }
 
-    return await qb.paginate(page, limit)
+    // Clone for summary BEFORE pagination to avoid inherited LIMIT/OFFSET
+    const summaryQb = qb.clone()
+
+    const paginated = await qb.paginate(page, limit)
+    const json = paginated.toJSON()
+
+    // Fetch all filtered results (summary) for map/cards
+    const summary = await summaryQb
+      .clearSelect()
+      .select(
+        'id',
+        'latitude',
+        'longitude',
+        'city',
+        'country',
+        'country_code',
+        'isp',
+        'local_port'
+      )
+
+    return {
+      ...json,
+      summary,
+    }
   }
 }
