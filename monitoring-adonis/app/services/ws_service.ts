@@ -125,17 +125,22 @@ class WsService {
     }
   }
 
+  private static isFirstBoot = true
+
   public async boot() {
-    if (this.io) {
+    if (this.io || app.getEnvironment() !== 'web') {
       return
     }
 
-    // delete all user sockets
-    try {
-      logger.info('Deleted all user sockets')
-      await UserSocket.query().delete()
-    } catch (error) {
-      logger.error({ err: error }, 'Failed to delete user sockets')
+    // delete all user sockets only on the first boot
+    if (WsService.isFirstBoot) {
+      WsService.isFirstBoot = false
+      try {
+        logger.info('Deleted all user sockets')
+        await UserSocket.query().delete()
+      } catch (error) {
+        logger.error({ err: error }, 'Failed to delete user sockets')
+      }
     }
     this.io = new Server(server.getNodeServer(), {
       cors: {
@@ -395,7 +400,10 @@ class WsService {
         const stat = fs.statSync(latestPath)
 
         if (stat.size > this.lastLogSize) {
-          const stream = fs.createReadStream(latestPath, { start: this.lastLogSize, end: stat.size })
+          const stream = fs.createReadStream(latestPath, {
+            start: this.lastLogSize,
+            end: stat.size,
+          })
           this.lastLogSize = stat.size
 
           let buffer = ''

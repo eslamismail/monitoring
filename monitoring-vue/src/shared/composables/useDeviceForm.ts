@@ -101,8 +101,8 @@ export function useDeviceForm() {
         form.agent_port = 3001;
       }
 
-      // Database monitoring is only supported via Local Agent
-      if (newType !== "local_agent") {
+      // Database monitoring is supported via Local Agent and WinRM
+      if (newType !== "local_agent" && newType !== "winrm") {
         form.db_monitor = false;
       }
     },
