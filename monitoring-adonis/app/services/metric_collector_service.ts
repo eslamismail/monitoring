@@ -275,7 +275,7 @@ export default class MetricCollectorService {
           now.diff(device.last_successful_poll_at, 'hours').hours >= 1
 
         const shouldSyncMetadata =
-          force || !device.sys_name || !device.sys_descr || hasMissingSpecs || isTimeForSync
+          force || !device.sys_name || !device.sys_descr || hasMissingSpecs || isTimeForSync || device.connection_type === 'local_agent'
 
         if (shouldSyncMetadata) {
           try {
@@ -361,6 +361,39 @@ export default class MetricCollectorService {
             }
           } catch (err: any) {
             logger.debug(`Metadata/Specs sync failed for device ${device.id}: ${err.message}`)
+          }
+        }
+
+        // Dynamic Realtime Specs parsing from live metrics
+        if (device.spec && !shouldSyncMetadata) {
+          let dynamicRamTotalGb: number | null = null
+          let diskTotalKb = 0
+          let hasDiskMetrics = false
+
+          for (const m of metricsData) {
+            if (m.metric_type === 'memory' && m.metadata?.total_kb) {
+              dynamicRamTotalGb = Math.round((m.metadata.total_kb / 1024 / 1024) * 100) / 100
+            }
+            if (m.metric_type === 'disk' && m.metadata?.total_kb) {
+              diskTotalKb += m.metadata.total_kb
+              hasDiskMetrics = true
+            }
+          }
+
+          let dynamicStorageTotalGb = hasDiskMetrics ? Math.round((diskTotalKb / 1024 / 1024) * 100) / 100 : null
+
+          let specsChanged = false
+          if (dynamicRamTotalGb !== null && device.spec.ram_total_gb !== dynamicRamTotalGb) {
+            device.spec.ram_total_gb = dynamicRamTotalGb
+            specsChanged = true
+          }
+          if (dynamicStorageTotalGb !== null && device.spec.storage_total_gb !== dynamicStorageTotalGb) {
+            device.spec.storage_total_gb = dynamicStorageTotalGb
+            specsChanged = true
+          }
+
+          if (specsChanged) {
+            await device.spec.save()
           }
         }
 

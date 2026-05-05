@@ -279,8 +279,15 @@ onMounted(() => {
         device.value.sys_descr = event.device_data.sys_descr;
       if (event.device_data.ip_address !== undefined)
         device.value.ip_address = event.device_data.ip_address;
-      if (event.device_data.spec !== undefined)
-        device.value.spec = event.device_data.spec;
+      if (event.device_data.spec !== undefined) {
+        if (!device.value.spec) {
+          device.value.spec = event.device_data.spec;
+        } else if (event.device_data.spec) {
+          Object.assign(device.value.spec, event.device_data.spec);
+        } else {
+          device.value.spec = null;
+        }
+      }
     }
 
     const metricsArray = event.raw_metrics || event.metrics || [];
