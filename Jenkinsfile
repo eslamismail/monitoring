@@ -19,7 +19,6 @@ pipeline {
                 // Note: Ensure 'Build for each commit' is enabled in Jenkins Job configuration
                 checkout scm
                 sh 'git rev-parse HEAD'
-                sh 'free -m || true'
             }
         }
 
@@ -31,7 +30,6 @@ pipeline {
                     sh 'if [ ! -f .env ]; then cp .env.example .env; fi'
                     sh 'npm install'
                     sh 'LOG_FILE=/tmp/adonis_jenkins.log npm run build'
-                    sh 'free -m || true'
                 }
             }
         }
@@ -42,7 +40,6 @@ pipeline {
                     echo 'Building MonitorApp Frontend...'
                     sh 'npm install'
                     sh 'npm run build -- --mode production'
-                    sh 'free -m || true'
                 }
             }
         }
@@ -53,7 +50,6 @@ pipeline {
                     echo 'Installing MonitorApp Collector dependencies...'
                     sh 'npm install'
                     sh 'npm run build'
-                    sh 'free -m || true'
                 }
             }
         }
