@@ -26,10 +26,7 @@ const lookupIp = async () => {
       localStorage.setItem("ip_lookup_history", JSON.stringify(searchHistory.value));
     }
   } catch (error: any) {
-    monitoringStore.showSnackbar(
-      error.response?.data?.message || "Failed to lookup IP info",
-      "error"
-    );
+    // Error is already handled globally by axios interceptor
   } finally {
     loading.value = false;
   }
