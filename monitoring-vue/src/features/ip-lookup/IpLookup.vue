@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { ipLookupService, IpInfo } from "@api/ipLookupService";
-import { useMonitoringStore } from "@stores/monitoring";
 
-const monitoringStore = useMonitoringStore();
 const ip = ref("");
 const loading = ref(false);
 const result = ref<IpInfo | null>(null);
