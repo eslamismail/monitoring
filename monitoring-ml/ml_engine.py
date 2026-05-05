@@ -125,7 +125,7 @@ class MLEngine:
         self._scaler_cache = {} # {path: {"resource": scaler, "mtime": mtime, "last_accessed": ts}}
         self._training_statuses = {} # Shared manager proxy dict from main.py
         self._process = psutil.Process()
-        self._max_cache_ram_bytes = 1 * 1024 * 1024 * 1024 # 1GB limit (reduced from 3GB)
+        self._max_cache_ram_bytes = 2 * 1024 * 1024 * 1024 # 2GB limit
 
     def set_training_statuses(self, statuses):
         """Setter for shared training status state"""
@@ -480,18 +480,20 @@ class MLEngine:
         
         scaled_sequence = scaler.transform(last_sequence)
         input_tensor = np.expand_dims(scaled_sequence.astype(np.float32), axis=0)
+        assert input_tensor.shape == (1, WINDOW_SIZE, FEATURE_COUNT), \
+            f"Input shape mismatch: expected (1, {WINDOW_SIZE}, {FEATURE_COUNT}), got {input_tensor.shape}"
 
         sanity_predicted_hours = 0.0
         if processed_history:
             sanity_predicted_hours = float(processed_history[-1].get('hours_to_failure', 0.0))
 
-        # Run Predictions
-        raw_prediction = float(model(input_tensor, training=False)[0][0])
+        # Run Predictions (using .predict() to avoid TF retracing overhead)
+        raw_prediction = float(model.predict(input_tensor, verbose=0)[0][0])
         raw_prediction = max(0.001, raw_prediction)
         neural_predicted_hours = raw_prediction * norm_factor
         
         # Reconstruction Error (Autoencoder)
-        decoded = ae_model(input_tensor, training=False).numpy()
+        decoded = ae_model.predict(input_tensor, verbose=0)
         reconstruction_error = float(np.mean(np.square(scaled_sequence - decoded[0])))
 
         # Anomaly Score relative to dynamic threshold
