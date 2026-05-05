@@ -288,16 +288,21 @@ const renderMap = () => {
 };
 
 onMounted(() => {
-  // fetchConnections() is handled by v-data-table-server @update:options on mount
   on("connections.updated", (data) => {
-    // Handle both raw arrays and paginated objects
-    const newConnections = Array.isArray(data) ? data : data.data || [];
-    connections.value = newConnections;
-    summary.value = data.summary || { bubbles: [], countryStats: [] };
+    // Check if we are in a state that should NOT be updated by global socket events
+    const isFiltered = search.value || selectedPorts.value.length > 0 || selectedStates.value.length > 0;
+    const isFirstPage = tableOptions.value.page === 1;
 
-    // Update total items if provided in metadata
-    if (data.meta?.total !== undefined) {
-      totalItems.value = data.meta.total;
+    // Only update if we are on the first page and no filters are applied
+    // This ensures consistency between the table, the map, and the stats cards
+    if (!isFiltered && isFirstPage) {
+      summary.value = data.summary || { bubbles: [], countryStats: [] };
+      const newConnections = Array.isArray(data) ? data : data.data || [];
+      connections.value = newConnections;
+      
+      if (data.meta?.total !== undefined) {
+        totalItems.value = data.meta.total;
+      }
     }
   });
   join(`device.${device.value.id}`);
@@ -333,9 +338,12 @@ watch(
   { deep: true },
 );
 
+let lastRequestId = 0;
+
 const fetchConnections = async () => {
-  if (loading.value && connections.value.length > 0) return; // Prevent overlapping calls
+  const requestId = ++lastRequestId;
   loading.value = true;
+  
   try {
     const params = {
       page: tableOptions.value.page,
@@ -351,6 +359,10 @@ const fetchConnections = async () => {
     const res = await axios.get(`/devices/${device.value.id}/active-users`, {
       params,
     });
+    
+    // Only update state if this is still the most recent request
+    if (requestId !== lastRequestId) return;
+
     // In this project, axios is configured to return the response body (the envelope)
     // which already contains { status, data, meta }
     connections.value = res.data || [];
@@ -361,9 +373,13 @@ const fetchConnections = async () => {
       setTimeout(() => renderMap(), 150);
     });
   } catch (err) {
-    console.error("Failed to fetch connections:", err);
+    if (requestId === lastRequestId) {
+      console.error("Failed to fetch connections:", err);
+    }
   } finally {
-    loading.value = false;
+    if (requestId === lastRequestId) {
+      loading.value = false;
+    }
   }
 };
 

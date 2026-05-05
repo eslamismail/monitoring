@@ -102,6 +102,25 @@
           </v-btn>
         </v-form>
 
+        <div class="auth-form__social-divider">
+          <span class="auth-form__social-divider-text">or continue with</span>
+        </div>
+
+        <v-btn
+          block
+          variant="outlined"
+          size="large"
+          rounded="lg"
+          class="auth-form__google-btn"
+          @click="handleGoogleLogin"
+          :disabled="loading"
+        >
+          <template v-slot:prepend>
+            <v-icon color="error">mdi-google</v-icon>
+          </template>
+          Google
+        </v-btn>
+
         <div class="auth-form__footer">
           <span class="auth-form__footer-text">Already have an account?</span>
           <router-link to="/login" class="auth-form__footer-link"
@@ -145,6 +164,11 @@ const handleRegister = async () => {
   } finally {
     loading.value = false;
   }
+};
+const handleGoogleLogin = () => {
+  // Redirect to backend OAuth route
+  const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:3333";
+  window.location.href = `${apiUrl}/auth/google/redirect`;
 };
 </script>
 
@@ -288,6 +312,48 @@ const handleRegister = async () => {
   letter-spacing: 0 !important;
   text-transform: none !important;
   height: 48px !important;
+}
+
+.auth-form__social-divider {
+  position: relative;
+  text-align: center;
+  margin: 24px 0;
+}
+
+.auth-form__social-divider::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: rgba(var(--v-theme-on-surface), 0.1);
+  z-index: 0;
+}
+
+.auth-form__social-divider-text {
+  position: relative;
+  z-index: 1;
+  background: rgb(var(--v-theme-background));
+  padding: 0 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.auth-form__google-btn {
+  font-weight: 600 !important;
+  font-size: 0.9rem !important;
+  text-transform: none !important;
+  height: 48px !important;
+  border-color: rgba(var(--v-theme-on-surface), 0.1) !important;
+}
+
+.auth-form__google-btn:hover {
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  border-color: rgba(var(--v-theme-on-surface), 0.2) !important;
 }
 
 .auth-form__footer {
