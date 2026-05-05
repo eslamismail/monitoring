@@ -6,13 +6,13 @@ const routes: Array<RouteRecordRaw> = [
     path: "/",
     name: "landing",
     component: () => import("@features/landing/Landing.vue"),
-    meta: { guest: true },
+    meta: { guest: true, title: "MonitorApp — AI-Powered Infrastructure Monitor App" },
   },
   {
     path: "/dashboard",
     name: "dashboard",
     component: () => import("@features/dashboard/Dashboard.vue"),
-    meta: { requiresAuth: true },
+    meta: { requiresAuth: true, title: "Dashboard — MonitorApp" },
   },
   {
     path: "/devices",
@@ -146,13 +146,13 @@ const routes: Array<RouteRecordRaw> = [
     path: "/login",
     name: "login",
     component: () => import("@features/auth/Login.vue"),
-    meta: { guest: true },
+    meta: { guest: true, title: "Sign In — MonitorApp" },
   },
   {
     path: "/register",
     name: "register",
     component: () => import("@features/auth/Register.vue"),
-    meta: { guest: true },
+    meta: { guest: true, title: "Create Account — MonitorApp" },
   },
   {
     path: "/auth/google/callback",
@@ -222,6 +222,11 @@ router.beforeEach(async (to) => {
   }
 
   return true;
+});
+
+router.afterEach((to) => {
+  const title = to.meta.title as string | undefined;
+  document.title = title || "MonitorApp";
 });
 
 router.onError((error) => {

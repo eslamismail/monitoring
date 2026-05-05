@@ -1,0 +1,13 @@
+# MonitorApp Robots.txt
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /devices
+Disallow: /alerts
+Disallow: /incidents
+Disallow: /profile
+Disallow: /users
+Disallow: /settings
+Disallow: /logs
+
+Sitemap: https://monitorapp.app/sitemap.xml
