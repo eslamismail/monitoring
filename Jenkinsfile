@@ -6,7 +6,8 @@ pipeline {
     }
 
     options {
-        disableConcurrentBuilds(abortPrevious: true)
+        // Queue builds instead of aborting previous ones to ensure every commit is processed
+        disableConcurrentBuilds()
     }
     tools { nodejs 'nodejs' }
     
@@ -14,8 +15,10 @@ pipeline {
     stages {
         stage('Checkout SCM') {
             steps {
-                // Pulls latest source code from SCM
+                // Checkout the specific revision that triggered this build
+                // Note: Ensure 'Build for each commit' is enabled in Jenkins Job configuration
                 checkout scm
+                sh 'git rev-parse HEAD'
                 sh 'free -m || true'
             }
         }
