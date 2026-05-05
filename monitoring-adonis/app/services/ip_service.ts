@@ -3,15 +3,30 @@ import logger from '@adonisjs/core/services/logger'
 
 export interface IpInfo {
   status: 'success' | 'fail'
+  continent?: string
+  continentCode?: string
   country?: string
   countryCode?: string
+  region?: string
   regionName?: string
   city?: string
-  isp?: string
+  district?: string
+  zip?: string
   lat?: number
   lon?: number
-  query?: string
+  timezone?: string
+  offset?: number
+  currency?: string
+  isp?: string
+  org?: string
+  as?: string
+  asname?: string
   reverse?: string
+  mobile?: boolean
+  proxy?: boolean
+  hosting?: boolean
+  query?: string
+  message?: string
 }
 
 export default class IpService {
@@ -50,7 +65,7 @@ export default class IpService {
       logger.debug(`[IpService] Looking up geo info for IP: ${clean}`)
       const response = await got
         .get(
-          `http://ip-api.com/json/${clean}?fields=status,message,country,countryCode,regionName,city,isp,lat,lon,query,reverse`
+          `http://ip-api.com/json/${clean}?fields=status,message,continent,continentCode,country,countryCode,region,regionName,city,district,zip,lat,lon,timezone,offset,currency,isp,org,as,asname,reverse,mobile,proxy,hosting,query`
         )
         .json<IpInfo>()
 
@@ -102,7 +117,7 @@ export default class IpService {
         logger.debug(`[IpService] Batch looking up geo info for ${chunk.length} IPs`)
         const response = await got
           .post(
-            'http://ip-api.com/batch?fields=status,message,country,countryCode,regionName,city,isp,lat,lon,query,reverse',
+            'http://ip-api.com/batch?fields=status,message,continent,continentCode,country,countryCode,region,regionName,city,district,zip,lat,lon,timezone,offset,currency,isp,org,as,asname,reverse,mobile,proxy,hosting,query',
             {
               json: chunk,
             }

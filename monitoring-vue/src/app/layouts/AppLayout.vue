@@ -243,6 +243,12 @@ const managementNavItems = computed(() => {
       route: "manual",
     },
     {
+      title: "IP Lookup",
+      icon: "mdi-ip-network-outline",
+      activeIcon: "mdi-ip-network",
+      route: "tools.ip-lookup",
+    },
+    {
       title: "Settings",
       icon: "mdi-cog-outline",
       activeIcon: "mdi-cog",

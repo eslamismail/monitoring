@@ -62,6 +62,7 @@ export type ScannedRoutes = {
     'docker.verify': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'docker.logs': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue} }
     'docker.action': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue,'action': ParamValue} }
+    'tools.ip_lookup': { paramsTuple?: []; params?: {} }
   }
   POST: {
     'auth.register': { paramsTuple?: []; params?: {} }
@@ -113,6 +114,7 @@ export type ScannedRoutes = {
     'users.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'docker.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'docker.logs': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue} }
+    'tools.ip_lookup': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
     'social_auth.redirect': { paramsTuple?: []; params?: {} }
@@ -146,6 +148,7 @@ export type ScannedRoutes = {
     'users.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'docker.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'docker.logs': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue} }
+    'tools.ip_lookup': { paramsTuple?: []; params?: {} }
   }
   PUT: {
     'auth.update_profile': { paramsTuple?: []; params?: {} }

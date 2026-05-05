@@ -143,6 +143,12 @@ const routes: Array<RouteRecordRaw> = [
     meta: { requiresAuth: true },
   },
   {
+    path: "/ip-lookup",
+    name: "tools.ip-lookup",
+    component: () => import("@features/ip-lookup/IpLookup.vue"),
+    meta: { requiresAuth: true, title: "IP Lookup — MonitorApp" },
+  },
+  {
     path: "/login",
     name: "login",
     component: () => import("@features/auth/Login.vue"),
