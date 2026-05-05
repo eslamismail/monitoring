@@ -1,5 +1,4 @@
 import "@fontsource-variable/inter/index.css";
-import "@fontsource-variable/jetbrains-mono/index.css";
 import "@fontsource-variable/outfit/index.css";
 import "flag-icons/css/flag-icons.min.css";
 import "./global.css";

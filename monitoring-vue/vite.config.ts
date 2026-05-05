@@ -38,5 +38,19 @@ export default defineConfig({
   },
   build: {
     assetsInlineLimit: 0,
+    cssCodeSplit: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules")) {
+            if (id.includes("vuetify")) return "vendor-vuetify";
+            if (id.includes("highcharts")) return "vendor-highcharts";
+            if (id.includes("chart.js") || id.includes("vue-chartjs"))
+              return "vendor-charts";
+            return "vendor"; // all other node_modules
+          }
+        },
+      },
+    },
   },
 });
