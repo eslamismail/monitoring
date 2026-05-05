@@ -18,9 +18,14 @@ const lookupIp = async () => {
     result.value = data;
 
     // Add to history if successful and not already there
-    if (data.status === "success" && !searchHistory.value.includes(ip.value)) {
-      searchHistory.value.unshift(ip.value);
-      if (searchHistory.value.length > 5) searchHistory.value.pop();
+    if (data.status === "success") {
+      // Remove if exists to move to front, then unshift
+      const newHistory = searchHistory.value.filter((h) => h !== ip.value);
+      newHistory.unshift(ip.value);
+
+      // Keep only top 5 unique
+      searchHistory.value = newHistory.slice(0, 5);
+
       localStorage.setItem(
         "ip_lookup_history",
         JSON.stringify(searchHistory.value),
@@ -41,7 +46,10 @@ const useHistoryItem = (item: string) => {
 onMounted(() => {
   const history = localStorage.getItem("ip_lookup_history");
   if (history) {
-    searchHistory.value = JSON.parse(history);
+    const parsed = JSON.parse(history);
+    if (Array.isArray(parsed)) {
+      searchHistory.value = [...new Set(parsed)];
+    }
   }
 });
 
