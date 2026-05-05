@@ -1,7 +1,9 @@
 <template>
-  <AppLayout v-if="auth.isAuthenticated" />
-  <router-view v-else />
-  <AppNotification />
+  <v-app>
+    <AppLayout v-if="auth.isAuthenticated" />
+    <router-view v-else />
+    <AppNotification />
+  </v-app>
 </template>
 
 <script setup>
