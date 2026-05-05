@@ -16,12 +16,15 @@ const lookupIp = async () => {
   try {
     const data = await ipLookupService.lookup(ip.value);
     result.value = data;
-    
+
     // Add to history if successful and not already there
-    if (data.status === 'success' && !searchHistory.value.includes(ip.value)) {
+    if (data.status === "success" && !searchHistory.value.includes(ip.value)) {
       searchHistory.value.unshift(ip.value);
       if (searchHistory.value.length > 5) searchHistory.value.pop();
-      localStorage.setItem("ip_lookup_history", JSON.stringify(searchHistory.value));
+      localStorage.setItem(
+        "ip_lookup_history",
+        JSON.stringify(searchHistory.value),
+      );
     }
   } catch (error: any) {
     // Error is already handled globally by axios interceptor
@@ -57,7 +60,8 @@ const getFlagEmoji = (countryCode?: string) => {
     <div class="page-header mb-6">
       <h1 class="text-h4 font-weight-bold mb-2">IP Lookup</h1>
       <p class="text-medium-emphasis">
-        Identify the geographical location, ISP, and other details of any IP address.
+        Identify the geographical location, ISP, and other details of any IP
+        address.
       </p>
     </div>
 
@@ -96,8 +100,13 @@ const getFlagEmoji = (countryCode?: string) => {
               </div>
             </v-form>
 
-            <div v-if="searchHistory.length > 0" class="mt-4 d-flex align-center flex-wrap gap-2">
-              <span class="text-caption text-medium-emphasis mr-2">Recent:</span>
+            <div
+              v-if="searchHistory.length > 0"
+              class="mt-4 d-flex align-center flex-wrap gap-2"
+            >
+              <span class="text-caption text-medium-emphasis mr-2"
+                >Recent:</span
+              >
               <v-chip
                 v-for="item in searchHistory"
                 :key="item"
@@ -114,10 +123,16 @@ const getFlagEmoji = (countryCode?: string) => {
 
         <!-- Result Card -->
         <transition name="fade-up">
-          <v-card v-if="result && result.status === 'success'" class="result-card" elevation="0">
+          <v-card
+            v-if="result && result.status === 'success'"
+            class="result-card"
+            elevation="0"
+          >
             <v-toolbar color="transparent" density="comfortable">
               <v-toolbar-title class="text-h6 font-weight-bold">
-                <v-icon color="primary" class="mr-2">mdi-information-outline</v-icon>
+                <v-icon color="primary" class="mr-2"
+                  >mdi-information-outline</v-icon
+                >
                 Information for {{ result.query }}
               </v-toolbar-title>
               <v-spacer></v-spacer>
@@ -133,21 +148,27 @@ const getFlagEmoji = (countryCode?: string) => {
                 <!-- Location Group -->
                 <v-col cols="12">
                   <div class="section-title mb-4">
-                    <v-icon color="primary" size="20" class="mr-2">mdi-map-marker-radius</v-icon>
+                    <v-icon color="primary" size="20" class="mr-2"
+                      >mdi-map-marker-radius</v-icon
+                    >
                     Geographic Location
                   </div>
                   <v-row>
                     <v-col cols="12" sm="6" md="4">
                       <div class="info-group">
                         <div class="info-label">Continent</div>
-                        <div class="info-value">{{ result.continent }} ({{ result.continentCode }})</div>
+                        <div class="info-value">
+                          {{ result.continent }} ({{ result.continentCode }})
+                        </div>
                       </div>
                     </v-col>
                     <v-col cols="12" sm="6" md="4">
                       <div class="info-group">
                         <div class="info-label">Country</div>
                         <div class="info-value d-flex align-center">
-                          <span class="text-h6 mr-2">{{ getFlagEmoji(result.countryCode) }}</span>
+                          <span class="text-h6 mr-2">{{
+                            getFlagEmoji(result.countryCode)
+                          }}</span>
                           {{ result.country }} ({{ result.countryCode }})
                         </div>
                       </div>
@@ -155,25 +176,38 @@ const getFlagEmoji = (countryCode?: string) => {
                     <v-col cols="12" sm="6" md="4">
                       <div class="info-group">
                         <div class="info-label">Region / State</div>
-                        <div class="info-value">{{ result.regionName }} ({{ result.region }})</div>
+                        <div class="info-value">
+                          {{ result.regionName }} ({{ result.region }})
+                        </div>
                       </div>
                     </v-col>
                     <v-col cols="12" sm="6" md="4">
                       <div class="info-group">
                         <div class="info-label">City</div>
-                        <div class="info-value">{{ result.city }} {{ result.district ? `- ${result.district}` : '' }}</div>
+                        <div class="info-value">
+                          {{ result.city }}
+                          {{ result.district ? `- ${result.district}` : "" }}
+                        </div>
                       </div>
                     </v-col>
                     <v-col cols="12" sm="6" md="4">
                       <div class="info-group">
                         <div class="info-label">Postal Code</div>
-                        <div class="info-value">{{ result.zip || 'N/A' }}</div>
+                        <div class="info-value">{{ result.zip || "N/A" }}</div>
                       </div>
                     </v-col>
                     <v-col cols="12" sm="6" md="4">
                       <div class="info-group">
                         <div class="info-label">Timezone</div>
-                        <div class="info-value">{{ result.timezone }} (UTC {{ result.offset !== undefined ? (result.offset >= 0 ? '+' : '') + (result.offset / 3600) : 'N/A' }})</div>
+                        <div class="info-value">
+                          {{ result.timezone }} (UTC
+                          {{
+                            result.offset !== undefined
+                              ? (result.offset >= 0 ? "+" : "") +
+                                result.offset / 3600
+                              : "N/A"
+                          }})
+                        </div>
                       </div>
                     </v-col>
                   </v-row>
@@ -184,7 +218,9 @@ const getFlagEmoji = (countryCode?: string) => {
                 <!-- Network Group -->
                 <v-col cols="12">
                   <div class="section-title mb-4">
-                    <v-icon color="primary" size="20" class="mr-2">mdi-access-point-network</v-icon>
+                    <v-icon color="primary" size="20" class="mr-2"
+                      >mdi-access-point-network</v-icon
+                    >
                     Network & Infrastructure
                   </div>
                   <v-row>
@@ -197,19 +233,23 @@ const getFlagEmoji = (countryCode?: string) => {
                     <v-col cols="12" sm="6" md="4">
                       <div class="info-group">
                         <div class="info-label">Organization</div>
-                        <div class="info-value">{{ result.org || 'N/A' }}</div>
+                        <div class="info-value">{{ result.org || "N/A" }}</div>
                       </div>
                     </v-col>
                     <v-col cols="12" sm="6" md="4">
                       <div class="info-group">
                         <div class="info-label">AS / ASN</div>
-                        <div class="info-value text-caption font-weight-bold">{{ result.as }}</div>
+                        <div class="info-value text-caption font-weight-bold">
+                          {{ result.as }}
+                        </div>
                       </div>
                     </v-col>
                     <v-col cols="12" sm="6" md="8">
                       <div class="info-group">
                         <div class="info-label">Reverse DNS</div>
-                        <div class="info-value text-truncate">{{ result.reverse || 'N/A' }}</div>
+                        <div class="info-value text-truncate">
+                          {{ result.reverse || "N/A" }}
+                        </div>
                       </div>
                     </v-col>
                     <v-col cols="12" sm="6" md="4">
@@ -226,29 +266,63 @@ const getFlagEmoji = (countryCode?: string) => {
                 <!-- Security & Properties -->
                 <v-col cols="12">
                   <div class="section-title mb-4">
-                    <v-icon color="primary" size="20" class="mr-2">mdi-shield-search</v-icon>
+                    <v-icon color="primary" size="20" class="mr-2"
+                      >mdi-shield-search</v-icon
+                    >
                     Security & Properties
                   </div>
                   <v-row>
                     <v-col cols="12" sm="4">
-                      <v-card variant="tonal" :color="result.mobile ? 'warning' : 'grey'" class="pa-3 rounded-lg text-center">
-                        <v-icon class="mb-1">{{ result.mobile ? 'mdi-cellphone-check' : 'mdi-cellphone-off' }}</v-icon>
-                        <div class="text-caption font-weight-bold">Mobile Connection</div>
-                        <div class="text-h6">{{ result.mobile ? 'Yes' : 'No' }}</div>
+                      <v-card
+                        variant="tonal"
+                        :color="result.mobile ? 'warning' : 'grey'"
+                        class="pa-3 rounded-lg text-center"
+                      >
+                        <v-icon class="mb-1">{{
+                          result.mobile
+                            ? "mdi-cellphone-check"
+                            : "mdi-cellphone-off"
+                        }}</v-icon>
+                        <div class="text-caption font-weight-bold">
+                          Mobile Connection
+                        </div>
+                        <div class="text-h6">
+                          {{ result.mobile ? "Yes" : "No" }}
+                        </div>
                       </v-card>
                     </v-col>
                     <v-col cols="12" sm="4">
-                      <v-card variant="tonal" :color="result.proxy ? 'error' : 'success'" class="pa-3 rounded-lg text-center">
-                        <v-icon class="mb-1">{{ result.proxy ? 'mdi-vpn' : 'mdi-shield-check' }}</v-icon>
-                        <div class="text-caption font-weight-bold">Proxy / VPN / Tor</div>
-                        <div class="text-h6">{{ result.proxy ? 'Yes' : 'No' }}</div>
+                      <v-card
+                        variant="tonal"
+                        :color="result.proxy ? 'error' : 'success'"
+                        class="pa-3 rounded-lg text-center"
+                      >
+                        <v-icon class="mb-1">{{
+                          result.proxy ? "mdi-vpn" : "mdi-shield-check"
+                        }}</v-icon>
+                        <div class="text-caption font-weight-bold">
+                          Proxy / VPN / Tor
+                        </div>
+                        <div class="text-h6">
+                          {{ result.proxy ? "Yes" : "No" }}
+                        </div>
                       </v-card>
                     </v-col>
                     <v-col cols="12" sm="4">
-                      <v-card variant="tonal" :color="result.hosting ? 'info' : 'grey'" class="pa-3 rounded-lg text-center">
-                        <v-icon class="mb-1">{{ result.hosting ? 'mdi-server' : 'mdi-home' }}</v-icon>
-                        <div class="text-caption font-weight-bold">Data Center / Hosting</div>
-                        <div class="text-h6">{{ result.hosting ? 'Yes' : 'No' }}</div>
+                      <v-card
+                        variant="tonal"
+                        :color="result.hosting ? 'info' : 'grey'"
+                        class="pa-3 rounded-lg text-center"
+                      >
+                        <v-icon class="mb-1">{{
+                          result.hosting ? "mdi-server" : "mdi-home"
+                        }}</v-icon>
+                        <div class="text-caption font-weight-bold">
+                          Data Center / Hosting
+                        </div>
+                        <div class="text-h6">
+                          {{ result.hosting ? "Yes" : "No" }}
+                        </div>
                       </v-card>
                     </v-col>
                   </v-row>
@@ -259,12 +333,16 @@ const getFlagEmoji = (countryCode?: string) => {
                 <!-- Map / Location Preview -->
                 <v-col cols="12">
                   <div class="section-title mb-4">
-                    <v-icon color="primary" size="20" class="mr-2">mdi-map-search</v-icon>
+                    <v-icon color="primary" size="20" class="mr-2"
+                      >mdi-map-search</v-icon
+                    >
                     Precise Location
                   </div>
                   <div class="location-preview">
                     <div class="preview-overlay text-center">
-                      <div class="text-h6 font-weight-bold white--text mb-2">{{ result.lat }}, {{ result.lon }}</div>
+                      <div class="text-h6 font-weight-bold white--text mb-2">
+                        {{ result.lat }}, {{ result.lon }}
+                      </div>
                       <v-btn
                         variant="flat"
                         color="white"
@@ -278,8 +356,13 @@ const getFlagEmoji = (countryCode?: string) => {
                       </v-btn>
                     </div>
                     <div class="preview-bg">
-                      <div class="pulse-marker" :style="{ left: '50%', top: '50%' }"></div>
-                      <v-icon size="80" color="primary" class="bg-icon">mdi-map-marker-radius</v-icon>
+                      <div
+                        class="pulse-marker"
+                        :style="{ left: '50%', top: '50%' }"
+                      ></div>
+                      <v-icon size="80" color="primary" class="bg-icon"
+                        >mdi-map-marker-radius</v-icon
+                      >
                     </div>
                   </div>
                 </v-col>
@@ -289,10 +372,19 @@ const getFlagEmoji = (countryCode?: string) => {
         </transition>
 
         <!-- Empty State -->
-        <v-card v-if="!result && !loading" class="empty-card d-flex flex-column align-center justify-center pa-12" elevation="0" variant="outlined">
-          <v-icon size="64" color="medium-emphasis" class="mb-4">mdi-ip-network-outline</v-icon>
+        <v-card
+          v-if="!result && !loading"
+          class="empty-card d-flex flex-column align-center justify-center pa-12"
+          elevation="0"
+          variant="outlined"
+        >
+          <v-icon size="64" color="medium-emphasis" class="mb-4"
+            >mdi-ip-network-outline</v-icon
+          >
           <div class="text-h6 text-medium-emphasis">No data to display</div>
-          <p class="text-body-2 text-disabled">Enter an IP address above to begin your search</p>
+          <p class="text-body-2 text-disabled">
+            Enter an IP address above to begin your search
+          </p>
         </v-card>
       </v-col>
 
@@ -300,21 +392,30 @@ const getFlagEmoji = (countryCode?: string) => {
         <!-- Sidebar Info -->
         <v-card class="info-sidebar mb-6" elevation="0">
           <v-card-text>
-            <h3 class="text-subtitle-1 font-weight-bold mb-3">About IP Lookup</h3>
+            <h3 class="text-subtitle-1 font-weight-bold mb-3">
+              About IP Lookup
+            </h3>
             <p class="text-body-2 text-medium-emphasis mb-4">
-              This tool allows you to trace the origin of an IP address. It's useful for:
+              This tool allows you to trace the origin of an IP address. It's
+              useful for:
             </p>
             <ul class="info-list">
               <li>
-                <v-icon size="14" color="primary" class="mr-2">mdi-check-circle</v-icon>
+                <v-icon size="14" color="primary" class="mr-2"
+                  >mdi-check-circle</v-icon
+                >
                 Identifying suspicious connections
               </li>
               <li>
-                <v-icon size="14" color="primary" class="mr-2">mdi-check-circle</v-icon>
+                <v-icon size="14" color="primary" class="mr-2"
+                  >mdi-check-circle</v-icon
+                >
                 Verifying user locations
               </li>
               <li>
-                <v-icon size="14" color="primary" class="mr-2">mdi-check-circle</v-icon>
+                <v-icon size="14" color="primary" class="mr-2"
+                  >mdi-check-circle</v-icon
+                >
                 Troubleshooting network routes
               </li>
             </ul>
@@ -325,10 +426,13 @@ const getFlagEmoji = (countryCode?: string) => {
           <v-card-text class="pa-6">
             <div class="d-flex align-center mb-4">
               <v-icon color="primary" class="mr-2">mdi-shield-check</v-icon>
-              <span class="text-subtitle-2 font-weight-bold text-primary">Privacy Note</span>
+              <span class="text-subtitle-2 font-weight-bold text-primary"
+                >Privacy Note</span
+              >
             </div>
             <p class="text-caption text-primary mb-0" style="opacity: 0.8">
-              All lookups are performed through our secure backend. We do not store your lookup queries permanently.
+              All lookups are performed through our secure backend. We do not
+              store your lookup queries permanently.
             </p>
           </v-card-text>
         </v-card>

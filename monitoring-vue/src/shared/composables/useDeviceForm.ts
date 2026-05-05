@@ -196,14 +196,15 @@ export function useDeviceForm() {
     // Explicitly handle fields that might have different casing or types
     const fields = Object.keys(form);
     for (const key of fields) {
-      if (key === 'custom_oids') continue;
+      if (key === "custom_oids") continue;
 
       const camelKey = key.replace(/_([a-z])/g, (g) => g[1].toUpperCase());
       const val = device[key] !== undefined ? device[key] : device[camelKey];
 
       if (val !== undefined && val !== null) {
         if (typeof form[key] === "boolean") {
-          form[key] = val === true || val === 1 || val === "1" || val === "true";
+          form[key] =
+            val === true || val === 1 || val === "1" || val === "true";
         } else if (typeof form[key] === "number") {
           form[key] = Number(val);
         } else {
@@ -227,13 +228,13 @@ export function useDeviceForm() {
     if (device.databases && Array.isArray(device.databases)) {
       form.databases = device.databases.map((db: any) => ({
         id: db.id,
-        label: db.label || '',
-        db_type: db.db_type || db.dbType || 'mysql',
-        db_host: db.db_host || db.dbHost || '127.0.0.1',
+        label: db.label || "",
+        db_type: db.db_type || db.dbType || "mysql",
+        db_host: db.db_host || db.dbHost || "127.0.0.1",
         db_port: db.db_port || db.dbPort || 3306,
-        db_username: db.db_username || db.dbUsername || '',
-        db_password: db.db_password || db.dbPassword || '',
-        is_active: db.is_active !== undefined ? !!(db.is_active) : true,
+        db_username: db.db_username || db.dbUsername || "",
+        db_password: db.db_password || db.dbPassword || "",
+        is_active: db.is_active !== undefined ? !!db.is_active : true,
       }));
     }
   };
@@ -241,11 +242,11 @@ export function useDeviceForm() {
   const addDatabase = () => {
     form.databases.push({
       label: `MySQL Server ${form.databases.length + 1}`,
-      db_type: 'mysql',
-      db_host: '127.0.0.1',
+      db_type: "mysql",
+      db_host: "127.0.0.1",
       db_port: 3306,
-      db_username: '',
-      db_password: '',
+      db_username: "",
+      db_password: "",
       is_active: true,
     });
   };

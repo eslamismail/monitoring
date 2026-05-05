@@ -85,7 +85,13 @@ const liveLatestMetrics = reactive({
 const latest_forensic_id = ref(null);
 const liveIncidents = ref([]);
 const liveNetworkStats = reactive({});
-const history = reactive({ cpu: [], memory: [], active_users: [], disk: {}, database: {} });
+const history = reactive({
+  cpu: [],
+  memory: [],
+  active_users: [],
+  disk: {},
+  database: {},
+});
 const predictionHistory = ref([]);
 
 const monitoringStore = useMonitoringStore();
@@ -299,14 +305,18 @@ onMounted(() => {
 
       const hasDisk = metricsArray.some((m) => m.metric_type === "disk");
       const hasCustom = metricsArray.some((m) => m.metric_type === "custom");
-      const hasDatabase = metricsArray.some((m) => m.metric_type === "database");
+      const hasDatabase = metricsArray.some(
+        (m) => m.metric_type === "database",
+      );
       const hasNetwork = metricsArray.some((m) =>
         m.metric_type?.startsWith("network"),
       );
 
       const newDiskMetrics = hasDisk ? {} : { ...liveLatestMetrics.disk };
       const newCustomMetrics = hasCustom ? {} : { ...liveLatestMetrics.custom };
-      const newDatabaseMetrics = hasDatabase ? {} : { ...liveLatestMetrics.database };
+      const newDatabaseMetrics = hasDatabase
+        ? {}
+        : { ...liveLatestMetrics.database };
       const newNetworkStats = hasNetwork ? {} : { ...liveNetworkStats };
       let networkChanged = hasNetwork;
       const oneHourAgo = ts - 60 * 60 * 1000;
@@ -690,7 +700,7 @@ provide("deviceContext", {
               </router-link>
 
               <router-link
-                v-if="device?.db_monitor || (device?.databases?.length > 0)"
+                v-if="device?.db_monitor || device?.databases?.length > 0"
                 :to="{
                   name: 'devices.show.database',
                   params: { id: route.params.id },

@@ -290,7 +290,10 @@ const renderMap = () => {
 onMounted(() => {
   on("connections.updated", (data) => {
     // Check if we are in a state that should NOT be updated by global socket events
-    const isFiltered = search.value || selectedPorts.value.length > 0 || selectedStates.value.length > 0;
+    const isFiltered =
+      search.value ||
+      selectedPorts.value.length > 0 ||
+      selectedStates.value.length > 0;
     const isFirstPage = tableOptions.value.page === 1;
 
     // Only update if we are on the first page and no filters are applied
@@ -299,7 +302,7 @@ onMounted(() => {
       summary.value = data.summary || { bubbles: [], countryStats: [] };
       const newConnections = Array.isArray(data) ? data : data.data || [];
       connections.value = newConnections;
-      
+
       if (data.meta?.total !== undefined) {
         totalItems.value = data.meta.total;
       }
@@ -343,7 +346,7 @@ let lastRequestId = 0;
 const fetchConnections = async () => {
   const requestId = ++lastRequestId;
   loading.value = true;
-  
+
   try {
     const params = {
       page: tableOptions.value.page,
@@ -359,7 +362,7 @@ const fetchConnections = async () => {
     const res = await axios.get(`/devices/${device.value.id}/active-users`, {
       params,
     });
-    
+
     // Only update state if this is still the most recent request
     if (requestId !== lastRequestId) return;
 

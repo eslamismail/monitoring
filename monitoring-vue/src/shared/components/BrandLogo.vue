@@ -6,11 +6,11 @@
 defineProps({
   color: {
     type: String,
-    default: "primary"
+    default: "primary",
   },
   size: {
     type: [String, Number],
-    default: 24
-  }
+    default: 24,
+  },
 });
 </script>

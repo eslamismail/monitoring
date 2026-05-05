@@ -97,7 +97,7 @@ const getLabelForPrefix = (prefix) => {
       .replace(/^_|_$/g, "");
     return slug === prefix;
   });
-  return cfg?.label || (prefix.charAt(0).toUpperCase() + prefix.slice(1));
+  return cfg?.label || prefix.charAt(0).toUpperCase() + prefix.slice(1);
 };
 
 const lastUpdate = computed(() => {
@@ -288,11 +288,7 @@ const formatNumber = (val) => {
         class="mb-4"
         color="primary"
       >
-        <v-tab
-          v-for="prefix in dbPrefixes"
-          :key="prefix"
-          :value="prefix"
-        >
+        <v-tab v-for="prefix in dbPrefixes" :key="prefix" :value="prefix">
           <v-icon start size="18">mdi-database</v-icon>
           {{ getLabelForPrefix(prefix) }}
         </v-tab>
@@ -484,7 +480,8 @@ const formatNumber = (val) => {
           <v-icon size="18" class="mr-2" color="error"
             >mdi-alert-octagon</v-icon
           >
-          Slow Queries (Total: {{ activeTabMetrics.slow_queries?.value || 0 }}, Visible: {{ slowQueries.length }})
+          Slow Queries (Total: {{ activeTabMetrics.slow_queries?.value || 0 }},
+          Visible: {{ slowQueries.length }})
         </div>
         <p class="text-caption text-medium-emphasis mb-1">
           Recent queries that exceeded the slow query threshold.
@@ -518,12 +515,14 @@ const formatNumber = (val) => {
                   v-if="item.is_historical"
                   class="text-grey text-caption"
                   style="font-size: 10px !important"
-                  >{{ item.start_time }}</span>
+                  >{{ item.start_time }}</span
+                >
                 <span
                   v-else
                   class="text-grey text-caption"
                   style="font-size: 10px !important"
-                  >{{ item.host }}</span>
+                  >{{ item.host }}</span
+                >
               </div>
             </template>
 

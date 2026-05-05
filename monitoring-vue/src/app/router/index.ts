@@ -6,7 +6,10 @@ const routes: Array<RouteRecordRaw> = [
     path: "/",
     name: "landing",
     component: () => import("@features/landing/Landing.vue"),
-    meta: { guest: true, title: "MonitorApp — AI-Powered Infrastructure Monitor App" },
+    meta: {
+      guest: true,
+      title: "MonitorApp — AI-Powered Infrastructure Monitor App",
+    },
   },
   {
     path: "/dashboard",

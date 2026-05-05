@@ -304,8 +304,14 @@ const setPort = (val) => emit("update:currentPort", val);
                   />
                 </v-col>
 
-                <v-col cols="12" v-if="['local_agent', 'winrm'].includes(form.connection_type)">
-                  <v-card variant="outlined" class="pa-0 bg-surface overflow-hidden">
+                <v-col
+                  cols="12"
+                  v-if="['local_agent', 'winrm'].includes(form.connection_type)"
+                >
+                  <v-card
+                    variant="outlined"
+                    class="pa-0 bg-surface overflow-hidden"
+                  >
                     <div
                       class="pa-4 d-flex align-center justify-space-between"
                       :class="form.db_monitor ? 'bg-primary-lighten-5' : ''"
@@ -333,7 +339,10 @@ const setPort = (val) => emit("update:currentPort", val);
                     </div>
                     <v-divider v-if="form.db_monitor" />
                     <v-expand-transition>
-                      <div v-if="form.db_monitor" class="pa-4 bg-grey-lighten-5">
+                      <div
+                        v-if="form.db_monitor"
+                        class="pa-4 bg-grey-lighten-5"
+                      >
                         <v-row dense>
                           <v-col
                             cols="6"
@@ -614,14 +623,9 @@ const setPort = (val) => emit("update:currentPort", val);
                 class="mb-5"
               >
                 <v-card variant="outlined" class="pa-5 bg-surface">
-                  <div
-                    class="d-flex justify-space-between align-center mb-4"
-                  >
+                  <div class="d-flex justify-space-between align-center mb-4">
                     <div class="d-flex align-center flex-grow-1 mr-4">
-                      <v-icon
-                        color="primary"
-                        class="mr-3"
-                        size="24"
+                      <v-icon color="primary" class="mr-3" size="24"
                         >mdi-database</v-icon
                       >
                       <v-text-field
@@ -827,7 +831,10 @@ const setPort = (val) => emit("update:currentPort", val);
                     {{ testResult.message }}
                   </v-alert>
 
-                  <div v-if="testResult.db_status" class="mt-4 d-flex justify-center">
+                  <div
+                    v-if="testResult.db_status"
+                    class="mt-4 d-flex justify-center"
+                  >
                     <v-chip
                       :color="
                         testResult.db_status === 'Connected'
