@@ -77,6 +77,8 @@ const getFlagEmoji = (countryCode?: string) => {
                   variant="outlined"
                   hide-details
                   prepend-inner-icon="mdi-ip-network"
+                  clearable
+                  @click:clear="result = null"
                   :loading="loading"
                   class="search-input"
                   rounded="lg"
