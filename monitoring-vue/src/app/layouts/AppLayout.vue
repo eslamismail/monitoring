@@ -879,11 +879,15 @@ const routerViewKey = computed(() => {
 /* ── Main ────────────────────────────────────────── */
 .main-content {
   background: rgb(var(--v-theme-background)) !important;
+  height: calc(100vh - 58px); /* Topbar height is 58px */
+  overflow-y: auto;
+  scroll-behavior: smooth;
 }
 
 .main-content__inner {
   padding: 28px;
   max-width: 1600px;
+  min-height: 100%;
 }
 
 /* ── Snackbar ─────────────────────────────────────── */
