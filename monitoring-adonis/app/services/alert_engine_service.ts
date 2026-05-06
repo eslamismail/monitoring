@@ -7,6 +7,7 @@ import Incident from '#models/incident'
 import { IncidentStatus } from '../enums/incident_status.js'
 import BroadcastService from '#services/broadcast_service'
 import MailService from '#services/mail_service'
+import { DeviceStatus } from '../enums/device_status.js'
 import logger from '@adonisjs/core/services/logger'
 
 @inject()
@@ -187,9 +188,10 @@ export default class AlertEngineService {
     const hasWarning = !hasCritical && Number(warningIncidents[0].$extras.total) > 0
 
     let newStatus = device.status
-    if (hasCritical) newStatus = 'critical'
-    else if (hasWarning) newStatus = 'warning'
-    else if (device.status !== 'offline') newStatus = 'online'
+    if (hasCritical) newStatus = DeviceStatus.CRITICAL
+    else if (hasWarning) newStatus = DeviceStatus.WARNING
+    else if (device.status !== DeviceStatus.OFFLINE && device.status !== DeviceStatus.DISABLED)
+      newStatus = DeviceStatus.ONLINE
 
     if (newStatus !== device.status) {
       device.status = newStatus as any
