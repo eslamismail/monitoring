@@ -24,6 +24,8 @@ pipeline {
                 // Checkout the specific revision that triggered this build
                 // Note: Ensure 'Build for each commit' is enabled in Jenkins Job configuration
                 checkout scm
+                // Fix EPERM issues by ensuring jenkins user owns the workspace
+                sh 'sudo chown -R jenkins:jenkins .'
                 sh 'git rev-parse HEAD'
             }
         }
