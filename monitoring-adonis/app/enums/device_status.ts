@@ -4,4 +4,5 @@ export enum DeviceStatus {
   WARNING = 'warning',
   CRITICAL = 'critical',
   UNKNOWN = 'unknown',
+  DISABLED = 'disabled',
 }

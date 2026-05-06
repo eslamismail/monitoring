@@ -2,6 +2,7 @@ import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
 import Device from '#models/device'
+import { DeviceStatus } from '../enums/device_status.js'
 import { MetricType } from '../enums/metric_type.js'
 import env from '#start/env'
 import got from 'got'
@@ -78,6 +79,12 @@ export default class MlPredictionService {
     MlPredictionService.trainingLocks.add(deviceId)
     try {
       const device = await Device.query().where('id', deviceId).preload('spec').firstOrFail()
+
+      if (device.status === DeviceStatus.DISABLED) {
+        logger.info(`[MlPredictionService] Device ${deviceId} is disabled — skipping training`)
+        return false
+      }
+
       const specs = {
         cpu_cores: Number(device.spec?.cpu_cores) || 4,
         ram_total_gb: Number(device.spec?.ram_total_gb) || 8,
@@ -183,6 +190,10 @@ export default class MlPredictionService {
   }
 
   async predictForDevice(device: Device, latestMetrics: Record<string, any>) {
+    if (device.status === DeviceStatus.DISABLED) {
+      return device.latest_prediction || null
+    }
+
     if (!device.$preloaded.spec) await device.load('spec')
     const specs = {
       cpu_cores: Number(device.spec?.cpu_cores) || 4,
@@ -390,7 +401,7 @@ export default class MlPredictionService {
    */
   public async notifyFrontend(device: Device) {
     try {
-      if (!device.user_id) return
+      if (!device.user_id || device.status === DeviceStatus.DISABLED) return
 
       // Load relations if missing
       if (!device.$preloaded.spec) await device.load('spec')

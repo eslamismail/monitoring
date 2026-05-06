@@ -18,6 +18,7 @@ import DeviceActiveUser from '#models/device_active_user'
 import logger from '@adonisjs/core/services/logger'
 import BroadcastService from '#services/broadcast_service'
 import DeviceDatabase from '#models/device_database'
+import { DeviceStatus } from '../enums/device_status.js'
 
 import { escapeLikePattern } from '#helpers/string_helper'
 
@@ -530,6 +531,17 @@ export default class DevicesService {
     }
 
     return this.show(id, user)
+  }
+
+  async toggleStatus(id: number, user: User) {
+    const device = await this.show(id, user)
+    if (device.status === DeviceStatus.DISABLED) {
+      device.status = DeviceStatus.UNKNOWN
+    } else {
+      device.status = DeviceStatus.DISABLED
+    }
+    await device.save()
+    return device
   }
 
   async destroy(id: number, user: User) {

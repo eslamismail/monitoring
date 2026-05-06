@@ -13,6 +13,7 @@ import IncidentLog from '#models/incident_log'
 import PredictionHistory from '#models/prediction_history'
 import DeviceActiveUser from '#models/device_active_user'
 import { CustomNamingStrategy } from '#start/naming_strategy'
+import { DeviceStatus } from '../enums/device_status.js'
 
 export default class Device extends BaseModel {
   static namingStrategy = new CustomNamingStrategy()
@@ -92,7 +93,7 @@ export default class Device extends BaseModel {
   declare polling_interval: number
 
   @column()
-  declare status: string
+  declare status: DeviceStatus
 
   @column()
   declare has_docker: boolean

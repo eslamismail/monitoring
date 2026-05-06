@@ -42,10 +42,12 @@ const loading = ref(false);
 const deleteDialog = ref(false);
 const deleteLoading = ref(false);
 const deviceToDelete = ref<Device | null>(null);
+const toggleLoading = ref<Record<number, boolean>>({});
 
 const tableHeaders = [
   { title: "", key: "status_dot", width: "24px", sortable: false },
   { title: "Device", key: "name" },
+  { title: "Status", key: "status", sortable: true },
   {
     title: "CPU",
     key: "spec.cpu_cores",
@@ -113,7 +115,23 @@ const statusOptions = [
     icon: "mdi-alert-octagon",
     color: "error",
   },
+  {
+    title: "Disabled",
+    value: "disabled",
+    icon: "mdi-cancel",
+    color: "grey-darken-1",
+  },
 ];
+
+const getStatusColor = (status: string) => {
+  const option = statusOptions.find((o) => o.value === status);
+  return option ? option.color : "grey";
+};
+
+const getStatusIcon = (status: string) => {
+  const option = statusOptions.find((o) => o.value === status);
+  return option ? option.icon : "mdi-help-circle";
+};
 
 const getUptimeValue = (device: any) => {
   const uptimeData = device.uptime || device.$extras?.uptime;
@@ -201,6 +219,20 @@ const deleteDevice = async () => {
 };
 const handleRowClick = (_: any, { item }: { item: Device }) => {
   router.push({ name: "devices.show", params: { id: item.id } });
+};
+
+const toggleDeviceStatus = async (device: Device) => {
+  toggleLoading.value[device.id] = true;
+  try {
+    const updated = await deviceService.toggleStatus(device.id);
+    const idx = devices.value.data.findIndex((d) => d.id === device.id);
+    if (idx !== -1) {
+      devices.value.data[idx].status = updated.status;
+    }
+  } catch (err) {
+  } finally {
+    toggleLoading.value[device.id] = false;
+  }
 };
 </script>
 
@@ -374,13 +406,31 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
         <template v-slot:item.status_dot="{ item }">
           <span class="device-dot" :class="`device-dot--${item.status}`"></span>
         </template>
-        <template v-slot:item.name="{ item }">
+        <template #item.name="{ item }">
           <div class="d-flex align-center py-2">
             <div class="device-avatar" :class="`device-avatar--${item.status}`">
               <v-icon size="14">mdi-server</v-icon>
             </div>
-            <span class="device-name ml-3">{{ item.name }}</span>
+            <div class="ml-3 d-flex flex-column">
+              <span class="device-name font-weight-bold">{{ item.name }}</span>
+              <span class="device-ip text-caption text-grey">
+                {{ item.ip_address }}
+              </span>
+            </div>
           </div>
+        </template>
+
+        <template #item.status="{ item }">
+          <v-chip
+            size="x-small"
+            class="text-uppercase font-weight-black"
+            :color="getStatusColor(item.status)"
+            variant="flat"
+            style="font-size: 0.65rem; height: 20px"
+          >
+            <v-icon start size="12">{{ getStatusIcon(item.status) }}</v-icon>
+            {{ item.status }}
+          </v-chip>
         </template>
         <template v-slot:item.ip_address="{ item }">
           <code class="device-ip">{{ item.ip_address }}</code>
@@ -442,6 +492,21 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
               "
             >
               <v-icon size="16">mdi-eye-outline</v-icon>
+            </v-btn>
+            <v-btn
+              icon
+              size="small"
+              variant="text"
+              :color="item.status === 'disabled' ? 'success' : 'warning'"
+              :loading="toggleLoading[item.id]"
+              @click="toggleDeviceStatus(item)"
+              :title="item.status === 'disabled' ? 'Enable Monitoring' : 'Disable Monitoring'"
+            >
+              <v-icon size="16">{{
+                item.status === "disabled"
+                  ? "mdi-play-circle-outline"
+                  : "mdi-pause-circle-outline"
+              }}</v-icon>
             </v-btn>
             <v-btn
               icon
@@ -534,6 +599,21 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
                 icon
                 size="x-small"
                 variant="tonal"
+                :color="device.status === 'disabled' ? 'success' : 'warning'"
+                :loading="toggleLoading[device.id]"
+                @click.stop="toggleDeviceStatus(device)"
+                :title="device.status === 'disabled' ? 'Enable' : 'Disable'"
+              >
+                <v-icon size="12">{{
+                  device.status === "disabled"
+                    ? "mdi-play-outline"
+                    : "mdi-pause-outline"
+                }}</v-icon>
+              </v-btn>
+              <v-btn
+                icon
+                size="x-small"
+                variant="tonal"
                 color="error"
                 @click.stop="confirmDeleteDevice(device)"
               >
@@ -605,6 +685,10 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
 .device-dot--unknown {
   background: rgba(var(--v-theme-on-surface), 0.15);
 }
+.device-dot--disabled {
+  background: #64748b;
+  box-shadow: none;
+}
 
 .device-avatar {
   width: 30px;
@@ -635,6 +719,10 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
 .device-avatar--unknown {
   background: rgba(var(--v-theme-on-surface), 0.07);
   color: rgba(var(--v-theme-on-surface), 0.3);
+}
+.device-avatar--disabled {
+  background: rgba(100, 116, 139, 0.12);
+  color: #64748b;
 }
 
 .device-name {
@@ -707,6 +795,10 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
   background: rgba(var(--v-theme-on-surface), 0.07);
   color: rgba(var(--v-theme-on-surface), 0.3);
 }
+.device-card__icon--disabled {
+  background: rgba(100, 116, 139, 0.12);
+  color: #64748b;
+}
 
 .device-card__status-badge {
   font-size: 0.65rem;
@@ -736,6 +828,10 @@ const handleRowClick = (_: any, { item }: { item: Device }) => {
 .device-card__status-badge--unknown {
   background: rgba(var(--v-theme-on-surface), 0.07);
   color: rgba(var(--v-theme-on-surface), 0.3);
+}
+.device-card__status-badge--disabled {
+  background: rgba(100, 116, 139, 0.1);
+  color: #64748b;
 }
 
 .device-card__name {

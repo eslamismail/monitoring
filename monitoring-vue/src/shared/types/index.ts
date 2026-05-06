@@ -3,7 +3,7 @@ export interface Device {
   name: string;
   ip_address: string;
   hostname?: string;
-  status: "online" | "offline" | "warning" | "critical" | "unknown";
+  status: "online" | "offline" | "warning" | "critical" | "unknown" | "disabled";
   connection_type?: "snmp" | "winrm" | "local_agent";
   snmp_version?: number;
   snmp_community?: string;

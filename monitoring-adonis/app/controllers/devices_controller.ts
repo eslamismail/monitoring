@@ -94,6 +94,16 @@ export default class DevicesController extends BaseController {
   }
 
   /**
+   * Toggle device status (enable/disable).
+   */
+  async toggleStatus(ctx: HttpContext) {
+    const user = ctx.auth.getUserOrFail() as User
+    const device = await this.devicesService.toggleStatus(ctx.params.id, user)
+    const message = device.status === 'disabled' ? 'Device disabled' : 'Device enabled'
+    return this.success(ctx, device, message)
+  }
+
+  /**
    * Trigger a manual poll for a device.
    */
   async poll(ctx: HttpContext) {

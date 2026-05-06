@@ -23,6 +23,7 @@ export type ScannedRoutes = {
     'devices.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'devices.toggle_status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.poll': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.train': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -70,6 +71,7 @@ export type ScannedRoutes = {
     'auth.logout': { paramsTuple?: []; params?: {} }
     'devices.store': { paramsTuple?: []; params?: {} }
     'devices.test_connection': { paramsTuple?: []; params?: {} }
+    'devices.toggle_status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.poll': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.train': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

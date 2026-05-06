@@ -63,6 +63,7 @@ const isPolling = ref(false);
 const updatingAgent = ref(false);
 const updateConfirmDialog = ref(false);
 const reScanningDocker = ref(false);
+const toggleLoading = ref(false);
 
 const currentTime = ref(Date.now());
 let timer = null;
@@ -462,6 +463,17 @@ const reScanDocker = async () => {
   }
 };
 
+const toggleDeviceStatus = async () => {
+  toggleLoading.value = true;
+  try {
+    const updated = await deviceService.toggleStatus(device.value.id);
+    device.value.status = updated.status;
+  } catch (err) {
+  } finally {
+    toggleLoading.value = false;
+  }
+};
+
 provide("deviceContext", {
   device,
   liveLatestMetrics,
@@ -588,6 +600,21 @@ provide("deviceContext", {
             @click="updateConfirmDialog = true"
           >
             <v-icon start size="14">mdi-update</v-icon>Update Agent
+          </v-btn>
+          <v-btn
+            variant="tonal"
+            :color="device.status === 'disabled' ? 'success' : 'warning'"
+            size="small"
+            rounded="lg"
+            :loading="toggleLoading"
+            @click="toggleDeviceStatus"
+          >
+            <v-icon start size="14">{{
+              device.status === "disabled"
+                ? "mdi-play-outline"
+                : "mdi-pause-outline"
+            }}</v-icon>
+            {{ device.status === "disabled" ? "Enable" : "Disable" }}
           </v-btn>
           <v-btn
             variant="tonal"
@@ -1039,6 +1066,14 @@ provide("deviceContext", {
   background: rgba(var(--v-theme-on-surface), 0.09);
   color: rgba(var(--v-theme-on-surface), 0.9);
 }
+.device-hero__avatar--unknown {
+  background: rgba(var(--v-theme-on-surface), 0.1);
+  color: rgba(var(--v-theme-on-surface), 0.3);
+}
+.device-hero__avatar--disabled {
+  background: #64748b;
+  color: white;
+}
 
 .docker-empty-state {
   display: flex;
@@ -1100,6 +1135,9 @@ provide("deviceContext", {
 .device-hero__ping--critical {
   background: #f87171;
   animation: ping-red 1.5s infinite;
+}
+.device-hero__ping--disabled {
+  display: none;
 }
 
 /* Info block */
@@ -1183,6 +1221,10 @@ provide("deviceContext", {
 .device-status-badge--critical {
   background: rgba(248, 113, 113, 0.12);
   color: #f87171;
+}
+.device-status-badge--disabled {
+  background: rgba(100, 116, 139, 0.12);
+  color: #64748b;
 }
 
 /* Protocol badge */

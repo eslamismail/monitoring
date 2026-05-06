@@ -61,4 +61,8 @@ export const deviceService = {
     });
     return data;
   },
+  async toggleStatus(id: string | number): Promise<Device> {
+    const { data } = await axios.post(`/devices/${id}/toggle-status`);
+    return data;
+  },
 };

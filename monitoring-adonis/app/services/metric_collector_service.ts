@@ -109,6 +109,11 @@ export default class MetricCollectorService {
       return { success: false, device_id: device.id, metrics_count: 0 }
     }
 
+    if (device.status === DeviceStatus.DISABLED && !force) {
+      logger.debug(`Device ${device.id} is disabled — skipping collection`)
+      return { success: true, device_id: device.id, metrics_count: 0 }
+    }
+
     this.activePolls.add(device.id)
 
     try {
@@ -506,14 +511,16 @@ export default class MetricCollectorService {
     const globalInterval = await this.settingsService.get<number>('polling_interval', 60)
 
     // Find devices that need polling — use per-device interval if set, otherwise use global setting
-    const allDevices = await Device.query().where((query: any) => {
-      query
-        .whereNull('last_polled_at')
-        .orWhereRaw(
-          `last_polled_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL COALESCE(NULLIF(polling_interval, 0), ?) SECOND)`,
-          [globalInterval]
-        )
-    })
+    const allDevices = await Device.query()
+      .whereNot('status', DeviceStatus.DISABLED)
+      .where((query: any) => {
+        query
+          .whereNull('last_polled_at')
+          .orWhereRaw(
+            `last_polled_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL COALESCE(NULLIF(polling_interval, 0), ?) SECOND)`,
+            [globalInterval]
+          )
+      })
 
     // ── Circuit breaker: filter out devices whose circuit is open ──
     const devices = (allDevices as Device[]).filter((d) => {

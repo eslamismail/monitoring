@@ -15,6 +15,7 @@ router
     router.get('/devices/:id', [DevicesController, 'show'])
     router.put('/devices/:id', [DevicesController, 'update'])
     router.delete('/devices/:id', [DevicesController, 'destroy'])
+    router.post('/devices/:id/toggle-status', [DevicesController, 'toggleStatus'])
     router.post('/devices/:id/poll', [DevicesController, 'poll'])
     router.post('/devices/:id/train', [DevicesController, 'train'])
     router.get('/devices/:id/metrics', [DevicesController, 'metrics'])

@@ -7,6 +7,7 @@ import Setting from '#models/setting'
 import Device from '#models/device'
 import MetricCollectorService from '#services/metric_collector_service'
 import MlPredictionService from '#services/ml_prediction_service'
+import { DeviceStatus } from '../app/enums/device_status.js'
 
 /**
  * Provider to handle background tasks using node-cron.
@@ -80,8 +81,8 @@ export default class CollectorProvider {
       this.isPredicting = true
 
       try {
-        const devices = await Device.query()
-        logger.info(`[CollectorProvider] Found ${devices.length} devices for prediction.`)
+        const devices = await Device.query().whereNot('status', DeviceStatus.DISABLED)
+        logger.info(`[CollectorProvider] Found ${devices.length} active devices for prediction.`)
         for (const device of devices) {
           // notifyFrontend handles prediction calculation + WebSocket broadcast
           await mlService.notifyFrontend(device)
@@ -135,10 +136,12 @@ export default class CollectorProvider {
       const aiTrainInterval = await this.getAiTrainInterval()
       const threshold = DateTime.now().minus({ hours: aiTrainInterval }).toSQL()
 
-      // Find devices that have never been trained or have stale models
+      // Find devices that have never been trained or have stale models, and are not disabled
       const devices = await Device.query()
-        .whereNull('last_trained_at')
-        .orWhere('last_trained_at', '<=', threshold!)
+        .whereNot('status', DeviceStatus.DISABLED)
+        .andWhere((q) => {
+          q.whereNull('last_trained_at').orWhere('last_trained_at', '<=', threshold!)
+        })
 
       if (devices.length === 0) {
         return
