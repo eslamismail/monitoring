@@ -16,6 +16,7 @@ pipeline {
         stage('Setup PNPM') {
             steps {
                 sh 'pnpm --version'
+                sh 'pnpm approve-builds || true'
             }
         }
 
