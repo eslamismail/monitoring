@@ -313,6 +313,10 @@ const groupedDiscoveredData = computed(() => {
     isStandard: items.every((i) => isStandardKey(i.key)),
   }));
 });
+
+const deviceId = computed(
+  () => rawData.value?.device_id || rawData.value?.device?.id,
+);
 </script>
 
 <template>
@@ -330,6 +334,16 @@ const groupedDiscoveredData = computed(() => {
       <div class="foren-nav__device" v-if="rawData?.device_name">
         <span class="mdi mdi-server"></span>
         {{ rawData.device_name }}
+        <button
+          v-if="deviceId"
+          class="foren-nav__device-btn"
+          @click="
+            router.push({ name: 'devices.show', params: { id: deviceId } })
+          "
+          title="View Device Details"
+        >
+          <span class="mdi mdi-arrow-top-right"></span>
+        </button>
       </div>
       <div class="foren-nav__actions">
         <button
@@ -886,11 +900,35 @@ const groupedDiscoveredData = computed(() => {
 .foren-nav__device {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  padding: 4px 12px;
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  border-radius: 20px;
   font-size: 0.8rem;
-  color: rgba(var(--v-theme-on-surface), 0.5);
-  padding-left: 12px;
-  border-left: 1px solid rgba(var(--v-theme-on-surface), 0.1);
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  margin-left: 12px;
+}
+
+.foren-nav__device-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: rgba(var(--v-theme-primary), 0.12);
+  color: rgb(var(--v-theme-primary));
+  border: none;
+  cursor: pointer;
+  margin-left: 4px;
+  transition: all 0.15s;
+  font-size: 14px;
+}
+.foren-nav__device-btn:hover {
+  background: rgba(var(--v-theme-primary), 0.25);
+  transform: scale(1.1);
 }
 
 .foren-nav__actions {
@@ -1648,6 +1686,57 @@ details[open] .foren-panel__chevron {
   }
   .foren-analysis-grid {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 768px) {
+  .foren-nav {
+    flex-wrap: wrap;
+    padding: 10px 16px;
+    gap: 10px;
+  }
+  .foren-nav__title {
+    font-size: 0.85rem;
+    order: 1;
+  }
+  .foren-nav__actions {
+    order: 2;
+    margin-left: auto;
+  }
+  .foren-nav__device {
+    order: 3;
+    width: 100%;
+    margin-left: 0;
+    justify-content: center;
+    border-left: none;
+    padding: 6px;
+  }
+  .foren-body {
+    padding: 12px;
+  }
+  .foren-discovery-controls {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .foren-search {
+    width: 100%;
+  }
+  .foren-search__input {
+    width: 100%;
+  }
+}
+@media (max-width: 480px) {
+  .foren-nav__title span:not(.foren-nav__id, .foren-nav__ico) {
+    display: none;
+  }
+  .foren-gauge-wrap {
+    width: 140px;
+    height: 140px;
+  }
+  .foren-gauge-val__num {
+    font-size: 1.2rem;
   }
 }
 </style>

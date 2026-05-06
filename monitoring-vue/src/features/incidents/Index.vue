@@ -213,7 +213,7 @@ const tableHeaders = [
 
     <!-- Stats -->
     <v-row class="mb-5">
-      <v-col cols="4">
+      <v-col cols="12" sm="4">
         <StatCard
           :value="stats.open"
           label="Open"
@@ -224,7 +224,7 @@ const tableHeaders = [
           @click="filterStatus = 'open'"
         />
       </v-col>
-      <v-col cols="4">
+      <v-col cols="12" sm="4">
         <StatCard
           :value="stats.acknowledged"
           label="Acknowledged"
@@ -235,7 +235,7 @@ const tableHeaders = [
           @click="filterStatus = 'acknowledged'"
         />
       </v-col>
-      <v-col cols="4">
+      <v-col cols="12" sm="4">
         <StatCard
           :value="stats.resolved"
           label="Resolved (24h)"
@@ -455,7 +455,7 @@ const tableHeaders = [
 .incidents-table-wrap {
   border-radius: 14px;
   border: 1px solid rgba(var(--v-theme-on-surface), 0.07);
-  overflow: hidden;
+  overflow-x: auto;
 }
 
 .incidents-table {
@@ -545,6 +545,7 @@ const tableHeaders = [
   font-size: 0.825rem;
   color: rgba(var(--v-theme-on-surface), 0.65);
   max-width: 300px;
+  min-width: 150px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
