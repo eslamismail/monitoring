@@ -180,11 +180,13 @@ onMounted(() => {
 });
 
 const getStatusColor = (status: string | undefined) => {
+  if (status === "online" || status === "healthy") return "success";
+  if (status === "offline") return "grey";
   if (status === "critical") return "error";
   if (status === "warning") return "warning";
-  if (status === "healthy") return "success";
   if (status === "insufficient_data") return "blue-grey";
   if (status === "training") return "primary";
+  if (status === "disabled") return "grey-darken-1";
   return "grey";
 };
 
@@ -465,17 +467,19 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                     </v-chip>
                   </div>
                   <h2
-                    class="text-h5 font-weight-black mb-1 tracking-tight text-truncate"
+                    class="text-h5 font-weight-black mb-1 tracking-tight text-truncate d-flex align-center"
                     :title="server.name"
                   >
-                    {{ server.ip_address }} ({{ server.connection_type }})
-                    <v-tooltip
-                      activator="parent"
-                      location="top"
-                      v-if="server.ip_address.length > 20"
+                    {{ server.ip_address }}
+                    <v-chip
+                      size="x-small"
+                      class="ml-2 text-uppercase font-weight-black"
+                      :color="getStatusColor(server.status)"
+                      variant="flat"
+                      style="font-size: 0.65rem; height: 18px"
                     >
-                      {{ server.ip_address }}
-                    </v-tooltip>
+                      {{ server.status }}
+                    </v-chip>
                   </h2>
                   <div
                     class="text-caption font-mono opacity-40 d-flex align-center mt-1"
