@@ -133,9 +133,33 @@ export default class LogsService {
     const dir = this.getLogDirectory()
     if (!fs.existsSync(dir)) return
 
-    const files = fs.readdirSync(dir).filter((file) => file.startsWith('app') && file.endsWith('.log'))
+    const files = fs
+      .readdirSync(dir)
+      .filter((file) => file.startsWith('app') && file.endsWith('.log'))
+      .map((file) => ({
+        name: file,
+        path: join(dir, file),
+        mtime: fs.statSync(join(dir, file)).mtime.getTime(),
+      }))
+
+    if (files.length === 0) return
+
+    // Find the most recently modified file (likely the current active log)
+    const latestFile = files.reduce((prev, current) => (prev.mtime > current.mtime ? prev : current))
+
     for (const file of files) {
-      fs.truncateSync(join(dir, file), 0)
+      if (file.name === latestFile.name) {
+        // Clear current file
+        fs.truncateSync(file.path, 0)
+      } else {
+        // Remove old rotated files
+        try {
+          fs.unlinkSync(file.path)
+        } catch {
+          // Fallback to truncate if file is locked
+          fs.truncateSync(file.path, 0)
+        }
+      }
     }
   }
 }
