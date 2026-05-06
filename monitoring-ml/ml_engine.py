@@ -1,16 +1,20 @@
 import os
 import json
 import numpy as np
-import tensorflow as tf
 import psutil
 import time
 import logging
 
-# Limit TensorFlow memory and thread usage
-tf.config.threading.set_inter_op_parallelism_threads(1)
-tf.config.threading.set_intra_op_parallelism_threads(2)
-
+# Suppress TensorFlow logging to clean up logs
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2' 
+import tensorflow as tf
 from tensorflow.keras import layers, Sequential, callbacks, Model
+from tensorflow.keras.models import load_model
+from tensorflow.keras import backend as K
+
+# Further suppress TF retracing warnings
+tf.get_logger().setLevel('ERROR')
+
 import onnxruntime as ort
 from datetime import datetime
 from typing import List, Dict, Any, Tuple
@@ -186,6 +190,16 @@ class MLEngine:
 
     def _get_resource(self, path: str, cache: dict, loader_func):
         """Generic resource loader with caching, mtime check and LRU pruning"""
+        # Support both .keras and .h5 if path doesn't have extension but we know the base
+        base_path = path
+        if not os.path.exists(path):
+            if path.endswith('.keras'):
+                alt_path = path.replace('.keras', '.h5')
+                if os.path.exists(alt_path): path = alt_path
+            elif path.endswith('.h5'):
+                alt_path = path.replace('.h5', '.keras')
+                if os.path.exists(alt_path): path = alt_path
+
         if not os.path.exists(path):
             return None
         
@@ -203,6 +217,11 @@ class MLEngine:
         try:
             logger.info(f"Loading resource from disk: {path}")
             resource = loader_func(path)
+            
+            # If it's a Keras model, pre-warm it to avoid retracing on first predict
+            if hasattr(resource, 'make_predict_function'):
+                resource.make_predict_function()
+                
             cache[path] = {
                 "resource": resource,
                 "mtime": mtime,
@@ -393,9 +412,18 @@ class MLEngine:
         }
         
         try:
-            model.save(os.path.join(device_path, "model.keras"))
-            ae_model.save(os.path.join(device_path, "autoencoder.keras"))
+            ae_path = os.path.join(device_path, "autoencoder.keras")
+            model_path = os.path.join(device_path, "model.keras")
             
+            model.save(model_path)
+            ae_model.save(ae_path)
+            
+            # Cleanup legacy files if they exist to save space
+            for ext in ['h5', 'hdf5']:
+                for m_name in ['model', 'autoencoder']:
+                    old_path = os.path.join(device_path, f"{m_name}.{ext}")
+                    if os.path.exists(old_path): os.remove(old_path)
+                
             with open(os.path.join(device_path, "metadata.json"), "w") as f:
                 json.dump(metadata, f)
                 
@@ -497,13 +525,18 @@ class MLEngine:
         if processed_history:
             sanity_predicted_hours = float(processed_history[-1].get('hours_to_failure', 0.0))
 
-        # Run Predictions (using .predict() to avoid TF retracing overhead)
-        raw_prediction = float(model.predict(input_tensor, verbose=0)[0][0])
+        # Run Predictions
+        # Optimized: Using direct call instead of .predict() for small samples 
+        # to avoid overhead and retracing warnings
+        input_tensor_tf = tf.convert_to_tensor(input_tensor, dtype=tf.float32)
+
+        # Longevity Forecast (LSTM)
+        raw_prediction = float(model(input_tensor_tf, training=False).numpy()[0][0])
         raw_prediction = max(0.001, raw_prediction)
         neural_predicted_hours = raw_prediction * norm_factor
         
         # Reconstruction Error (Autoencoder)
-        decoded = ae_model.predict(input_tensor, verbose=0)
+        decoded = ae_model(input_tensor_tf, training=False).numpy()
         reconstruction_error = float(np.mean(np.square(scaled_sequence - decoded[0])))
 
         # ─── Physical Stress Overlay (The "Objectivity Guard") ───
