@@ -281,14 +281,18 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
 
         base_life = ml_config.longevity.baseLifeDays * 24
         penalty_multiplier = 1.0
-        if (forecast_cpu > ml_config.longevity.criticalCpuThreshold or 
-            forecast_mem > ml_config.longevity.criticalMemThreshold or 
-            disk > ml_config.longevity.criticalDiskThreshold):
-            # Penalty should be aggressive but not instantly zero out the forecast
-            excess_cpu = max(0, forecast_cpu - ml_config.longevity.criticalCpuThreshold)
-            excess_mem = max(0, forecast_mem - ml_config.longevity.criticalMemThreshold)
-            # Use a milder power or log to avoid mathematical explosion
-            penalty_multiplier = 1.0 + (ml_config.longevity.penaltyBase - 1.0) * max(excess_cpu, excess_mem) / 5.0
+        
+        # Aggressive penalty for any resource hitting critical thresholds
+        max_excess = max(
+            forecast_cpu - ml_config.longevity.criticalCpuThreshold,
+            forecast_mem - ml_config.longevity.criticalMemThreshold,
+            disk - ml_config.longevity.criticalDiskThreshold,
+            0
+        )
+        
+        if max_excess > 0:
+            # Penalty multiplier grows non-linearly to quickly reduce longevity under heavy load
+            penalty_multiplier = 1.0 + (ml_config.longevity.penaltyBase - 1.0) * (max_excess / 2.0)
 
         stress = (1 + 
                  forecast_cpu * ml_config.longevity.stressCpuWeight + 
@@ -297,7 +301,7 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
                  procs * ml_config.longevity.stressProcsWeight + 
                  ((net_in + net_out) / ml_config.defaults.netDivisor) * ml_config.longevity.stressNetWeight)
         
-        hours_to_failure = max(base_life / stress / penalty_multiplier, 0)
+        hours_to_failure = max(base_life / (stress * penalty_multiplier), 0.1)
 
         system_insight = 'Stable'
         if i > 0:

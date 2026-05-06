@@ -55,32 +55,42 @@ def calculate_solutions(metrics: Dict[str, Any], anomaly_score: float) -> List[s
     http_users = metrics.get('http_users', 0)
     https_users = metrics.get('https_users', 0)
     
-    if cpu > 80:
-        solutions.append("Optimize CPU intensive tasks")
-    if memory > 80:
-        solutions.append("Check for memory leaks")
-    if disk > 90:
-        solutions.append("Cleanup disk space")
+    if cpu > 85:
+        solutions.append("CRITICAL: CPU Saturation - Check for runaway processes or background tasks")
+    elif cpu > 70:
+        solutions.append("High CPU load detected - monitor process usage")
+
+    if memory > 90:
+        solutions.append("CRITICAL: Memory Depletion - Immediate investigation required for leaks or swap thrashing")
+    elif memory > 80:
+        solutions.append("High Memory usage - Check for memory-intensive services")
+
+    if disk > 95:
+        solutions.append("CRITICAL: Disk Space Exhausted - Cleanup logs or temporary files immediately")
+    elif disk > 85:
+        solutions.append("Low Disk Space - Consider expanding storage or archiving old data")
+
     if processes > 500:
-        solutions.append("Reduce process overhead")
+        solutions.append("Excessive Process Count - Reduce process overhead")
     if http_users > 100:
-        solutions.append("High unsecured HTTP traffic - consider forcing HTTPS")
+        solutions.append("Unsecured Traffic Spike - High HTTP load detected")
     if https_users > 200:
-        solutions.append("High service load - consider horizontal scaling")
-    if anomaly_score > 0.8:
-        solutions.append("Investigate system anomaly")
+        solutions.append("High Service Demand - Consider horizontal scaling")
     
-    # Network saturation policy (Primary Driver detection)
+    if anomaly_score > 0.8:
+        solutions.append("NEURAL ALERT: System behavior has deviated significantly from baseline")
+    
+    # Network saturation policy
     net_in = metrics.get('net_in', 0)
     net_out = metrics.get('net_out', 0)
-    if (net_in + net_out) > 100 * ml_config.defaults.netDivisor: # 100MB/s threshold
-        solutions.append("Network bandwidth saturation detected - Check for heavy payloads or DDoS signs")
+    if (net_in + net_out) > 100 * ml_config.defaults.netDivisor:
+        solutions.append("Network Bandwidth Saturation - Check for heavy payloads or potential DDoS")
         
     if not solutions:
         if cpu > 60 or memory > 60:
-            solutions.append("Monitor resource growth")
+            solutions.append("Resource growth monitored - system within operational bounds")
         else:
-            solutions.append("System operating within normal bounds")
+            solutions.append("System health optimal - performance within nominal range")
             
     return solutions
 
@@ -496,26 +506,80 @@ class MLEngine:
         decoded = ae_model.predict(input_tensor, verbose=0)
         reconstruction_error = float(np.mean(np.square(scaled_sequence - decoded[0])))
 
-        # Anomaly Score relative to dynamic threshold
-        anomaly_score = min(1.0, reconstruction_error / (anomaly_threshold or 1e-9))
+        # ─── Physical Stress Overlay (The "Objectivity Guard") ───
+        # Ensure that objectively high resource usage is ALWAYS flagged, 
+        # even if the AI model has "accepted" it as a baseline.
+        cpu_val = latest_metrics.get('cpu', 0)
+        if isinstance(cpu_val, dict): cpu_val = cpu_val.get('value', 0)
+        
+        mem_val = latest_metrics.get('memory', 0)
+        if isinstance(mem_val, dict): mem_val = mem_val.get('value', 0)
+        
+        disk_val = latest_metrics.get('disk', 0)
+        if isinstance(disk_val, dict): disk_val = disk_val.get('value', 0)
+        
+        # Ensure they are numeric
+        try:
+            cpu_val = float(cpu_val or 0)
+            mem_val = float(mem_val or 0)
+            disk_val = float(disk_val or 0)
+        except (ValueError, TypeError):
+            cpu_val, mem_val, disk_val = 0, 0, 0
+        
+        stress_anomaly_boost = 0.0
+        if cpu_val > 90 or mem_val > 95 or disk_val > 98:
+            stress_anomaly_boost = 0.9 # Extreme stress
+        elif cpu_val > 85 or mem_val > 90 or disk_val > 95:
+            stress_anomaly_boost = 0.7 # High stress
+        elif cpu_val > 75 or mem_val > 80 or disk_val > 90:
+            stress_anomaly_boost = 0.4 # Moderate stress
+
+        # Anomaly Score relative to dynamic threshold, blended with physical stress
+        neural_anomaly_score = min(1.0, reconstruction_error / (anomaly_threshold or 1e-9))
+        anomaly_score = max(neural_anomaly_score, stress_anomaly_boost)
 
         # 6. Calculate Dynamic Solutions
         solutions = calculate_solutions(processed_history[-1] if processed_history else latest_metrics, anomaly_score)
 
         system_insight = 'Stable'
-        if processed_history:
+        if anomaly_score > 0.85:
+            system_insight = 'Critical Load'
+        elif anomaly_score > 0.6:
+            system_insight = 'Deviated State'
+        elif processed_history:
             system_insight = str(processed_history[-1].get('system_insight', 'Stable'))
 
-        # Feature Importance from reconstruction error attribution
+        # Feature Importance from reconstruction error attribution + Physical Stress bias
         feature_importance = {"cpu": 25, "memory": 25, "disk": 25, "network": 25}
         try:
             feat_errors = np.mean(np.square(scaled_sequence - decoded[0]), axis=0)
+            
+            # Base weights from AI (Reconstruction Error)
             raw_weights = {
                 "cpu": float(feat_errors[0]),
                 "memory": float(feat_errors[1]),
                 "disk": float(feat_errors[2]),
                 "network": float(feat_errors[6]) + float(feat_errors[7]),
             }
+            
+            # ─── Aggressive Physical Bias Overlay ───
+            # If a resource is objectively critical, it MUST dominate the impact profile.
+            # We use an exponential multiplier to ensure it overrides small AI-detected jitters.
+            if cpu_val > 80:
+                raw_weights["cpu"] = (raw_weights["cpu"] + 0.5) * (1.5 ** ((cpu_val - 80) / 2.0))
+            if mem_val > 85:
+                raw_weights["memory"] = (raw_weights["memory"] + 0.5) * (1.5 ** ((mem_val - 85) / 2.0))
+            if disk_val > 90:
+                raw_weights["disk"] = (raw_weights["disk"] + 0.5) * (1.5 ** ((disk_val - 90) / 2.0))
+            
+            # Floor logic: If RAM is > 95%, it should almost always be the primary driver (>70%)
+            if mem_val > 95:
+                total_others = sum(v for k, v in raw_weights.items() if k != "memory") or 1.0
+                raw_weights["memory"] = max(raw_weights["memory"], total_others * 3.0) 
+            elif cpu_val > 90:
+                total_others = sum(v for k, v in raw_weights.items() if k != "cpu") or 1.0
+                raw_weights["cpu"] = max(raw_weights["cpu"], total_others * 2.5)
+            
             total = sum(raw_weights.values()) or 1e-9
             feature_importance = {k: round(v / total * 100, 1) for k, v in raw_weights.items()}
             if total < 1e-6:
