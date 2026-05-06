@@ -23,18 +23,13 @@ export default class CollectorProvider {
   private isAiTraining = false
   private isCollecting = false
   private isPredicting = false
-  private isShuttingDown = false
 
   // Settings cache to reduce database load
   private cachedAiTrainInterval = 60
   private lastSettingsFetch = 0
 
-  private async sleep(ms: number) {
-    const start = Date.now()
-    while (Date.now() - start < ms) {
-      if (this.isShuttingDown) break
-      await new Promise((resolve) => setTimeout(resolve, 1000))
-    }
+  private sleep(ms: number) {
+    return new Promise((resolve) => setTimeout(resolve, ms))
   }
 
   /**
@@ -45,17 +40,6 @@ export default class CollectorProvider {
     if (this.app.getEnvironment() === 'web') {
       await this.initScheduler()
     }
-  }
-
-  /**
-   * Called when the application is shutting down.
-   */
-  async shutdown() {
-    this.isShuttingDown = true
-    const logger = await this.app.container.make('logger')
-    const mlService = await this.app.container.make(MlPredictionService)
-    mlService.stop()
-    logger.info('[CollectorProvider] Shutdown signal received. Aborting background tasks...')
   }
 
   /**
@@ -74,7 +58,7 @@ export default class CollectorProvider {
      * Polls all devices for CPU, Memory, Disk, etc.
      */
     cron.schedule('*/10 * * * * *', async () => {
-      if (this.isCollecting || this.isShuttingDown) return
+      if (this.isCollecting) return
       this.isCollecting = true
 
       try {
@@ -92,7 +76,7 @@ export default class CollectorProvider {
      * Ensures all active devices have fresh AI insights even if no one is viewing them.
      */
     cron.schedule('*/15 * * * *', async () => {
-      if (this.isPredicting || this.isShuttingDown) return
+      if (this.isPredicting) return
       this.isPredicting = true
 
       try {
@@ -115,7 +99,7 @@ export default class CollectorProvider {
      * Identifies devices that need model retraining based on the system interval.
      */
     cron.schedule('* * * * *', async () => {
-      if (this.isAiTraining || this.isShuttingDown) return
+      if (this.isAiTraining) return
       this.isAiTraining = true
       await this.runAiTrainingCycle(logger, mlService)
     })
@@ -163,7 +147,6 @@ export default class CollectorProvider {
       let anyDeviceTrained = false
 
       for (const device of devices) {
-        if (this.isShuttingDown) break
         try {
           logger.info(
             `[CollectorProvider] Training AI for device ${device.id} (Name: ${device.name})`
