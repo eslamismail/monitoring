@@ -39,6 +39,7 @@ export default defineConfig({
   build: {
     assetsInlineLimit: 0,
     cssCodeSplit: true,
+    chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -47,7 +48,16 @@ export default defineConfig({
             if (id.includes("highcharts")) return "vendor-highcharts";
             if (id.includes("chart.js") || id.includes("vue-chartjs"))
               return "vendor-charts";
-            return "vendor"; // all other node_modules
+            if (id.includes("moment")) return "vendor-moment";
+            if (id.includes("axios") || id.includes("socket.io-client"))
+              return "vendor-network";
+            if (
+              id.includes("vue") ||
+              id.includes("vue-router") ||
+              id.includes("pinia")
+            )
+              return "vendor-core";
+            return "vendor";
           }
         },
       },
