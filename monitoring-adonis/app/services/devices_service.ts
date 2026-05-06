@@ -10,7 +10,6 @@ import db from '@adonisjs/lucid/services/db'
 import Metric from '#models/metric'
 import Incident from '#models/incident'
 import Setting from '#models/setting'
-import DeviceGroup from '#models/device_group'
 import PredictionHistory from '#models/prediction_history'
 import HeavyLoggingService from '#services/heavy_logging_service'
 import DockerService from '#services/docker_service'
@@ -64,7 +63,6 @@ export default class DevicesService {
           .limit(1)
           .as('latest_forensic_id')
       )
-      .preload('group')
       .preload('spec')
 
     if (query.search) {
@@ -78,10 +76,6 @@ export default class DevicesService {
 
     if (query.status) {
       qb.where('status', query.status)
-    }
-
-    if (query.group) {
-      qb.where('device_group_id', query.group)
     }
 
     // limit=-1 means fetch all rows without pagination
@@ -185,7 +179,7 @@ export default class DevicesService {
     ) {
       qb.where('user_id', user.id)
     }
-    const devices = await qb.preload('group').preload('spec')
+    const devices = await qb.preload('spec')
 
     // Retrieve AI training interval once
     const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
@@ -240,7 +234,6 @@ export default class DevicesService {
         ip_address: device.ip_address,
         status: device.status,
         connection_type: device.connection_type,
-        device_group: device.group?.name || 'Unassigned',
         spec: device.spec
           ? {
               os_name: device.spec.os_name,
@@ -283,7 +276,7 @@ export default class DevicesService {
     ) {
       qb.where('user_id', user.id)
     }
-    const device = await qb.preload('group').preload('custom_oids').preload('spec').preload('databases').firstOrFail()
+    const device = await qb.preload('custom_oids').preload('spec').preload('databases').firstOrFail()
     return device
   }
 
@@ -625,7 +618,6 @@ export default class DevicesService {
 
   async trainModel(id: number, user: User) {
     const device = await this.show(id, user)
-    await device.load('group')
     await device.load('spec')
 
     const latestMetrics = await this.getLatestMetrics(device)
@@ -639,7 +631,6 @@ export default class DevicesService {
       status: device.status,
       ip_address: device.ip_address,
       connection_type: device.connection_type,
-      device_group: device.group?.name || 'Unassigned',
       spec: device.spec
         ? {
             os_name: device.spec.os_name,
@@ -731,10 +722,6 @@ export default class DevicesService {
   async getProcesses(id: number, user: User) {
     const device = await this.show(id, user)
     return this.protocol.resolve(device).getProcesses(device)
-  }
-
-  async getGroups() {
-    return DeviceGroup.query().orderBy('name', 'asc')
   }
 
   async getMetricsHistory(

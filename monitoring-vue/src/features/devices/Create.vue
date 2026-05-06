@@ -12,14 +12,12 @@ const {
   step,
   testing,
   testResult,
-  groups,
   processing,
   errors,
   form,
   steps,
   pollingIntervals,
   currentPort,
-  fetchGroups,
   testConnection,
   addCustomMetric,
   removeCustomMetric,
@@ -27,7 +25,6 @@ const {
   removeDatabase,
 } = useDeviceForm();
 
-onMounted(() => fetchGroups());
 
 const submit = async () => {
   processing.value = true;
@@ -59,7 +56,6 @@ const submit = async () => {
       :steps="steps"
       :form="form"
       :errors="errors"
-      :groups="groups"
       :current-port="currentPort"
       :polling-intervals="pollingIntervals"
       :testing="testing"

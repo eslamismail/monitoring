@@ -3,7 +3,6 @@ import { BaseModel, column, belongsTo, hasMany, hasOne } from '@adonisjs/lucid/o
 import type { BelongsTo, HasMany, HasOne } from '@adonisjs/lucid/types/relations'
 
 import User from '#models/user'
-import DeviceGroup from '#models/device_group'
 import Metric from '#models/metric'
 import Incident from '#models/incident'
 import CustomOid from '#models/custom_oid'
@@ -186,8 +185,6 @@ export default class Device extends BaseModel {
   declare user_id: number | null
 
   @column()
-  declare device_group_id: number | null
-
   @column.dateTime({ autoCreate: true })
   declare created_at: DateTime
 
@@ -201,10 +198,6 @@ export default class Device extends BaseModel {
   declare user: BelongsTo<typeof User>
 
   // @ts-ignore
-  @belongsTo(() => DeviceGroup, {
-    foreignKey: 'device_group_id',
-  })
-  declare group: BelongsTo<typeof DeviceGroup>
 
   // @ts-ignore
   @hasMany(() => Metric, {

@@ -163,25 +163,6 @@ export class DeviceDatabaseSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
-export class DeviceGroupSchema extends BaseModel {
-  static $columns = ['color', 'createdAt', 'description', 'id', 'name', 'updatedAt', 'userId'] as const
-  $columns = DeviceGroupSchema.$columns
-  @column()
-  declare color: string | null
-  @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime
-  @column()
-  declare description: string | null
-  @column({ isPrimary: true })
-  declare id: number
-  @column()
-  declare name: string
-  @column.dateTime({ autoCreate: true, autoUpdate: true })
-  declare updatedAt: DateTime | null
-  @column()
-  declare userId: number | null
-}
-
 export class DeviceSpecSchema extends BaseModel {
   static $columns = ['cpuCores', 'createdAt', 'deviceId', 'id', 'osName', 'osVersion', 'ramTotalGb', 'storageTotalGb', 'updatedAt'] as const
   $columns = DeviceSpecSchema.$columns
@@ -206,7 +187,7 @@ export class DeviceSpecSchema extends BaseModel {
 }
 
 export class DeviceSchema extends BaseModel {
-  static $columns = ['agentPort', 'agentToken', 'agentUseHttps', 'connectionType', 'consecutiveAnomalies', 'createdAt', 'dbHost', 'dbMonitor', 'dbPassword', 'dbPort', 'dbType', 'dbUsername', 'deviceGroupId', 'hasDocker', 'hostname', 'id', 'ipAddress', 'lastHeavyLogAt', 'lastPolledAt', 'lastPredictedAt', 'lastSuccessfulPollAt', 'lastTrainedAt', 'latestPrediction', 'name', 'notes', 'pollingInterval', 'predictionAnomalyScore', 'predictionStatus', 'snmpAuthPassword', 'snmpAuthProtocol', 'snmpCommunity', 'snmpPort', 'snmpPrivPassword', 'snmpPrivProtocol', 'snmpRetries', 'snmpSecurityLevel', 'snmpTimeout', 'snmpUsername', 'snmpVersion', 'status', 'sysContact', 'sysDescr', 'sysLocation', 'sysName', 'tags', 'updatedAt', 'userId', 'winrmPassword', 'winrmPort', 'winrmUseHttps', 'winrmUsername', 'winrmVerifySsl'] as const
+  static $columns = ['agentPort', 'agentToken', 'agentUseHttps', 'connectionType', 'consecutiveAnomalies', 'createdAt', 'dbHost', 'dbMonitor', 'dbPassword', 'dbPort', 'dbType', 'dbUsername', 'hasDocker', 'hostname', 'id', 'ipAddress', 'lastHeavyLogAt', 'lastPolledAt', 'lastPredictedAt', 'lastSuccessfulPollAt', 'lastTrainedAt', 'latestPrediction', 'name', 'notes', 'pollingInterval', 'predictionAnomalyScore', 'predictionStatus', 'snmpAuthPassword', 'snmpAuthProtocol', 'snmpCommunity', 'snmpPort', 'snmpPrivPassword', 'snmpPrivProtocol', 'snmpRetries', 'snmpSecurityLevel', 'snmpTimeout', 'snmpUsername', 'snmpVersion', 'status', 'sysContact', 'sysDescr', 'sysLocation', 'sysName', 'tags', 'updatedAt', 'userId', 'winrmPassword', 'winrmPort', 'winrmUseHttps', 'winrmUsername', 'winrmVerifySsl'] as const
   $columns = DeviceSchema.$columns
   @column()
   declare agentPort: number | null
@@ -232,8 +213,6 @@ export class DeviceSchema extends BaseModel {
   declare dbType: string | null
   @column()
   declare dbUsername: string | null
-  @column()
-  declare deviceGroupId: number | null
   @column()
   declare hasDocker: boolean | null
   @column()

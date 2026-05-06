@@ -78,8 +78,6 @@ const trainModel = async (server: ServerPrediction) => {
           servers.value[index].status = result.status;
         if (result.ip_address !== undefined)
           servers.value[index].ip_address = result.ip_address;
-        if (result.device_group !== undefined)
-          servers.value[index].device_group = result.device_group;
         if (result.spec !== undefined) servers.value[index].spec = result.spec;
         if (result.metrics !== undefined)
           servers.value[index].metrics = result.metrics;
@@ -148,8 +146,6 @@ onMounted(() => {
           servers.value[index].status = event.status;
         if (event.ip_address !== undefined)
           servers.value[index].ip_address = event.ip_address;
-        if (event.device_group !== undefined)
-          servers.value[index].device_group = event.device_group;
         if (event.spec !== undefined) servers.value[index].spec = event.spec;
         // Trigger highlight animation
         highlightedServers.value[deviceId] = true;
@@ -455,7 +451,7 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                   <div class="d-flex align-center mb-2">
                     <span
                       class="text-[10px] font-black tracking-widest text-primary text-uppercase mr-3"
-                      >{{ server.device_group }}</span
+                      >{{ server.name }}</span
                     >
                     <v-chip
                       v-if="server.spec?.os_name"
@@ -486,19 +482,7 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                   >
                     {{ formatDateTime(server.created_at) }}
                   </div>
-                  <div
-                    class="text-caption font-mono opacity-40 d-flex align-center mt-1"
-                  >
-                    <v-icon size="12" class="mr-1">mdi-nas</v-icon>
-                    {{ server.name }}
-                    <v-tooltip
-                      activator="parent"
-                      location="top"
-                      v-if="server.name.length > 20"
-                    >
-                      {{ server.name }}
-                    </v-tooltip>
-                  </div>
+
                   <div
                     v-if="server.last_trained_at"
                     class="text-[9px] font-mono opacity-30 mt-1 d-flex align-center"

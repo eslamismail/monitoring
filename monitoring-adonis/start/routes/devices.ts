@@ -9,7 +9,6 @@ router
     router.get('/devices', [DevicesController, 'index'])
     router.get('/agent-download', [AgentController, 'download'])
     router.post('/devices', [DevicesController, 'store'])
-    router.get('/devices/groups', [DevicesController, 'groups'])
     router.get('/devices/ai-predictions', [DevicesController, 'getAiPredictions'])
     router.post('/devices/test-connection', [DevicesController, 'testConnection'])
     router.get('/devices/:id', [DevicesController, 'show'])

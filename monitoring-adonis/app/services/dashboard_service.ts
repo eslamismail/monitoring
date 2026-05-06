@@ -114,7 +114,7 @@ export default class DashboardService {
     if (userId) {
       devicesQuery.where('user_id', userId)
     }
-    const devices = await devicesQuery.preload('group').preload('spec')
+    const devices = await devicesQuery.preload('spec')
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
 
     const { default: MetricModel } = await import('#models/metric')
@@ -189,7 +189,7 @@ export default class DashboardService {
     if (userId) {
       devicesQuery.where('user_id', userId)
     }
-    const devices = await devicesQuery.preload('group').preload('spec')
+    const devices = await devicesQuery.preload('spec')
 
     const { default: MetricModel } = await import('#models/metric')
     const latestUptimeMetrics = await MetricModel.query()
@@ -222,7 +222,6 @@ export default class DashboardService {
       ip_address: d.ip_address,
       sys_name: d.sys_name,
       sys_descr: d.sys_descr,
-      group_name: d.group?.name ?? null,
       last_polled_at: d.last_polled_at?.toISO() ?? null,
       uptime: uptimeMap[d.id] || null,
       spec: d.spec ? d.spec.toJSON() : null,

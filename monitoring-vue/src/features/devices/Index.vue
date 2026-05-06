@@ -10,7 +10,7 @@ import ConfirmDialog from "@base/ConfirmDialog.vue";
 import { deviceService } from "@api";
 import { useSocket } from "@composables/useSocket";
 import { formatUptime, formatDate, formatDateTime } from "@utils/format";
-import type { Device, DeviceGroup, PaginatedResponse } from "@types";
+import type { Device, PaginatedResponse } from "@types";
 
 const router = useRouter();
 const { on } = useSocket();
@@ -32,10 +32,8 @@ const devices = ref<PaginatedResponse<Device>>({
     previous_page_url: null,
   },
 });
-const groups = ref<DeviceGroup[]>([]);
 const search = ref("");
 const status = ref<string | null>(null);
-const group = ref<number | null>(null);
 const page = ref(1);
 const viewMode = ref("table");
 const loading = ref(false);
@@ -152,16 +150,9 @@ const fetchData = async (p = page.value) => {
       page: page.value,
       search: search.value || undefined,
       status: status.value || undefined,
-      group: group.value || undefined,
     };
-    const [devRes, groupRes] = await Promise.all([
-      deviceService.getAll(params),
-      deviceService.getGroups(),
-    ]);
+    const devRes = await deviceService.getAll(params);
     devices.value = devRes;
-    groups.value = Array.isArray(groupRes)
-      ? groupRes
-      : (groupRes as any).data || [];
   } catch (err) {
   } finally {
     loading.value = false;
@@ -193,7 +184,7 @@ onMounted(() => {
 onUnmounted(() => {
   if (timer) clearInterval(timer);
 });
-watch([status, group], () => {
+watch([status], () => {
   page.value = 1;
   fetchData();
 });
@@ -271,7 +262,7 @@ const toggleDeviceStatus = async (device: Device) => {
 
     <!-- Stats row -->
     <v-row class="mb-5">
-      <v-col cols="6" sm="3">
+      <v-col cols="6" sm="4">
         <StatCard
           :value="devices.meta.total || 0"
           label="Total"
@@ -280,7 +271,7 @@ const toggleDeviceStatus = async (device: Device) => {
           :loading="loading"
         />
       </v-col>
-      <v-col cols="6" sm="3">
+      <v-col cols="6" sm="4">
         <StatCard
           :value="devices.data.filter((d) => d.status === 'online').length"
           label="Online"
@@ -289,16 +280,7 @@ const toggleDeviceStatus = async (device: Device) => {
           :loading="loading"
         />
       </v-col>
-      <v-col cols="6" sm="3">
-        <StatCard
-          :value="devices.data.filter((d) => d.status === 'warning').length"
-          label="Warning"
-          icon="mdi-alert-outline"
-          color="warning"
-          :loading="loading"
-        />
-      </v-col>
-      <v-col cols="6" sm="3">
+      <v-col cols="6" sm="4">
         <StatCard
           :value="
             devices.data.filter((d) =>
@@ -315,7 +297,7 @@ const toggleDeviceStatus = async (device: Device) => {
 
     <!-- Filters -->
     <FilterBar>
-      <v-col cols="12" md="5">
+      <v-col cols="12" md="8">
         <v-text-field
           v-model="search"
           label="Search devices..."
@@ -340,16 +322,6 @@ const toggleDeviceStatus = async (device: Device) => {
           :items="statusOptions"
           item-title="title"
           item-value="value"
-          hide-details
-        />
-      </v-col>
-      <v-col cols="12" sm="6" md="3">
-        <v-select
-          v-model="group"
-          label="Group"
-          :items="[{ name: 'All Groups', id: null }, ...groups]"
-          item-title="name"
-          item-value="id"
           hide-details
         />
       </v-col>

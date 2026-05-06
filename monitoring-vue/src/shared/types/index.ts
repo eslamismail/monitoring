@@ -17,6 +17,8 @@ export interface Device {
   created_at?: string;
   updated_at?: string;
   latest_forensic_id?: number | null;
+  db_monitor?: boolean;
+  databases?: any[];
   spec?: DeviceSpec;
   [key: string]: any;
 }
@@ -29,12 +31,6 @@ export interface DeviceSpec {
   storage_total_gb: number | null;
   os_name: string | null;
   os_version: string | null;
-}
-
-export interface DeviceGroup {
-  id: number;
-  name: string;
-  description?: string;
 }
 
 export interface UnifiedResponse<T> {
@@ -178,7 +174,6 @@ export interface ServerPrediction {
   ip_address: string;
   connection_type: string;
   status: string;
-  device_group: string;
   spec: DeviceSpec | null;
   metrics: {
     cpu: string | number;

@@ -1,11 +1,10 @@
 import axios from "@utils/axios";
-import type { Device, DeviceGroup, UnifiedResponse } from "@types";
+import type { Device, UnifiedResponse } from "@types";
 
 export interface DeviceQueryParams {
   page?: number;
   search?: string;
   status?: string;
-  group?: number | null;
 }
 
 export const deviceService = {
@@ -13,11 +12,6 @@ export const deviceService = {
     params: DeviceQueryParams = {},
   ): Promise<UnifiedResponse<Device[]>> {
     return axios.get("/devices", { params });
-  },
-
-  async getGroups(): Promise<DeviceGroup[]> {
-    const { data } = await axios.get("/device-groups");
-    return data;
   },
 
   async getById(id: string | number): Promise<Device> {

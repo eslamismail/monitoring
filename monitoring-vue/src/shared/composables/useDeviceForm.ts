@@ -1,5 +1,4 @@
 import { ref, reactive, computed, watch } from "vue";
-import { deviceService } from "@api";
 import axios from "@utils/axios";
 
 export interface DeviceFormData {
@@ -25,7 +24,6 @@ export interface DeviceFormData {
   agent_port: number;
   agent_token: string;
   agent_use_https: boolean;
-  device_group_id: number | null;
   db_monitor: boolean;
   db_type: string;
   db_host: string;
@@ -51,7 +49,6 @@ export function useDeviceForm() {
   const step = ref(1);
   const testing = ref(false);
   const testResult = ref<any>(null);
-  const groups = ref<any[]>([]);
   const processing = ref(false);
   const errors = ref<Record<string, any>>({});
 
@@ -78,7 +75,6 @@ export function useDeviceForm() {
     agent_port: 3001,
     agent_token: "secure-token",
     agent_use_https: false,
-    device_group_id: null,
     db_monitor: false,
     db_type: "mysql",
     db_host: "127.0.0.1",
@@ -156,14 +152,6 @@ export function useDeviceForm() {
       }
     },
   });
-
-  const fetchGroups = async () => {
-    try {
-      groups.value = await deviceService.getGroups();
-    } catch {
-      // silently ignore — groups list is optional
-    }
-  };
 
   const testConnection = async () => {
     testing.value = true;
@@ -259,14 +247,12 @@ export function useDeviceForm() {
     step,
     testing,
     testResult,
-    groups,
     processing,
     errors,
     form,
     steps,
     pollingIntervals,
     currentPort,
-    fetchGroups,
     testConnection,
     addCustomMetric,
     removeCustomMetric,

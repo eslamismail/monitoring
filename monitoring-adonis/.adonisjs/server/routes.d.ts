@@ -17,7 +17,6 @@ export type ScannedRoutes = {
     'devices.index': { paramsTuple?: []; params?: {} }
     'agent.download': { paramsTuple?: []; params?: {} }
     'devices.store': { paramsTuple?: []; params?: {} }
-    'devices.groups': { paramsTuple?: []; params?: {} }
     'devices.get_ai_predictions': { paramsTuple?: []; params?: {} }
     'devices.test_connection': { paramsTuple?: []; params?: {} }
     'devices.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -32,11 +31,6 @@ export type ScannedRoutes = {
     'devices.prediction_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.active_users': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'device_groups.index': { paramsTuple?: []; params?: {} }
-    'device_groups.store': { paramsTuple?: []; params?: {} }
-    'device_groups.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'device_groups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'device_groups.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'alerts.index': { paramsTuple?: []; params?: {} }
     'alerts.store': { paramsTuple?: []; params?: {} }
     'alerts.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -75,7 +69,6 @@ export type ScannedRoutes = {
     'devices.poll': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.train': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'device_groups.store': { paramsTuple?: []; params?: {} }
     'alerts.store': { paramsTuple?: []; params?: {} }
     'incidents.acknowledge': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'incidents.resolve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -93,7 +86,6 @@ export type ScannedRoutes = {
     'dashboard.chart': { paramsTuple?: []; params?: {} }
     'devices.index': { paramsTuple?: []; params?: {} }
     'agent.download': { paramsTuple?: []; params?: {} }
-    'devices.groups': { paramsTuple?: []; params?: {} }
     'devices.get_ai_predictions': { paramsTuple?: []; params?: {} }
     'devices.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -101,8 +93,6 @@ export type ScannedRoutes = {
     'devices.metrics_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.prediction_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.active_users': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'device_groups.index': { paramsTuple?: []; params?: {} }
-    'device_groups.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'alerts.index': { paramsTuple?: []; params?: {} }
     'alerts.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'incidents.index': { paramsTuple?: []; params?: {} }
@@ -127,7 +117,6 @@ export type ScannedRoutes = {
     'dashboard.chart': { paramsTuple?: []; params?: {} }
     'devices.index': { paramsTuple?: []; params?: {} }
     'agent.download': { paramsTuple?: []; params?: {} }
-    'devices.groups': { paramsTuple?: []; params?: {} }
     'devices.get_ai_predictions': { paramsTuple?: []; params?: {} }
     'devices.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -135,8 +124,6 @@ export type ScannedRoutes = {
     'devices.metrics_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.prediction_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.active_users': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'device_groups.index': { paramsTuple?: []; params?: {} }
-    'device_groups.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'alerts.index': { paramsTuple?: []; params?: {} }
     'alerts.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'incidents.index': { paramsTuple?: []; params?: {} }
@@ -155,7 +142,6 @@ export type ScannedRoutes = {
   PUT: {
     'auth.update_profile': { paramsTuple?: []; params?: {} }
     'devices.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'device_groups.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'alerts.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'alerts.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.update': { paramsTuple?: []; params?: {} }
@@ -163,7 +149,6 @@ export type ScannedRoutes = {
   }
   DELETE: {
     'devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'device_groups.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'alerts.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'users.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }

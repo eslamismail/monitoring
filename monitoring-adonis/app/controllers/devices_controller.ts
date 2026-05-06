@@ -40,14 +40,6 @@ export default class DevicesController extends BaseController {
   }
 
   /**
-   * Get device groups.
-   */
-  async groups(ctx: HttpContext) {
-    const data = await this.devicesService.getGroups()
-    return this.success(ctx, data)
-  }
-
-  /**
    * Get batch AI predictions for all active devices.
    */
   async getAiPredictions(ctx: HttpContext) {

@@ -137,7 +137,6 @@ router.get('test', async ({ response, request }) => {
 import './routes/auth.js'
 import './routes/dashboard.js'
 import './routes/devices.js'
-import './routes/device_groups.js'
 import './routes/alerts.js'
 import './routes/incidents.js'
 import './routes/settings.js'

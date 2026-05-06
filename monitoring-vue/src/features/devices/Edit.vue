@@ -15,14 +15,12 @@ const {
   step,
   testing,
   testResult,
-  groups,
   processing,
   errors,
   form,
   steps,
   pollingIntervals,
   currentPort,
-  fetchGroups,
   testConnection,
   addCustomMetric,
   removeCustomMetric,
@@ -32,15 +30,11 @@ const {
 } = useDeviceForm();
 
 // Eagerly load API requests immediately before the component is mounted
-const initDataPromise = Promise.all([
-  deviceService.getGroups(),
-  deviceService.getById(route.params.id),
-]);
+const initDataPromise = deviceService.getById(route.params.id);
 
 onMounted(async () => {
   try {
-    const [groupsRes, deviceRes] = await initDataPromise;
-    groups.value = groupsRes;
+    const deviceRes = await initDataPromise;
     const device = deviceRes.device;
     if (device) {
       populateFromDevice(device);
@@ -94,7 +88,6 @@ const submit = async () => {
       :steps="steps"
       :form="form"
       :errors="errors"
-      :groups="groups"
       :current-port="currentPort"
       :polling-intervals="pollingIntervals"
       :testing="testing"

@@ -405,7 +405,6 @@ export default class MlPredictionService {
 
       // Load relations if missing
       if (!device.$preloaded.spec) await device.load('spec')
-      if (!device.$preloaded.group) await device.load('group')
 
       const rows = await Metric.query()
         .where('device_id', device.id)
@@ -439,7 +438,6 @@ export default class MlPredictionService {
         status: device.status,
         ip_address: device.ip_address,
         connection_type: device.connection_type,
-        device_group: device.group?.name || 'Unassigned',
         spec: device.spec
           ? {
               os_name: device.spec.os_name,

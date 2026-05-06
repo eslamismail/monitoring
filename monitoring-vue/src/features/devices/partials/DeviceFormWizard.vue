@@ -289,21 +289,6 @@ const setPort = (val) => emit("update:currentPort", val);
                   />
                 </v-col>
 
-                <v-col cols="12">
-                  <v-select
-                    :model-value="form.device_group_id"
-                    @update:model-value="form.device_group_id = $event"
-                    label="Device Group"
-                    :items="groups"
-                    item-title="name"
-                    item-value="id"
-                    variant="outlined"
-                    bg-color="surface"
-                    clearable
-                    prepend-inner-icon="mdi-folder-outline"
-                  />
-                </v-col>
-
                 <v-col
                   cols="12"
                   v-if="['local_agent', 'winrm'].includes(form.connection_type)"
