@@ -28,7 +28,8 @@ export default class DashboardService {
       const activeIncidents = await activeIncidentsQuery
         .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
         .count('* as total')
-      const activeIncidentsTotal = activeIncidents.length > 0 ? Number(activeIncidents[0].$extras.total || 0) : 0
+      const activeIncidentsTotal =
+        activeIncidents.length > 0 ? Number(activeIncidents[0].$extras.total || 0) : 0
 
       const recentIncidentsQuery = IncidentModel.query()
       if (userId) {
@@ -41,29 +42,24 @@ export default class DashboardService {
         .orderBy('triggered_at', 'desc')
         .limit(10)
 
-      const latestBatches = await db
+      const averages = await db
         .from('metrics')
-        .whereIn('device_id', (q) => {
-          q.from('devices').select('id')
-          if (userId) q.where('user_id', userId)
-        })
-        .whereIn('metric_type', ['cpu', 'memory', 'disk', 'active_users'])
-        .groupBy('device_id', 'metric_type')
-        .select('device_id', 'metric_type')
-        .select(db.raw('MAX(collected_at) as latest_ts'))
-
-      const averages =
-        latestBatches.length > 0
-          ? await db
-              .from('metrics')
-              .select('metric_type')
-              .select(db.raw('AVG(value) as avg_value'))
-              .whereIn(
-                ['device_id', 'metric_type', 'collected_at'],
-                latestBatches.map((b) => [b.device_id, b.metric_type, b.latest_ts])
-              )
-              .groupBy('metric_type')
-          : []
+        .joinRaw(
+          `INNER JOIN (
+            SELECT device_id, metric_type, MAX(collected_at) as latest_ts
+            FROM metrics
+            WHERE device_id IN (SELECT id FROM devices${userId ? ' WHERE user_id = ?' : ''})
+              AND metric_type IN ('cpu', 'memory', 'disk', 'active_users')
+            GROUP BY device_id, metric_type
+          ) as latest ON 
+            metrics.device_id = latest.device_id AND 
+            metrics.metric_type = latest.metric_type AND 
+            metrics.collected_at = latest.latest_ts`,
+          userId ? [userId] : []
+        )
+        .select('metrics.metric_type')
+        .select(db.raw('AVG(metrics.value) as avg_value'))
+        .groupBy('metrics.metric_type')
 
       let avgCpu = 0
       let avgMemory = 0
