@@ -554,7 +554,7 @@ export class RoleSchema extends BaseModel {
 }
 
 export class SettingSchema extends BaseModel {
-  static $columns = ['createdAt', 'id', 'key', 'updatedAt', 'userId', 'value'] as const
+  static $columns = ['createdAt', 'id', 'key', 'updatedAt', 'value'] as const
   $columns = SettingSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -564,8 +564,6 @@ export class SettingSchema extends BaseModel {
   declare key: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
-  @column()
-  declare userId: number | null
   @column()
   declare value: string | null
 }
@@ -586,7 +584,7 @@ export class UserSocketSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['avatarUrl', 'createdAt', 'email', 'emailVerifiedAt', 'googleId', 'id', 'name', 'parentId', 'password', 'uiSettings', 'updatedAt'] as const
+  static $columns = ['avatarUrl', 'createdAt', 'email', 'emailVerifiedAt', 'googleId', 'id', 'name', 'password', 'uiSettings', 'updatedAt'] as const
   $columns = UserSchema.$columns
   @column()
   declare avatarUrl: string | null
@@ -602,8 +600,6 @@ export class UserSchema extends BaseModel {
   declare id: number
   @column()
   declare name: string | null
-  @column()
-  declare parentId: number | null
   @column({ serializeAs: null })
   declare password: string
   @column()
