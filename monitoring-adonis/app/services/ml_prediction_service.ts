@@ -16,11 +16,16 @@ import PredictionHistory from '#models/prediction_history'
 export default class MlPredictionService {
   private static readonly ML_SERVICE_URL = env.get('ML_SERVICE_URL', 'http://127.0.0.1:5001')
   private static trainingLocks: Set<number> = new Set()
+  private isShuttingDown = false
 
   constructor(
     private heavyLogging: HeavyLoggingService,
     private broadcast: BroadcastService
   ) {}
+
+  public stop() {
+    this.isShuttingDown = true
+  }
 
   private async getMetrics(deviceId: number, historyDays: number = 30): Promise<any[]> {
     const cutoff = DateTime.now().minus({ days: historyDays }).toSQL()
@@ -120,7 +125,15 @@ export default class MlPredictionService {
         let attempts = 0
         const maxAttempts = 60 // 10 minutes with 10s intervals
         while (attempts < maxAttempts) {
+          if (this.isShuttingDown) {
+            logger.info(
+              `[MlPredictionService] Shutdown signal received. Aborting training poll for device ${deviceId}`
+            )
+            return false
+          }
           await new Promise((resolve) => setTimeout(resolve, 10000))
+          if (this.isShuttingDown) continue // re-check after sleep
+          
           const statusResponse = await got.get(
             `${MlPredictionService.ML_SERVICE_URL}/train/status/${deviceId}`,
             {
