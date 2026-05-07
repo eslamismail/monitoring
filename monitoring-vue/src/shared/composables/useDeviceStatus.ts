@@ -63,6 +63,23 @@ export function useDeviceStatus() {
     return icons[status] || "mdi-help-circle";
   };
 
+  const hasAcknowledgedIssues = (device: any) => {
+    const open = Number(device.open_incidents_count || 0);
+    const ack = Number(device.acknowledged_incidents_count || 0);
+    return open === 0 && ack > 0;
+  };
+
+  const getEffectiveStatus = (device: any) => {
+    if (!device) return "unknown";
+    if (device.status === "disabled") return "disabled";
+    if (device.status === "offline") return "offline";
+
+    if (hasAcknowledgedIssues(device)) {
+      return "online";
+    }
+    return device.status;
+  };
+
   return {
     getStatusColor,
     getStatusIcon,
@@ -71,5 +88,7 @@ export function useDeviceStatus() {
     getMetricColor,
     getIncidentStatusColor,
     getIncidentStatusIcon,
+    getEffectiveStatus,
+    hasAcknowledgedIssues,
   };
 }

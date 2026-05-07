@@ -7,6 +7,7 @@ import EmptyState from "@base/EmptyState.vue";
 import FilterBar from "@common/FilterBar.vue";
 import StatCard from "@common/StatCard.vue";
 import ConfirmDialog from "@base/ConfirmDialog.vue";
+import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { deviceService } from "@api";
 import { useSocket } from "@composables/useSocket";
 import { formatUptime, formatDate, formatDateTime } from "@utils/format";
@@ -14,6 +15,7 @@ import type { Device, PaginatedResponse } from "@types";
 
 const router = useRouter();
 const { on } = useSocket();
+const { getEffectiveStatus, hasAcknowledgedIssues } = useDeviceStatus();
 
 const currentTime = ref(moment());
 let timer: any = null;
@@ -376,11 +378,11 @@ const toggleDeviceStatus = async (device: Device) => {
           <v-skeleton-loader type="table-row-divider@5" />
         </template>
         <template v-slot:item.status_dot="{ item }">
-          <span class="device-dot" :class="`device-dot--${item.status}`"></span>
+          <span class="device-dot" :class="`device-dot--${getEffectiveStatus(item)}`"></span>
         </template>
         <template #item.name="{ item }">
           <div class="d-flex align-center py-2">
-            <div class="device-avatar" :class="`device-avatar--${item.status}`">
+            <div class="device-avatar" :class="`device-avatar--${getEffectiveStatus(item)}`">
               <v-icon size="14">mdi-server</v-icon>
             </div>
             <div class="ml-3 d-flex flex-column">
@@ -393,16 +395,29 @@ const toggleDeviceStatus = async (device: Device) => {
         </template>
 
         <template #item.status="{ item }">
-          <v-chip
-            size="x-small"
-            class="text-uppercase font-weight-black"
-            :color="getStatusColor(item.status)"
-            variant="flat"
-            style="font-size: 0.65rem; height: 20px"
-          >
-            <v-icon start size="12">{{ getStatusIcon(item.status) }}</v-icon>
-            {{ item.status }}
-          </v-chip>
+          <div class="d-flex align-center gap-1">
+            <v-chip
+              size="x-small"
+              class="text-uppercase font-weight-black"
+              :color="getStatusColor(getEffectiveStatus(item))"
+              variant="flat"
+              style="font-size: 0.65rem; height: 20px"
+            >
+              <v-icon start size="12">{{ getStatusIcon(getEffectiveStatus(item)) }}</v-icon>
+              {{ getEffectiveStatus(item) }}
+            </v-chip>
+            <v-chip
+              v-if="hasAcknowledgedIssues(item)"
+              size="x-small"
+              class="text-uppercase font-weight-black"
+              color="warning"
+              variant="tonal"
+              style="font-size: 0.65rem; height: 20px"
+              prepend-icon="mdi-eye-check"
+            >
+              ACK
+            </v-chip>
+          </div>
         </template>
         <template v-slot:item.ip_address="{ item }">
           <code class="device-ip">{{ item.ip_address }}</code>
@@ -514,15 +529,24 @@ const toggleDeviceStatus = async (device: Device) => {
           <div class="device-card__top">
             <div
               class="device-card__icon"
-              :class="`device-card__icon--${device.status}`"
+              :class="`device-card__icon--${getEffectiveStatus(device)}`"
             >
               <v-icon size="20">mdi-server</v-icon>
             </div>
-            <div
-              class="device-card__status-badge"
-              :class="`device-card__status-badge--${device.status}`"
-            >
-              {{ device.status }}
+            <div class="d-flex flex-column align-end gap-1">
+              <div
+                class="device-card__status-badge"
+                :class="`device-card__status-badge--${getEffectiveStatus(device)}`"
+              >
+                {{ getEffectiveStatus(device) }}
+              </div>
+              <div
+                v-if="hasAcknowledgedIssues(device)"
+                class="device-card__status-badge device-card__status-badge--warning"
+                style="font-size: 0.55rem; padding: 2px 6px"
+              >
+                <v-icon size="10" class="mr-1">mdi-eye-check</v-icon>ACK
+              </div>
             </div>
           </div>
           <div class="device-card__name" :title="device.name">

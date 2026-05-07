@@ -52,7 +52,7 @@ ChartJS.register(
 
 const route = useRoute();
 const router = useRouter();
-const { getStatusColor, getSeverityColor, getMetricColor } = useDeviceStatus();
+const { getStatusColor, getSeverityColor, getMetricColor, getEffectiveStatus, hasAcknowledgedIssues } = useDeviceStatus();
 const { baseLineOptions, createLineDataset, metricColors } = useChartOptions();
 const { on, emit, join, isConnected: checkConnection } = useSocket();
 
@@ -207,6 +207,11 @@ const fetchData = async () => {
     predictionHistory.value = data.predictionHistory || [];
     latest_forensic_id.value = data.latestForensicId;
 
+    if (device.value) {
+      device.value.open_incidents_count = data.openIncidentsCount;
+      device.value.acknowledged_incidents_count = data.acknowledgedIncidentsCount;
+    }
+
     if (data.metrics) {
       history.cpu =
         data.metrics.cpu?.map((m) => [m.collected_at, m.value]) || [];
@@ -276,6 +281,12 @@ onMounted(() => {
     isConnected.value = true;
     if (event.status && device.value && device.value.status !== event.status) {
       device.value.status = event.status;
+    }
+    if (event.open_incidents_count !== undefined && device.value) {
+      device.value.open_incidents_count = event.open_incidents_count;
+    }
+    if (event.acknowledged_incidents_count !== undefined && device.value) {
+      device.value.acknowledged_incidents_count = event.acknowledged_incidents_count;
     }
     if (event.device_data && device.value) {
       if (event.device_data.sys_name !== undefined)
@@ -528,12 +539,12 @@ provide("deviceContext", {
         <!-- Avatar -->
         <div
           class="device-hero__avatar"
-          :class="`device-hero__avatar--${device.status}`"
+          :class="`device-hero__avatar--${getEffectiveStatus(device)}`"
         >
           <v-icon size="22" color="white">{{ protocolIcon }}</v-icon>
           <span
             class="device-hero__ping"
-            :class="`device-hero__ping--${device.status}`"
+            :class="`device-hero__ping--${getEffectiveStatus(device)}`"
           ></span>
         </div>
 
@@ -543,9 +554,16 @@ provide("deviceContext", {
             <h1 class="device-hero__name">{{ device.name }}</h1>
             <span
               class="device-status-badge"
-              :class="`device-status-badge--${device.status}`"
+              :class="`device-status-badge--${getEffectiveStatus(device)}`"
             >
-              {{ device.status }}
+              {{ getEffectiveStatus(device) }}
+            </span>
+            <span
+              v-if="hasAcknowledgedIssues(device)"
+              class="device-status-badge device-status-badge--warning"
+            >
+              <v-icon start size="11">mdi-eye-check</v-icon>
+              Acknowledged Issues
             </span>
             <span class="device-proto-badge">
               <v-icon size="11">{{ protocolIcon }}</v-icon>

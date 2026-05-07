@@ -63,6 +63,22 @@ export default class DevicesService {
           .limit(1)
           .as('latest_forensic_id')
       )
+      .select(
+        db
+          .from('incidents')
+          .count('*')
+          .whereRaw('device_id = devices.id')
+          .andWhere('status', 'open')
+          .as('open_incidents_count')
+      )
+      .select(
+        db
+          .from('incidents')
+          .count('*')
+          .whereRaw('device_id = devices.id')
+          .andWhere('status', 'acknowledged')
+          .as('acknowledged_incidents_count')
+      )
       .preload('spec')
 
     if (query.search) {
@@ -109,6 +125,8 @@ export default class DevicesService {
         ...device.serialize(),
         uptime: device.$extras.uptime || null,
         latest_forensic_id: device.$extras.latest_forensic_id || null,
+        open_incidents_count: Number(device.$extras.open_incidents_count || 0),
+        acknowledged_incidents_count: Number(device.$extras.acknowledged_incidents_count || 0),
       }))
 
       return {
@@ -160,6 +178,8 @@ export default class DevicesService {
         ...d,
         uptime: original.$extras.uptime || null,
         latest_forensic_id: original.$extras.latest_forensic_id || null,
+        open_incidents_count: Number(original.$extras.open_incidents_count || 0),
+        acknowledged_incidents_count: Number(original.$extras.acknowledged_incidents_count || 0),
       }
     })
 
@@ -284,31 +304,44 @@ export default class DevicesService {
     const oneHourAgo = DateTime.now().minus({ hour: 1 }).toSQL()
 
     // 1. Parallel Independent Data Fetching
-    const [device, rawMetrics, incidents, forensicIncident, latestMetrics, predictionHistory] =
-      await Promise.all([
-        this.show(id, user),
-        Metric.query()
-          .where('device_id', id)
-          .where('collected_at', '>=', oneHourAgo!)
-          .orderBy('collected_at', 'asc'),
-        Incident.query()
-          .where('device_id', id)
-          .orderBy('triggered_at', 'desc')
-          .limit(10),
-        Incident.query()
-          .where('device_id', id)
-          .andWhere((q) => {
-            q.where('message', 'like', '%validation failed%').orWhere(
-              'message',
-              'like',
-              '%anomaly detected%'
-            )
-          })
-          .orderBy('triggered_at', 'desc')
-          .first(),
-        this.getLatestMetricsById(id),
-        this.getPredictionHistory(id, user, 20),
-      ])
+    const [
+      device,
+      rawMetrics,
+      incidents,
+      forensicIncident,
+      latestMetrics,
+      predictionHistory,
+      openIncidentsRes,
+      acknowledgedIncidentsRes,
+    ] = await Promise.all([
+      this.show(id, user),
+      Metric.query()
+        .where('device_id', id)
+        .where('collected_at', '>=', oneHourAgo!)
+        .orderBy('collected_at', 'asc'),
+      Incident.query()
+        .where('device_id', id)
+        .orderBy('triggered_at', 'desc')
+        .limit(10),
+      Incident.query()
+        .where('device_id', id)
+        .andWhere((q) => {
+          q.where('message', 'like', '%validation failed%').orWhere(
+            'message',
+            'like',
+            '%anomaly detected%'
+          )
+        })
+        .orderBy('triggered_at', 'desc')
+        .first(),
+      this.getLatestMetricsById(id),
+      this.getPredictionHistory(id, user, 20),
+      Incident.query().where('device_id', id).andWhere('status', 'open').count('* as total'),
+      Incident.query()
+        .where('device_id', id)
+        .andWhere('status', 'acknowledged')
+        .count('* as total'),
+    ])
 
     // Trigger background collection (non-blocking)
     this.collectorService.collectForDevice(device).catch(() => {})
@@ -328,6 +361,8 @@ export default class DevicesService {
 
 
     const latestForensicId = forensicIncident ? forensicIncident.id : null
+    const openIncidentsCount = Number(openIncidentsRes[0]?.$extras?.total || 0)
+    const acknowledgedIncidentsCount = Number(acknowledgedIncidentsRes[0]?.$extras?.total || 0)
 
     return {
       device: device.toJSON(),
@@ -335,6 +370,8 @@ export default class DevicesService {
       latestMetrics,
       incidents,
       latestForensicId,
+      openIncidentsCount,
+      acknowledgedIncidentsCount,
       predictionHistory,
     }
   }

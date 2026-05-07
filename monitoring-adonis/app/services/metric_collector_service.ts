@@ -435,6 +435,14 @@ export default class MetricCollectorService {
           }
         }
 
+        // Fetch current incident counts for the device
+        const [openIncRes, ackIncRes] = await Promise.all([
+          db.from('incidents').where('device_id', device.id).andWhere('status', 'open').count('* as total'),
+          db.from('incidents').where('device_id', device.id).andWhere('status', 'acknowledged').count('* as total')
+        ])
+        const openIncidentsCount = Number(openIncRes[0]?.$extras?.total || 0)
+        const acknowledgedIncidentsCount = Number(ackIncRes[0]?.$extras?.total || 0)
+
         // Emit device-specific update
         await this.broadcastService.emit(`device.${device.id}`, `device.${device.id}.updated`, {
           device_id: device.id,
@@ -443,6 +451,8 @@ export default class MetricCollectorService {
           latest_metrics: latest_metrics,
           raw_metrics: metricsData, // fallback
           status: device.status,
+          open_incidents_count: openIncidentsCount,
+          acknowledged_incidents_count: acknowledgedIncidentsCount,
           device_data: {
             sys_name: device.sys_name,
             sys_location: device.sys_location,

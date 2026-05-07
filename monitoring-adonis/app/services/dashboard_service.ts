@@ -114,7 +114,7 @@ export default class DashboardService {
     if (userId) {
       devicesQuery.where('user_id', userId)
     }
-    const devices = await devicesQuery.preload('spec')
+    const devices = await devicesQuery.select('*').select(db.from('incidents').count('*').whereRaw('device_id = devices.id').andWhere('status', 'open').as('open_incidents_count')).select(db.from('incidents').count('*').whereRaw('device_id = devices.id').andWhere('status', 'acknowledged').as('acknowledged_incidents_count')).preload('spec')
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
 
     const { default: MetricModel } = await import('#models/metric')
@@ -189,7 +189,7 @@ export default class DashboardService {
     if (userId) {
       devicesQuery.where('user_id', userId)
     }
-    const devices = await devicesQuery.preload('spec')
+    const devices = await devicesQuery.select('*').select(db.from('incidents').count('*').whereRaw('device_id = devices.id').andWhere('status', 'open').as('open_incidents_count')).select(db.from('incidents').count('*').whereRaw('device_id = devices.id').andWhere('status', 'acknowledged').as('acknowledged_incidents_count')).preload('spec')
 
     const { default: MetricModel } = await import('#models/metric')
     const latestUptimeMetrics = await MetricModel.query()
@@ -225,6 +225,8 @@ export default class DashboardService {
       last_polled_at: d.last_polled_at?.toISO() ?? null,
       uptime: uptimeMap[d.id] || null,
       spec: d.spec ? d.spec.toJSON() : null,
+      open_incidents_count: Number(d.$extras.open_incidents_count || 0),
+      acknowledged_incidents_count: Number(d.$extras.acknowledged_incidents_count || 0),
       latest_prediction: d.latest_prediction,
     }))
 
