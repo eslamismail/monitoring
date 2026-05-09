@@ -15,6 +15,7 @@ import HeavyLoggingService from '#services/heavy_logging_service'
 import DockerService from '#services/docker_service'
 import DeviceActiveUser from '#models/device_active_user'
 import logger from '@adonisjs/core/services/logger'
+import env from '#start/env'
 import BroadcastService from '#services/broadcast_service'
 import DeviceDatabase from '#models/device_database'
 import { DeviceStatus } from '../enums/device_status.js'
@@ -908,6 +909,31 @@ export default class DevicesService {
           count: s.$extras?.count || (s as any).count,
         })),
       },
+    }
+  }
+
+  /**
+   * Optimize a SQL query using the ML service.
+   */
+  async optimizeQuery(id: number, query: string, user: User) {
+    await this.show(id, user)
+
+    const mlUrl = env.get('ML_SERVICE_URL')
+    try {
+      const response = await fetch(`${mlUrl}/optimize-query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query }),
+      })
+
+      if (!response.ok) {
+        throw new Error(`ML Service returned ${response.status}`)
+      }
+
+      return await response.json()
+    } catch (err: any) {
+      logger.error(`Failed to optimize query for device ${id}: ${err.message}`)
+      throw new Error('Failed to connect to optimization service')
     }
   }
 }

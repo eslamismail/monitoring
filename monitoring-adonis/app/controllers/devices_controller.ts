@@ -160,4 +160,15 @@ export default class DevicesController extends BaseController {
     const data = await this.devicesService.getActiveUsers(ctx.params.id, user, query)
     return this.paginate(ctx, data)
   }
+
+  async optimizeQuery(ctx: HttpContext) {
+    const user = ctx.auth.getUserOrFail() as User
+    const { query } = ctx.request.only(['query'])
+    if (!query) {
+      return this.error(ctx, 'Query is required', 400)
+    }
+
+    const result = await this.devicesService.optimizeQuery(ctx.params.id, query, user)
+    return this.success(ctx, result)
+  }
 }

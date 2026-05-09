@@ -483,6 +483,41 @@ export class SystemCollector {
             metadata: { queries: mergedSlowQueries },
           });
         }
+
+        // 5. Get list of open tables
+        const openTablesOutput = await runCmd(
+          `mysql ${auth} -e "SHOW OPEN TABLES WHERE In_use > 0 OR Name_locked > 0\\G"`,
+        );
+
+        const openTablesList = [];
+        if (openTablesOutput) {
+          const otBlocks = openTablesOutput.split("***************************");
+          otBlocks.forEach((block) => {
+            if (!block.trim()) return;
+            const dbMatch = block.match(/Database:\s+([^\n]+)/);
+            const tableMatch = block.match(/Table:\s+([^\n]+)/);
+            const inUseMatch = block.match(/In_use:\s+(\d+)/);
+            const lockedMatch = block.match(/Name_locked:\s+(\d+)/);
+
+            if (tableMatch) {
+              openTablesList.push({
+                db: dbMatch ? dbMatch[1].trim() : "",
+                table: tableMatch[1].trim(),
+                in_use: inUseMatch ? parseInt(inUseMatch[1]) : 0,
+                locked: lockedMatch ? parseInt(lockedMatch[1]) : 0,
+              });
+            }
+          });
+        }
+
+        if (openTablesList.length > 0) {
+          metrics.push({
+            identifier: "open_tables_list",
+            value: openTablesList.length,
+            unit: "tables",
+            metadata: { tables: openTablesList },
+          });
+        }
       }
     } catch (err) {
       // Still log but only if it's not a silenced command error
