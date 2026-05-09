@@ -27,7 +27,8 @@ pipeline {
                     // Ensure .env exists in the workspace
                     sh 'if [ ! -f .env ]; then cp .env.example .env; fi'
                     sh 'rm -rf node_modules pnpm-lock.yaml'
-                    sh 'PNPM_ONLY_BUILT_DEPENDENCIES="@swc/core,esbuild,@parcel/watcher" pnpm install'
+                    sh 'echo "only-built-dependencies=@swc/core,esbuild,@parcel/watcher" > .npmrc'
+                    sh 'pnpm install'
                     sh 'LOG_FILE=/tmp/adonis_jenkins.log pnpm run build'
                     sh 'free -m || true'
                 }
@@ -39,7 +40,8 @@ pipeline {
                 dir('monitoring-vue') {
                     echo 'Building MonitorApp Frontend...'
                     sh 'rm -rf node_modules pnpm-lock.yaml'
-                    sh 'PNPM_ONLY_BUILT_DEPENDENCIES="@swc/core,esbuild,@parcel/watcher" pnpm install'
+                    sh 'echo "only-built-dependencies=@swc/core,esbuild,@parcel/watcher" > .npmrc'
+                    sh 'pnpm install'
                     sh 'pnpm run build -- --mode production'
                     sh 'free -m || true'
                 }
@@ -51,7 +53,8 @@ pipeline {
                 dir('monitoring-node-service') {
                     echo 'Installing MonitorApp Collector dependencies...'
                     sh 'rm -rf node_modules pnpm-lock.yaml'
-                    sh 'PNPM_ONLY_BUILT_DEPENDENCIES="@swc/core,esbuild,@parcel/watcher" pnpm install'
+                    sh 'echo "only-built-dependencies=@swc/core,esbuild,@parcel/watcher" > .npmrc'
+                    sh 'pnpm install'
                     sh 'pnpm run build'
                     sh 'free -m || true'
                 }
@@ -96,7 +99,8 @@ pipeline {
                   
                     dir(backendPath) {
                         sh 'rm -rf node_modules pnpm-lock.yaml'
-                        sh 'PNPM_ONLY_BUILT_DEPENDENCIES="@swc/core,esbuild,@parcel/watcher" pnpm install'
+                        sh 'echo "only-built-dependencies=@swc/core,esbuild,@parcel/watcher" > .npmrc'
+                        sh 'pnpm install'
                         sh 'node ace migration:run --force'
                     }
 
@@ -117,7 +121,8 @@ pipeline {
                    
                     dir(nodeServicePath) {
                         sh 'rm -rf node_modules pnpm-lock.yaml'
-                        sh 'PNPM_ONLY_BUILT_DEPENDENCIES="@swc/core,esbuild,@parcel/watcher" pnpm install --production'
+                        sh 'echo "only-built-dependencies=@swc/core,esbuild,@parcel/watcher" > .npmrc'
+                        sh 'pnpm install --production'
                     }
 
                     sh "sudo chown -R eslam:eslam ${nodeServicePath}"
