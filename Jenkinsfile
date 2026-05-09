@@ -31,7 +31,6 @@ pipeline {
                     corepack enable
                     corepack prepare pnpm@latest --activate
                     pnpm --version
-                    pnpm config set only-built-dependencies "@swc/core,esbuild,@parcel/watcher"
                 '''
             }
         }
@@ -56,7 +55,7 @@ pipeline {
                             cp .env.example .env
                         fi
 
-                        pnpm install --frozen-lockfile
+                        pnpm install --only-built-dependencies @swc/core,esbuild,@parcel/watcher
                         pnpm run build
                     '''
                 }
@@ -68,7 +67,7 @@ pipeline {
                 dir('monitoring-vue') {
 
                     sh '''
-                        pnpm install --frozen-lockfile
+                        pnpm install --only-built-dependencies @swc/core,esbuild,@parcel/watcher
                         pnpm run build --mode production
                     '''
                 }
@@ -80,7 +79,7 @@ pipeline {
                 dir('monitoring-node-service') {
 
                     sh '''
-                        pnpm install --frozen-lockfile
+                        pnpm install --only-built-dependencies @swc/core,esbuild,@parcel/watcher
                         pnpm run build
                     '''
                 }
@@ -134,7 +133,7 @@ pipeline {
                     dir("${BACKEND_PATH}") {
 
                         sh '''
-                            pnpm install --prod --frozen-lockfile
+                            pnpm install --prod --only-built-dependencies @swc/core,esbuild,@parcel/watcher
 
                             node ace migration:run --force
                         '''
@@ -178,7 +177,7 @@ pipeline {
                     dir("${NODE_SERVICE_PATH}") {
 
                         sh '''
-                            pnpm install --prod --frozen-lockfile
+                            pnpm install --prod --only-built-dependencies @swc/core,esbuild,@parcel/watcher
                         '''
                     }
 
