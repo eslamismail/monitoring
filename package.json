@@ -1,0 +1,11 @@
+{
+  "name": "monitorapp-workspace",
+  "private": true,
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@swc/core",
+      "esbuild",
+      "@parcel/watcher"
+    ]
+  }
+}
