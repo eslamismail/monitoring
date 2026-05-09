@@ -43,23 +43,28 @@ export default class DashboardService {
         .limit(10)
 
       const averages = await db
-        .from('metrics')
-        .joinRaw(
-          `INNER JOIN (
-            SELECT device_id, metric_type, MAX(collected_at) as latest_ts
-            FROM metrics
-            WHERE device_id IN (SELECT id FROM devices${userId ? ' WHERE user_id = ?' : ''})
-              AND metric_type IN ('cpu', 'memory', 'disk', 'active_users')
-            GROUP BY device_id, metric_type
-          ) as latest ON 
-            metrics.device_id = latest.device_id AND 
-            metrics.metric_type = latest.metric_type AND 
-            metrics.collected_at = latest.latest_ts`,
-          userId ? [userId] : []
-        )
-        .select('metrics.metric_type')
-        .select(db.raw('AVG(metrics.value) as avg_value'))
-        .groupBy('metrics.metric_type')
+        .from('LatestMetrics')
+        .with('LatestMetrics', (query) => {
+          query
+            .from('metrics')
+            .select('metric_type', 'value')
+            .select(
+              db.raw(
+                'ROW_NUMBER() OVER (PARTITION BY device_id, metric_type ORDER BY collected_at DESC) as rn'
+              )
+            )
+            .whereIn('device_id', (subQuery) => {
+              subQuery.from('devices').select('id')
+              if (userId) {
+                subQuery.where('user_id', userId)
+              }
+            })
+            .whereIn('metric_type', ['cpu', 'memory', 'disk', 'active_users'])
+        })
+        .select('metric_type')
+        .select(db.raw('AVG(value) as avg_value'))
+        .where('rn', 1)
+        .groupBy('metric_type')
 
       let avgCpu = 0
       let avgMemory = 0
@@ -135,27 +140,27 @@ export default class DashboardService {
       .preload('spec')
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
 
-    const { default: MetricModel } = await import('#models/metric')
-    const latestBatches = await db
-      .from('metrics')
-      .whereIn('device_id', (q) => {
-        q.from('devices').select('id')
-        if (userId) q.where('user_id', userId)
-      })
-      .where('collected_at', '>=', oneHourAgo)
-      .groupBy('device_id', 'metric_type')
-      .select('device_id', 'metric_type')
-      .select(db.raw('MAX(collected_at) as latest_ts'))
-
-    const allLatestMetrics =
-      latestBatches.length > 0
-        ? await MetricModel.query()
-            .whereIn(
-              ['device_id', 'metric_type', 'collected_at'],
-              latestBatches.map((b) => [b.device_id, b.metric_type, b.latest_ts])
+    const allLatestMetrics = await db
+      .from('LatestMetrics')
+      .with('LatestMetrics', (query) => {
+        query
+          .from('metrics')
+          .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at')
+          .select(
+            db.raw(
+              'ROW_NUMBER() OVER (PARTITION BY device_id, metric_type, identifier ORDER BY collected_at DESC) as rn'
             )
-            .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at')
-        : []
+          )
+          .whereIn('device_id', (subQuery) => {
+            subQuery.from('devices').select('id')
+            if (userId) {
+              subQuery.where('user_id', userId)
+            }
+          })
+          .where('collected_at', '>=', oneHourAgo)
+      })
+      .where('rn', 1)
+      .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at')
 
     const metricsMap: Record<number, any[]> = {}
     for (const m of allLatestMetrics) {
@@ -227,16 +232,23 @@ export default class DashboardService {
       )
       .preload('spec')
 
-    const { default: MetricModel } = await import('#models/metric')
-    const latestUptimeMetrics = await MetricModel.query()
-      .joinRaw(
-        'INNER JOIN (SELECT MAX(id) as max_id FROM metrics WHERE metric_type = "uptime" GROUP BY device_id) as latest ON metrics.id = latest.max_id'
-      )
-      .whereIn('metrics.device_id', (q) => {
-        q.from('devices').select('id')
-        if (userId) q.where('user_id', userId)
+    const latestUptimeMetrics = await db
+      .from('LatestUptime')
+      .with('LatestUptime', (query) => {
+        query
+          .from('metrics')
+          .select('device_id', 'value', 'collected_at')
+          .select(db.raw('ROW_NUMBER() OVER (PARTITION BY device_id ORDER BY id DESC) as rn'))
+          .where('metric_type', 'uptime')
+          .whereIn('device_id', (subQuery) => {
+            subQuery.from('devices').select('id')
+            if (userId) {
+              subQuery.where('user_id', userId)
+            }
+          })
       })
-      .select('metrics.device_id', 'metrics.value', 'metrics.collected_at')
+      .where('rn', 1)
+      .select('device_id', 'value', 'collected_at')
 
     const uptimeMap: Record<number, { value: number; collected_at: string }> = {}
     for (const m of latestUptimeMetrics) {
