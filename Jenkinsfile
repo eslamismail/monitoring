@@ -37,6 +37,8 @@ pipeline {
                     echo 'Building MonitorApp Backend...'
                     // Ensure .env exists in the workspace
                     sh 'if [ ! -f .env ]; then cp .env.example .env; fi'
+                    sh 'rm -rf node_modules pnpm-lock.yaml'
+                    sh 'pnpm approve-builds --all || true'
                     sh 'pnpm install'
                     sh 'LOG_FILE=/tmp/adonis_jenkins.log pnpm run build'
                 }
@@ -100,6 +102,7 @@ pipeline {
                     sh "cp -f monitoring-adonis/.env ${backendPath}/.env"
                   
                     dir(backendPath) {
+                        sh 'pnpm approve-builds --all || true'
                         sh 'pnpm install'
                         sh 'node ace migration:run --force'
                         // sh 'node ace db:seed'
@@ -121,6 +124,7 @@ pipeline {
                     sh "rsync -rlptD --delete --exclude 'node_modules' --exclude 'src' --exclude 'build.js' monitoring-node-service/ ${nodeServicePath}/"
                    
                     dir(nodeServicePath) {
+                        sh 'pnpm approve-builds --all || true'
                         sh 'pnpm install --prod'
                     }
 
