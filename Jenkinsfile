@@ -49,6 +49,8 @@ pipeline {
             steps {
                 dir('monitoring-vue') {
                     echo 'Building MonitorApp Frontend...'
+                    sh 'rm -rf node_modules pnpm-lock.yaml'
+                    sh 'pnpm approve-builds --all || true'
                     sh 'pnpm install'
                     sh 'pnpm run build -- --mode production'
                 }
@@ -59,6 +61,8 @@ pipeline {
             steps {
                 dir('monitoring-node-service') {
                     echo 'Installing MonitorApp Collector dependencies...'
+                    sh 'rm -rf node_modules pnpm-lock.yaml'
+                    sh 'pnpm approve-builds --all || true'
                     sh 'pnpm install'
                     sh 'pnpm run build'
                 }
@@ -102,6 +106,7 @@ pipeline {
                     sh "cp -f monitoring-adonis/.env ${backendPath}/.env"
                   
                     dir(backendPath) {
+                        sh 'rm -rf node_modules pnpm-lock.yaml'
                         sh 'pnpm approve-builds --all || true'
                         sh 'pnpm install'
                         sh 'node ace migration:run --force'
@@ -124,6 +129,7 @@ pipeline {
                     sh "rsync -rlptD --delete --exclude 'node_modules' --exclude 'src' --exclude 'build.js' monitoring-node-service/ ${nodeServicePath}/"
                    
                     dir(nodeServicePath) {
+                        sh 'rm -rf node_modules pnpm-lock.yaml'
                         sh 'pnpm approve-builds --all || true'
                         sh 'pnpm install --prod'
                     }
