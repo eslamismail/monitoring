@@ -26,4 +26,7 @@ yarn-error.log
 
 storage/models
 storage/logs
+pnpm-lock.yaml
+package-lock.json
+yarn.lock
 
