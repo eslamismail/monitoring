@@ -128,7 +128,9 @@ export default class IpService {
           if (item.status === 'success' && item.query) {
             this.cache.set(item.query, item)
           } else {
-            logger.warn(`[IpService] Batch API returned failure for ${item.query}: ${JSON.stringify(item)}`)
+            logger.warn(
+              `[IpService] Batch API returned failure for ${item.query}: ${JSON.stringify(item)}`
+            )
           }
         }
       } catch (err: any) {

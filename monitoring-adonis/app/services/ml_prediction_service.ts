@@ -259,8 +259,8 @@ export default class MlPredictionService {
       // 2. OR if reconstruction error is extreme (> 1.0)
       // 3. OR if data history is very short (< 3 days)
       // 4. OR if system is in an objectively critical state (RAM/CPU > 85%)
-      const isCritical = (latestMetrics.cpu?.value > 85) || (latestMetrics.memory?.value > 85)
-      
+      const isCritical = latestMetrics.cpu?.value > 85 || latestMetrics.memory?.value > 85
+
       if (trust < 60 || reconstructionError > 1.0 || result.based_on_data_days < 3 || isCritical) {
         // High reliance on mathematical formula for low-trust/new/anomalous/critical models
         blendedHours = result.sanity_predicted_hours || 0

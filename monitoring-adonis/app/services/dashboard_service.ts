@@ -114,7 +114,25 @@ export default class DashboardService {
     if (userId) {
       devicesQuery.where('user_id', userId)
     }
-    const devices = await devicesQuery.select('*').select(db.from('incidents').count('*').whereRaw('device_id = devices.id').andWhere('status', 'open').as('open_incidents_count')).select(db.from('incidents').count('*').whereRaw('device_id = devices.id').andWhere('status', 'acknowledged').as('acknowledged_incidents_count')).preload('spec')
+    const devices = await devicesQuery
+      .select('*')
+      .select(
+        db
+          .from('incidents')
+          .count('*')
+          .whereRaw('device_id = devices.id')
+          .andWhere('status', 'open')
+          .as('open_incidents_count')
+      )
+      .select(
+        db
+          .from('incidents')
+          .count('*')
+          .whereRaw('device_id = devices.id')
+          .andWhere('status', 'acknowledged')
+          .as('acknowledged_incidents_count')
+      )
+      .preload('spec')
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
 
     const { default: MetricModel } = await import('#models/metric')
@@ -189,7 +207,25 @@ export default class DashboardService {
     if (userId) {
       devicesQuery.where('user_id', userId)
     }
-    const devices = await devicesQuery.select('*').select(db.from('incidents').count('*').whereRaw('device_id = devices.id').andWhere('status', 'open').as('open_incidents_count')).select(db.from('incidents').count('*').whereRaw('device_id = devices.id').andWhere('status', 'acknowledged').as('acknowledged_incidents_count')).preload('spec')
+    const devices = await devicesQuery
+      .select('*')
+      .select(
+        db
+          .from('incidents')
+          .count('*')
+          .whereRaw('device_id = devices.id')
+          .andWhere('status', 'open')
+          .as('open_incidents_count')
+      )
+      .select(
+        db
+          .from('incidents')
+          .count('*')
+          .whereRaw('device_id = devices.id')
+          .andWhere('status', 'acknowledged')
+          .as('acknowledged_incidents_count')
+      )
+      .preload('spec')
 
     const { default: MetricModel } = await import('#models/metric')
     const latestUptimeMetrics = await MetricModel.query()

@@ -6,12 +6,7 @@ export default class extends BaseSchema {
   async up() {
     this.schema.createTable(this.tableName, (table) => {
       table.increments('id')
-      table
-        .integer('device_id')
-        .unsigned()
-        .references('id')
-        .inTable('devices')
-        .onDelete('CASCADE')
+      table.integer('device_id').unsigned().references('id').inTable('devices').onDelete('CASCADE')
       table.string('label', 100).notNullable()
       table.string('db_type', 50).defaultTo('mysql')
       table.string('db_host', 255).defaultTo('127.0.0.1')

@@ -688,7 +688,14 @@ export default class WinrmService implements DeviceProtocolService {
    */
   private async collectDatabaseMetrics(
     device: Device,
-    config: { host: string; port: number; user: string; pass: string; type: string; label?: string },
+    config: {
+      host: string
+      port: number
+      user: string
+      pass: string
+      type: string
+      label?: string
+    },
     _force?: boolean
   ): Promise<any[] | null> {
     const { host, port, user, pass } = config
@@ -757,7 +764,9 @@ export default class WinrmService implements DeviceProtocolService {
         safeExecute(`mysqladmin ${auth} status`),
         safeExecute(`mysql ${auth} -e 'SHOW SLAVE STATUS\\G'`),
         safeExecute(`mysql ${auth} -e 'SHOW FULL PROCESSLIST\\G'`),
-        safeExecute(`mysql ${auth} -e 'SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20\\G'`),
+        safeExecute(
+          `mysql ${auth} -e 'SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20\\G'`
+        ),
       ])
 
       const data = {
@@ -944,8 +953,7 @@ export default class WinrmService implements DeviceProtocolService {
           const parts = qTimeStr.split(':')
           let seconds = 0
           if (parts.length === 3) {
-            seconds =
-              parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2])
+            seconds = parseFloat(parts[0]) * 3600 + parseFloat(parts[1]) * 60 + parseFloat(parts[2])
           }
 
           historicalSlowQueries.push({

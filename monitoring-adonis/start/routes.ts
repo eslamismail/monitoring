@@ -48,7 +48,9 @@ router.get('test', async ({ response, request }) => {
   const metrics = await Metric.query()
     .select('metric_type')
     .select(db.raw('AVG(CAST(value AS DECIMAL(15,4))) as avg_value'))
-    .select(db.raw('FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(collected_at) / 300) * 300) as interval_start'))
+    .select(
+      db.raw('FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(collected_at) / 300) * 300) as interval_start')
+    )
     .where('device_id', device.id)
     .where('collected_at', '>=', DateTime.now().minus({ days: 30 }).toSQL()!)
     .whereIn('metric_type', [
@@ -64,9 +66,10 @@ router.get('test', async ({ response, request }) => {
     .orderBy('interval_start', 'asc')
 
   const rawMetrics = metrics.map((row) => ({
-    collected_at: row.$extras.interval_start instanceof Date 
-      ? row.$extras.interval_start.toISOString() 
-      : String(row.$extras.interval_start).replace(' ', 'T'),
+    collected_at:
+      row.$extras.interval_start instanceof Date
+        ? row.$extras.interval_start.toISOString()
+        : String(row.$extras.interval_start).replace(' ', 'T'),
     metric_type: row.metric_type,
     value: Number(row.$extras.avg_value || 0),
     metadata: {},
@@ -82,14 +85,17 @@ router.get('test', async ({ response, request }) => {
         .groupBy('metric_type', 'identifier')
     })
 
-  const latestMetrics = latestMetricRows.reduce((acc, m) => {
-    acc[m.metric_type] = {
-      value: Number(m.value),
-      unit: m.unit,
-      collected_at: m.collected_at.toMillis(),
-    }
-    return acc
-  }, {} as Record<string, any>)
+  const latestMetrics = latestMetricRows.reduce(
+    (acc, m) => {
+      acc[m.metric_type] = {
+        value: Number(m.value),
+        unit: m.unit,
+        collected_at: m.collected_at.toMillis(),
+      }
+      return acc
+    },
+    {} as Record<string, any>
+  )
 
   // 4. Construct payload
   const payload = {
@@ -125,11 +131,10 @@ router.get('test', async ({ response, request }) => {
     postman_endpoints: {
       train: `POST http://127.0.0.1:5001/train/${device.id}`,
       predict: `POST http://127.0.0.1:5001/predict/${device.id}`,
-      download: `${request.completeUrl()}?download=true`
-    }
+      download: `${request.completeUrl()}?download=true`,
+    },
   }
 })
-
 
 /**
  * Import modular route files

@@ -280,7 +280,12 @@ export default class MetricCollectorService {
           now.diff(device.last_successful_poll_at, 'hours').hours >= 1
 
         const shouldSyncMetadata =
-          force || !device.sys_name || !device.sys_descr || hasMissingSpecs || isTimeForSync || device.connection_type === 'local_agent'
+          force ||
+          !device.sys_name ||
+          !device.sys_descr ||
+          hasMissingSpecs ||
+          isTimeForSync ||
+          device.connection_type === 'local_agent'
 
         if (shouldSyncMetadata) {
           try {
@@ -385,14 +390,19 @@ export default class MetricCollectorService {
             }
           }
 
-          let dynamicStorageTotalGb = hasDiskMetrics ? Math.round((diskTotalKb / 1024 / 1024) * 100) / 100 : null
+          let dynamicStorageTotalGb = hasDiskMetrics
+            ? Math.round((diskTotalKb / 1024 / 1024) * 100) / 100
+            : null
 
           let specsChanged = false
           if (dynamicRamTotalGb !== null && device.spec.ram_total_gb !== dynamicRamTotalGb) {
             device.spec.ram_total_gb = dynamicRamTotalGb
             specsChanged = true
           }
-          if (dynamicStorageTotalGb !== null && device.spec.storage_total_gb !== dynamicStorageTotalGb) {
+          if (
+            dynamicStorageTotalGb !== null &&
+            device.spec.storage_total_gb !== dynamicStorageTotalGb
+          ) {
             device.spec.storage_total_gb = dynamicStorageTotalGb
             specsChanged = true
           }
@@ -437,8 +447,16 @@ export default class MetricCollectorService {
 
         // Fetch current incident counts for the device
         const [openIncRes, ackIncRes] = await Promise.all([
-          db.from('incidents').where('device_id', device.id).andWhere('status', 'open').count('* as total'),
-          db.from('incidents').where('device_id', device.id).andWhere('status', 'acknowledged').count('* as total')
+          db
+            .from('incidents')
+            .where('device_id', device.id)
+            .andWhere('status', 'open')
+            .count('* as total'),
+          db
+            .from('incidents')
+            .where('device_id', device.id)
+            .andWhere('status', 'acknowledged')
+            .count('* as total'),
         ])
         const openIncidentsCount = Number(openIncRes[0]?.$extras?.total || 0)
         const acknowledgedIncidentsCount = Number(ackIncRes[0]?.$extras?.total || 0)

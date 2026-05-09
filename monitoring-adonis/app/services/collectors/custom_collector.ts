@@ -23,7 +23,10 @@ export default class CustomCollector implements MetricCollector {
     return null
   }
 
-  async collectAll(device: Device, _force?: boolean): Promise<(CollectorResult & { identifier: string })[]> {
+  async collectAll(
+    device: Device,
+    _force?: boolean
+  ): Promise<(CollectorResult & { identifier: string })[]> {
     const results: (CollectorResult & { identifier: string })[] = []
 
     // Ensure customOids are loaded

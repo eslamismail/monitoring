@@ -79,7 +79,7 @@ export default class LogsService {
     const allLogs: LogEntry[] = []
     let globalIndex = 0
 
-    // To be efficient, we could only read the most recent files, 
+    // To be efficient, we could only read the most recent files,
     // but for now let's read all to ensure search/filter works correctly.
     for (const logPath of logFiles) {
       const fileStream = fs.createReadStream(logPath)
@@ -145,7 +145,9 @@ export default class LogsService {
     if (files.length === 0) return
 
     // Find the most recently modified file (likely the current active log)
-    const latestFile = files.reduce((prev, current) => (prev.mtime > current.mtime ? prev : current))
+    const latestFile = files.reduce((prev, current) =>
+      prev.mtime > current.mtime ? prev : current
+    )
 
     for (const file of files) {
       if (file.name === latestFile.name) {

@@ -296,7 +296,11 @@ export default class DevicesService {
     ) {
       qb.where('user_id', user.id)
     }
-    const device = await qb.preload('custom_oids').preload('spec').preload('databases').firstOrFail()
+    const device = await qb
+      .preload('custom_oids')
+      .preload('spec')
+      .preload('databases')
+      .firstOrFail()
     return device
   }
 
@@ -319,10 +323,7 @@ export default class DevicesService {
         .where('device_id', id)
         .where('collected_at', '>=', oneHourAgo!)
         .orderBy('collected_at', 'asc'),
-      Incident.query()
-        .where('device_id', id)
-        .orderBy('triggered_at', 'desc')
-        .limit(10),
+      Incident.query().where('device_id', id).orderBy('triggered_at', 'desc').limit(10),
       Incident.query()
         .where('device_id', id)
         .andWhere((q) => {
@@ -357,8 +358,6 @@ export default class DevicesService {
         identifier: m.identifier,
       })
     }
-
-
 
     const latestForensicId = forensicIncident ? forensicIncident.id : null
     const openIncidentsCount = Number(openIncidentsRes[0]?.$extras?.total || 0)
@@ -630,9 +629,7 @@ export default class DevicesService {
 
         return {
           success: true,
-          message: dbStatus
-            ? `Connected to Agent (Database: ${dbStatus})`
-            : 'Connected to Agent',
+          message: dbStatus ? `Connected to Agent (Database: ${dbStatus})` : 'Connected to Agent',
           system_info: info,
           db_status: dbStatus,
         }
@@ -821,7 +818,7 @@ export default class DevicesService {
 
   async getActiveUsers(id: number, user: User, query: any = {}) {
     await this.show(id, user)
-    
+
     const page = query.page ? Number(query.page) : 1
     const limit = query.limit !== undefined ? Number(query.limit) : 15
 
@@ -834,13 +831,13 @@ export default class DevicesService {
       const s = `%${query.search}%`
       qb.where((q) => {
         q.where('ip_address', 'like', s)
-         .orWhere('local_port', 'like', s)
-         .orWhere('process_name', 'like', s)
-         .orWhere('state', 'like', s)
-         .orWhere('city', 'like', s)
-         .orWhere('country', 'like', s)
-         .orWhere('isp', 'like', s)
-         .orWhere('reverse_dns', 'like', s)
+          .orWhere('local_port', 'like', s)
+          .orWhere('process_name', 'like', s)
+          .orWhere('state', 'like', s)
+          .orWhere('city', 'like', s)
+          .orWhere('country', 'like', s)
+          .orWhere('isp', 'like', s)
+          .orWhere('reverse_dns', 'like', s)
       })
     }
 
@@ -854,7 +851,7 @@ export default class DevicesService {
       const isActiveFilter: boolean[] = []
       if (states.includes('Active')) isActiveFilter.push(true)
       if (states.includes('Inactive')) isActiveFilter.push(false)
-      
+
       if (isActiveFilter.length > 0) {
         qb.whereIn('is_active', isActiveFilter)
       }
@@ -868,8 +865,8 @@ export default class DevicesService {
           total: rows.length,
           per_page: rows.length,
           current_page: 1,
-          last_page: 1
-        }
+          last_page: 1,
+        },
       }
     }
 
