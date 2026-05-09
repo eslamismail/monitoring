@@ -16,7 +16,8 @@
     "test": "node ace test",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "approve-builds": "pnpm approve-builds @swc/core esbuild @parcel/watcher"
   },
   "imports": {
     "#controllers/*": "./app/controllers/*.js",
