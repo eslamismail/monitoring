@@ -16,6 +16,7 @@ pipeline {
         stage('Setup PNPM') {
             steps {
                 sh 'pnpm --version'
+                sh 'pnpm approve-builds @swc/core esbuild @parcel/watcher || true'
             }
         }
 
@@ -37,6 +38,7 @@ pipeline {
                     // Ensure .env exists in the workspace
                     sh 'if [ ! -f .env ]; then cp .env.example .env; fi'
                     sh 'rm -rf node_modules pnpm-lock.yaml'
+                    sh 'pnpm approve-builds @swc/core esbuild @parcel/watcher || true'
                     sh 'pnpm install'
                     sh 'LOG_FILE=/tmp/adonis_jenkins.log pnpm run build'
                 }
@@ -48,6 +50,7 @@ pipeline {
                 dir('monitoring-vue') {
                     echo 'Building MonitorApp Frontend...'
                     sh 'rm -rf node_modules pnpm-lock.yaml'
+                    sh 'pnpm approve-builds @swc/core esbuild @parcel/watcher || true'
                     sh 'pnpm install'
                     sh 'pnpm run build -- --mode production'
                 }
@@ -59,6 +62,7 @@ pipeline {
                 dir('monitoring-node-service') {
                     echo 'Installing MonitorApp Collector dependencies...'
                     sh 'rm -rf node_modules pnpm-lock.yaml'
+                    sh 'pnpm approve-builds @swc/core esbuild @parcel/watcher || true'
                     sh 'pnpm install'
                     sh 'pnpm run build'
                 }
@@ -103,6 +107,7 @@ pipeline {
                   
                     dir(backendPath) {
                         sh 'rm -rf node_modules pnpm-lock.yaml'
+                        sh 'pnpm approve-builds @swc/core esbuild @parcel/watcher || true'
                         sh 'pnpm install'
                         sh 'node ace migration:run --force'
                     }
@@ -124,6 +129,7 @@ pipeline {
                    
                     dir(nodeServicePath) {
                         sh 'rm -rf node_modules pnpm-lock.yaml'
+                        sh 'pnpm approve-builds @swc/core esbuild @parcel/watcher || true'
                         sh 'pnpm install --prod'
                     }
 
