@@ -91,7 +91,7 @@ pipeline {
                     sh "sudo chown -R jenkins:jenkins ${backendPath}"
                     // Stop service before sync to avoid file locks
                     sh "sudo systemctl stop monitoring-backend || true"
-                    sh "rsync -rlptD --delete monitoring-adonis/build/ ${backendPath}/"
+                    sh "rsync -rlptD --delete --exclude '.env' monitoring-adonis/build/ ${backendPath}/"
                     sh "cp -f monitoring-adonis/pnpm-workspace.yaml ${backendPath}/pnpm-workspace.yaml"
                     sh "cp -f monitoring-adonis/.env ${backendPath}/.env"
                   
