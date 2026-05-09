@@ -102,8 +102,8 @@ pipeline {
                   
                     dir(backendPath) {
                         sh 'rm -rf node_modules pnpm-lock.yaml'
-                        sh 'pnpm install || true'
-                        sh 'pnpm approve-builds @swc/core esbuild @parcel/watcher || true'
+                        sh 'pnpm install --no-frozen-lockfile || true'
+                        sh 'pnpm approve-builds || true'
                         sh 'pnpm install'
                         sh 'node ace migration:run --force'
                         // sh 'node ace db:seed'
@@ -126,8 +126,8 @@ pipeline {
                    
                     dir(nodeServicePath) {
                         sh 'rm -rf node_modules pnpm-lock.yaml'
-                        sh 'pnpm install --production || true'
-                        sh 'pnpm approve-builds @swc/core esbuild @parcel/watcher || true'
+                        sh 'pnpm install --production --no-frozen-lockfile || true'
+                        sh 'pnpm approve-builds || true'
                         sh 'pnpm install --production'
                     }
 
