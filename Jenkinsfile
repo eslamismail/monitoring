@@ -2,252 +2,165 @@ pipeline {
     agent any
 
     triggers {
-        pollSCM('H/2 * * * *') // every 2 minutes with Jenkins hash
+        pollSCM('* * * * *') // Poll SCM every minute
     }
 
     options {
-        disableConcurrentBuilds()
-        timestamps()
-        buildDiscarder(logRotator(numToKeepStr: '10'))
+        disableConcurrentBuilds(abortPrevious: true)
     }
-
-    environment {
-        BACKEND_PATH      = '/var/www/html/backend'
-        FRONTEND_PATH     = '/var/www/html/frontend'
-        NODE_SERVICE_PATH = '/var/www/html/monitoring-node-service'
-        ML_SERVICE_PATH   = '/var/www/html/monitoring-ml'
-        WEB_ROOT_PATH     = '/var/www/html'
-    }
-
-    tools {
-        nodejs 'nodejs'
-    }
+    tools { nodejs 'nodejs' }
+    
 
     stages {
-
-        stage('Setup PNPM') {
-            steps {
-                sh '''
-                    corepack enable
-                    corepack prepare pnpm@latest --activate
-                    pnpm --version
-                '''
-            }
-        }
-
         stage('Checkout SCM') {
             steps {
+                // Pulls latest source code from SCM
                 checkout scm
-
-                sh '''
-                    sudo chown -R jenkins:jenkins .
-                    git rev-parse HEAD
-                '''
+                sh 'free -m || true'
             }
         }
 
-        stage('Build Backend') {
+        stage('MonitorApp Backend Build') {
             steps {
                 dir('monitoring-adonis') {
-
-                    sh '''
-                        if [ ! -f .env ]; then
-                            cp .env.example .env
-                        fi
-
-                        pnpm install --only-built-dependencies @swc/core,esbuild,@parcel/watcher
-                        pnpm run build
-                    '''
+                    echo 'Building MonitorApp Backend...'
+                    // Ensure .env exists in the workspace
+                    sh 'if [ ! -f .env ]; then cp .env.example .env; fi'
+                    sh 'npm install'
+                    sh 'LOG_FILE=/tmp/adonis_jenkins.log npm run build'
+                    sh 'free -m || true'
                 }
             }
         }
 
-        stage('Build Frontend') {
+        stage('MonitorApp Frontend Build') {
             steps {
                 dir('monitoring-vue') {
-
-                    sh '''
-                        pnpm install --only-built-dependencies @swc/core,esbuild,@parcel/watcher
-                        pnpm run build --mode production
-                    '''
+                    echo 'Building MonitorApp Frontend...'
+                    sh 'npm install'
+                    sh 'npm run build -- --mode production'
+                    sh 'free -m || true'
                 }
             }
         }
 
-        stage('Build Node Service') {
+        stage('MonitorApp Collector Setup') {
             steps {
                 dir('monitoring-node-service') {
-
-                    sh '''
-                        pnpm install --only-built-dependencies @swc/core,esbuild,@parcel/watcher
-                        pnpm run build
-                    '''
+                    echo 'Installing MonitorApp Collector dependencies...'
+                    sh 'npm install'
+                    sh 'npm run build'
+                    sh 'free -m || true'
                 }
             }
         }
 
-        stage('Validate ML Service') {
+        stage('MonitorApp ML Service Setup') {
             steps {
                 dir('monitoring-ml') {
-                    sh 'ls -lah'
+                    echo 'Validating ML Service files...'
+                    sh 'ls -R'
                 }
             }
         }
 
-        stage('Archive Artifacts') {
+        stage('Reporting & Artifacts') {
             steps {
-                archiveArtifacts(
-                    artifacts: 'monitoring-adonis/build/**, monitoring-vue/dist/**',
-                    fingerprint: true,
-                    allowEmptyArchive: false
-                )
+                echo 'Archiving Build Artifacts...'
+                // Archive Adonis and Vue builds for deployment
+                archiveArtifacts artifacts: 'monitoring-adonis/build/**, monitoring-vue/dist/**', fingerprint: true, allowEmptyArchive: true
             }
         }
 
-        stage('Deploy') {
+        stage('Deploy to /var/www/html') {
             steps {
-
                 script {
+                    echo 'Starting Deployment...'
 
-                    echo 'Starting deployment...'
+                    def backendPath = '/var/www/html/backend'
+                    def frontendPath = '/var/www/html/frontend'
+                    def nodeServicePath = '/var/www/html/monitoring-node-service'
+                    def mlServicePath = '/var/www/html/monitoring-ml'
 
-                    /*
-                     |--------------------------------------------------------------------------
-                     | Backend
-                     |--------------------------------------------------------------------------
-                     */
-
-                    sh """
-                        sudo mkdir -p ${BACKEND_PATH}
-                        sudo chown -R jenkins:jenkins ${BACKEND_PATH}
-
-                        sudo systemctl stop monitoring-backend || true
-
-                        rsync -av --delete \
-                            monitoring-adonis/build/ \
-                            ${BACKEND_PATH}/
-
-                        cp monitoring-adonis/.env ${BACKEND_PATH}/.env
-                    """
-
-                    dir("${BACKEND_PATH}") {
-
-                        sh '''
-                            pnpm install --prod --only-built-dependencies @swc/core,esbuild,@parcel/watcher
-
-                            node ace migration:run --force
-                        '''
+                    // Deploy Backend (Adonis)
+                    echo "Deploying Backend to ${backendPath}..."
+                    sh "sudo mkdir -p ${backendPath}"
+                    sh "sudo chown -R jenkins:jenkins ${backendPath}"
+                    // Stop service before sync to avoid file locks
+                    sh "sudo systemctl stop monitoring-backend || true"
+                    sh "rsync -rlptD --delete monitoring-adonis/build/ ${backendPath}/"
+                    sh "cp -f monitoring-adonis/.env ${backendPath}/.env"
+                  
+                    dir(backendPath) {
+                        sh 'npm install'
+                        sh 'node ace migration:run --force'
+                        // sh 'node ace db:seed'
                     }
 
-                    /*
-                     |--------------------------------------------------------------------------
-                     | Frontend
-                     |--------------------------------------------------------------------------
-                     */
+                    // Deploy Frontend (Vue)
+                    echo "Deploying Frontend to ${frontendPath}..."
+                    sh "sudo mkdir -p ${frontendPath}"
+                    sh "sudo chown -R jenkins:jenkins ${frontendPath}"
+                    sh "rsync -rlptD --delete monitoring-vue/dist/ ${frontendPath}/"
 
-                    sh """
-                        sudo mkdir -p ${FRONTEND_PATH}
-                        sudo chown -R jenkins:jenkins ${FRONTEND_PATH}
-
-                        rsync -av --delete \
-                            monitoring-vue/dist/ \
-                            ${FRONTEND_PATH}/
-                    """
-
-                    /*
-                     |--------------------------------------------------------------------------
-                     | Node Service
-                     |--------------------------------------------------------------------------
-                     */
-
-                    sh """
-                        sudo mkdir -p ${NODE_SERVICE_PATH}
-                        sudo mkdir -p ${NODE_SERVICE_PATH}/temp
-
-                        sudo chown -R jenkins:jenkins ${NODE_SERVICE_PATH}
-
-                        sudo systemctl stop monitoring-node-service || true
-
-                        rsync -av --delete \
-                            --exclude=node_modules \
-                            monitoring-node-service/ \
-                            ${NODE_SERVICE_PATH}/
-                    """
-
-                    dir("${NODE_SERVICE_PATH}") {
-
-                        sh '''
-                            pnpm install --prod --only-built-dependencies @swc/core,esbuild,@parcel/watcher
-                        '''
+                    // Deploy Node Service
+                    echo "Deploying Node Service to ${nodeServicePath}..."
+                    sh "sudo mkdir -p ${nodeServicePath}"
+                    sh "sudo mkdir -p ${nodeServicePath}/temp"
+                    sh "sudo chown -R jenkins:jenkins ${nodeServicePath}"
+                    // Stop service before sync to avoid file locks
+                    sh "sudo systemctl stop monitoring-node-service || true"
+                    sh "rsync -rlptD --delete --exclude 'node_modules' --exclude 'src' --exclude 'build.js' monitoring-node-service/ ${nodeServicePath}/"
+                   
+                    dir(nodeServicePath) {
+                        sh 'npm install --production'
                     }
 
-                    /*
-                     |--------------------------------------------------------------------------
-                     | ML Service
-                     |--------------------------------------------------------------------------
-                     */
+                    sh "sudo chown -R eslam:eslam ${nodeServicePath}"
+                    // Deploy ML Service (Docker)
+                    def webRootPath = '/var/www/html'
+                    echo "Deploying ML Service to ${mlServicePath}..."
+                    sh "sudo mkdir -p ${mlServicePath}"
+                    sh "sudo chown -R jenkins:jenkins ${mlServicePath}"
+                    
+                    // Sync code and docker-compose
+                    // We sync the monitoring-ml folder contents directly to mlServicePath
+                    sh "rsync -rlptD --delete monitoring-ml/ ${mlServicePath}/"
+                    sh "rsync -v docker-compose.yml ${webRootPath}/"
+                    
+                    // Ensure storage/models exists for persistence (but do NOT sync/delete from local as models are server-side)
+                    sh "sudo mkdir -p ${webRootPath}/storage/models"
+                    sh "sudo chown -R jenkins:jenkins ${webRootPath}/storage"
 
-                    sh """
-                        sudo mkdir -p ${ML_SERVICE_PATH}
-                        sudo chown -R jenkins:jenkins ${ML_SERVICE_PATH}
-
-                        rsync -av --delete \
-                            monitoring-ml/ \
-                            ${ML_SERVICE_PATH}/
-
-                        rsync -av docker-compose.yml ${WEB_ROOT_PATH}/
-
-                        sudo mkdir -p ${WEB_ROOT_PATH}/storage/models
-                    """
-
-                    /*
-                     |--------------------------------------------------------------------------
-                     | Restart Services
-                     |--------------------------------------------------------------------------
-                     */
-
-                    sh '''
-                        sudo systemctl daemon-reload
-
-                        sudo systemctl restart monitoring-backend
-                        sudo systemctl restart monitoring-node-service
-                    '''
-
-                    /*
-                     |--------------------------------------------------------------------------
-                     | Docker Deploy
-                     |--------------------------------------------------------------------------
-                     */
-
-                    dir("${WEB_ROOT_PATH}") {
-
-                        sh '''
-                            sudo docker compose pull || true
-
-                            sudo docker compose down
-
-                            sudo docker compose up -d --build
-                        '''
+                    echo 'Finalizing systemd services...'
+                    sh 'sudo systemctl daemon-reload'
+                    sh 'sudo systemctl restart monitoring-backend monitoring-node-service'
+                    dir(webRootPath) {
+                        echo 'Restarting ML Service with Docker...'
+                        sh 'sudo docker compose down || true'
+                        sh 'sudo docker system prune -a -f'
+                        sh 'sudo docker volume prune -a -f'
+                        sh 'sudo docker compose up -d --build'
                     }
 
-                    echo 'Deployment completed successfully.'
+
+                    echo 'Deployment completed.'
                 }
             }
         }
     }
 
     post {
-
         success {
             echo 'Build completed successfully!'
         }
-
         failure {
-            echo 'Build failed.'
+            echo 'Build failed. Please check the console output.'
         }
-
         always {
-            echo 'Pipeline finished.'
+            echo 'Finalizing build process... '
+            // Optional: Clean workspace after build to save disk space
+            // cleanWs()
         }
     }
 }
