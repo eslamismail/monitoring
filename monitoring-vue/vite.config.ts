@@ -7,6 +7,14 @@ const shared = fileURLToPath(new URL("./src/shared", import.meta.url));
 
 // https://vite.dev/config/
 export default defineConfig({
+  server: {
+    host: true,
+    allowedHosts: ["test.monitorapp.app"],
+    hmr: {
+      host: "test.monitorapp.app",
+      protocol: "wss",
+    },
+  },
   plugins: [vue()],
   resolve: {
     alias: {

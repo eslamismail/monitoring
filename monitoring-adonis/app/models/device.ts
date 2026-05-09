@@ -184,7 +184,6 @@ export default class Device extends BaseModel {
   @column()
   declare user_id: number | null
 
-  @column()
   @column.dateTime({ autoCreate: true })
   declare created_at: DateTime
 

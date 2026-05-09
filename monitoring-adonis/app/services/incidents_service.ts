@@ -10,6 +10,7 @@ import path from 'node:path'
 import IncidentAnalyzerService from '#services/incident_analyzer_service'
 import StorageService from '#services/storage_service'
 import db from '@adonisjs/lucid/services/db'
+import AlertEngineService from '#services/alert_engine_service'
 
 import { escapeLikePattern } from '#helpers/string_helper'
 
@@ -18,7 +19,8 @@ export default class IncidentsService {
   constructor(
     private broadcastService: BroadcastService,
     private analyzer: IncidentAnalyzerService,
-    private storage: StorageService
+    private storage: StorageService,
+    private alertEngine: AlertEngineService
   ) {}
 
   /**
@@ -183,6 +185,10 @@ export default class IncidentsService {
       stats: stats,
     })
 
+    if (inc.device) {
+      await this.alertEngine.updateDeviceStatus(inc.device)
+    }
+
     return inc
   }
 
@@ -204,6 +210,10 @@ export default class IncidentsService {
       user_id: inc.user_id,
       stats: stats,
     })
+
+    if (inc.device) {
+      await this.alertEngine.updateDeviceStatus(inc.device)
+    }
 
     return inc
   }

@@ -168,11 +168,11 @@ export default class AlertEngineService {
   /**
    * Update device status based on active incidents.
    */
-  private async updateDeviceStatus(device: Device): Promise<void> {
+  public async updateDeviceStatus(device: Device): Promise<void> {
     const criticalIncidents = await Incident.query()
       .where('device_id', device.id)
       .where('severity', AlertSeverity.CRITICAL)
-      .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
+      .whereIn('status', [IncidentStatus.OPEN])
       .where('message', '!=', 'Device went offline')
       .count('* as total')
 
@@ -181,7 +181,7 @@ export default class AlertEngineService {
     const warningIncidents = await Incident.query()
       .where('device_id', device.id)
       .where('severity', AlertSeverity.WARNING)
-      .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
+      .whereIn('status', [IncidentStatus.OPEN])
       .where('message', '!=', 'Device went offline')
       .count('* as total')
 
