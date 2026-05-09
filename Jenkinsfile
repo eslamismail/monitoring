@@ -99,7 +99,6 @@ pipeline {
                   
                     dir(backendPath) {
                         sh 'rm -rf node_modules pnpm-lock.yaml'
-                        sh 'echo "only-built-dependencies=@swc/core,esbuild,@parcel/watcher" > .npmrc'
                         sh 'pnpm install'
                         sh 'node ace migration:run --force'
                     }
@@ -121,7 +120,6 @@ pipeline {
                    
                     dir(nodeServicePath) {
                         sh 'rm -rf node_modules pnpm-lock.yaml'
-                        sh 'echo "only-built-dependencies=@swc/core,esbuild,@parcel/watcher" > .npmrc'
                         sh 'pnpm install --production'
                     }
 
