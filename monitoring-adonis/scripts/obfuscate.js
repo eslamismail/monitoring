@@ -90,6 +90,9 @@ async function run() {
     }
 
     pkg.imports = newImports
+    pkg.pnpm = {
+      onlyBuiltDependencies: ['@swc/core'],
+    }
     writeFileSync(PACKAGE_JSON, JSON.stringify(pkg, null, 2))
   }
 
