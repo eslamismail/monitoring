@@ -93,6 +93,7 @@ pipeline {
                     sh "sudo systemctl stop monitoring-backend || true"
                     sh "rsync -rlptD --delete monitoring-adonis/build/ ${backendPath}/"
                     sh "cp -f monitoring-adonis/.env ${backendPath}/.env"
+                    sh "cp -f monitoring-adonis/pnpm-workspace.yaml ${backendPath}/pnpm-workspace.yaml"
                   
                     dir(backendPath) {
                         sh 'rm -rf node_modules pnpm-lock.yaml'
@@ -114,6 +115,7 @@ pipeline {
                     // Stop service before sync to avoid file locks
                     sh "sudo systemctl stop monitoring-node-service || true"
                     sh "rsync -rlptD --delete --exclude 'node_modules' --exclude 'src' --exclude 'build.js' monitoring-node-service/ ${nodeServicePath}/"
+                    sh "cp -f monitoring-node-service/pnpm-workspace.yaml ${nodeServicePath}/pnpm-workspace.yaml"
                    
                     dir(nodeServicePath) {
                         sh 'rm -rf node_modules pnpm-lock.yaml'
