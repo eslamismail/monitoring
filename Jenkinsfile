@@ -27,8 +27,8 @@ pipeline {
                     // Ensure .env exists in the workspace
                     sh 'if [ ! -f .env ]; then cp .env.example .env; fi'
                     sh 'rm -rf node_modules pnpm-lock.yaml'
-                    sh 'pnpm install || true'
-                    sh 'pnpm approve-builds @swc/core esbuild @parcel/watcher || true'
+                    sh 'pnpm install --no-frozen-lockfile || true'
+                    sh 'pnpm approve-builds || true'
                     sh 'pnpm install'
                     sh 'LOG_FILE=/tmp/adonis_jenkins.log pnpm run build'
                     sh 'free -m || true'
@@ -41,8 +41,8 @@ pipeline {
                 dir('monitoring-vue') {
                     echo 'Building MonitorApp Frontend...'
                     sh 'rm -rf node_modules pnpm-lock.yaml'
-                    sh 'pnpm install || true'
-                    sh 'pnpm approve-builds @swc/core esbuild @parcel/watcher || true'
+                    sh 'pnpm install --no-frozen-lockfile || true'
+                    sh 'pnpm approve-builds || true'
                     sh 'pnpm install'
                     sh 'pnpm run build -- --mode production'
                     sh 'free -m || true'
@@ -55,8 +55,8 @@ pipeline {
                 dir('monitoring-node-service') {
                     echo 'Installing MonitorApp Collector dependencies...'
                     sh 'rm -rf node_modules pnpm-lock.yaml'
-                    sh 'pnpm install || true'
-                    sh 'pnpm approve-builds @swc/core esbuild @parcel/watcher || true'
+                    sh 'pnpm install --no-frozen-lockfile || true'
+                    sh 'pnpm approve-builds || true'
                     sh 'pnpm install'
                     sh 'pnpm run build'
                     sh 'free -m || true'
@@ -106,7 +106,6 @@ pipeline {
                         sh 'pnpm approve-builds || true'
                         sh 'pnpm install'
                         sh 'node ace migration:run --force'
-                        // sh 'node ace db:seed'
                     }
 
                     // Deploy Frontend (Vue)
