@@ -98,7 +98,7 @@ pipeline {
                     dir(backendPath) {
                         sh 'rm -rf node_modules pnpm-lock.yaml'
                         sh 'pnpm install'
-                        sh 'cp -f monitoring-adonis/.env ${backendPath}/.env'
+                        sh "cp -f monitoring-adonis/.env ${backendPath}/.env"
                         sh 'node ace migration:run --force'
                     }
 
