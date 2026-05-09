@@ -1,7 +1,7 @@
-onlyBuiltDependencies:
-  - "@swc/core"
-  - "@swc/core-linux-x64-gnu"
-  - "@swc/core-linux-x64-musl"
-  - "@swc/core-win32-x64-msvc"
-  - esbuild
-  - "@parcel/watcher"
+allowBuilds:
+  "@swc/core": true
+  "@swc/core-linux-x64-gnu": true
+  "@swc/core-linux-x64-musl": true
+  "@swc/core-win32-x64-msvc": true
+  esbuild: true
+  "@parcel/watcher": true
