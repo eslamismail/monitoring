@@ -205,6 +205,10 @@ const slowQueries = computed(() => {
   return activeTabMetrics.value.slow_queries_list?.metadata?.queries || [];
 });
 
+const runningQueries = computed(() => {
+  return activeTabMetrics.value.active_queries_list?.metadata?.queries || [];
+});
+
 const dbHeaders = [
   { title: "Database", key: "name", align: "start", sortable: true },
   {
@@ -227,6 +231,15 @@ const slowHeaders = [
   { title: "User/Host", key: "user", align: "start" },
   { title: "DB", key: "db", align: "start" },
   { title: "Time", key: "time", align: "center", width: "90px" },
+  { title: "Query", key: "query", align: "start" },
+];
+
+const runningHeaders = [
+  { title: "ID", key: "id", align: "start", width: "70px" },
+  { title: "User", key: "user", align: "start" },
+  { title: "DB", key: "db", align: "start" },
+  { title: "State", key: "state", align: "start" },
+  { title: "Duration", key: "time", align: "center", width: "100px" },
   { title: "Query", key: "query", align: "start" },
 ];
 
@@ -474,6 +487,65 @@ const formatNumber = (val) => {
         </div>
       </div>
 
+      <!-- Running Queries List -->
+      <div v-if="runningQueries.length > 0" class="db-section mt-8">
+        <div class="db-section__title text-success">
+          <v-icon size="18" class="mr-2" color="success">mdi-play-circle</v-icon>
+          Running Queries ({{ runningQueries.length }})
+        </div>
+        <p class="text-caption text-medium-emphasis mb-1">
+          Currently executing queries on the server.
+        </p>
+        <div class="db-table-wrap mt-2 border-success">
+          <v-data-table
+            :headers="runningHeaders"
+            :items="runningQueries"
+            density="compact"
+            class="db-table"
+            hide-default-footer
+            hover
+          >
+            <template v-slot:item.user="{ item }">
+              <div class="d-flex flex-column">
+                <span class="text-caption font-weight-bold">{{
+                  item.user
+                }}</span>
+                <span
+                  class="text-grey text-caption"
+                  style="font-size: 10px !important"
+                  >{{ item.host }}</span
+                >
+              </div>
+            </template>
+
+            <template v-slot:item.state="{ item }">
+              <span class="text-caption font-italic text-medium-emphasis">{{
+                item.state || "executing"
+              }}</span>
+            </template>
+
+            <template v-slot:item.time="{ item }">
+              <v-chip
+                size="small"
+                :color="
+                  item.time > 10 ? 'error' : item.time > 2 ? 'warning' : 'success'
+                "
+                variant="flat"
+                class="font-weight-bold"
+              >
+                {{ item.time }}s
+              </v-chip>
+            </template>
+
+            <template v-slot:item.query="{ item }">
+              <div class="query-cell">
+                <code>{{ item.query }}</code>
+              </div>
+            </template>
+          </v-data-table>
+        </div>
+      </div>
+
       <!-- Slow Queries List -->
       <div v-if="slowQueries.length > 0" class="db-section mt-8">
         <div class="db-section__title text-error">
@@ -682,6 +754,10 @@ const formatNumber = (val) => {
 
 .border-error {
   border: 1px solid rgba(var(--v-theme-error), 0.3) !important;
+}
+
+.border-success {
+  border: 1px solid rgba(var(--v-theme-success), 0.3) !important;
 }
 
 .border-left-primary {

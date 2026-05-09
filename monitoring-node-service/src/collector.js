@@ -335,6 +335,7 @@ export class SystemCollector {
         const blocks = processOutput.split("***************************");
         const dbCounts = {};
         const activeQueries = {};
+        const activeQueriesList = [];
         const slowQueriesList = [];
 
         blocks.forEach((block) => {
@@ -369,13 +370,8 @@ export class SystemCollector {
             ) {
               activeQueries[dbName] = (activeQueries[dbName] || 0) + 1;
 
-              // If query takes more than 5 seconds, consider it slow for the live view
-              if (
-                time >= 5 &&
-                info &&
-                !info.includes("SHOW FULL PROCESSLIST")
-              ) {
-                slowQueriesList.push({
+              if (info && !info.includes("SHOW FULL PROCESSLIST")) {
+                const qData = {
                   id: idMatch[1],
                   user,
                   host,
@@ -383,7 +379,13 @@ export class SystemCollector {
                   time,
                   state,
                   query: info,
-                });
+                };
+                activeQueriesList.push(qData);
+
+                // If query takes more than 5 seconds, consider it slow for the live view
+                if (time >= 5) {
+                  slowQueriesList.push(qData);
+                }
               }
             }
           }
@@ -401,6 +403,15 @@ export class SystemCollector {
             value: databases.length,
             unit: "databases",
             metadata: { databases },
+          });
+        }
+
+        if (activeQueriesList.length > 0) {
+          metrics.push({
+            identifier: "active_queries_list",
+            value: activeQueriesList.length,
+            unit: "queries",
+            metadata: { queries: activeQueriesList },
           });
         }
 
@@ -528,8 +539,7 @@ export class SystemCollector {
   async fetchSystemInfo(force = false) {
     try {
       const now = Date.now();
-      const isStale =
-        !this._lastSiUpdate || now - this._lastSiUpdate > 3600000; // 1 hour
+      const isStale = !this._lastSiUpdate || now - this._lastSiUpdate > 3600000; // 1 hour
 
       if (!this._siOsInfo || !this._siSystem || isStale || force) {
         const [osInfo, system] = await this.withTimeout(
