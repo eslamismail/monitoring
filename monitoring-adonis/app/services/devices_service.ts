@@ -749,10 +749,7 @@ export default class DevicesService {
         qb.where('metric_type', query.metric_type)
       }
 
-      qb.groupBy('metric_type', 'identifier', 'collected_at_ts').orderBy(
-        'collected_at_ts',
-        'desc'
-      )
+      qb.groupBy('metric_type', 'identifier', 'collected_at_ts').orderBy('collected_at_ts', 'desc')
 
       rawMetrics = await qb
     } else {
@@ -771,9 +768,9 @@ export default class DevicesService {
     const metrics: Record<string, any[]> = {}
     for (const m of rawMetrics.reverse()) {
       if (!metrics[m.metric_type]) metrics[m.metric_type] = []
-      
-      const ts = m.collected_at_ts 
-        ? Number(m.collected_at_ts) * 1000 
+
+      const ts = m.collected_at_ts
+        ? Number(m.collected_at_ts) * 1000
         : (m.collected_at as DateTime).toMillis()
 
       metrics[m.metric_type].push({
