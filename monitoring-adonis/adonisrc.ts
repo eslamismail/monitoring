@@ -120,5 +120,9 @@ export default defineConfig({
       pattern: '.env',
       reloadServer: false,
     },
+    {
+      pattern: '.npmrc',
+      reloadServer: false,
+    },
   ],
 })
