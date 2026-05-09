@@ -92,10 +92,10 @@ async function run() {
     pkg.imports = newImports
     pkg.pnpm = {
       onlyBuiltDependencies: [
-        "@swc/core",
-        "@swc/core-linux-x64-gnu",
-        "@swc/core-linux-x64-musl",
-        "@swc/core-win32-x64-msvc"
+        '@swc/core',
+        '@swc/core-linux-x64-gnu',
+        '@swc/core-linux-x64-musl',
+        '@swc/core-win32-x64-msvc',
       ],
     }
     writeFileSync(PACKAGE_JSON, JSON.stringify(pkg, null, 2))

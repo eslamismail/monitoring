@@ -93,7 +93,8 @@ pipeline {
                     sh "sudo systemctl stop monitoring-backend || true"
                     sh "rsync -rlptD --delete --exclude '.env' monitoring-adonis/build/ ${backendPath}/"
                     sh "cp -f monitoring-adonis/pnpm-workspace.yaml ${backendPath}/pnpm-workspace.yaml"
-                    sh "cp -f monitoring-adonis/.env ${backendPath}/.env"
+                    // NOTE: .env is excluded from rsync --delete and NOT copied from workspace.
+                    // Production .env must be created manually on the server with real values.
                   
                     dir(backendPath) {
                         sh 'rm -rf node_modules pnpm-lock.yaml'

@@ -25,7 +25,6 @@ const {
   removeDatabase,
 } = useDeviceForm();
 
-
 const submit = async () => {
   processing.value = true;
   errors.value = {};

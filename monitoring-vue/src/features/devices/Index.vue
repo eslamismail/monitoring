@@ -378,11 +378,17 @@ const toggleDeviceStatus = async (device: Device) => {
           <v-skeleton-loader type="table-row-divider@5" />
         </template>
         <template v-slot:item.status_dot="{ item }">
-          <span class="device-dot" :class="`device-dot--${getEffectiveStatus(item)}`"></span>
+          <span
+            class="device-dot"
+            :class="`device-dot--${getEffectiveStatus(item)}`"
+          ></span>
         </template>
         <template #item.name="{ item }">
           <div class="d-flex align-center py-2">
-            <div class="device-avatar" :class="`device-avatar--${getEffectiveStatus(item)}`">
+            <div
+              class="device-avatar"
+              :class="`device-avatar--${getEffectiveStatus(item)}`"
+            >
               <v-icon size="14">mdi-server</v-icon>
             </div>
             <div class="ml-3 d-flex flex-column">
@@ -403,7 +409,9 @@ const toggleDeviceStatus = async (device: Device) => {
               variant="flat"
               style="font-size: 0.65rem; height: 20px"
             >
-              <v-icon start size="12">{{ getStatusIcon(getEffectiveStatus(item)) }}</v-icon>
+              <v-icon start size="12">{{
+                getStatusIcon(getEffectiveStatus(item))
+              }}</v-icon>
               {{ getEffectiveStatus(item) }}
             </v-chip>
             <v-chip
@@ -487,7 +495,11 @@ const toggleDeviceStatus = async (device: Device) => {
               :color="item.status === 'disabled' ? 'success' : 'warning'"
               :loading="toggleLoading[item.id]"
               @click="toggleDeviceStatus(item)"
-              :title="item.status === 'disabled' ? 'Enable Monitoring' : 'Disable Monitoring'"
+              :title="
+                item.status === 'disabled'
+                  ? 'Enable Monitoring'
+                  : 'Disable Monitoring'
+              "
             >
               <v-icon size="16">{{
                 item.status === "disabled"

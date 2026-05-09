@@ -52,7 +52,13 @@ ChartJS.register(
 
 const route = useRoute();
 const router = useRouter();
-const { getStatusColor, getSeverityColor, getMetricColor, getEffectiveStatus, hasAcknowledgedIssues } = useDeviceStatus();
+const {
+  getStatusColor,
+  getSeverityColor,
+  getMetricColor,
+  getEffectiveStatus,
+  hasAcknowledgedIssues,
+} = useDeviceStatus();
 const { baseLineOptions, createLineDataset, metricColors } = useChartOptions();
 const { on, emit, join, isConnected: checkConnection } = useSocket();
 
@@ -209,7 +215,8 @@ const fetchData = async () => {
 
     if (device.value) {
       device.value.open_incidents_count = data.openIncidentsCount;
-      device.value.acknowledged_incidents_count = data.acknowledgedIncidentsCount;
+      device.value.acknowledged_incidents_count =
+        data.acknowledgedIncidentsCount;
     }
 
     if (data.metrics) {
@@ -286,7 +293,8 @@ onMounted(() => {
       device.value.open_incidents_count = event.open_incidents_count;
     }
     if (event.acknowledged_incidents_count !== undefined && device.value) {
-      device.value.acknowledged_incidents_count = event.acknowledged_incidents_count;
+      device.value.acknowledged_incidents_count =
+        event.acknowledged_incidents_count;
     }
     if (event.device_data && device.value) {
       if (event.device_data.sys_name !== undefined)
