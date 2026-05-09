@@ -110,7 +110,6 @@ pipeline {
                         sh 'pnpm approve-builds --all || true'
                         sh 'pnpm install'
                         sh 'node ace migration:run --force'
-                        // sh 'node ace db:seed'
                     }
 
                     // Deploy Frontend (Vue)
