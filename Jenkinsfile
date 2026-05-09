@@ -26,6 +26,7 @@ pipeline {
                     echo 'Building MonitorApp Backend...'
                     // Ensure .env exists in the workspace
                     sh 'if [ ! -f .env ]; then cp .env.example .env; fi'
+                    sh 'rm -rf node_modules pnpm-lock.yaml'
                     sh 'pnpm install --only-built-dependencies @swc/core,esbuild,@parcel/watcher'
                     sh 'LOG_FILE=/tmp/adonis_jenkins.log pnpm run build'
                     sh 'free -m || true'
@@ -37,6 +38,7 @@ pipeline {
             steps {
                 dir('monitoring-vue') {
                     echo 'Building MonitorApp Frontend...'
+                    sh 'rm -rf node_modules pnpm-lock.yaml'
                     sh 'pnpm install --only-built-dependencies @swc/core,esbuild,@parcel/watcher'
                     sh 'pnpm run build -- --mode production'
                     sh 'free -m || true'
@@ -48,6 +50,7 @@ pipeline {
             steps {
                 dir('monitoring-node-service') {
                     echo 'Installing MonitorApp Collector dependencies...'
+                    sh 'rm -rf node_modules pnpm-lock.yaml'
                     sh 'pnpm install --only-built-dependencies @swc/core,esbuild,@parcel/watcher'
                     sh 'pnpm run build'
                     sh 'free -m || true'
@@ -92,6 +95,7 @@ pipeline {
                     sh "cp -f monitoring-adonis/.env ${backendPath}/.env"
                   
                     dir(backendPath) {
+                        sh 'rm -rf node_modules pnpm-lock.yaml'
                         sh 'pnpm install --only-built-dependencies @swc/core,esbuild,@parcel/watcher'
                         sh 'node ace migration:run --force'
                         // sh 'node ace db:seed'
@@ -113,6 +117,7 @@ pipeline {
                     sh "rsync -rlptD --delete --exclude 'node_modules' --exclude 'src' --exclude 'build.js' monitoring-node-service/ ${nodeServicePath}/"
                    
                     dir(nodeServicePath) {
+                        sh 'rm -rf node_modules pnpm-lock.yaml'
                         sh 'pnpm install --production --only-built-dependencies @swc/core,esbuild,@parcel/watcher'
                     }
 
