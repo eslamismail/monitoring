@@ -222,8 +222,6 @@ const fetchTableData = async () => {
       selectedMetricType.value !== "all" ? selectedMetricType.value : undefined;
     const tableRes = await deviceService.getMetricsHistory(deviceId, {
       hours,
-      limit: tableOptions.value.itemsPerPage,
-      page: tableOptions.value.page,
       metric_type: metricType,
     });
     historyResponse.value = tableRes;
@@ -388,19 +386,15 @@ onMounted(() => fetchChartData());
           <v-icon size="14" class="mr-1">mdi-table</v-icon>
           Data Log
         </div>
-        <v-data-table-server
+        <v-data-table
           :headers="[
-            { title: 'Timestamp', key: 'collected_at', sortable: false },
-            { title: 'Metric', key: 'metric_type', sortable: false },
-            { title: 'Value', key: 'value', sortable: false },
-            { title: 'Identifier', key: 'identifier', sortable: false },
+            { title: 'Timestamp', key: 'collected_at', sortable: true },
+            { title: 'Metric', key: 'metric_type', sortable: true },
+            { title: 'Value', key: 'value', sortable: true },
+            { title: 'Identifier', key: 'identifier', sortable: true },
           ]"
           :items="historyResponse.data"
-          :items-length="totalItems"
-          v-model:page="tableOptions.page"
-          v-model:items-per-page="tableOptions.itemsPerPage"
           :loading="tableLoading"
-          @update:options="fetchTableData"
           hover
           density="compact"
           class="hist-table"
@@ -421,7 +415,7 @@ onMounted(() => fetchChartData());
           <template v-slot:item.identifier="{ item }">
             <span class="hist-cell-id">{{ item.identifier || "—" }}</span>
           </template>
-        </v-data-table-server>
+        </v-data-table>
       </div>
     </div>
   </div>

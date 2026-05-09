@@ -712,24 +712,73 @@ export default class DevicesService {
       timeAgo = new Date(DateTime.now().toMillis() - hours * 60 * 60 * 1000)
     }
 
-    const qb = Metric.query()
-      .where('device_id', id)
-      .where('collected_at', '>=', timeAgo)
-      .whereNotIn('metric_type', ['offline'])
-      .orderBy('collected_at', 'desc')
-
-    if (query.metric_type) {
-      qb.where('metric_type', query.metric_type)
+    // Determine interval for downsampling to keep payload size manageable
+    // for charts (around 200-500 points per series max)
+    let intervalSeconds = 0
+    if (hours > 720) {
+      // > 30 days: 6 hour intervals
+      intervalSeconds = 6 * 3600
+    } else if (hours > 168) {
+      // > 7 days: 1 hour intervals
+      intervalSeconds = 3600
+    } else if (hours > 24) {
+      // > 1 day: 15 minute intervals
+      intervalSeconds = 900
+    } else if (hours > 6) {
+      // > 6 hours: 5 minute intervals
+      intervalSeconds = 300
     }
 
-    const rawMetrics = await qb
+    let rawMetrics: any[]
+
+    if (intervalSeconds > 0) {
+      const qb = db
+        .from('metrics')
+        .select('metric_type', 'identifier')
+        .avg('value as value')
+        .select(
+          db.raw(
+            `FLOOR(UNIX_TIMESTAMP(collected_at) / ${intervalSeconds}) * ${intervalSeconds} as collected_at_ts`
+          )
+        )
+        .where('device_id', id)
+        .where('collected_at', '>=', timeAgo)
+        .whereNotIn('metric_type', ['offline'])
+
+      if (query.metric_type) {
+        qb.where('metric_type', query.metric_type)
+      }
+
+      qb.groupBy('metric_type', 'identifier', 'collected_at_ts').orderBy(
+        'collected_at_ts',
+        'desc'
+      )
+
+      rawMetrics = await qb
+    } else {
+      const qb = Metric.query()
+        .where('device_id', id)
+        .where('collected_at', '>=', timeAgo)
+        .whereNotIn('metric_type', ['offline'])
+        .orderBy('collected_at', 'desc')
+
+      if (query.metric_type) {
+        qb.where('metric_type', query.metric_type)
+      }
+      rawMetrics = await qb
+    }
 
     const metrics: Record<string, any[]> = {}
     for (const m of rawMetrics.reverse()) {
       if (!metrics[m.metric_type]) metrics[m.metric_type] = []
+      
+      const ts = m.collected_at_ts 
+        ? Number(m.collected_at_ts) * 1000 
+        : (m.collected_at as DateTime).toMillis()
+
       metrics[m.metric_type].push({
         value: Number(m.value),
-        collected_at: m.collected_at.toMillis(),
+        collected_at: ts,
         identifier: m.identifier,
       })
     }
@@ -766,8 +815,6 @@ export default class DevicesService {
   ) {
     await this.show(id, user)
 
-    const page = query.page || 1
-    const limit = query.limit !== undefined ? Number(query.limit) : 25
     const hours = query.hours || 24
     const since = DateTime.now().minus({ hours }).toJSDate()
 
@@ -780,31 +827,22 @@ export default class DevicesService {
       qb.where('metric_type', query.metric_type)
     }
 
-    if (limit === -1) {
-      const allRows = await qb.orderBy('collected_at', 'desc')
-      const data = allRows.map((m: any) => ({
-        ...m.serialize(),
-        collected_at: m.collected_at,
-        metric_type: m.metric_type,
-      }))
-      return {
-        data,
-        meta: {
-          total: data.length,
-          per_page: data.length,
-          current_page: 1,
-          last_page: 1,
-          first_page: 1,
-        },
-      }
-    }
-
-    const result = await qb.orderBy('collected_at', 'desc').paginate(page, limit)
-    const json = result.serialize()
+    const allRows = await qb.orderBy('collected_at', 'desc')
+    const data = allRows.map((m: any) => ({
+      ...m.serialize(),
+      collected_at: m.collected_at,
+      metric_type: m.metric_type,
+    }))
 
     return {
-      data: json.data,
-      meta: json.meta,
+      data,
+      meta: {
+        total: data.length,
+        per_page: data.length,
+        current_page: 1,
+        last_page: 1,
+        first_page: 1,
+      },
     }
   }
 
