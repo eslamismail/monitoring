@@ -31,6 +31,7 @@ pipeline {
                     corepack enable
                     corepack prepare pnpm@latest --activate
                     pnpm --version
+                    pnpm config set only-built-dependencies "@swc/core,esbuild,@parcel/watcher"
                 '''
             }
         }
