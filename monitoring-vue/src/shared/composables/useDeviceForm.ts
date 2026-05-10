@@ -229,7 +229,7 @@ export function useDeviceForm() {
 
   const addDatabase = () => {
     form.databases.push({
-      label: `MySQL Server ${form.databases.length + 1}`,
+      label: `Database Server ${form.databases.length + 1}`,
       db_type: "mysql",
       db_host: "127.0.0.1",
       db_port: 3306,

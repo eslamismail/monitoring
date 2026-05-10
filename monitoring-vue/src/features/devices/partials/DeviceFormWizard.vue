@@ -310,7 +310,7 @@ const setPort = (val) => emit("update:currentPort", val);
                             Database Performance Monitoring
                           </div>
                           <div class="text-caption text-medium-emphasis">
-                            Deep visibility into MySQL & MariaDB internals
+                            Deep visibility into MySQL, MariaDB & MSSQL internals
                           </div>
                         </div>
                       </div>
@@ -597,8 +597,8 @@ const setPort = (val) => emit("update:currentPort", val);
                 <template v-slot:prepend>
                   <v-icon color="primary">mdi-information-outline</v-icon>
                 </template>
-                Only <strong>MySQL / MariaDB</strong> is supported for now.
-                Oracle and SQL Server support is planned for a future release.
+                Only <strong>MySQL, MariaDB & SQL Server</strong> are supported.
+                Oracle and PostgreSQL support is planned for a future release.
               </v-alert>
 
               <!-- Database entries list -->
@@ -660,7 +660,11 @@ const setPort = (val) => emit("update:currentPort", val);
                       <v-select
                         v-model="db.db_type"
                         label="Database Type"
-                        :items="['mysql', 'mariadb']"
+                        :items="[
+                          { title: 'MySQL', value: 'mysql' },
+                          { title: 'MariaDB', value: 'mariadb' },
+                          { title: 'SQL Server (MSSQL)', value: 'mssql' },
+                        ]"
                         variant="outlined"
                         bg-color="surface"
                         density="compact"

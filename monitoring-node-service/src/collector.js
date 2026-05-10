@@ -18,6 +18,7 @@ export class SystemCollector {
       processes: [],
       activeUsers: [],
       database: [],
+      database_mssql: [],
       lastUpdate: null,
     };
     this.dbConfig = {
@@ -29,7 +30,6 @@ export class SystemCollector {
     this.isWindows = process.platform === "win32";
     this._pollingActive = false;
     this._lastCpuTimes = this.getCpuTicks();
-    this._dbPromise = null;
     this.dbMonitorEnabled = true;
   }
 
@@ -159,8 +159,212 @@ export class SystemCollector {
   }
 
   async getDatabaseMetrics(config = {}) {
+    if (config.type === "mssql" || config.db_type === "mssql") {
+      const metrics = await this.fetchSqlServerMetrics(config);
+      this.state.database_mssql = metrics;
+      return metrics;
+    }
     const metrics = await this.fetchDatabaseMetrics(config);
     this.state.database = metrics;
+    return metrics;
+  }
+
+  async fetchSqlServerMetrics(config = {}) {
+    const metrics = [];
+    try {
+      const { host, port, username, password } = { ...this.dbConfig, ...config };
+      
+      // Comprehensive query for MSSQL
+      const sqlQuery = `
+        SET NOCOUNT ON;
+        -- 1. General Metrics
+        SELECT 'connections', COUNT(dbid) FROM sys.sysprocesses;
+        SELECT 'uptime_min', DATEDIFF(mi, login_time, GETDATE()) FROM sys.sysprocesses WHERE spid = 1;
+        SELECT 'cpu_busy', @@CPU_BUSY;
+        SELECT 'io_busy', @@IO_BUSY;
+        SELECT 'questions', SUM(CAST(cntr_value AS BIGINT)) FROM sys.dm_os_performance_counters WHERE counter_name = 'Batch Requests/sec' AND object_name LIKE '%SQL Statistics%';
+        SELECT 'open_tables', COUNT(*) FROM sys.dm_os_memory_cache_entries WHERE cacheobjtype = 'Compiled Plan';
+        
+        -- 2. Databases List
+        SELECT '---databases---';
+        SELECT DB_NAME(dbid), COUNT(dbid) FROM sys.sysprocesses WHERE dbid > 0 GROUP BY dbid;
+        
+        -- 3. Active Queries
+        SELECT '---queries---';
+        SELECT CAST(r.session_id AS NVARCHAR(20)) + '|' + CAST(s.login_name AS NVARCHAR(128)) + '|' + CAST(ISNULL(DB_NAME(r.database_id), 'master') AS NVARCHAR(128)) + '|' + CAST(r.status AS NVARCHAR(20)) + '|' + CAST(r.total_elapsed_time / 1000 AS NVARCHAR(20)) + '|' + REPLACE(REPLACE(CAST(t.text AS NVARCHAR(MAX)), CHAR(10), ' '), CHAR(13), ' ')
+        FROM sys.dm_exec_requests r
+        INNER JOIN sys.dm_exec_sessions s ON r.session_id = s.session_id
+        CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t
+        WHERE r.session_id <> @@SPID;
+
+        -- 4. Slow Queries (most expensive)
+        SELECT '---slow_queries---';
+        SELECT TOP 20 REPLACE(REPLACE(CAST(t.text AS NVARCHAR(MAX)), CHAR(10), ' '), CHAR(13), ' ') + '|' + CAST(s.total_elapsed_time / 1000000 AS NVARCHAR(20)) + '|' + CAST(s.last_execution_time AS NVARCHAR(32)) + '|' + CAST(ISNULL(DB_NAME(st.dbid), 'master') AS NVARCHAR(128))
+        FROM sys.dm_exec_query_stats s
+        CROSS APPLY sys.dm_exec_sql_text(s.sql_handle) t
+        CROSS APPLY sys.dm_exec_sql_text(s.sql_handle) st
+        ORDER BY s.total_elapsed_time DESC;
+      `.replace(/\n/g, " ").trim();
+
+      // Auto-detect if host is a running Docker container
+      const containerId = await this.executeCommand(
+        `docker ps -q -f name=^${host}$`,
+        {},
+        { silent: true },
+      )
+        .then((out) => out?.trim())
+        .catch(() => null);
+
+      const isDocker = !!containerId;
+
+      let cmd;
+      if (isDocker) {
+        // Find the correct sqlcmd path first to avoid complex shell syntax errors
+        const findBin = `docker exec -i ${host} sh -c "command -v /opt/mssql-tools18/bin/sqlcmd || command -v /opt/mssql-tools/bin/sqlcmd || command -v sqlcmd"`;
+        const binPath = await this.executeCommand(findBin, {}, { silent: true })
+          .then((out) => out?.trim())
+          .catch(() => "sqlcmd");
+
+        cmd = `docker exec -i ${host} ${binPath} -S localhost -U ${username} -P "${password}" -C -W -h -1 -y 0 -Q "${sqlQuery}"`;
+      } else {
+        cmd = `sqlcmd -S ${host},${port || 1433} -U ${username} -P "${password}" -C -W -h -1 -y 0 -Q "${sqlQuery}"`;
+      }
+
+      const output = await this.executeCommand(cmd, {}, { silent: true });
+
+      if (output) {
+        const sections = output.split(/---(\w+)---/);
+        const generalLines = sections[0].split("\n");
+        
+        // Parse General Metrics
+        generalLines.forEach((line) => {
+          const parts = line.trim().split(/\s+/);
+          if (parts.length >= 2) {
+            const [label, value] = parts;
+            const allowed = ['connections', 'uptime_min', 'cpu_busy', 'io_busy', 'questions', 'open_tables'];
+            if (allowed.includes(label)) {
+              const val = parseFloat(value) || 0;
+              
+              // QPS calculation for 'questions'
+              if (label === 'questions') {
+                 if (this.lastMssqlQuestions !== undefined && this.lastMssqlUpdate) {
+                    const diff = Date.now() - this.lastMssqlUpdate;
+                    if (diff > 0) {
+                      const qpsValue = (val - this.lastMssqlQuestions) / (diff / 1000);
+                      metrics.push({
+                          identifier: 'queries_per_second_avg',
+                          value: Math.max(0, qpsValue),
+                          unit: 'qps',
+                          metadata: { db_type: 'mssql' }
+                      });
+                    }
+                 }
+                 this.lastMssqlQuestions = val;
+                 this.lastMssqlUpdate = Date.now();
+              }
+
+              metrics.push({
+                identifier: label,
+                value: val,
+                unit: label.includes("busy") ? "ticks" : label.includes("min") ? "minutes" : "count",
+                metadata: { db_type: "mssql" },
+              });
+            }
+          }
+        });
+
+        // Parse Databases
+        const dbIdx = sections.indexOf('databases');
+        if (dbIdx !== -1 && sections[dbIdx + 1]) {
+            const dbLines = sections[dbIdx + 1].trim().split('\n').filter(l => l.trim());
+            const databases = dbLines.map(line => {
+                const parts = line.trim().split(/\s+/);
+                if (parts.length >= 2) {
+                    return { name: parts[0], connections: parseInt(parts[1]) || 0, active_queries: 0 };
+                }
+                return null;
+            }).filter(Boolean);
+            
+            metrics.push({
+                identifier: 'active_databases_list',
+                value: databases.length,
+                unit: 'databases',
+                metadata: { databases, db_type: 'mssql' }
+            });
+        }
+
+        // Parse Active Queries
+        const queryIdx = sections.indexOf('queries');
+        if (queryIdx !== -1 && sections[queryIdx + 1]) {
+            const queryLines = sections[queryIdx + 1].trim().split('\n').filter(l => l.trim());
+            const active_queries = queryLines.map(line => {
+                const parts = line.trim().split('|');
+                if (parts.length >= 6) {
+                    return {
+                        id: parts[0],
+                        user: parts[1],
+                        db: parts[2],
+                        state: parts[3],
+                        time: parseInt(parts[4]) || 0,
+                        query: parts[5]
+                    };
+                }
+                return null;
+            }).filter(Boolean);
+
+            metrics.push({
+                identifier: 'active_queries_list',
+                value: active_queries.length,
+                unit: 'queries',
+                metadata: { queries: active_queries, db_type: 'mssql' }
+            });
+            
+            metrics.push({
+                identifier: 'active_queries',
+                value: active_queries.length,
+                unit: 'queries',
+                metadata: { db_type: 'mssql' }
+            });
+        }
+
+        // Parse Slow Queries
+        const slowIdx = sections.indexOf('slow_queries');
+        if (slowIdx !== -1 && sections[slowIdx + 1]) {
+            const slowLines = sections[slowIdx + 1].trim().split('\n').filter(l => l.trim());
+            const slow_queries = slowLines.map(line => {
+                const parts = line.trim().split('|');
+                if (parts.length >= 4) {
+                    return {
+                        id: 'MSSQL_SLOW',
+                        query: parts[0],
+                        time: parseInt(parts[1]) || 0,
+                        start_time: parts[2],
+                        db: parts[3],
+                        user: 'N/A',
+                        is_historical: true
+                    };
+                }
+                return null;
+            }).filter(Boolean);
+
+            metrics.push({
+                identifier: 'slow_queries_list',
+                value: slow_queries.length,
+                unit: 'queries',
+                metadata: { queries: slow_queries, db_type: 'mssql' }
+            });
+            
+             metrics.push({
+                identifier: 'slow_queries',
+                value: slow_queries.length,
+                unit: 'queries',
+                metadata: { db_type: 'mssql' }
+            });
+        }
+      }
+    } catch (err) {
+      console.error("[MSSQL] Collection failed:", err.message);
+    }
     return metrics;
   }
 
@@ -565,30 +769,18 @@ export class SystemCollector {
     }
   }
 
-  async getSystemInfo(force = false) {
-    const data = await this.fetchSystemInfo(force);
+  async getSystemInfo() {
+    const data = await this.fetchSystemInfo();
     this.state.systemInfo = data;
     return data;
   }
 
-  async fetchSystemInfo(force = false) {
+  async fetchSystemInfo() {
     try {
-      const now = Date.now();
-      const isStale = !this._lastSiUpdate || now - this._lastSiUpdate > 3600000; // 1 hour
-
-      if (!this._siOsInfo || !this._siSystem || isStale || force) {
-        const [osInfo, system] = await this.withTimeout(
-          Promise.all([si.osInfo(), si.system()]),
-          5000,
-        );
-
-        this._siOsInfo = osInfo;
-        this._siSystem = system;
-        this._lastSiUpdate = now;
-      }
-
-      const osInfo = this._siOsInfo;
-      const system = this._siSystem;
+      const [osInfo, system] = await this.withTimeout(
+        Promise.all([si.osInfo(), si.system()]),
+        5000,
+      );
 
       return {
         sysName: os.hostname(),
@@ -618,13 +810,10 @@ export class SystemCollector {
 
   // ---------------- CPU ----------------
 
-  async getCpuMetrics(force = false) {
-    if (force) {
-      const data = await this.fetchCpuMetrics();
-      this.state.cpu = data;
-      return data;
-    }
-    return this.state.cpu;
+  async getCpuMetrics() {
+    const data = await this.fetchCpuMetrics();
+    this.state.cpu = data;
+    return data;
   }
 
   async fetchCpuMetrics() {
@@ -705,13 +894,10 @@ export class SystemCollector {
 
   // ---------------- MEMORY ----------------
 
-  async getMemoryMetrics(force = false) {
-    if (force) {
-      const data = await this.fetchMemoryMetrics();
-      this.state.memory = data;
-      return data;
-    }
-    return this.state.memory;
+  async getMemoryMetrics() {
+    const data = await this.fetchMemoryMetrics();
+    this.state.memory = data;
+    return data;
   }
 
   async fetchMemoryMetrics() {
@@ -748,13 +934,10 @@ export class SystemCollector {
 
   // ---------------- DISK ----------------
 
-  async getDiskMetrics(force = false) {
-    if (force) {
-      const data = await this.fetchDiskMetrics();
-      this.state.disk = data;
-      return data;
-    }
-    return this.state.disk;
+  async getDiskMetrics() {
+    const data = await this.fetchDiskMetrics();
+    this.state.disk = data;
+    return data;
   }
 
   async fetchDiskMetrics() {

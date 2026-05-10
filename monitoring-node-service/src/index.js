@@ -64,7 +64,7 @@ app.get("/health", (req, res) => {
 
 app.get("/system", async (req, res) => {
   try {
-    const data = await collector.getSystemInfo(req.query.force === "true");
+    const data = await collector.getSystemInfo();
     res.json(data);
   } catch (error) {
     console.error("System info error:", error);
@@ -74,7 +74,7 @@ app.get("/system", async (req, res) => {
 
 app.get("/cpu", async (req, res) => {
   try {
-    const data = await collector.getCpuMetrics(req.query.force === "true");
+    const data = await collector.getCpuMetrics();
     res.json(data);
   } catch (error) {
     console.error("CPU metrics error:", error);
@@ -84,7 +84,7 @@ app.get("/cpu", async (req, res) => {
 
 app.get("/memory", async (req, res) => {
   try {
-    const data = await collector.getMemoryMetrics(req.query.force === "true");
+    const data = await collector.getMemoryMetrics();
     res.json(data);
   } catch (error) {
     console.error("Memory metrics error:", error);
@@ -94,7 +94,7 @@ app.get("/memory", async (req, res) => {
 
 app.get("/disk", async (req, res) => {
   try {
-    const data = await collector.getDiskMetrics(req.query.force === "true");
+    const data = await collector.getDiskMetrics();
     res.json(data);
   } catch (error) {
     console.error("Disk metrics error:", error);

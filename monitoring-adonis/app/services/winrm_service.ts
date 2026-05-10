@@ -638,7 +638,7 @@ export default class WinrmService implements DeviceProtocolService {
   }
 
   async getDatabaseMetrics(device: Device, force?: boolean): Promise<any[] | null> {
-    if (!device.db_monitor || device.db_type !== 'mysql') {
+    if (!device.db_monitor || (device.db_type !== 'mysql' && device.db_type !== 'mariadb' && device.db_type !== 'mssql')) {
       return null
     }
 
@@ -646,7 +646,7 @@ export default class WinrmService implements DeviceProtocolService {
       device,
       {
         host: device.db_host || '127.0.0.1',
-        port: device.db_port || 3306,
+        port: device.db_port || (device.db_type === 'mssql' ? 1433 : 3306),
         user: device.db_username || '',
         pass: device.db_password || '',
         type: device.db_type,
@@ -660,7 +660,11 @@ export default class WinrmService implements DeviceProtocolService {
     dbConfig: DeviceDatabase,
     force?: boolean
   ): Promise<any[] | null> {
-    if (dbConfig.db_type !== 'mysql' && dbConfig.db_type !== 'mariadb') {
+    if (
+      dbConfig.db_type !== 'mysql' &&
+      dbConfig.db_type !== 'mariadb' &&
+      dbConfig.db_type !== 'mssql'
+    ) {
       return null
     }
 
@@ -668,7 +672,7 @@ export default class WinrmService implements DeviceProtocolService {
       device,
       {
         host: dbConfig.db_host || '127.0.0.1',
-        port: dbConfig.db_port || 3306,
+        port: dbConfig.db_port || (dbConfig.db_type === 'mssql' ? 1433 : 3306),
         user: dbConfig.db_username || '',
         pass: dbConfig.db_password || '',
         type: dbConfig.db_type,
@@ -681,7 +685,7 @@ export default class WinrmService implements DeviceProtocolService {
   /**
    * Internal helper to collect database metrics with Docker support (parity with local agent)
    */
-  private dockerCheckCache = new Map<string, { isDocker: boolean; timestamp: number }>()
+  private dockerCheckCache = new Map<string, { isDocker?: boolean; value?: number; timestamp: number }>()
 
   /**
    * Internal helper to collect database metrics with Docker support (parity with local agent)
@@ -698,7 +702,251 @@ export default class WinrmService implements DeviceProtocolService {
     },
     _force?: boolean
   ): Promise<any[] | null> {
-    const { host, port, user, pass } = config
+    const { host, port, user, pass, type } = config
+
+    if (type === 'mssql') {
+      try {
+        // Auto-detect if host is a Docker container on the remote machine
+        const cacheKey = `${device.id}_${host}`
+        const cached = this.dockerCheckCache.get(cacheKey)
+        let isDocker = false
+
+        if (cached && Date.now() - cached.timestamp < 300_000) {
+          isDocker = cached.isDocker ?? false
+        } else {
+          try {
+            const containerIdCmd = `if (Get-Command docker -ErrorAction SilentlyContinue) { (docker ps -q -f "name=^${host}$") | Out-String }`
+            const output = await this.executePs(device, containerIdCmd)
+            const containerId = typeof output === 'string' ? output.trim() : ''
+            isDocker = !!containerId && /^[a-f0-9]+$/.test(containerId)
+            this.dockerCheckCache.set(cacheKey, { isDocker, timestamp: Date.now() })
+          } catch {
+            /* ignore */
+          }
+        }
+
+        const sqlQuery = `
+          SET NOCOUNT ON;
+          -- 1. General Metrics
+          SELECT ''connections'', COUNT(dbid) FROM sys.sysprocesses;
+          SELECT ''uptime_min'', DATEDIFF(mi, login_time, GETDATE()) FROM sys.sysprocesses WHERE spid = 1;
+          SELECT ''cpu_busy'', @@CPU_BUSY;
+          SELECT ''io_busy'', @@IO_BUSY;
+          SELECT ''questions'', SUM(CAST(cntr_value AS BIGINT)) FROM sys.dm_os_performance_counters WHERE counter_name = ''Batch Requests/sec'' AND object_name LIKE ''%SQL Statistics%'';
+          SELECT ''open_tables'', COUNT(*) FROM sys.dm_os_memory_cache_entries WHERE cacheobjtype = ''Compiled Plan'';
+          
+          -- 2. Databases List
+          SELECT ''---databases---'';
+          SELECT DB_NAME(dbid), COUNT(dbid) FROM sys.sysprocesses WHERE dbid > 0 GROUP BY dbid;
+          
+          -- 3. Active Queries
+          SELECT ''---queries---'';
+          SELECT CAST(r.session_id AS NVARCHAR(20)) + ''|'' + CAST(s.login_name AS NVARCHAR(128)) + ''|'' + CAST(ISNULL(DB_NAME(r.database_id), ''master'') AS NVARCHAR(128)) + ''|'' + CAST(r.status AS NVARCHAR(20)) + ''|'' + CAST(r.total_elapsed_time / 1000 AS NVARCHAR(20)) + ''|'' + REPLACE(REPLACE(CAST(t.text AS NVARCHAR(MAX)), CHAR(10), '' ''), CHAR(13), '' '')
+          FROM sys.dm_exec_requests r
+          INNER JOIN sys.dm_exec_sessions s ON r.session_id = s.session_id
+          CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t
+          WHERE r.session_id <> @@SPID;
+
+          -- 4. Slow Queries (most expensive)
+          SELECT ''---slow_queries---'';
+          SELECT TOP 20 REPLACE(REPLACE(CAST(t.text AS NVARCHAR(MAX)), CHAR(10), '' ''), CHAR(13), '' '') + ''|'' + CAST(s.total_elapsed_time / 1000000 AS NVARCHAR(20)) + ''|'' + CAST(s.last_execution_time AS NVARCHAR(32)) + ''|'' + CAST(ISNULL(DB_NAME(st.dbid), ''master'') AS NVARCHAR(128))
+          FROM sys.dm_exec_query_stats s
+          CROSS APPLY sys.dm_exec_sql_text(s.sql_handle) t
+          CROSS APPLY sys.dm_exec_sql_text(s.sql_handle) st
+          ORDER BY s.total_elapsed_time DESC;
+        `.replace(/\n/g, ' ').trim()
+
+        let cmd: string
+        if (isDocker) {
+          // Find the correct sqlcmd path first to avoid complex shell syntax errors
+          const findBin = `docker exec -i ${host} sh -c "command -v /opt/mssql-tools18/bin/sqlcmd || command -v /opt/mssql-tools/bin/sqlcmd || command -v sqlcmd"`
+          const binPath = await this.executePs(device, findBin)
+            .then((out) => (typeof out === 'string' ? out.trim() : 'sqlcmd'))
+            .catch(() => 'sqlcmd')
+
+          cmd = `docker exec -i ${host} ${binPath} -S localhost -U ${user} -P "${pass}" -C -W -h -1 -y 0 -Q "${sqlQuery}"`
+        } else {
+          cmd = `sqlcmd -S ${host},${port || 1433} -U ${user} -P "${pass}" -C -W -h -1 -y 0 -Q "${sqlQuery}"`
+        }
+
+        const output = await this.executePs(device, cmd)
+
+        if (typeof output === 'string' && output.trim()) {
+          const metrics: any[] = []
+          const sections = output.split(/---(\w+)---/)
+          const generalLines = sections[0].split('\n')
+
+          // Parse General Metrics
+          generalLines.forEach((line) => {
+            const parts = line.trim().split(/\s+/)
+            if (parts.length >= 2) {
+              const [label, value] = parts
+              const allowed = [
+                'connections',
+                'uptime_min',
+                'cpu_busy',
+                'io_busy',
+                'questions',
+                'open_tables',
+              ]
+              if (allowed.includes(label)) {
+                const val = parseFloat(value) || 0
+
+                // QPS calculation for 'questions'
+                if (label === 'questions') {
+                  const qpsKey = `mssql_qps_${device.id}_${host}`
+                  const lastUpdateKey = `mssql_update_${device.id}_${host}`
+
+                  const lastQuestions = this.dockerCheckCache.get(qpsKey)?.value
+                  const lastUpdate = this.dockerCheckCache.get(lastUpdateKey)?.value
+
+                  if (lastQuestions !== undefined && lastUpdate) {
+                    const diff = Date.now() - lastUpdate
+                    if (diff > 0) {
+                      const qpsValue = (val - lastQuestions) / (diff / 1000)
+                      metrics.push({
+                        identifier: 'queries_per_second_avg',
+                        value: Math.max(0, qpsValue),
+                        unit: 'qps',
+                        metadata: { db_type: 'mssql' },
+                      })
+                    }
+                  }
+                  this.dockerCheckCache.set(qpsKey, { value: val, timestamp: Date.now() })
+                  this.dockerCheckCache.set(lastUpdateKey, {
+                    value: Date.now(),
+                    timestamp: Date.now(),
+                  })
+                }
+
+                metrics.push({
+                  identifier: label,
+                  value: val,
+                  unit: label.includes('busy')
+                    ? 'ticks'
+                    : label.includes('min')
+                      ? 'minutes'
+                      : 'count',
+                  metadata: { db_type: 'mssql' },
+                })
+              }
+            }
+          })
+
+          // Parse Databases
+          const dbIdx = sections.indexOf('databases')
+          if (dbIdx !== -1 && sections[dbIdx + 1]) {
+            const dbLines = sections[dbIdx + 1]
+              .trim()
+              .split('\n')
+              .filter((l) => l.trim())
+            const databases = dbLines
+              .map((line) => {
+                const parts = line.trim().split(/\s+/)
+                if (parts.length >= 2) {
+                  return { name: parts[0], connections: parseInt(parts[1]) || 0, active_queries: 0 }
+                }
+                return null
+              })
+              .filter(Boolean)
+
+            metrics.push({
+              identifier: 'active_databases_list',
+              value: databases.length,
+              unit: 'databases',
+              metadata: { databases, db_type: 'mssql' },
+            })
+          }
+
+          // Parse Active Queries
+          const queryIdx = sections.indexOf('queries')
+          if (queryIdx !== -1 && sections[queryIdx + 1]) {
+            const queryLines = sections[queryIdx + 1]
+              .trim()
+              .split('\n')
+              .filter((l) => l.trim())
+            const active_queries = queryLines
+              .map((line) => {
+                const parts = line.trim().split('|')
+                if (parts.length >= 6) {
+                  return {
+                    id: parts[0],
+                    user: parts[1],
+                    db: parts[2],
+                    state: parts[3],
+                    time: parseInt(parts[4]) || 0,
+                    query: parts[5],
+                  }
+                }
+                return null
+              })
+              .filter(Boolean)
+
+            metrics.push({
+              identifier: 'active_queries_list',
+              value: active_queries.length,
+              unit: 'queries',
+              metadata: { queries: active_queries, db_type: 'mssql' },
+            })
+
+            metrics.push({
+              identifier: 'active_queries',
+              value: active_queries.length,
+              unit: 'queries',
+              metadata: { db_type: 'mssql' },
+            })
+          }
+
+          // Parse Slow Queries
+          const slowIdx = sections.indexOf('slow_queries')
+          if (slowIdx !== -1 && sections[slowIdx + 1]) {
+            const slowLines = sections[slowIdx + 1]
+              .trim()
+              .split('\n')
+              .filter((l) => l.trim())
+            const slow_queries = slowLines
+              .map((line) => {
+                const parts = line.trim().split('|')
+                if (parts.length >= 4) {
+                  return {
+                    id: 'MSSQL_SLOW',
+                    query: parts[0],
+                    time: parseInt(parts[1]) || 0,
+                    start_time: parts[2],
+                    db: parts[3],
+                    user: 'N/A',
+                    is_historical: true,
+                  }
+                }
+                return null
+              })
+              .filter(Boolean)
+
+            metrics.push({
+              identifier: 'slow_queries_list',
+              value: slow_queries.length,
+              unit: 'queries',
+              metadata: { queries: slow_queries, db_type: 'mssql' },
+            })
+
+            metrics.push({
+              identifier: 'slow_queries',
+              value: slow_queries.length,
+              unit: 'queries',
+              metadata: { db_type: 'mssql' },
+            })
+          }
+
+          return metrics
+        }
+        return null
+      } catch (err: any) {
+        logger.error(
+          `MSSQL metrics collection failed for WinRM device ${device.id}${config.label ? ` config "${config.label}"` : ''}: ${err.message}`
+        )
+        return null
+      }
+    }
 
     try {
       // 1. Auto-detect if host is a Docker container on the remote Windows machine
@@ -708,7 +956,7 @@ export default class WinrmService implements DeviceProtocolService {
       let isDocker = false
 
       if (cached && Date.now() - cached.timestamp < 300_000) {
-        isDocker = cached.isDocker
+        isDocker = cached.isDocker ?? false
       } else {
         try {
           // Use double quotes for the filter to avoid PowerShell regex parsing issues with ^ and $

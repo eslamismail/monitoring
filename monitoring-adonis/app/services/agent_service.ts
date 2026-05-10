@@ -384,7 +384,7 @@ export default class AgentService implements DeviceProtocolService {
       db_monitor: 'true',
       db_type: device.db_type,
       db_host: device.db_host,
-      db_port: device.db_port,
+      db_port: device.db_port || (device.db_type === 'mssql' ? 1433 : 3306),
       db_username: device.db_username,
       db_password: device.db_password,
     }
@@ -407,7 +407,7 @@ export default class AgentService implements DeviceProtocolService {
 
       if (Array.isArray(response)) {
         return response.map((db: any) => ({
-          identifier: db.identifier ?? 'mysql',
+          identifier: db.identifier ?? (device.db_type === 'mssql' ? 'mssql' : 'mysql'),
           value: Number(db.value) || 0,
           unit: db.unit || '',
           metadata: db.metadata || {},
@@ -425,8 +425,12 @@ export default class AgentService implements DeviceProtocolService {
     dbConfig: DeviceDatabase,
     _force?: boolean
   ): Promise<any[] | null> {
-    // Only MySQL/MariaDB supported for now
-    if (dbConfig.db_type !== 'mysql' && dbConfig.db_type !== 'mariadb') {
+    // Support MySQL, MariaDB and MSSQL
+    if (
+      dbConfig.db_type !== 'mysql' &&
+      dbConfig.db_type !== 'mariadb' &&
+      dbConfig.db_type !== 'mssql'
+    ) {
       return null
     }
 
@@ -440,7 +444,7 @@ export default class AgentService implements DeviceProtocolService {
       db_monitor: 'true',
       db_type: dbConfig.db_type,
       db_host: dbConfig.db_host || '127.0.0.1',
-      db_port: dbConfig.db_port || 3306,
+      db_port: dbConfig.db_port || (dbConfig.db_type === 'mssql' ? 1433 : 3306),
       db_username: dbConfig.db_username || '',
       db_password: dbConfig.db_password || '',
     }
@@ -463,7 +467,7 @@ export default class AgentService implements DeviceProtocolService {
 
       if (Array.isArray(response)) {
         return response.map((db: any) => ({
-          identifier: db.identifier ?? 'mysql',
+          identifier: db.identifier ?? (dbConfig.db_type === 'mssql' ? 'mssql' : 'mysql'),
           value: Number(db.value) || 0,
           unit: db.unit || '',
           metadata: db.metadata || {},

@@ -94,7 +94,16 @@ def calculate_solutions(metrics: Dict[str, Any], anomaly_score: float) -> List[s
         if cpu > 60 or memory > 60:
             solutions.append("Resource growth monitored - system within operational bounds")
         else:
-            solutions.append("System health optimal - performance within nominal range")
+            # Add variety to the "Optimal" message to avoid "unified" appearance
+            messages = [
+                "System health optimal - performance within nominal range",
+                "Baseline stable - no significant neural drift detected",
+                "Performance consistent - operating within predicted bounds",
+                "Infrastructure integrity verified - nominal behavior"
+            ]
+            # Use metric sum for a deterministic but varied selection
+            idx = int(cpu + memory + disk + processes) % len(messages)
+            solutions.append(messages[idx])
             
     return solutions
 

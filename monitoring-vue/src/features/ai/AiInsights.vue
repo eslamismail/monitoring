@@ -763,19 +763,30 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                             server.prediction.total_rows > 0
                           "
                         >
-                          {{
-                            formatHoursHuman(
-                              server.prediction.predicted_hours,
-                            ).split(" ")[0]
-                          }}
-                          <span
-                            class="text-h6 text-sm-h4 font-weight-light opacity-40 ml-1 ml-sm-2"
-                            >{{
+                          <template
+                            v-if="server.prediction.predicted_hours >= 9998"
+                          >
+                            <span class="text-h4 text-sm-h3">OPTIMAL</span>
+                            <span
+                              class="text-h6 font-weight-light opacity-40 ml-2"
+                              >1YR+</span
+                            >
+                          </template>
+                          <template v-else>
+                            {{
                               formatHoursHuman(
                                 server.prediction.predicted_hours,
-                              ).split(" ")[1]
-                            }}</span
-                          >
+                              ).split(" ")[0]
+                            }}
+                            <span
+                              class="text-h6 text-sm-h4 font-weight-light opacity-40 ml-1 ml-sm-2"
+                              >{{
+                                formatHoursHuman(
+                                  server.prediction.predicted_hours,
+                                ).split(" ")[1]
+                              }}</span
+                            >
+                          </template>
                         </template>
                         <template v-else>
                           <span class="text-h5 text-sm-h4 opacity-30"

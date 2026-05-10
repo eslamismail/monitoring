@@ -53,6 +53,7 @@ export default class DatabaseCollector implements MetricCollector {
                   ...m.metadata,
                   db_label: 'Primary Database',
                   is_primary: true,
+                  db_type: device.db_type,
                 },
               }))
             )

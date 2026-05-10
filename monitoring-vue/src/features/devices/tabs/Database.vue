@@ -110,6 +110,33 @@ const lastUpdate = computed(() => {
   return timestamps.length > 0 ? Math.max(...timestamps) : null;
 });
 
+// Detect the current database type for the active tab
+const currentDbType = computed(() => {
+  // 1. Try to get type from current metrics metadata
+  const metrics = Object.values(activeTabMetrics.value);
+  if (metrics.length > 0) {
+    const metaType = metrics.find((m) => m.metadata?.db_type)?.metadata?.db_type;
+    if (metaType) return metaType;
+  }
+
+  // 2. Fallback to device or config
+  if (!isMultiDb.value) return device.value?.db_type || "mysql";
+  const prefix =
+    activeDbTab.value ||
+    (dbPrefixes.value.length > 0 ? dbPrefixes.value[0] : "primary");
+
+  if (prefix === "primary") return device.value?.db_type || "mysql";
+
+  const cfg = databaseConfigs.value.find((db) => {
+    const slug = db.label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "_")
+      .replace(/^_|_$/g, "");
+    return slug === prefix;
+  });
+  return cfg?.db_type || "mysql";
+});
+
 const replicationMetrics = computed(() => {
   const metrics = activeTabMetrics.value;
   return {
@@ -121,6 +148,80 @@ const replicationMetrics = computed(() => {
 
 const generalMetrics = computed(() => {
   const metrics = activeTabMetrics.value;
+  const type = currentDbType.value;
+
+  if (type === "mssql") {
+    return [
+      {
+        label: "Uptime",
+        value: metrics.uptime_min
+          ? metrics.uptime_min.value * 60 +
+            Math.floor(
+              (currentTime.value -
+                new Date(
+                  metrics.uptime_min.collected_at ||
+                    metrics.uptime_min.timestamp ||
+                    Date.now(),
+                ).getTime()) /
+                1000,
+            )
+          : 0,
+        unit: "s",
+        icon: "mdi-clock-outline",
+        color: "primary",
+      },
+      {
+        label: "Connections",
+        value: metrics.connections?.value,
+        unit: "",
+        icon: "mdi-transit-connection",
+        color: "info",
+      },
+      {
+        label: "Questions",
+        value: metrics.questions?.value,
+        unit: "",
+        icon: "mdi-help-circle-outline",
+        color: "secondary",
+      },
+      {
+        label: "Slow Queries",
+        value: metrics.slow_queries?.value,
+        unit: "",
+        icon: "mdi-timer-slow",
+        color: "error",
+      },
+      {
+        label: "Open Tables",
+        value: metrics.open_tables?.value,
+        unit: "",
+        icon: "mdi-file-cabinet",
+        color: "warning",
+      },
+      {
+        label: "Queries / Sec",
+        value: metrics.queries_per_second_avg?.value,
+        unit: "",
+        icon: "mdi-speedometer",
+        color: "success",
+      },
+      {
+        label: "CPU Busy",
+        value: metrics.cpu_busy?.value,
+        unit: " ticks",
+        icon: "mdi-cpu-64-bit",
+        color: "warning",
+      },
+      {
+        label: "IO Busy",
+        value: metrics.io_busy?.value,
+        unit: " ticks",
+        icon: "mdi-harddisk",
+        color: "error",
+      },
+    ].filter((m) => m.value !== undefined);
+  }
+
   return [
     {
       label: "Uptime",
@@ -307,7 +408,7 @@ const copyToClipboard = (text) => {
       <h3 class="text-h6 mb-2">No Database Metrics</h3>
       <p class="text-body-2 text-medium-emphasis">
         We couldn't detect any database metrics for this device. Make sure
-        MySQL/MariaDB is running and the database config is
+        the database (MySQL, MariaDB or SQL Server) is running and the configuration is
         <strong>active</strong>.
       </p>
     </div>
