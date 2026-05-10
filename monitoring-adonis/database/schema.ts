@@ -367,7 +367,7 @@ export class IncidentSchema extends BaseModel {
 }
 
 export class MetricSchema extends BaseModel {
-  static $columns = ['collectedAt', 'deviceId', 'id', 'identifier', 'metadata', 'metricType', 'oid', 'unit', 'value'] as const
+  static $columns = ['collectedAt', 'deviceId', 'id', 'identifier', 'intervalStart', 'metadata', 'metricType', 'oid', 'unit', 'value'] as const
   $columns = MetricSchema.$columns
   @column.dateTime()
   declare collectedAt: DateTime
@@ -377,6 +377,8 @@ export class MetricSchema extends BaseModel {
   declare id: number
   @column()
   declare identifier: string | null
+  @column.dateTime()
+  declare intervalStart: DateTime | null
   @column()
   declare metadata: any | null
   @column()

@@ -46,11 +46,8 @@ router.get('test', async ({ response, request }) => {
 
   // 2. Aggregate metrics into 5-minute intervals (last 30 days)
   const metrics = await Metric.query()
-    .select('metric_type')
+    .select('metric_type', 'interval_start')
     .select(db.raw('AVG(CAST(value AS DECIMAL(15,4))) as avg_value'))
-    .select(
-      db.raw('FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(collected_at) / 300) * 300) as interval_start')
-    )
     .where('device_id', device.id)
     .where('collected_at', '>=', DateTime.now().minus({ days: 30 }).toSQL()!)
     .whereIn('metric_type', [

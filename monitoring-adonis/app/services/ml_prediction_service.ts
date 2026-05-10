@@ -24,16 +24,14 @@ export default class MlPredictionService {
   ) {}
 
   private async getMetrics(deviceId: number, historyDays: number = 30): Promise<any[]> {
-    const cutoff = DateTime.now().minus({ days: historyDays }).toSQL()
+    const cutoffDate = DateTime.now().minus({ days: historyDays })
+    const cutoff = cutoffDate.toSQL()
 
     // Aggregate data into 5-minute intervals (300 seconds)
-    // This reduces data volume by ~10x while preserving metric magnitude
+    // Uses the optimized virtual column 'interval_start'
     const metrics = await Metric.query()
-      .select('metric_type')
+      .select('metric_type', 'interval_start')
       .select(db.raw('AVG(value) as value'))
-      .select(
-        db.raw('FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(collected_at) / 300) * 300) as interval_start')
-      )
       .where('device_id', deviceId)
       .andWhere('collected_at', '>=', cutoff!)
       .whereIn('metric_type', [
@@ -48,22 +46,50 @@ export default class MlPredictionService {
       .groupBy('metric_type', 'interval_start')
       .orderBy('interval_start', 'asc')
 
-    const rows = metrics.map((row) => {
-      const start = row.$extras.interval_start
-      const collectedAt =
-        start instanceof Date ? start.toISOString() : String(start).replace(' ', 'T')
+    // Gap-filling logic
+    const metricTypes = [
+      MetricType.CPU,
+      MetricType.MEMORY,
+      MetricType.DISK,
+      MetricType.PROCESS_STATS,
+      MetricType.NETWORK_IN,
+      MetricType.NETWORK_OUT,
+      MetricType.ACTIVE_USERS,
+    ]
 
-      return {
-        collected_at: collectedAt,
-        metric_type: row.metric_type,
-        value: Number(row.$extras.value || 0), // Default to 0 if null
-        metadata: row.metadata || {}, // Ensure metadata is never null
+    const intervalSeconds = 300
+    const startMs =
+      Math.floor(cutoffDate.toMillis() / (intervalSeconds * 1000)) * (intervalSeconds * 1000)
+    const endMs = Math.floor(Date.now() / (intervalSeconds * 1000)) * (intervalSeconds * 1000)
+
+    const dataMap: Record<string, Record<number, number>> = {}
+    for (const type of metricTypes) {
+      dataMap[type] = {}
+    }
+
+    for (const m of metrics) {
+      const start = m.$extras.interval_start
+      const ts =
+        start instanceof Date ? start.getTime() : new Date(String(start).replace(' ', 'T')).getTime()
+      dataMap[m.metric_type][ts] = Number(m.$extras.value || 0)
+    }
+
+    const rows: any[] = []
+    for (const type of metricTypes) {
+      for (let ts = startMs; ts <= endMs; ts += intervalSeconds * 1000) {
+        const value = dataMap[type][ts] !== undefined ? dataMap[type][ts] : 0
+        rows.push({
+          collected_at: new Date(ts).toISOString(),
+          metric_type: type,
+          value: value,
+          metadata: {},
+        })
       }
-    })
+    }
 
     if (rows.length > 0) {
       logger.debug(
-        `[MlPredictionService] Fetched ${rows.length} aggregated points for device ${deviceId}`
+        `[MlPredictionService] Fetched & gap-filled ${rows.length} aggregated points for device ${deviceId}`
       )
     }
 
