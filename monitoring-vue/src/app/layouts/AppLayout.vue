@@ -103,6 +103,38 @@ const fetchIncidentsCount = async () => {
   }
 };
 
+// Watch for app name changes to update page title
+watch(
+  () => settingsStore.appName,
+  (name) => {
+    if (name) {
+      let pageName = route.meta.title as string | undefined;
+      if (pageName) {
+        pageName = pageName.split(" — ")[0].split(" - ")[0];
+      } else {
+        const routeName = String(route.name || "");
+        const parts = routeName.split(".");
+        const base = parts[0];
+        const mapping: Record<string, string> = {
+          devices: "Devices",
+          alerts: "Alerts",
+          incidents: "Incidents",
+          ai: "AI Insights",
+          profile: "Profile",
+          settings: "Settings",
+          logs: "Logs",
+          tools: "Tools",
+          landing: "",
+        };
+        pageName = mapping[base] || base.charAt(0).toUpperCase() + base.slice(1);
+      }
+      document.title =
+        pageName && pageName !== "" ? `${name} - ${pageName}` : name;
+    }
+  },
+  { immediate: true },
+);
+
 // Watch for user profile changes (especially loading on refresh)
 watch(
   () => auth.user,
@@ -247,7 +279,9 @@ const routerViewKey = computed(() => {
           <BrandLogo color="primary" size="20" />
         </div>
         <transition name="fade">
-          <span v-if="!rail" class="sidebar__logo-text">MonitorApp</span>
+          <span v-if="!rail" class="sidebar__logo-text">{{
+            settingsStore.appName
+          }}</span>
         </transition>
       </div>
 

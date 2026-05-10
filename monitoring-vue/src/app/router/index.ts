@@ -233,9 +233,37 @@ router.beforeEach(async (to) => {
   return true;
 });
 
+import { useSettingsStore } from "@stores/settings";
+
 router.afterEach((to) => {
-  const title = to.meta.title as string | undefined;
-  document.title = title || "MonitorApp";
+  const settingsStore = useSettingsStore();
+  const appName = settingsStore.appName;
+
+  let pageName = to.meta.title as string | undefined;
+  if (pageName) {
+    pageName = pageName.split(" — ")[0].split(" - ")[0];
+  } else {
+    const name = String(to.name || "");
+    const parts = name.split(".");
+    const base = parts[0];
+
+    const mapping: Record<string, string> = {
+      devices: "Devices",
+      alerts: "Alerts",
+      incidents: "Incidents",
+      ai: "AI Insights",
+      profile: "Profile",
+      settings: "Settings",
+      logs: "Logs",
+      tools: "Tools",
+      landing: "",
+    };
+
+    pageName = mapping[base] || base.charAt(0).toUpperCase() + base.slice(1);
+  }
+
+  document.title =
+    pageName && pageName !== "" ? `${appName} - ${pageName}` : appName;
 });
 
 router.onError((error) => {
