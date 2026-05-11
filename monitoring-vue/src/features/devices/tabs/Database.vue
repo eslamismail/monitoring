@@ -154,13 +154,13 @@ const generalMetrics = computed(() => {
     return [
       {
         label: "Uptime",
-        value: metrics.uptime_min
-          ? metrics.uptime_min.value * 60 +
+        value: metrics.uptime
+          ? metrics.uptime.value +
             Math.floor(
               (currentTime.value -
                 new Date(
-                  metrics.uptime_min.collected_at ||
-                    metrics.uptime_min.timestamp ||
+                  metrics.uptime.collected_at ||
+                    metrics.uptime.timestamp ||
                     Date.now(),
                 ).getTime()) /
                 1000,
@@ -172,7 +172,7 @@ const generalMetrics = computed(() => {
       },
       {
         label: "Connections",
-        value: metrics.connections?.value,
+        value: metrics.threads?.value,
         unit: "",
         icon: "mdi-transit-connection",
         color: "info",
@@ -218,6 +218,13 @@ const generalMetrics = computed(() => {
         unit: " ticks",
         icon: "mdi-harddisk",
         color: "error",
+      },
+      {
+        label: "Transactions",
+        value: metrics.transactions?.value,
+        unit: "",
+        icon: "mdi-swap-horizontal",
+        color: "deep-purple",
       },
     ].filter((m) => m.value !== undefined);
   }

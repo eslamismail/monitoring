@@ -102,12 +102,16 @@ export default class DevicesService {
       // Fetch latest uptime
       const deviceIds = allDevices.map((d) => d.id)
       if (deviceIds.length > 0) {
+        const latestUptimeIds = await db
+          .from('metrics')
+          .whereIn('device_id', deviceIds)
+          .where('metric_type', 'uptime')
+          .groupBy('device_id')
+          .select(db.raw('MAX(id) as max_id'))
+
         const uptimes = await Metric.query()
-          .joinRaw(
-            'INNER JOIN (SELECT MAX(id) as max_id FROM metrics WHERE device_id IN (?) AND metric_type = "uptime" GROUP BY device_id) as latest ON metrics.id = latest.max_id',
-            [deviceIds]
-          )
-          .select('metrics.device_id', 'metrics.value', 'metrics.collected_at')
+          .whereIn('id', latestUptimeIds.map((r) => r.max_id))
+          .select('device_id', 'value', 'collected_at')
 
         const uptimeMap: Record<number, any> = {}
         for (const m of uptimes) {
@@ -151,12 +155,16 @@ export default class DevicesService {
     // Fetch latest uptime for these devices
     const deviceIds = result.map((d) => d.id)
     if (deviceIds.length > 0) {
+      const latestUptimeIds = await db
+        .from('metrics')
+        .whereIn('device_id', deviceIds)
+        .where('metric_type', 'uptime')
+        .groupBy('device_id')
+        .select(db.raw('MAX(id) as max_id'))
+
       const uptimes = await Metric.query()
-        .joinRaw(
-          'INNER JOIN (SELECT MAX(id) as max_id FROM metrics WHERE device_id IN (?) AND metric_type = "uptime" GROUP BY device_id) as latest ON metrics.id = latest.max_id',
-          [deviceIds]
-        )
-        .select('metrics.device_id', 'metrics.value', 'metrics.collected_at')
+        .whereIn('id', latestUptimeIds.map((r) => r.max_id))
+        .select('device_id', 'value', 'collected_at')
 
       const uptimeMap: Record<number, any> = {}
       for (const m of uptimes) {
@@ -391,19 +399,24 @@ export default class DevicesService {
   async getLatestMetricsForDevices(ids: number[]): Promise<Record<number, Record<string, any>>> {
     if (ids.length === 0) return {}
 
+    const latestIds = await db
+      .from('metrics')
+      .whereIn('device_id', ids)
+      .groupBy('device_id', 'metric_type', 'identifier')
+      .select(db.raw('MAX(id) as max_id'))
+
+    if (latestIds.length === 0) return {}
+
     const rows = await Metric.query()
-      .joinRaw(
-        'INNER JOIN (SELECT MAX(id) as max_id FROM metrics WHERE device_id IN (?) GROUP BY device_id, metric_type, identifier) as latest ON metrics.id = latest.max_id',
-        [ids]
-      )
+      .whereIn('id', latestIds.map((r) => r.max_id))
       .select(
-        'metrics.device_id',
-        'metrics.metric_type',
-        'metrics.value',
-        'metrics.unit',
-        'metrics.identifier',
-        'metrics.collected_at',
-        'metrics.metadata'
+        'device_id',
+        'metric_type',
+        'value',
+        'unit',
+        'identifier',
+        'collected_at',
+        'metadata'
       )
 
     const result: Record<number, Record<string, any>> = {}

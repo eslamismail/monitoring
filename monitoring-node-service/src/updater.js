@@ -1,4 +1,5 @@
 import fs from "fs";
+import path from "path";
 import AdmZip from "adm-zip";
 
 /**
@@ -26,6 +27,18 @@ export async function handleUpdate(req, res) {
 
     // ── 1. Extract new source files ───────────────────────────────
     const zip = new AdmZip(zipPath);
+    
+    // Security: Check for Zip Slip vulnerability
+    const zipEntries = zip.getEntries();
+    const resolvedTargetDir = path.resolve(targetDir);
+    for (const entry of zipEntries) {
+      if (entry.isDirectory) continue;
+      const resolvedEntryPath = path.resolve(targetDir, entry.entryName);
+      if (!resolvedEntryPath.startsWith(resolvedTargetDir)) {
+        throw new Error(`Potential Zip Slip attack detected: ${entry.entryName}`);
+      }
+    }
+
     zip.extractAllTo(targetDir, /* overwrite */ true);
     console.log("[Updater] Files extracted successfully.");
 

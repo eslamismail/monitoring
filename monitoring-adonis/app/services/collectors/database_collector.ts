@@ -31,6 +31,7 @@ export default class DatabaseCollector implements MetricCollector {
     const activeDBs = (device.databases || []).filter((db) => db.is_active)
 
     // 2. Collect Primary Database (if enabled and NOT already in secondary list)
+    console.log(`[DEBUG] DB Monitor: ${device.db_monitor} (Type: ${typeof device.db_monitor})`);
     if (device.db_monitor) {
       const normalizeHost = (h: string | null | undefined) => (h === 'localhost' ? '127.0.0.1' : h)
       const isAlreadyInSecondary = activeDBs.some(
@@ -38,6 +39,7 @@ export default class DatabaseCollector implements MetricCollector {
           normalizeHost(s.db_host) === normalizeHost(device.db_host) &&
           Number(s.db_port) === Number(device.db_port)
       )
+      console.log(`[DEBUG] isAlreadyInSecondary: ${isAlreadyInSecondary}`);
 
       if (!isAlreadyInSecondary) {
         try {

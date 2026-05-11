@@ -739,17 +739,15 @@ export default class WinrmService implements DeviceProtocolService {
           SELECT ''---databases---'';
           SELECT DB_NAME(dbid), COUNT(dbid) FROM sys.sysprocesses WHERE dbid > 0 GROUP BY dbid;
           
-          -- 3. Active Queries
           SELECT ''---queries---'';
-          SELECT CAST(r.session_id AS NVARCHAR(20)) + ''|'' + CAST(s.login_name AS NVARCHAR(128)) + ''|'' + CAST(ISNULL(DB_NAME(r.database_id), ''master'') AS NVARCHAR(128)) + ''|'' + CAST(r.status AS NVARCHAR(20)) + ''|'' + CAST(r.total_elapsed_time / 1000 AS NVARCHAR(20)) + ''|'' + REPLACE(REPLACE(CAST(t.text AS NVARCHAR(MAX)), CHAR(10), '' ''), CHAR(13), '' '')
+          SELECT CAST(r.session_id AS NVARCHAR(20)) + ''|~|'' + CAST(ISNULL(s.login_name, ''N/A'') AS NVARCHAR(128)) + ''|~|'' + CAST(ISNULL(DB_NAME(r.database_id), ''master'') AS NVARCHAR(128)) + ''|~|'' + CAST(ISNULL(r.status, ''N/A'') AS NVARCHAR(20)) + ''|~|'' + CAST(ISNULL(r.total_elapsed_time, 0) / 1000.0 AS NVARCHAR(20)) + ''|~|'' + REPLACE(REPLACE(CAST(ISNULL(t.text, ''N/A'') AS NVARCHAR(MAX)), CHAR(10), '' ''), CHAR(13), '' '') + ''|~|'' + CAST(ISNULL(s.host_name, ''N/A'') AS NVARCHAR(128))
           FROM sys.dm_exec_requests r
           INNER JOIN sys.dm_exec_sessions s ON r.session_id = s.session_id
           CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) t
           WHERE r.session_id <> @@SPID;
 
-          -- 4. Slow Queries (most expensive)
           SELECT ''---slow_queries---'';
-          SELECT TOP 20 REPLACE(REPLACE(CAST(t.text AS NVARCHAR(MAX)), CHAR(10), '' ''), CHAR(13), '' '') + ''|'' + CAST(s.total_elapsed_time / 1000000 AS NVARCHAR(20)) + ''|'' + CAST(s.last_execution_time AS NVARCHAR(32)) + ''|'' + CAST(ISNULL(DB_NAME(st.dbid), ''master'') AS NVARCHAR(128))
+          SELECT TOP 20 REPLACE(REPLACE(CAST(ISNULL(t.text, ''N/A'') AS NVARCHAR(MAX)), CHAR(10), '' ''), CHAR(13), '' '') + ''|~|'' + CAST(CAST(ISNULL(s.total_elapsed_time, 0) AS FLOAT) / CASE WHEN ISNULL(s.execution_count, 0) = 0 THEN 1 ELSE s.execution_count END / 1000000.0 AS NVARCHAR(20)) + ''|~|'' + CAST(s.last_execution_time AS NVARCHAR(32)) + ''|~|'' + CAST(ISNULL(DB_NAME(st.dbid), ''master'') AS NVARCHAR(128))
           FROM sys.dm_exec_query_stats s
           CROSS APPLY sys.dm_exec_sql_text(s.sql_handle) t
           CROSS APPLY sys.dm_exec_sql_text(s.sql_handle) st
@@ -867,15 +865,16 @@ export default class WinrmService implements DeviceProtocolService {
               .filter((l) => l.trim())
             const active_queries = queryLines
               .map((line) => {
-                const parts = line.trim().split('|')
+                const parts = line.trim().split('|~|')
                 if (parts.length >= 6) {
                   return {
                     id: parts[0],
                     user: parts[1],
                     db: parts[2],
                     state: parts[3],
-                    time: parseInt(parts[4]) || 0,
+                    time: parseFloat(parts[4]) || 0,
                     query: parts[5],
+                    host: parts[6] || 'N/A',
                   }
                 }
                 return null
@@ -906,12 +905,12 @@ export default class WinrmService implements DeviceProtocolService {
               .filter((l) => l.trim())
             const slow_queries = slowLines
               .map((line) => {
-                const parts = line.trim().split('|')
+                const parts = line.trim().split('|~|')
                 if (parts.length >= 4) {
                   return {
                     id: 'MSSQL_SLOW',
                     query: parts[0],
-                    time: parseInt(parts[1]) || 0,
+                    time: parseFloat(parts[1]) || 0,
                     start_time: parts[2],
                     db: parts[3],
                     user: 'N/A',

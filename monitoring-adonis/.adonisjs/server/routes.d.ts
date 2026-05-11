@@ -31,6 +31,7 @@ export type ScannedRoutes = {
     'devices.prediction_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.active_users': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent.test_agent': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.optimize_query': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'alerts.index': { paramsTuple?: []; params?: {} }
     'alerts.store': { paramsTuple?: []; params?: {} }
@@ -95,6 +96,7 @@ export type ScannedRoutes = {
     'devices.metrics_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.prediction_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.active_users': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent.test_agent': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'alerts.index': { paramsTuple?: []; params?: {} }
     'alerts.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'incidents.index': { paramsTuple?: []; params?: {} }
@@ -126,6 +128,7 @@ export type ScannedRoutes = {
     'devices.metrics_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.prediction_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.active_users': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'agent.test_agent': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'alerts.index': { paramsTuple?: []; params?: {} }
     'alerts.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'incidents.index': { paramsTuple?: []; params?: {} }

@@ -7,9 +7,11 @@ import { handleUpdate } from "./updater.js";
 
 dotenv.config({ override: true });
 
-// Clean up any leftover temp files from a previous update cycle
+// Ensure temp directory exists and clean up leftover files
 const tempDir = "temp/";
-if (fs.existsSync(tempDir)) {
+if (!fs.existsSync(tempDir)) {
+  fs.mkdirSync(tempDir, { recursive: true });
+} else {
   for (const file of fs.readdirSync(tempDir)) {
     try {
       fs.unlinkSync(`${tempDir}${file}`);
@@ -30,7 +32,6 @@ const AUTH_TOKEN = process.env.AUTH_TOKEN || "secure-token";
 app.use((req, res, next) => {
   const start = Date.now();
 
-  /* 
   res.on("finish", () => {
     const duration = Date.now() - start;
     if (res.statusCode < 400) {
@@ -39,17 +40,18 @@ app.use((req, res, next) => {
       );
     }
   });
-  */
 
   // Enforce x-auth-token header
+  console.log(
+    `[DEBUG] Incoming Request: ${req.method} ${req.originalUrl} from ${req.ip}`,
+  );
   const token = req.headers["x-auth-token"];
 
   if (!token || token !== AUTH_TOKEN) {
-    /*
+    const maskedToken = token ? `${token.substring(0, 3)}...` : "none";
     console.warn(
-      `[${new Date().toISOString()}] ${req.method} ${req.originalUrl} - 401 Unauthorized (Invalid Token)`,
+      `[${new Date().toISOString()}] ${req.method} ${req.originalUrl} - 401 Unauthorized (Received: ${maskedToken})`,
     );
-    */
     return res
       .status(401)
       .json({ error: "Unauthorized: Invalid or missing token" });
@@ -144,7 +146,22 @@ app.get("/users", async (req, res) => {
 
 app.all("/database", async (req, res) => {
   try {
-    const params = req.method === "POST" ? req.body : req.query;
+    // Only accept config via POST body for security (keep credentials out of logs/query)
+    if (req.method !== "POST") {
+      return res
+        .status(405)
+        .json({ error: "Method Not Allowed. Use POST for database metrics." });
+    }
+
+    const params = req.body;
+    console.log(
+      `[DEBUG] /database request - Params (masked):`,
+      JSON.stringify(
+        { ...params, db_password: params.db_password ? "***" : undefined },
+        null,
+        2,
+      ),
+    );
 
     if (params.db_monitor !== undefined) {
       collector.dbMonitorEnabled =
@@ -162,6 +179,10 @@ app.all("/database", async (req, res) => {
     console.log(
       `[Database] Requesting metrics for ${config.host || "127.0.0.1"}:${config.port} (${config.username})`,
     );
+    console.log("[DEBUG] Collector getDatabaseMetrics called with:", {
+      ...config,
+      password: config.password ? "***" : undefined,
+    });
     const data = await collector.getDatabaseMetrics(config);
     res.json(data);
   } catch (error) {

@@ -30,6 +30,12 @@ const routes: Array<RouteRecordRaw> = [
     meta: { requiresAuth: true },
   },
   {
+    path: "/test",
+    name: "test",
+    component: () => import("@features/devices/Test.vue"),
+    meta: { requiresAuth: true },
+  },
+  {
     path: "/devices/:id/edit",
     name: "devices.edit",
     component: () => import("@features/devices/Edit.vue"),

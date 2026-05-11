@@ -52,7 +52,7 @@ export default class AgentService implements DeviceProtocolService {
     return `${protocol}://${device.ip_address}:${port}`
   }
 
-  private async request(device: Device, endpoint: string): Promise<any | null> {
+  public async request(device: Device, endpoint: string): Promise<any | null> {
     if (!device.agent_token) {
       logger.warn(`Device ${device.id} has no agent token configured`)
       return null
@@ -378,6 +378,9 @@ export default class AgentService implements DeviceProtocolService {
     if (!device.db_monitor || !device.agent_token) return null
 
     const url = `${this.getBaseUrl(device)}/database`
+    logger.info(
+      `[DEBUG] AgentService: Sending DB metrics request to ${url} for device ${device.id}`
+    )
 
     // Explicitly send credentials only when requesting database metrics
     const data = {
@@ -440,6 +443,9 @@ export default class AgentService implements DeviceProtocolService {
     }
 
     const url = `${this.getBaseUrl(device)}/database`
+    logger.info(
+      `[DEBUG] AgentService (Secondary): Sending DB metrics request for "${dbConfig.label}" to ${url}`
+    )
     const data: Record<string, any> = {
       db_monitor: 'true',
       db_type: dbConfig.db_type,
@@ -480,6 +486,90 @@ export default class AgentService implements DeviceProtocolService {
         `Agent DB metrics request failed for device ${device.id} config "${dbConfig.label}": ${error.message}`
       )
       return null
+    }
+  }
+
+  /**
+   * Returns the RAW response from the agent's /database endpoint.
+   * Useful for debugging and "seeing everything".
+   */
+  async getRawDatabaseMetrics(device: Device): Promise<any> {
+    if (!device.agent_token) return { error: 'No agent token' }
+
+    const url = `${this.getBaseUrl(device)}/database`
+    const data = {
+      db_monitor: 'true',
+      db_type: device.db_type,
+      db_host: device.db_host,
+      db_port: device.db_port || (device.db_type === 'mssql' ? 1433 : 3306),
+      db_username: device.db_username,
+      db_password: device.db_password,
+    }
+
+    try {
+      const response = await got
+        .post(url, {
+          headers: {
+            'x-auth-token': device.agent_token!,
+          },
+          json: data,
+          timeout: {
+            request: 15000,
+          },
+          https: {
+            rejectUnauthorized: false,
+          },
+        })
+        .json<any>()
+
+      return response
+    } catch (error: any) {
+      return {
+        error: error.message,
+        response: error.response?.body,
+        status: error.response?.statusCode,
+      }
+    }
+  }
+  /**
+   * Returns the RAW response from the agent's /database endpoint for a specific database config.
+   */
+  async getRawDatabaseMetricsForConfig(device: Device, dbConfig: DeviceDatabase): Promise<any> {
+    if (!device.agent_token) return { error: 'No agent token' }
+
+    const url = `${this.getBaseUrl(device)}/database`
+    const data = {
+      db_monitor: 'true',
+      db_type: dbConfig.db_type,
+      db_host: dbConfig.db_host || '127.0.0.1',
+      db_port: dbConfig.db_port || (dbConfig.db_type === 'mssql' ? 1433 : 3306),
+      db_username: dbConfig.db_username || '',
+      db_password: dbConfig.db_password || '',
+    }
+
+    try {
+      const response = await got
+        .post(url, {
+          headers: {
+            'x-auth-token': device.agent_token!,
+          },
+          json: data,
+          timeout: {
+            request: 15000,
+          },
+          https: {
+            rejectUnauthorized: false,
+          },
+        })
+        .json<any>()
+
+      return response
+    } catch (error: any) {
+      return {
+        error: error.message,
+        response: error.response?.body,
+        status: error.response?.statusCode,
+      }
     }
   }
 }
