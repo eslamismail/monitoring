@@ -37,28 +37,7 @@ const dbPrefixes = computed(() => {
     }
   }
 
-  let result = [...prefixes];
-
-  // If we have "primary" and other prefixes, check if "primary" is redundant
-  // (i.e., user added the same primary DB as a named secondary DB)
-  if (prefixes.has("primary") && databaseConfigs.value.length > 0) {
-    const primaryHost = device.value?.db_host;
-    const primaryPort = device.value?.db_port;
-    const normalizeHost = (h) => (h === "localhost" ? "127.0.0.1" : h);
-
-    const hasDuplicate = databaseConfigs.value.some(
-      (db) =>
-        db.is_active &&
-        normalizeHost(db.db_host) === normalizeHost(primaryHost) &&
-        Number(db.db_port) === Number(primaryPort),
-    );
-
-    if (hasDuplicate) {
-      result = result.filter((p) => p !== "primary");
-    }
-  }
-
-  return result;
+  return [...prefixes];
 });
 
 // Get metrics for a specific database prefix
@@ -90,7 +69,6 @@ const activeTabMetrics = computed(() => {
 
 // Find the label for a prefix from database configs
 const getLabelForPrefix = (prefix) => {
-  if (prefix === "primary") return "Primary Database";
   const cfg = databaseConfigs.value.find((db) => {
     const slug = db.label
       .toLowerCase()
@@ -123,9 +101,9 @@ const currentDbType = computed(() => {
   if (!isMultiDb.value) return device.value?.db_type || "mysql";
   const prefix =
     activeDbTab.value ||
-    (dbPrefixes.value.length > 0 ? dbPrefixes.value[0] : "primary");
+    (dbPrefixes.value.length > 0 ? dbPrefixes.value[0] : null);
 
-  if (prefix === "primary") return device.value?.db_type || "mysql";
+  if (!prefix) return "mysql";
 
   const cfg = databaseConfigs.value.find((db) => {
     const slug = db.label

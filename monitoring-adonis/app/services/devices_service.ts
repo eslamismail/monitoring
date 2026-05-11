@@ -475,17 +475,6 @@ export default class DevicesService {
       /* ignore */
     }
 
-    // --- Automatic Docker Detection ---
-    try {
-      const isDockerAvailable = await this.dockerService.checkAvailability(device)
-      if (isDockerAvailable) {
-        device.has_docker = true
-        await device.save()
-      }
-    } catch {
-      /* ignore */
-    }
-
     return this.show(device.id, user)
   }
 
@@ -562,17 +551,6 @@ export default class DevicesService {
       /* ignore */
     }
 
-    // --- Automatic Docker Detection ---
-    try {
-      const isDockerAvailable = await this.dockerService.checkAvailability(device)
-      if (isDockerAvailable) {
-        device.has_docker = true
-        await device.save()
-      }
-    } catch {
-      /* ignore */
-    }
-
     return this.show(id, user)
   }
 
@@ -625,27 +603,28 @@ export default class DevicesService {
     tempDevice.merge(mapped)
 
     if (tempDevice.connection_type === 'winrm') {
-      return this.protocol.winrmService.testConnection(tempDevice)
+      const result = await this.protocol.winrmService.testConnection(tempDevice)
+      if (result.success) {
+        const isDockerAvailable = await this.dockerService.checkAvailability(tempDevice).catch(() => false)
+        return { ...result, docker_available: isDockerAvailable }
+      }
+      return result
     }
 
     if (tempDevice.connection_type === 'local_agent') {
-      const info = await this.protocol.agentService.getSystemInfo(tempDevice)
+      const [info, isDockerAvailable] = await Promise.all([
+        this.protocol.agentService.getSystemInfo(tempDevice),
+        this.dockerService.checkAvailability(tempDevice).catch(() => false),
+      ])
       if (info) {
-        let dbStatus = null
-        if (data.db_monitor) {
-          try {
-            const dbMetrics = await this.protocol.agentService.getDatabaseMetrics(tempDevice)
-            dbStatus = dbMetrics ? 'Connected' : 'Access Denied / Offline'
-          } catch {
-            dbStatus = 'Failed'
-          }
-        }
+        const dbStatus = data.db_monitor ? 'Enabled' : null
 
         return {
           success: true,
           message: dbStatus ? `Connected to Agent (Database: ${dbStatus})` : 'Connected to Agent',
           system_info: info,
           db_status: dbStatus,
+          docker_available: isDockerAvailable,
         }
       }
       return { success: false, message: 'Failed to connect to Agent' }
@@ -653,8 +632,11 @@ export default class DevicesService {
 
     const result = await this.protocol.snmpService.testConnection(tempDevice)
     if (result.success) {
-      const info = await this.protocol.snmpService.getSystemInfo(tempDevice)
-      return { ...result, system_info: info }
+      const [info, isDockerAvailable] = await Promise.all([
+        this.protocol.snmpService.getSystemInfo(tempDevice),
+        this.dockerService.checkAvailability(tempDevice),
+      ])
+      return { ...result, system_info: info, docker_available: isDockerAvailable }
     }
     return result
   }

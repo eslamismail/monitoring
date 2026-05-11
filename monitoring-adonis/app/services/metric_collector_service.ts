@@ -223,6 +223,15 @@ export default class MetricCollectorService {
         })
 
         await Promise.allSettled(collectorTasks)
+ 
+        // ── Docker Metrics Broadcast (Live) ──
+        if (device.has_docker) {
+          try {
+            await this.dockerService.broadcastMetrics(device)
+          } catch (e: any) {
+            logger.debug(`Docker metrics broadcast failed for device ${device.id}: ${e.message}`)
+          }
+        }
 
         if (metricsData.length === 0) throw new Error('No metrics collected')
 
@@ -293,17 +302,11 @@ export default class MetricCollectorService {
 
             // ── Parallelize metadata and spec gathering ──
             // This is a major latency bottleneck, gathering these in parallel reduces time to the slowest single call.
-            const [info, isDockerAvailable, specs] = await Promise.all([
+            const [info, specs] = await Promise.all([
               protocolService.getSystemInfo(device, force).catch((err) => {
                 logger.debug(`System Info sync failed for device ${device.id}: ${err.message}`)
                 return null
               }),
-              !device.has_docker
-                ? this.dockerService.checkAvailability(device).catch((err) => {
-                    logger.debug(`Docker check failed for device ${device.id}: ${err.message}`)
-                    return false
-                  })
-                : Promise.resolve(false),
               protocolService.getDeviceSpecs(device, force).catch((err) => {
                 logger.debug(`Specs sync failed for device ${device.id}: ${err.message}`)
                 return null
@@ -340,12 +343,6 @@ export default class MetricCollectorService {
             device.last_successful_poll_at = now
             metadataChanged = true
 
-            // Process Docker Detection
-            if (!device.has_docker && isDockerAvailable) {
-              device.has_docker = true
-              metadataChanged = true
-              logger.info(`Automatically enabled Docker monitoring for device ${device.id}`)
-            }
 
             if (metadataChanged) {
               await device.save()

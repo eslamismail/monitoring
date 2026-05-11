@@ -351,6 +351,62 @@ const setPort = (val) => emit("update:currentPort", val);
                       </div>
                     </v-expand-transition>
                   </v-card>
+ 
+                  <!-- Docker Monitoring Toggle -->
+                  <v-card variant="outlined" rounded="xl" class="mb-4 overflow-hidden border-opacity-25">
+                    <div
+                      class="pa-4 d-flex align-center justify-space-between"
+                      :class="form.has_docker ? 'bg-info-lighten-5' : ''"
+                    >
+                      <div class="d-flex align-center">
+                        <v-icon color="info" class="mr-4" size="32">
+                          mdi-docker
+                        </v-icon>
+                        <div>
+                          <div class="text-subtitle-1 font-weight-bold">
+                            Docker Performance Monitoring
+                          </div>
+                          <div class="text-caption text-medium-emphasis">
+                            Monitor containers, resource usage, and lifecycle
+                          </div>
+                        </div>
+                      </div>
+                      <v-switch
+                        v-model="form.has_docker"
+                        :true-value="true"
+                        :false-value="false"
+                        color="info"
+                        hide-details
+                      />
+                    </div>
+                    <v-divider v-if="form.has_docker" />
+                    <v-expand-transition>
+                      <div
+                        v-if="form.has_docker"
+                        class="pa-4 bg-grey-lighten-5"
+                      >
+                        <v-row dense>
+                          <v-col
+                            cols="6"
+                            sm="4"
+                            v-for="feature in [
+                              'Containers Status',
+                              'Realtime CPU/Mem',
+                              'Live Logs',
+                            ]"
+                            :key="feature"
+                          >
+                            <div class="d-flex align-center">
+                              <v-icon size="16" color="success" class="mr-2">
+                                mdi-check-circle-outline
+                              </v-icon>
+                              <span class="text-caption">{{ feature }}</span>
+                            </div>
+                          </v-col>
+                        </v-row>
+                      </div>
+                    </v-expand-transition>
+                  </v-card>
                 </v-col>
               </v-row>
             </v-window-item>
@@ -821,12 +877,13 @@ const setPort = (val) => emit("update:currentPort", val);
                   </v-alert>
 
                   <div
-                    v-if="testResult.db_status"
-                    class="mt-4 d-flex justify-center"
+                    v-if="testResult.db_status || testResult.docker_available"
+                    class="mt-4 d-flex justify-center flex-wrap gap-2"
                   >
                     <v-chip
+                      v-if="testResult.db_status"
                       :color="
-                        testResult.db_status === 'Connected'
+                        testResult.db_status === 'Connected' || testResult.db_status === 'Enabled'
                           ? 'success'
                           : 'warning'
                       "
@@ -834,7 +891,17 @@ const setPort = (val) => emit("update:currentPort", val);
                       class="px-4"
                     >
                       <v-icon start icon="mdi-database" />
-                      Database Status: {{ testResult.db_status }}
+                      Database: {{ testResult.db_status }}
+                    </v-chip>
+ 
+                    <v-chip
+                      v-if="testResult.docker_available"
+                      color="info"
+                      variant="flat"
+                      class="px-4"
+                    >
+                      <v-icon start icon="mdi-docker" />
+                      Docker Engine Found
                     </v-chip>
                   </div>
 

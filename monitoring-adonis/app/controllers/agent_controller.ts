@@ -55,15 +55,6 @@ export default class AgentController extends BaseController {
 
       const results: any[] = []
 
-      // 1. Test primary database (from device model)
-      if (device.db_monitor) {
-        const primary = await this.agentService.getRawDatabaseMetrics(device)
-        results.push({
-          label: 'Primary Device Config',
-          type: device.db_type,
-          data: primary,
-        })
-      }
 
       // 2. Test each database in the relation
       for (const dbConfig of device.databases) {

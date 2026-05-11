@@ -637,23 +637,6 @@ export default class WinrmService implements DeviceProtocolService {
     }
   }
 
-  async getDatabaseMetrics(device: Device, force?: boolean): Promise<any[] | null> {
-    if (!device.db_monitor || (device.db_type !== 'mysql' && device.db_type !== 'mariadb' && device.db_type !== 'mssql')) {
-      return null
-    }
-
-    return this.collectDatabaseMetrics(
-      device,
-      {
-        host: device.db_host || '127.0.0.1',
-        port: device.db_port || (device.db_type === 'mssql' ? 1433 : 3306),
-        user: device.db_username || '',
-        pass: device.db_password || '',
-        type: device.db_type,
-      },
-      force
-    )
-  }
 
   async getDatabaseMetricsForConfig(
     device: Device,

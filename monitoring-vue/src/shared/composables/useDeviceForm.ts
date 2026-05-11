@@ -25,11 +25,7 @@ export interface DeviceFormData {
   agent_token: string;
   agent_use_https: boolean;
   db_monitor: boolean;
-  db_type: string;
-  db_host: string;
-  db_port: number;
-  db_username: string;
-  db_password: string;
+  has_docker: boolean;
   databases: Array<{
     id?: number;
     label: string;
@@ -76,11 +72,7 @@ export function useDeviceForm() {
     agent_token: "secure-token",
     agent_use_https: false,
     db_monitor: false,
-    db_type: "mysql",
-    db_host: "127.0.0.1",
-    db_port: 3306,
-    db_username: "",
-    db_password: "",
+    has_docker: false,
     databases: [],
     notes: "",
     custom_oids: [],
@@ -159,6 +151,10 @@ export function useDeviceForm() {
     try {
       const response = await axios.post("/devices/test-connection", form);
       testResult.value = response.data;
+ 
+      if (testResult.value.success && testResult.value.docker_available) {
+        form.has_docker = true;
+      }
     } catch (err: any) {
       testResult.value = {
         success: false,
@@ -201,8 +197,9 @@ export function useDeviceForm() {
       }
     }
 
-    // Force db_monitor to be boolean
+    // Force boolean for toggles
     form.db_monitor = !!(device.db_monitor || device.dbMonitor);
+    form.has_docker = !!(device.has_docker || device.hasDocker);
 
     if (device.customOids) {
       form.custom_oids = device.customOids.map((c: any) => ({

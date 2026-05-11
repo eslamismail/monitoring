@@ -927,9 +927,6 @@ export default class SnmpService implements DeviceProtocolService {
     }
   }
 
-  async getDatabaseMetrics(_device: Device, _force?: boolean): Promise<any[] | null> {
-    return null
-  }
 
   async getDatabaseMetricsForConfig(
     _device: Device,

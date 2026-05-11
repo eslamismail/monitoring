@@ -43,7 +43,6 @@ export interface DeviceProtocolService {
   getActiveUsers(device: Device, force?: boolean): Promise<any[] | null>
   executeCustomQuery(device: Device, query: string): Promise<number | null>
   getDeviceSpecs(device: Device, force?: boolean): Promise<DeviceSpecs | null>
-  getDatabaseMetrics(device: Device, force?: boolean): Promise<any[] | null>
   getDatabaseMetricsForConfig(
     device: Device,
     dbConfig: DeviceDatabase,
