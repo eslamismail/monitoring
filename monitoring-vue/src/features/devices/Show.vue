@@ -284,7 +284,7 @@ onMounted(() => {
   const deviceId = route.params.id;
   join(`device.${deviceId}`);
 
-  on(`device.${deviceId}.updated`, (event) => {
+  on("device.updated", (event) => {
     isConnected.value = true;
     if (event.status && device.value && device.value.status !== event.status) {
       device.value.status = event.status;

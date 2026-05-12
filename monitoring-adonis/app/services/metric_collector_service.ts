@@ -458,7 +458,7 @@ export default class MetricCollectorService {
         const acknowledgedIncidentsCount = Number(ackIncRes[0]?.$extras?.total || 0)
 
         // Emit device-specific update
-        await this.broadcastService.emit(`device.${device.id}`, `device.${device.id}.updated`, {
+        await this.broadcastService.emit(`device.${device.id}`, `device.updated`, {
           device_id: device.id,
           updated_at: now.toISO(),
           metrics: groupedMetrics,
@@ -498,7 +498,7 @@ export default class MetricCollectorService {
           logger.error(`Failed to save offline metric for device ${device.id}: ${err.message}`)
         }
 
-        await this.broadcastService.emit(`device.${device.id}`, `device.${device.id}.updated`, {
+        await this.broadcastService.emit(`device.${device.id}`, `device.updated`, {
           device_id: device.id,
           metrics: {},
           latest_metrics: {},
