@@ -927,7 +927,6 @@ export default class SnmpService implements DeviceProtocolService {
     }
   }
 
-
   async getDatabaseMetricsForConfig(
     _device: Device,
     _dbConfig: any,

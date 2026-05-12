@@ -23,7 +23,10 @@ export default class MlPredictionService {
     private broadcast: BroadcastService
   ) {}
 
-  private async getMetrics(deviceId: number, historyDays: number = 30): Promise<{ rows: any[], actualCount: number, firstMetricDate: DateTime | null }> {
+  private async getMetrics(
+    deviceId: number,
+    historyDays: number = 30
+  ): Promise<{ rows: any[]; actualCount: number; firstMetricDate: DateTime | null }> {
     const cutoffDate = DateTime.now().minus({ days: historyDays })
     const cutoff = cutoffDate.toSQL()
 
@@ -58,7 +61,7 @@ export default class MlPredictionService {
     ]
 
     const intervalSeconds = 300
-    
+
     const dataMap: Record<string, Record<number, number>> = {}
     for (const type of metricTypes) {
       dataMap[type] = {}
@@ -69,19 +72,22 @@ export default class MlPredictionService {
     for (const m of metrics) {
       const start = m.$extras.interval_start
       const ts =
-        start instanceof Date ? start.getTime() : new Date(String(start).replace(' ', 'T')).getTime()
-      
+        start instanceof Date
+          ? start.getTime()
+          : new Date(String(start).replace(' ', 'T')).getTime()
+
       if (firstMetricTs === null || ts < firstMetricTs) {
         firstMetricTs = ts
       }
-      
+
       dataMap[m.metric_type][ts] = Number(m.$extras.value || 0)
       actualCount++
     }
 
-    // Optimization: Start gap-filling from the first actual metric to avoid 
+    // Optimization: Start gap-filling from the first actual metric to avoid
     // false 30-day "Intelligence Horizon" for new devices.
-    const baseStartMs = Math.floor(cutoffDate.toMillis() / (intervalSeconds * 1000)) * (intervalSeconds * 1000)
+    const baseStartMs =
+      Math.floor(cutoffDate.toMillis() / (intervalSeconds * 1000)) * (intervalSeconds * 1000)
     const startMs = firstMetricTs !== null ? Math.max(baseStartMs, firstMetricTs) : baseStartMs
     const endMs = Math.floor(Date.now() / (intervalSeconds * 1000)) * (intervalSeconds * 1000)
 
@@ -104,10 +110,10 @@ export default class MlPredictionService {
       )
     }
 
-    return { 
-      rows, 
-      actualCount, 
-      firstMetricDate: firstMetricTs ? DateTime.fromMillis(firstMetricTs) : null 
+    return {
+      rows,
+      actualCount,
+      firstMetricDate: firstMetricTs ? DateTime.fromMillis(firstMetricTs) : null,
     }
   }
 
@@ -294,14 +300,14 @@ export default class MlPredictionService {
       // DYNAMIC TRUST: trust is high (85) only if error is low (< 0.15) and validated
       const reconstructionError = result.reconstruction_error || 0
       let trust = result.is_validated ? 85 : 40
-      
+
       if (result.is_validated) {
         // Decrease trust as reconstruction error increases within valid bounds
         trust = Math.max(60, 85 - Math.floor(reconstructionError * 100))
       } else {
         trust = Math.min(50, 40 - Math.floor(reconstructionError * 20))
       }
-      
+
       let blendedHours = result.predicted_hours
 
       // STRICT BLENDING:
@@ -310,9 +316,12 @@ export default class MlPredictionService {
       // 3. OR if data history is very short (< 3 days)
       // 4. OR if system is in an objectively critical state (RAM/CPU > 85%)
       const isCritical = latestMetrics.cpu?.value > 85 || latestMetrics.memory?.value > 85
-      const dataDays = result.based_on_data_days !== undefined 
-        ? result.based_on_data_days 
-        : (firstMetricDate ? Math.max(0, DateTime.now().diff(firstMetricDate, 'days').days) : 0)
+      const dataDays =
+        result.based_on_data_days !== undefined
+          ? result.based_on_data_days
+          : firstMetricDate
+            ? Math.max(0, DateTime.now().diff(firstMetricDate, 'days').days)
+            : 0
 
       if (trust < 60 || reconstructionError > 1.0 || dataDays < 3 || isCritical) {
         // High reliance on mathematical formula for low-trust/new/anomalous/critical models
@@ -326,8 +335,8 @@ export default class MlPredictionService {
 
       // Ensure hours to failure is never negative
       blendedHours = Math.max(0.1, blendedHours)
-      
-      // JITTER: Add a tiny bit of deterministic jitter based on device ID and current hour 
+
+      // JITTER: Add a tiny bit of deterministic jitter based on device ID and current hour
       // to avoid identical 9999.00 values which look "unified" to users.
       if (blendedHours >= 9999) {
         const jitter = (device.id % 10) / 100 + (DateTime.now().hour % 5) / 100

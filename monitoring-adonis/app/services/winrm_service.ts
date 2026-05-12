@@ -637,7 +637,6 @@ export default class WinrmService implements DeviceProtocolService {
     }
   }
 
-
   async getDatabaseMetricsForConfig(
     device: Device,
     dbConfig: DeviceDatabase,
@@ -668,7 +667,10 @@ export default class WinrmService implements DeviceProtocolService {
   /**
    * Internal helper to collect database metrics with Docker support (parity with local agent)
    */
-  private dockerCheckCache = new Map<string, { isDocker?: boolean; value?: number; timestamp: number }>()
+  private dockerCheckCache = new Map<
+    string,
+    { isDocker?: boolean; value?: number; timestamp: number }
+  >()
 
   /**
    * Internal helper to collect database metrics with Docker support (parity with local agent)
@@ -735,7 +737,9 @@ export default class WinrmService implements DeviceProtocolService {
           CROSS APPLY sys.dm_exec_sql_text(s.sql_handle) t
           CROSS APPLY sys.dm_exec_sql_text(s.sql_handle) st
           ORDER BY s.total_elapsed_time DESC;
-        `.replace(/\n/g, ' ').trim()
+        `
+          .replace(/\n/g, ' ')
+          .trim()
 
         let cmd: string
         if (isDocker) {

@@ -110,7 +110,10 @@ export default class DevicesService {
           .select(db.raw('MAX(id) as max_id'))
 
         const uptimes = await Metric.query()
-          .whereIn('id', latestUptimeIds.map((r) => r.max_id))
+          .whereIn(
+            'id',
+            latestUptimeIds.map((r) => r.max_id)
+          )
           .select('device_id', 'value', 'collected_at')
 
         const uptimeMap: Record<number, any> = {}
@@ -163,7 +166,10 @@ export default class DevicesService {
         .select(db.raw('MAX(id) as max_id'))
 
       const uptimes = await Metric.query()
-        .whereIn('id', latestUptimeIds.map((r) => r.max_id))
+        .whereIn(
+          'id',
+          latestUptimeIds.map((r) => r.max_id)
+        )
         .select('device_id', 'value', 'collected_at')
 
       const uptimeMap: Record<number, any> = {}
@@ -408,16 +414,11 @@ export default class DevicesService {
     if (latestIds.length === 0) return {}
 
     const rows = await Metric.query()
-      .whereIn('id', latestIds.map((r) => r.max_id))
-      .select(
-        'device_id',
-        'metric_type',
-        'value',
-        'unit',
-        'identifier',
-        'collected_at',
-        'metadata'
+      .whereIn(
+        'id',
+        latestIds.map((r) => r.max_id)
       )
+      .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at', 'metadata')
 
     const result: Record<number, Record<string, any>> = {}
     for (const m of rows) {
@@ -605,7 +606,9 @@ export default class DevicesService {
     if (tempDevice.connection_type === 'winrm') {
       const result = await this.protocol.winrmService.testConnection(tempDevice)
       if (result.success) {
-        const isDockerAvailable = await this.dockerService.checkAvailability(tempDevice).catch(() => false)
+        const isDockerAvailable = await this.dockerService
+          .checkAvailability(tempDevice)
+          .catch(() => false)
         return { ...result, docker_available: isDockerAvailable }
       }
       return result

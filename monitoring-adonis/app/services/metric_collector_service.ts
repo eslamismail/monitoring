@@ -223,7 +223,7 @@ export default class MetricCollectorService {
         })
 
         await Promise.allSettled(collectorTasks)
- 
+
         // ── Docker Metrics Broadcast (Live) ──
         if (device.has_docker) {
           try {
@@ -342,7 +342,6 @@ export default class MetricCollectorService {
             // marking a successful communication attempt for metadata.
             device.last_successful_poll_at = now
             metadataChanged = true
-
 
             if (metadataChanged) {
               await device.save()

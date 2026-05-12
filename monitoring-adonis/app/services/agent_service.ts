@@ -373,7 +373,6 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-
   async getDatabaseMetricsForConfig(
     device: Device,
     dbConfig: DeviceDatabase,

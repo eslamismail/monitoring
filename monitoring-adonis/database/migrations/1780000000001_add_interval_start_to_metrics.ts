@@ -11,7 +11,7 @@ export default class extends BaseSchema {
         'interval_start',
         'DATETIME AS (TIMESTAMP(DATE(collected_at), MAKETIME(HOUR(collected_at), (MINUTE(collected_at) DIV 5) * 5, 0))) VIRTUAL'
       )
-      
+
       // Index for the virtual column to speed up aggregation
       table.index(['device_id', 'metric_type', 'interval_start'], 'idx_metrics_interval_perf')
     })

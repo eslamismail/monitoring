@@ -55,7 +55,6 @@ export default class AgentController extends BaseController {
 
       const results: any[] = []
 
-
       // 2. Test each database in the relation
       for (const dbConfig of device.databases) {
         const result = await this.agentService.getRawDatabaseMetricsForConfig(device, dbConfig)
