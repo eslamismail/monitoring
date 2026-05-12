@@ -40,7 +40,7 @@ pipeline {
                     echo 'Building MonitorApp Frontend...'
                     sh 'rm -rf node_modules pnpm-lock.yaml'
                     sh 'pnpm install'
-                    sh 'pnpm run build -- --mode production'
+                    sh 'pnpm run build'
                     sh 'free -m || true'
                 }
             }
