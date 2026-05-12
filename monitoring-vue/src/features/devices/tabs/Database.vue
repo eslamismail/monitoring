@@ -93,7 +93,8 @@ const currentDbType = computed(() => {
   // 1. Try to get type from current metrics metadata
   const metrics = Object.values(activeTabMetrics.value);
   if (metrics.length > 0) {
-    const metaType = metrics.find((m) => m.metadata?.db_type)?.metadata?.db_type;
+    const metaType = metrics.find((m) => m.metadata?.db_type)?.metadata
+      ?.db_type;
     if (metaType) return metaType;
   }
 
@@ -323,7 +324,13 @@ const slowHeaders = [
   { title: "DB", key: "db", align: "start" },
   { title: "Time", key: "time", align: "center", width: "90px" },
   { title: "Query", key: "query", align: "start" },
-  { title: "Actions", key: "actions", align: "center", width: "80px", sortable: false },
+  {
+    title: "Actions",
+    key: "actions",
+    align: "center",
+    width: "80px",
+    sortable: false,
+  },
 ];
 
 const runningHeaders = [
@@ -392,8 +399,9 @@ const copyToClipboard = (text) => {
       >
       <h3 class="text-h6 mb-2">No Database Metrics</h3>
       <p class="text-body-2 text-medium-emphasis">
-        We couldn't detect any database metrics for this device. Make sure
-        the database (MySQL, MariaDB or SQL Server) is running and the configuration is
+        We couldn't detect any database metrics for this device. Make sure the
+        database (MySQL, MariaDB or SQL Server) is running and the configuration
+        is
         <strong>active</strong>.
       </p>
     </div>
@@ -622,7 +630,9 @@ const copyToClipboard = (text) => {
       <!-- Running Queries List -->
       <div v-if="runningQueries.length > 0" class="db-section mt-8">
         <div class="db-section__title text-success">
-          <v-icon size="18" class="mr-2" color="success">mdi-play-circle</v-icon>
+          <v-icon size="18" class="mr-2" color="success"
+            >mdi-play-circle</v-icon
+          >
           Running Queries ({{ runningQueries.length }})
         </div>
         <p class="text-caption text-medium-emphasis mb-1">
@@ -660,7 +670,11 @@ const copyToClipboard = (text) => {
               <v-chip
                 size="small"
                 :color="
-                  item.time > 10 ? 'error' : item.time > 2 ? 'warning' : 'success'
+                  item.time > 10
+                    ? 'error'
+                    : item.time > 2
+                      ? 'warning'
+                      : 'success'
                 "
                 variant="flat"
                 class="font-weight-bold"
@@ -700,7 +714,9 @@ const copyToClipboard = (text) => {
               <span class="text-caption font-weight-bold">{{ item.db }}</span>
             </template>
             <template v-slot:item.table="{ item }">
-              <span class="text-caption text-primary font-weight-bold">{{ item.table }}</span>
+              <span class="text-caption text-primary font-weight-bold">{{
+                item.table
+              }}</span>
             </template>
             <template v-slot:item.in_use="{ item }">
               <v-chip
@@ -801,10 +817,15 @@ const copyToClipboard = (text) => {
                 variant="text"
                 size="x-small"
                 color="primary"
-                :loading="optimizingQueryId === (item.id + (item.is_historical ? '-hist' : '-live'))"
+                :loading="
+                  optimizingQueryId ===
+                  item.id + (item.is_historical ? '-hist' : '-live')
+                "
                 @click="enhanceQuery(item)"
               >
-                <v-tooltip activator="parent" location="top">Enhance with AI</v-tooltip>
+                <v-tooltip activator="parent" location="top"
+                  >Enhance with AI</v-tooltip
+                >
               </v-btn>
             </template>
           </v-data-table>
@@ -819,31 +840,67 @@ const copyToClipboard = (text) => {
           <v-icon color="primary" class="mr-3">mdi-sparkles</v-icon>
           <span class="text-h6 font-weight-bold">AI Query Optimizer</span>
           <v-spacer></v-spacer>
-          <v-btn icon="mdi-close" variant="text" size="small" @click="optimizationDialog = false"></v-btn>
+          <v-btn
+            icon="mdi-close"
+            variant="text"
+            size="small"
+            @click="optimizationDialog = false"
+          ></v-btn>
         </v-card-title>
 
         <v-divider></v-divider>
 
         <v-card-text class="pa-6">
-          <div v-if="optimizingQueryId" class="d-flex flex-column align-center py-10">
-            <v-progress-circular indeterminate color="primary" size="64" width="6" class="mb-4"></v-progress-circular>
+          <div
+            v-if="optimizingQueryId"
+            class="d-flex flex-column align-center py-10"
+          >
+            <v-progress-circular
+              indeterminate
+              color="primary"
+              size="64"
+              width="6"
+              class="mb-4"
+            ></v-progress-circular>
             <div class="text-h6">Analyzing Query...</div>
-            <div class="text-caption text-medium-emphasis">Consulting AI model for performance improvements</div>
+            <div class="text-caption text-medium-emphasis">
+              Consulting AI model for performance improvements
+            </div>
           </div>
 
-          <div v-else-if="enhancementError" class="d-flex flex-column align-center py-10">
-            <v-icon size="64" color="error" class="mb-4">mdi-alert-circle-outline</v-icon>
+          <div
+            v-else-if="enhancementError"
+            class="d-flex flex-column align-center py-10"
+          >
+            <v-icon size="64" color="error" class="mb-4"
+              >mdi-alert-circle-outline</v-icon
+            >
             <div class="text-h6 text-error">Optimization Failed</div>
-            <div class="text-body-2 text-medium-emphasis text-center mt-2">{{ enhancementError }}</div>
-            <v-btn color="primary" variant="tonal" class="mt-6" @click="optimizationDialog = false">Close</v-btn>
+            <div class="text-body-2 text-medium-emphasis text-center mt-2">
+              {{ enhancementError }}
+            </div>
+            <v-btn
+              color="primary"
+              variant="tonal"
+              class="mt-6"
+              @click="optimizationDialog = false"
+              >Close</v-btn
+            >
           </div>
 
           <div v-else-if="optimizationResult" class="optimization-content">
             <!-- Optimized Query -->
             <div class="mb-6">
               <div class="d-flex align-center justify-space-between mb-2">
-                <span class="text-overline font-weight-bold text-primary">Optimized SQL</span>
-                <v-btn size="x-small" variant="text" prepend-icon="mdi-content-copy" @click="copyToClipboard(optimizationResult.optimized_query)">
+                <span class="text-overline font-weight-bold text-primary"
+                  >Optimized SQL</span
+                >
+                <v-btn
+                  size="x-small"
+                  variant="text"
+                  prepend-icon="mdi-content-copy"
+                  @click="copyToClipboard(optimizationResult.optimized_query)"
+                >
                   Copy Query
                 </v-btn>
               </div>
@@ -854,15 +911,33 @@ const copyToClipboard = (text) => {
 
             <!-- Explanation -->
             <div class="mb-6">
-              <span class="text-overline font-weight-bold text-primary d-block mb-2">Optimization Explanation</span>
-              <p class="text-body-2 text-medium-emphasis">{{ optimizationResult.explanation }}</p>
+              <span
+                class="text-overline font-weight-bold text-primary d-block mb-2"
+                >Optimization Explanation</span
+              >
+              <p class="text-body-2 text-medium-emphasis">
+                {{ optimizationResult.explanation }}
+              </p>
             </div>
 
             <!-- Index Suggestions -->
-            <div v-if="optimizationResult.index_suggestions?.length" class="mb-6">
-              <span class="text-overline font-weight-bold text-primary d-block mb-2">Recommended Indexes</span>
+            <div
+              v-if="optimizationResult.index_suggestions?.length"
+              class="mb-6"
+            >
+              <span
+                class="text-overline font-weight-bold text-primary d-block mb-2"
+                >Recommended Indexes</span
+              >
               <div class="d-flex flex-wrap gap-2">
-                <v-chip v-for="idx in optimizationResult.index_suggestions" :key="idx" size="small" color="success" variant="tonal" class="font-weight-medium">
+                <v-chip
+                  v-for="idx in optimizationResult.index_suggestions"
+                  :key="idx"
+                  size="small"
+                  color="success"
+                  variant="tonal"
+                  class="font-weight-medium"
+                >
                   {{ idx }}
                 </v-chip>
               </div>
@@ -870,9 +945,16 @@ const copyToClipboard = (text) => {
 
             <!-- Performance Tips -->
             <div v-if="optimizationResult.performance_tips?.length">
-              <span class="text-overline font-weight-bold text-primary d-block mb-2">Pro Tips</span>
+              <span
+                class="text-overline font-weight-bold text-primary d-block mb-2"
+                >Pro Tips</span
+              >
               <ul class="tips-list">
-                <li v-for="tip in optimizationResult.performance_tips" :key="tip" class="text-caption text-medium-emphasis">
+                <li
+                  v-for="tip in optimizationResult.performance_tips"
+                  :key="tip"
+                  class="text-caption text-medium-emphasis"
+                >
                   {{ tip }}
                 </li>
               </ul>
@@ -883,8 +965,17 @@ const copyToClipboard = (text) => {
         <v-divider></v-divider>
         <v-card-actions class="pa-4 bg-grey-lighten-5">
           <v-spacer></v-spacer>
-          <v-btn variant="text" rounded="lg" @click="optimizationDialog = false">Close</v-btn>
-          <v-btn v-if="optimizationResult" color="primary" variant="flat" rounded="lg" prepend-icon="mdi-check" @click="optimizationDialog = false">
+          <v-btn variant="text" rounded="lg" @click="optimizationDialog = false"
+            >Close</v-btn
+          >
+          <v-btn
+            v-if="optimizationResult"
+            color="primary"
+            variant="flat"
+            rounded="lg"
+            prepend-icon="mdi-check"
+            @click="optimizationDialog = false"
+          >
             Got it
           </v-btn>
         </v-card-actions>
@@ -1076,7 +1167,7 @@ const copyToClipboard = (text) => {
   padding: 16px;
   border-radius: 12px;
   border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
-  font-family: 'Fira Code', 'Roboto Mono', monospace;
+  font-family: "Fira Code", "Roboto Mono", monospace;
   font-size: 13px;
   line-height: 1.6;
   white-space: pre-wrap;

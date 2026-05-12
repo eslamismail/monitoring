@@ -126,7 +126,8 @@ watch(
           tools: "Tools",
           landing: "",
         };
-        pageName = mapping[base] || base.charAt(0).toUpperCase() + base.slice(1);
+        pageName =
+          mapping[base] || base.charAt(0).toUpperCase() + base.slice(1);
       }
       document.title =
         pageName && pageName !== "" ? `${name} - ${pageName}` : name;

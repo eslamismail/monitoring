@@ -310,7 +310,8 @@ const setPort = (val) => emit("update:currentPort", val);
                             Database Performance Monitoring
                           </div>
                           <div class="text-caption text-medium-emphasis">
-                            Deep visibility into MySQL, MariaDB & MSSQL internals
+                            Deep visibility into MySQL, MariaDB & MSSQL
+                            internals
                           </div>
                         </div>
                       </div>
@@ -351,9 +352,13 @@ const setPort = (val) => emit("update:currentPort", val);
                       </div>
                     </v-expand-transition>
                   </v-card>
- 
+
                   <!-- Docker Monitoring Toggle -->
-                  <v-card variant="outlined" rounded="xl" class="mb-4 overflow-hidden border-opacity-25">
+                  <v-card
+                    variant="outlined"
+                    rounded="xl"
+                    class="mb-4 overflow-hidden border-opacity-25"
+                  >
                     <div
                       class="pa-4 d-flex align-center justify-space-between"
                       :class="form.has_docker ? 'bg-info-lighten-5' : ''"
@@ -883,7 +888,8 @@ const setPort = (val) => emit("update:currentPort", val);
                     <v-chip
                       v-if="testResult.db_status"
                       :color="
-                        testResult.db_status === 'Connected' || testResult.db_status === 'Enabled'
+                        testResult.db_status === 'Connected' ||
+                        testResult.db_status === 'Enabled'
                           ? 'success'
                           : 'warning'
                       "
@@ -893,7 +899,7 @@ const setPort = (val) => emit("update:currentPort", val);
                       <v-icon start icon="mdi-database" />
                       Database: {{ testResult.db_status }}
                     </v-chip>
- 
+
                     <v-chip
                       v-if="testResult.docker_available"
                       color="info"

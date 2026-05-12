@@ -151,7 +151,7 @@ export function useDeviceForm() {
     try {
       const response = await axios.post("/devices/test-connection", form);
       testResult.value = response.data;
- 
+
       if (testResult.value.success && testResult.value.docker_available) {
         form.has_docker = true;
       }
