@@ -165,8 +165,16 @@ onMounted(() => {
   fetchMetrics();
   if (device.value?.id) {
     join(`device.${device.value.id}`);
-    on("docker_metrics_update", updateContainers);
-    on("container:status_changed", handleStatusChange);
+    on("docker_metrics_update", (data) => {
+      if (data.device_id === device.value.id) {
+        updateContainers(data.containers);
+      }
+    });
+    on("container:status_changed", (data) => {
+      if (data.deviceId === device.value.id) {
+        handleStatusChange(data);
+      }
+    });
   }
 });
 </script>

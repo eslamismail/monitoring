@@ -177,13 +177,15 @@ export default class IncidentsService {
     await inc.save()
 
     const stats = await this.getStats(user)
-    await this.broadcastService.broadcast('incident.updated', {
-      incident_id: inc.id,
-      status: inc.status,
-      device_id: inc.device_id,
-      user_id: inc.user_id,
-      stats: stats,
-    })
+    if (inc.user_id != null) {
+      await this.broadcastService.emitToUser(inc.user_id, 'incident.updated', {
+        incident_id: inc.id,
+        status: inc.status,
+        device_id: inc.device_id,
+        user_id: inc.user_id,
+        stats: stats,
+      })
+    }
 
     if (inc.device) {
       await this.alertEngine.updateDeviceStatus(inc.device)
@@ -203,13 +205,15 @@ export default class IncidentsService {
     await inc.save()
 
     const stats = await this.getStats(user)
-    await this.broadcastService.broadcast('incident.updated', {
-      incident_id: inc.id,
-      status: inc.status,
-      device_id: inc.device_id,
-      user_id: inc.user_id,
-      stats: stats,
-    })
+    if (inc.user_id != null) {
+      await this.broadcastService.emitToUser(inc.user_id, 'incident.updated', {
+        incident_id: inc.id,
+        status: inc.status,
+        device_id: inc.device_id,
+        user_id: inc.user_id,
+        stats: stats,
+      })
+    }
 
     if (inc.device) {
       await this.alertEngine.updateDeviceStatus(inc.device)

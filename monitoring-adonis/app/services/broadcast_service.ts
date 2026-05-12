@@ -72,6 +72,12 @@ export default class BroadcastService {
       return this.emitToUser(userId, event, payload)
     }
 
+    // Safety: warn when global broadcast is used without a user_id — this may cause data leakage
+    logger.warn(
+      `[BroadcastService] Global broadcast without user_id → event: ${event}. ` +
+        `Consider using emitToUser() to prevent cross-user data leakage.`
+    )
+
     const app = await import('@adonisjs/core/services/app').then((m) => m.default)
     const isBackgroundJob = app.getEnvironment() !== 'web'
 
@@ -91,11 +97,7 @@ export default class BroadcastService {
       }
     } else {
       const ws = (await import('#services/ws_service')).default
-      const UserSocket = await import('#models/user_socket').then((m) => m.default)
-      const sockets = await UserSocket.query().select('socketId')
-      for (const s of sockets) {
-        ws.io?.to(s.socketId).emit(event, payload)
-      }
+      ws.broadcast(event, payload)
     }
   }
 

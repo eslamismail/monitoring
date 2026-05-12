@@ -289,6 +289,8 @@ const renderMap = () => {
 
 onMounted(() => {
   on("connections.updated", (data) => {
+    if (data.device_id !== device.value.id) return;
+
     // Check if we are in a state that should NOT be updated by global socket events
     const isFiltered =
       search.value ||

@@ -63,39 +63,19 @@ class WsService {
   public async to(target: string | number | User) {
     if (!this.io) return
 
-    let userIds: number[] = []
-
     if (typeof target === 'string') {
-      if (target.startsWith('user:')) {
-        userIds.push(Number.parseInt(target.substring(5), 10))
-      } else if (target.startsWith('device.')) {
-        const deviceId = Number.parseInt(target.substring(7), 10)
-        const device = await Device.find(deviceId)
-        if (device && device.user_id) {
-          userIds.push(device.user_id)
-        }
-      } else if (target === 'admin:logs') {
-        const admins = await User.query()
-          .whereHas('userRoles', (q) => q.where('slug', 'admin'))
-          .select('id')
-        userIds = admins.map((u) => u.id)
-      }
-    } else {
-      userIds.push(typeof target === 'number' ? target : target.id)
+      return this.io.to(target)
     }
 
-    if (userIds.length === 0) return
+    const userId = typeof target === 'number' ? target : target.id
+    return this.io.to(`user:${userId}`)
+  }
 
-    const userSockets = await UserSocket.query().whereIn('userId', userIds).select('socketId')
-    const socketIds = [...new Set(userSockets.map((s) => s.socketId))]
-
-    return {
-      emit: (event: string, payload: any) => {
-        for (const sid of socketIds) {
-          this.io?.to(sid).emit(event, payload)
-        }
-      },
-    }
+  /**
+   * Global broadcast to all connected clients.
+   */
+  public broadcast(event: string, payload: any) {
+    return this.io?.emit(event, payload)
   }
 
   /**
@@ -200,8 +180,7 @@ class WsService {
       logger.info(`Client connected: ${socket.id} (User: ${user?.email ?? 'unknown'})`)
 
       const userRoom = `user:${user.id}`
-      // ROOMS REMOVED
-      // await socket.join(userRoom)
+      await socket.join(userRoom)
 
       try {
         await UserSocket.create({
@@ -223,6 +202,7 @@ class WsService {
           ack?.(new Error('Forbidden'))
           return
         }
+        await socket.join(room)
         const subscriptions = socket.data.subscriptions as Set<string>
         subscriptions.add(room)
         logger.debug(`Socket ${socket.id} subscribed to: ${room}`)
@@ -250,6 +230,7 @@ class WsService {
         const allowed = await isRoomJoinAllowed(user, room)
         if (!allowed) return
 
+        await socket.leave(room)
         const subscriptions = socket.data.subscriptions as Set<string>
         subscriptions.delete(room)
         logger.debug(`Socket ${socket.id} unsubscribed from: ${room}`)
@@ -506,14 +487,17 @@ class WsService {
     try {
       const DevicesService = (await import('#services/devices_service')).default
       const devicesService = await app.container.make(DevicesService)
-      const user = await User.query()
-        .whereHas('userRoles', (q) => q.where('slug', 'admin'))
-        .first()
-      if (!user) return
 
-      const connections = await devicesService.getActiveUsers(deviceId, user)
+      // Look up the device's actual owner instead of using a hardcoded admin
+      const device = await Device.find(deviceId)
+      if (!device || !device.user_id) return
+
+      const owner = await User.find(device.user_id)
+      if (!owner) return
+
+      const connections = await devicesService.getActiveUsers(deviceId, owner)
       const target = await this.to(`device.${deviceId}`)
-      target?.emit('connections.updated', connections)
+      target?.emit('connections.updated', { device_id: deviceId, ...(connections || {}) })
     } catch (error) {
       logger.error(`Error refreshing connections for device ${deviceId}: ${error.message}`)
     }

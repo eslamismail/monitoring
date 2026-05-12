@@ -1,5 +1,6 @@
 import router from '@adonisjs/core/services/router'
 import env from '#start/env'
+import logger from '@adonisjs/core/services/logger'
 import { middleware } from '#start/kernel'
 
 router
@@ -21,7 +22,7 @@ router
     const { room, event, payload } = request.body() as {
       room?: string | null
       event?: string
-      payload?: unknown
+      payload?: any
     }
 
     if (typeof event !== 'string' || !event.length) {
@@ -37,12 +38,18 @@ router
       const target = await ws.to(room)
       target?.emit(event, payload)
     } else {
-      // For global broadcast, also push to all known socket IDs in the database
-      const sockets = await import('#models/user_socket').then((m) => m.default)
-      const allActive = await sockets.query().select('socketId')
-      const socketIds = allActive.map((s) => s.socketId)
-      for (const sid of socketIds) {
-        ws.io?.to(sid).emit(event, payload)
+      // Try to extract user_id from payload and scope to that user's room
+      const userId = payload?.user_id || payload?.userId
+      if (userId) {
+        const target = await ws.to(`user:${userId}`)
+        target?.emit(event, payload)
+      } else {
+        // Truly global broadcast — log a warning for visibility
+        logger.warn(
+          `[IPC Broadcast] Global broadcast without room or user_id → event: ${event}. ` +
+            `This may cause cross-user data leakage.`
+        )
+        ws.broadcast(event, payload)
       }
     }
 

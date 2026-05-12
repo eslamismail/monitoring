@@ -44,7 +44,10 @@ export default class DockerService {
     try {
       const metrics = await this.getMetrics(device)
       const broadcast = await this.getBroadcastService()
-      await broadcast.emit(`device.${device.id}`, 'docker_metrics_update', metrics)
+      await broadcast.emit(`device.${device.id}`, 'docker_metrics_update', {
+        device_id: device.id,
+        containers: metrics,
+      })
     } catch (err) {
       // Silent error for periodic broadcast to avoid breaking the background loop
     }
@@ -56,6 +59,7 @@ export default class DockerService {
   async emitStatusChange(device: Device, containerId: string, status: string): Promise<void> {
     const broadcast = await this.getBroadcastService()
     await broadcast.emit(`device.${device.id}`, 'container:status_changed', {
+      deviceId: device.id,
       containerId,
       status,
     })

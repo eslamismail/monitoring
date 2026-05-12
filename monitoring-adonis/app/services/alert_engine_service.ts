@@ -70,7 +70,7 @@ export default class AlertEngineService {
 
         if (device.user_id != null) {
           const stats = await this.getIncidentStats(device.user_id)
-          await this.broadcastService.broadcast('incident.updated', {
+          await this.broadcastService.emitToUser(device.user_id, 'incident.updated', {
             incident_id: inc.id,
             status: inc.status,
             device_id: inc.device_id,
@@ -125,7 +125,7 @@ export default class AlertEngineService {
 
     if (device.user_id) {
       const stats = await this.getIncidentStats(device.user_id)
-      await this.broadcastService.broadcast('incident.updated', {
+      await this.broadcastService.emitToUser(device.user_id, 'incident.updated', {
         incident_id: incident.id,
         status: incident.status,
         device_id: incident.device_id,
