@@ -26,7 +26,7 @@ export const socket: Socket = io(url, {
 
 socket.io.on("reconnect_attempt", () => {
   const token = readToken();
-  if (socket.auth && typeof socket.auth === 'object') {
+  if (socket.auth && typeof socket.auth === "object") {
     (socket.auth as any).token = token;
   } else {
     socket.auth = { token };

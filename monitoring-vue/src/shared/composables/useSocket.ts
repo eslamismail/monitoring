@@ -14,23 +14,23 @@ type EventHandler = (...args: any[]) => void;
 export function useSocket() {
   const listeners: { event: string; handler: EventHandler }[] = [];
   const joinedRooms: string[] = [];
-  
+
   const socketStore = useSocketStore();
   const { isConnected, connectionError } = storeToRefs(socketStore);
 
   /** Join a room and return a chainable object for event registration */
   const join = (room: string) => {
-    socket.emit('join', room);
+    socket.emit("join", room);
     if (!joinedRooms.includes(room)) {
       joinedRooms.push(room);
     }
-    
+
     const chainable = {
       on: (event: string, handler: EventHandler) => {
         socket.on(event, handler);
         listeners.push({ event, handler });
         return chainable;
-      }
+      },
     };
     return chainable;
   };
@@ -62,21 +62,21 @@ export function useSocket() {
       socket.off(event, handler);
     }
     listeners.length = 0;
-    
+
     for (const room of joinedRooms) {
-      socket.emit('leave', room);
+      socket.emit("leave", room);
     }
     joinedRooms.length = 0;
   });
 
-  return { 
+  return {
     join,
-    on, 
-    emit, 
-    isConnected, 
+    on,
+    emit,
+    isConnected,
     connectionError,
-    connect, 
-    disconnect, 
-    socket 
+    connect,
+    disconnect,
+    socket,
   };
 }

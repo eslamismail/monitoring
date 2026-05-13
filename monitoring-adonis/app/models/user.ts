@@ -16,7 +16,6 @@ import { hasPermissions } from '@holoyan/adonisjs-permissions'
 import Alert from '#models/alert'
 import Role from '#models/role'
 
-
 export default class User extends compose(BaseModel, AuthFinder, hasPermissions()) {
   static namingStrategy = new CustomNamingStrategy()
   @column({ isPrimary: true })
@@ -83,8 +82,6 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
     foreignKey: 'user_id',
   })
   declare alerts: HasMany<typeof Alert>
-
-
 
   @manyToMany(() => Role, {
     pivotTable: 'model_roles',

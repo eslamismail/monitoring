@@ -171,7 +171,6 @@ class WsService {
       const subscriptions = socket.data.subscriptions as Set<string>
       subscriptions.add(userRoom)
 
-
       socket.on('join', async (room: unknown, ack?: (err?: Error) => void) => {
         if (typeof room !== 'string') {
           ack?.(new Error('Invalid room'))

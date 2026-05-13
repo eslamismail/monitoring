@@ -24,10 +24,13 @@ const spawnAsync = (cmd, args, options = {}) => {
     let stdout = "";
     let stderr = "";
 
-    const timer = setTimeout(() => {
-      child.kill();
-      reject(new Error(`Command timed out after ${timeout}ms`));
-    }, timeout);
+    let timer;
+    if (timeout > 0) {
+      timer = setTimeout(() => {
+        child.kill();
+        reject(new Error(`Command timed out after ${timeout}ms`));
+      }, timeout);
+    }
 
     child.stdout.on("data", (data) => {
       stdout += data.toString();
@@ -38,7 +41,7 @@ const spawnAsync = (cmd, args, options = {}) => {
     });
 
     child.on("close", (code) => {
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
       if (code === 0) {
         resolve({ stdout, stderr });
       } else {
@@ -50,7 +53,7 @@ const spawnAsync = (cmd, args, options = {}) => {
     });
 
     child.on("error", (err) => {
-      clearTimeout(timer);
+      if (timer) clearTimeout(timer);
       reject(err);
     });
   });
@@ -1374,7 +1377,7 @@ export class SystemCollector {
     return this.trace(`executeDockerAction ${action}`, async () => {
       try {
         const { stdout, stderr } = await spawnAsync("docker", [action, id], {
-          timeout: 15000,
+          timeout: 0,
         });
         if (stderr && !stdout) {
           throw new Error(stderr);

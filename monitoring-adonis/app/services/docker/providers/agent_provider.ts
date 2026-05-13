@@ -57,7 +57,6 @@ export class AgentDockerProvider implements IDockerProvider {
         `${this.getBaseUrl(device)}/docker/containers/${containerId}/start`,
         {
           headers: { 'x-auth-token': device.agent_token },
-          timeout: { request: 5000 },
           https: { rejectUnauthorized: false },
         }
       )
@@ -75,7 +74,6 @@ export class AgentDockerProvider implements IDockerProvider {
         `${this.getBaseUrl(device)}/docker/containers/${containerId}/stop`,
         {
           headers: { 'x-auth-token': device.agent_token },
-          timeout: { request: 5000 },
           https: { rejectUnauthorized: false },
         }
       )
@@ -93,7 +91,6 @@ export class AgentDockerProvider implements IDockerProvider {
         `${this.getBaseUrl(device)}/docker/containers/${containerId}/restart`,
         {
           headers: { 'x-auth-token': device.agent_token },
-          timeout: { request: 5000 },
           https: { rejectUnauthorized: false },
         }
       )

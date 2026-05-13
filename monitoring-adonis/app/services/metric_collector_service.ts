@@ -674,7 +674,11 @@ export default class MetricCollectorService {
         })
       )
 
-      await this.broadcastService.emit(`room:user:${device.user_id}`, 'dashboard.updated', cleanPayload)
+      await this.broadcastService.emit(
+        `room:user:${device.user_id}`,
+        'dashboard.updated',
+        cleanPayload
+      )
     } catch (e: any) {
       logger.error(
         e,
