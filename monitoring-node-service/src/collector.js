@@ -623,27 +623,6 @@ export class SystemCollector {
     return metrics;
   }
 
-  async executeCommand(command, env = {}, options = {}) {
-    return this.trace(
-      "executeCommand",
-      async () => {
-        try {
-          const { stdout, stderr } = await execAsync(command, {
-            timeout: 10000,
-            env: { ...process.env, ...env },
-          });
-          if (stderr && !stdout) {
-            return stderr;
-          }
-          return stdout;
-        } catch (error) {
-          throw new Error(`Execution failed: ${error.message}`);
-        }
-      },
-      options,
-    );
-  }
-
   async fetchDatabaseMetrics(config = {}) {
     const metrics = [];
     let connection;
