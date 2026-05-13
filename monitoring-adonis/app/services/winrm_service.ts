@@ -994,20 +994,32 @@ export default class WinrmService implements DeviceProtocolService {
         }
       }
 
-      const [status, slave, process, history] = await Promise.all([
+      const [status, slave, process, history, openTables] = await Promise.all([
         safeExecute(`mysqladmin ${auth} status`),
         safeExecute(`mysql ${auth} -e 'SHOW SLAVE STATUS\\G'`),
         safeExecute(`mysql ${auth} -e 'SHOW FULL PROCESSLIST\\G'`),
         safeExecute(
           `mysql ${auth} -e 'SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20\\G'`
         ),
+        safeExecute(
+          `mysql ${auth} -e 'SHOW OPEN TABLES WHERE In_use > 0 OR Name_locked > 0\\G'`
+        ),
       ])
+
+      // Fallback for open tables if the above is empty
+      let finalOpenTables = openTables
+      if (!finalOpenTables || !finalOpenTables.trim() || finalOpenTables.includes('Empty set')) {
+        finalOpenTables = await safeExecute(
+          `mysql ${auth} -e "SELECT TABLE_SCHEMA as 'Database', TABLE_NAME as 'Table', 0 as In_use, 0 as Name_locked FROM information_schema.tables WHERE TABLE_SCHEMA NOT IN ('information_schema', 'mysql', 'performance_schema', 'sys') LIMIT 20\\G"`
+        )
+      }
 
       const data = {
         statusoutput: status,
         slaveoutput: slave,
         processoutput: process,
         historyoutput: history,
+        openoutput: finalOpenTables,
       }
 
       return this.parseDatabaseOutput(data, device.id, config.label)
@@ -1104,6 +1116,7 @@ export default class WinrmService implements DeviceProtocolService {
         })
     }
 
+    const activeQueriesList: any[] = []
     const slowQueriesList: any[] = []
 
     // 3. Process List
@@ -1111,7 +1124,7 @@ export default class WinrmService implements DeviceProtocolService {
       const processOutput = data.processoutput
       const blocks = processOutput.split('***************************')
       const dbCounts: Record<string, number> = {}
-      const activeQueries: Record<string, number> = {}
+      const activeQueriesMap: Record<string, number> = {}
 
       blocks.forEach((block: string) => {
         if (!block.trim()) return
@@ -1135,11 +1148,11 @@ export default class WinrmService implements DeviceProtocolService {
           const state = stateMatch ? stateMatch[1].trim() : ''
 
           dbCounts[dbName] = (dbCounts[dbName] || 0) + 1
-          if (command !== 'Sleep' && command !== 'Connect' && command !== 'Binlog Dump') {
-            activeQueries[dbName] = (activeQueries[dbName] || 0) + 1
+          if (command !== 'Sleep' && command !== 'Connect' && command !== 'Binlog Dump' && command !== 'Daemon') {
+            activeQueriesMap[dbName] = (activeQueriesMap[dbName] || 0) + 1
 
-            if (time >= 5 && info && !info.includes('SHOW FULL PROCESSLIST')) {
-              slowQueriesList.push({
+            if (info && !info.includes('SHOW FULL PROCESSLIST')) {
+              const qData = {
                 id: idMatch[1],
                 user,
                 host,
@@ -1147,7 +1160,11 @@ export default class WinrmService implements DeviceProtocolService {
                 time,
                 state,
                 query: info,
-              })
+              }
+              activeQueriesList.push(qData)
+              if (time >= 5) {
+                slowQueriesList.push(qData)
+              }
             }
           }
         }
@@ -1156,7 +1173,7 @@ export default class WinrmService implements DeviceProtocolService {
       const databases = Object.keys(dbCounts).map((name) => ({
         name,
         connections: dbCounts[name],
-        active_queries: activeQueries[name] || 0,
+        active_queries: activeQueriesMap[name] || 0,
       }))
 
       if (databases.length > 0) {
@@ -1165,6 +1182,20 @@ export default class WinrmService implements DeviceProtocolService {
           value: databases.length,
           unit: 'databases',
           metadata: { databases },
+        })
+      }
+
+      if (activeQueriesList.length > 0) {
+        metrics.push({
+          identifier: 'active_queries_list',
+          value: activeQueriesList.length,
+          unit: 'queries',
+          metadata: { queries: activeQueriesList },
+        })
+        metrics.push({
+          identifier: 'active_queries',
+          value: activeQueriesList.length,
+          unit: 'queries',
         })
       }
     }
@@ -1219,6 +1250,40 @@ export default class WinrmService implements DeviceProtocolService {
         unit: 'queries',
         metadata: { queries: mergedSlowQueries },
       })
+    }
+
+    // 5. Open Tables
+    if (data.openoutput && typeof data.openoutput === 'string') {
+      const openOutput = data.openoutput
+      const blocks = openOutput.split('***************************')
+      const tables: any[] = []
+
+      blocks.forEach((block: string) => {
+        if (!block.trim()) return
+
+        const dbMatch = block.match(/Database:\s+([^\n]+)/i) || block.match(/db:\s+([^\n]+)/i)
+        const tableMatch = block.match(/Table:\s+([^\n]+)/i)
+        const inUseMatch = block.match(/In_use:\s+(\d+)/i)
+        const lockedMatch = block.match(/Name_locked:\s+(\d+)/i)
+
+        if (tableMatch) {
+          tables.push({
+            db: dbMatch ? dbMatch[1].trim() : 'unknown',
+            table: tableMatch[1].trim(),
+            in_use: inUseMatch ? parseInt(inUseMatch[1], 10) : 0,
+            locked: lockedMatch ? parseInt(lockedMatch[1], 10) : 0,
+          })
+        }
+      })
+
+      if (tables.length > 0) {
+        metrics.push({
+          identifier: 'open_tables_list',
+          value: tables.length,
+          unit: 'tables',
+          metadata: { tables },
+        })
+      }
     }
 
     return metrics
