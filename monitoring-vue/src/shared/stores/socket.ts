@@ -25,22 +25,13 @@ export const useSocketStore = defineStore('socket', () => {
     });
   }
 
-  function connect(deviceId?: string | number) {
-    const currentDeviceId = (socket.auth as any)?.deviceId;
-    const newDeviceId = deviceId ? String(deviceId) : undefined;
-
-    if (currentDeviceId !== newDeviceId) {
-      if (socket.connected) {
-        socket.disconnect();
-      }
-      
-      if (newDeviceId) {
-        socket.auth = { ...(socket.auth as any), deviceId: newDeviceId };
-      } else {
-        if (socket.auth && typeof socket.auth === 'object') {
-          delete (socket.auth as any).deviceId;
-        }
-      }
+  function connect() {
+    // Always sync the latest token before attempting any connection
+    const token = localStorage.getItem("token") || undefined;
+    if (typeof socket.auth !== 'object') {
+      socket.auth = { token };
+    } else {
+      (socket.auth as any).token = token;
     }
 
     if (!socket.connected) {

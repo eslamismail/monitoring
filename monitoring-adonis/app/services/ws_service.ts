@@ -164,12 +164,6 @@ class WsService {
         socket.data.user = user
         socket.data.subscriptions = new Set<string>()
 
-        // Extract deviceId if present in handshake
-        const deviceId = socket.handshake.auth.deviceId || socket.handshake.query.deviceId
-        if (deviceId) {
-          socket.data.deviceId = deviceId
-        }
-
         // Renew token on activity
         const authService = await app.container.make(AuthService)
         await authService.renewToken(parsedToken.identifier)
@@ -183,27 +177,12 @@ class WsService {
 
     this.io.on('connection', async (socket) => {
       const user = socket.data.user as User
-      const handshakeDeviceId = socket.data.deviceId as string | undefined
       logger.info(`Client connected: ${socket.id} (User: ${user?.email ?? 'unknown'})`)
 
       const userRoom = `room:user:${user.id}`
       await socket.join(userRoom)
       const subscriptions = socket.data.subscriptions as Set<string>
       subscriptions.add(userRoom)
-
-      // Automatically join Device Room if provided
-      if (handshakeDeviceId) {
-        const deviceRoom = `room:device:${handshakeDeviceId}`
-        const allowed = await isRoomJoinAllowed(user, deviceRoom)
-        if (allowed) {
-          await socket.join(deviceRoom)
-          subscriptions.add(deviceRoom)
-          const parsedId = Number.parseInt(handshakeDeviceId, 10)
-          this.startDockerPolling(parsedId)
-          this.startConnectionsPolling(parsedId)
-          logger.info(`Socket ${socket.id} auto-joined device room: ${deviceRoom}`)
-        }
-      }
 
       try {
         await UserSocket.create({

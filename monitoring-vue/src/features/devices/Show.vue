@@ -60,7 +60,7 @@ const {
   hasAcknowledgedIssues,
 } = useDeviceStatus();
 const { baseLineOptions, createLineDataset, metricColors } = useChartOptions();
-const { on, emit, connect, isConnected } = useSocket();
+const { join, on, emit, connect, isConnected } = useSocket();
 
 const device = ref(null);
 const loading = ref(true);
@@ -274,9 +274,9 @@ onMounted(() => {
   }, 1000);
 
   const deviceId = route.params.id;
-  connect(deviceId);
+  connect();
 
-  on("device.updated", (event) => {
+  join(`room:device:${deviceId}`).on("device.updated", (event) => {
     if (event.status && device.value && device.value.status !== event.status) {
       device.value.status = event.status;
     }

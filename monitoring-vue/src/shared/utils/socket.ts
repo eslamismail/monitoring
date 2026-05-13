@@ -2,7 +2,7 @@ import { io, type Socket } from "socket.io-client";
 
 const url = import.meta.env.VITE_SOCKET_URL || "http://localhost:3333";
 
-function readToken(): string | undefined {
+export function readToken(): string | undefined {
   const t = localStorage.getItem("token");
   return t || undefined;
 }
@@ -19,14 +19,18 @@ export const socket: Socket = io(url, {
   reconnectionAttempts: Infinity,
   reconnectionDelay: 1000,
   reconnectionDelayMax: 10000,
-  auth: (cb) => {
-    cb({ token: readToken() });
+  auth: {
+    token: readToken(),
   },
 });
 
 socket.io.on("reconnect_attempt", () => {
   const token = readToken();
-  socket.auth = token ? { token } : {};
+  if (socket.auth && typeof socket.auth === 'object') {
+    (socket.auth as any).token = token;
+  } else {
+    socket.auth = { token };
+  }
 });
 
 export default socket;

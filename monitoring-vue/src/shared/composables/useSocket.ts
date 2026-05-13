@@ -8,17 +8,34 @@ type EventHandler = (...args: any[]) => void;
 /**
  * Lifecycle-aware WebSocket composable.
  *
- * All listeners registered via `on()` are automatically removed on
- * component unmount. Rooms are implicitly joined by the backend based on
- * the `deviceId` passed during connection.
+ * Provides a clean `join(room).on(event, handler)` pattern.
+ * Automatically cleans up listeners and leaves joined rooms on component unmount.
  */
 export function useSocket() {
   const listeners: { event: string; handler: EventHandler }[] = [];
+  const joinedRooms: string[] = [];
   
   const socketStore = useSocketStore();
   const { isConnected, connectionError } = storeToRefs(socketStore);
 
-  /** Register a socket event listener — auto-cleaned on unmount */
+  /** Join a room and return a chainable object for event registration */
+  const join = (room: string) => {
+    socket.emit('join', room);
+    if (!joinedRooms.includes(room)) {
+      joinedRooms.push(room);
+    }
+    
+    const chainable = {
+      on: (event: string, handler: EventHandler) => {
+        socket.on(event, handler);
+        listeners.push({ event, handler });
+        return chainable;
+      }
+    };
+    return chainable;
+  };
+
+  /** Register a global socket event listener — auto-cleaned on unmount */
   const on = (event: string, handler: EventHandler) => {
     socket.on(event, handler);
     listeners.push({ event, handler });
@@ -29,9 +46,9 @@ export function useSocket() {
     socket.emit(event, ...args);
   };
 
-  /** Connect the socket (if not already connected or if deviceId changes) */
-  const connect = (deviceId?: string | number) => {
-    socketStore.connect(deviceId);
+  /** Connect the socket */
+  const connect = () => {
+    socketStore.connect();
   };
 
   /** Disconnect the socket */
@@ -39,15 +56,21 @@ export function useSocket() {
     socketStore.disconnect();
   };
 
-  // Cleanup on unmount: remove all listeners
+  // Cleanup on unmount: remove all listeners and leave joined rooms
   onUnmounted(() => {
     for (const { event, handler } of listeners) {
       socket.off(event, handler);
     }
     listeners.length = 0;
+    
+    for (const room of joinedRooms) {
+      socket.emit('leave', room);
+    }
+    joinedRooms.length = 0;
   });
 
   return { 
+    join,
     on, 
     emit, 
     isConnected, 
