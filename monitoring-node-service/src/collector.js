@@ -243,7 +243,10 @@ export class SystemCollector {
           return mappings[host];
         }
       } catch (e) {
-        console.warn("[Collector] Failed to parse HOST_MAP env var:", e.message);
+        console.warn(
+          "[Collector] Failed to parse HOST_MAP env var:",
+          e.message,
+        );
       }
     }
 
@@ -622,301 +625,290 @@ export class SystemCollector {
 
   async fetchDatabaseMetrics(config = {}) {
     const metrics = [];
+    let connection;
     try {
       const mergedConfig = { ...this.dbConfig, ...config };
-      const { host, port, username, password, type } = mergedConfig;
+      const { host, port, username, password } = mergedConfig;
 
-      const dbUser = username;
-      const dbPass = password;
-      const dbPort = port || 3306;
-      let dbHost = host || "127.0.0.1";
+      const resolvedHost = await this._resolveHost(host);
+      console.log(
+        `[DEBUG] Connecting to MySQL at ${resolvedHost || "127.0.0.1"}:${port || 3306}`,
+      );
 
-      // Auto-detect if dbHost is a running Docker container
-      const containerId = await this.executeCommand(
-        `docker ps -q -f name=^${dbHost}$`,
-        {},
-        { silent: true },
-      )
-        .then((out) => out?.trim())
-        .catch(() => null);
+      connection = await mysql.createConnection({
+        host: resolvedHost || "127.0.0.1",
+        port: parseInt(port) || 3306,
+        user: username,
+        password: password,
+        connectTimeout: 5000,
+      });
 
-      const isDocker = !!containerId || type === "docker";
+      console.log("[DEBUG] MySQL connected successfully");
 
-      // If host is localhost, force 127.0.0.1 to avoid socket/named pipe issues
-      if (dbHost === "localhost") dbHost = "127.0.0.1";
-
-      const env = {};
-      if (dbPass) env.MYSQL_PWD = dbPass;
-
-      // Base authentication and connection arguments
-      const commonArgs = `--connect-timeout=5 --protocol=tcp`;
-
-      let auth = `${commonArgs}`;
-      if (dbUser) auth += ` -u${dbUser}`;
-
-      // When using Docker exec, we usually connect to localhost inside the container
-      if (isDocker) {
-        auth += ` -h127.0.0.1`;
-        // Some docker environments prefer -p directly
-        if (dbPass) auth += ` -p${dbPass}`;
-      } else {
-        if (dbPort) auth += ` -P${dbPort}`;
-        auth += ` -h${dbHost}`;
-      }
-
-      const runCmd = async (baseCmd) => {
-        let fullCmd = baseCmd;
-        let finalEnv = { ...env };
-
-        if (isDocker) {
-          // Explicitly pass MYSQL_PWD to docker exec
-          fullCmd = `docker exec -i -e MYSQL_PWD=${dbPass || ""} ${dbHost} ${baseCmd}`;
-          finalEnv = {}; // Clear host env since we passed it via -e
+      // Helper for case-insensitive property access
+      const getRowVal = (row, key) => {
+        if (!row) return null;
+        const lowKey = key.toLowerCase();
+        for (const k in row) {
+          if (k.toLowerCase() === lowKey) return row[k];
         }
-
-        return this.executeCommand(fullCmd, finalEnv, { silent: false }).catch(
-          (err) => {
-            console.error(`[Database] Command failed: ${fullCmd}`, err.message);
-            return null;
-          },
-        );
+        return null;
       };
 
-      console.log(
-        `[Database] Mode: ${isDocker ? "Docker (exec)" : "Network (TCP)"} for ${dbHost}`,
-      );
+      // 1. General status
+      console.log("[DEBUG] Fetching MySQL global status");
+      const [statusRows] = await connection.execute("SHOW GLOBAL STATUS");
+      const statusMap = {};
+      statusRows.forEach((row) => {
+        const key = getRowVal(row, "Variable_name") || "";
+        statusMap[key.toLowerCase()] = getRowVal(row, "Value");
+      });
 
-      // 1. Try to get general status via mysqladmin (fast)
-      const statusOutput = await runCmd(`mysqladmin ${auth} status`);
+      const uptime = parseInt(statusMap["uptime"]);
+      const threads = parseInt(statusMap["threads_connected"]);
+      const questions = parseInt(statusMap["questions"]);
+      const slowQueriesCount = parseInt(statusMap["slow_queries"]);
+      const opens = parseInt(statusMap["opened_tables"]);
+      const openTablesCount = parseInt(statusMap["open_tables"]);
+      const queriesCount = parseInt(statusMap["queries"]) || questions;
+      const queriesPerSec = queriesCount / (uptime || 1);
 
-      if (statusOutput) {
-        // Example output: Uptime: 1234  Threads: 5  Questions: 678 ...
-        const uptime = statusOutput.match(/Uptime:\s+(\d+)/);
-        const threads = statusOutput.match(/Threads:\s+(\d+)/);
-        const questions = statusOutput.match(/Questions:\s+(\d+)/);
-        const slowQueries = statusOutput.match(/Slow queries:\s+(\d+)/);
-        const opens = statusOutput.match(/Opens:\s+(\d+)/);
-        const flushTables = statusOutput.match(/Flush tables:\s+(\d+)/);
-        const openTables = statusOutput.match(/Open tables:\s+(\d+)/);
-        const qps = statusOutput.match(/Queries per second avg:\s+([\d.]+)/);
+      const baseMeta = { db_type: "mysql" };
 
-        if (uptime)
-          metrics.push({
-            identifier: "uptime",
-            value: parseInt(uptime[1]),
-            unit: "seconds",
-          });
-        if (threads)
-          metrics.push({
-            identifier: "threads",
-            value: parseInt(threads[1]),
-            unit: "threads",
-          });
-        if (questions)
-          metrics.push({
-            identifier: "questions",
-            value: parseInt(questions[1]),
-            unit: "queries",
-          });
-        if (slowQueries)
-          metrics.push({
-            identifier: "slow_queries",
-            value: parseInt(slowQueries[1]),
-            unit: "queries",
-          });
-        if (opens)
-          metrics.push({
-            identifier: "opens",
-            value: parseInt(opens[1]),
-            unit: "tables",
-          });
-        if (flushTables)
-          metrics.push({
-            identifier: "flush_tables",
-            value: parseInt(flushTables[1]),
-            unit: "tables",
-          });
-        if (openTables)
-          metrics.push({
-            identifier: "open_tables",
-            value: parseInt(openTables[1]),
-            unit: "tables",
-          });
-        if (qps)
-          metrics.push({
-            identifier: "queries_per_second_avg",
-            value: parseFloat(qps[1]),
-            unit: "qps",
-          });
-      }
-
-      // 2. Try to get replication status
-      const slaveOutput = await runCmd(
-        `mysql ${auth} -e "SHOW SLAVE STATUS\\G"`,
-      );
-
-      if (slaveOutput) {
-        const ioRunning = slaveOutput.match(/Slave_IO_Running:\s+(\w+)/);
-        const sqlRunning = slaveOutput.match(/Slave_SQL_Running:\s+(\w+)/);
-        const behind = slaveOutput.match(/Seconds_Behind_Master:\s+(\d+)/);
-
-        if (ioRunning)
-          metrics.push({
-            identifier: "slave_io_running",
-            value: ioRunning[1].toLowerCase() === "yes" ? 1 : 0,
-            unit: "status",
-            metadata: { text: ioRunning[1] },
-          });
-        if (sqlRunning)
-          metrics.push({
-            identifier: "slave_sql_running",
-            value: sqlRunning[1].toLowerCase() === "yes" ? 1 : 0,
-            unit: "status",
-            metadata: { text: sqlRunning[1] },
-          });
-        if (behind)
-          metrics.push({
-            identifier: "seconds_behind_master",
-            value: parseInt(behind[1]),
-            unit: "seconds",
-          });
-      }
-
-      // 3. Get active databases with connection counts and find slow queries
-      const processOutput = await runCmd(
-        `mysql ${auth} -e "SHOW FULL PROCESSLIST\\G"`,
-      );
-
-      if (processOutput) {
-        const blocks = processOutput.split("***************************");
-        const dbCounts = {};
-        const activeQueries = {};
-        const activeQueriesList = [];
-        const slowQueriesList = [];
-
-        blocks.forEach((block) => {
-          if (!block.trim()) return;
-
-          const idMatch = block.match(/Id:\s+(\d+)/);
-          const userMatch = block.match(/User:\s+([^\n]+)/);
-          const hostMatch = block.match(/Host:\s+([^\n]+)/);
-          const dbMatch = block.match(/db:\s+([^\n]+)/);
-          const commandMatch = block.match(/Command:\s+([^\n]+)/);
-          const timeMatch = block.match(/Time:\s+(\d+)/);
-          const stateMatch = block.match(/State:\s+([^\n]+)/);
-          const infoMatch = block.match(/Info:\s+([\s\S]+)$/);
-
-          if (idMatch) {
-            const dbName =
-              !dbMatch || dbMatch[1].trim() === "NULL"
-                ? "system"
-                : dbMatch[1].trim();
-            const command = commandMatch ? commandMatch[1].trim() : "Sleep";
-            const time = timeMatch ? parseInt(timeMatch[1]) : 0;
-            const info = infoMatch ? infoMatch[1].trim() : "";
-            const user = userMatch ? userMatch[1].trim() : "";
-            const host = hostMatch ? hostMatch[1].trim() : "";
-            const state = stateMatch ? stateMatch[1].trim() : "";
-
-            dbCounts[dbName] = (dbCounts[dbName] || 0) + 1;
-            if (
-              command !== "Sleep" &&
-              command !== "Connect" &&
-              command !== "Binlog Dump"
-            ) {
-              activeQueries[dbName] = (activeQueries[dbName] || 0) + 1;
-
-              if (info && !info.includes("SHOW FULL PROCESSLIST")) {
-                const qData = {
-                  id: idMatch[1],
-                  user,
-                  host,
-                  db: dbName,
-                  time,
-                  state,
-                  query: info,
-                };
-                activeQueriesList.push(qData);
-                if (time >= 5) slowQueriesList.push(qData);
-              }
-            }
-          }
+      if (uptime)
+        metrics.push({
+          identifier: "uptime",
+          value: uptime,
+          unit: "seconds",
+          metadata: baseMeta,
+        });
+      if (threads)
+        metrics.push({
+          identifier: "threads",
+          value: threads,
+          unit: "threads",
+          metadata: baseMeta,
+        });
+      if (questions)
+        metrics.push({
+          identifier: "questions",
+          value: questions,
+          unit: "queries",
+          metadata: baseMeta,
+        });
+      if (!isNaN(slowQueriesCount))
+        metrics.push({
+          identifier: "slow_queries",
+          value: slowQueriesCount,
+          unit: "queries",
+          metadata: baseMeta,
+        });
+      if (opens)
+        metrics.push({
+          identifier: "opens",
+          value: opens,
+          unit: "tables",
+          metadata: baseMeta,
+        });
+      if (!isNaN(openTablesCount))
+        metrics.push({
+          identifier: "open_tables",
+          value: openTablesCount,
+          unit: "tables",
+          metadata: baseMeta,
+        });
+      if (!isNaN(queriesPerSec))
+        metrics.push({
+          identifier: "queries_per_second_avg",
+          value: parseFloat(queriesPerSec.toFixed(2)),
+          unit: "qps",
+          metadata: baseMeta,
         });
 
-        const databases = Object.keys(dbCounts).map((name) => ({
-          name,
-          connections: dbCounts[name],
-          active_queries: activeQueries[name] || 0,
-        }));
-
-        if (databases.length > 0) {
+      // 2. Replication status
+      try {
+        console.log("[DEBUG] Fetching MySQL slave status");
+        const [slaveRows] = await connection.execute("SHOW SLAVE STATUS");
+        if (slaveRows.length > 0) {
+          const slave = slaveRows[0];
           metrics.push({
-            identifier: "active_databases_list",
-            value: databases.length,
-            unit: "databases",
-            metadata: { databases },
+            identifier: "slave_io_running",
+            value: getRowVal(slave, "Slave_IO_Running") === "Yes" ? 1 : 0,
+            unit: "status",
+            metadata: {
+              ...baseMeta,
+              text: getRowVal(slave, "Slave_IO_Running"),
+            },
           });
+          metrics.push({
+            identifier: "slave_sql_running",
+            value: getRowVal(slave, "Slave_SQL_Running") === "Yes" ? 1 : 0,
+            unit: "status",
+            metadata: {
+              ...baseMeta,
+              text: getRowVal(slave, "Slave_SQL_Running"),
+            },
+          });
+          const behind = getRowVal(slave, "Seconds_Behind_Master");
+          if (behind !== null && behind !== undefined) {
+            metrics.push({
+              identifier: "seconds_behind_master",
+              value: parseInt(behind),
+              unit: "seconds",
+              metadata: baseMeta,
+            });
+          }
         }
+      } catch (e) {
+        console.log("[DEBUG] Failed to fetch slave status:", e.message);
+      }
 
-        if (activeQueriesList.length > 0) {
-          metrics.push({
-            identifier: "active_queries_list",
-            value: activeQueriesList.length,
-            unit: "queries",
-            metadata: { queries: activeQueriesList },
-          });
-          metrics.push({
-            identifier: "active_queries",
-            value: activeQueriesList.length,
-            unit: "queries",
-          });
-        }
-
-        // 4. Try to get historical slow queries from mysql.slow_log if available
-        const historyOutput = await runCmd(
-          `mysql ${auth} -e "SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20\\G"`,
+      // 3. Process list & Active Queries
+      console.log("[DEBUG] Fetching MySQL process list");
+      const [processRows] = await connection.query("SHOW FULL PROCESSLIST");
+      console.log(`[DEBUG] Found ${processRows.length} process rows`);
+      if (processRows.length > 0) {
+        console.log(
+          "[DEBUG] Raw first process row:",
+          JSON.stringify(processRows[0]),
         );
+      }
+      const dbCounts = {};
+      const activeQueriesMap = {};
+      const activeQueriesList = [];
+      const liveSlowQueries = [];
 
-        const historicalSlowQueries = [];
-        if (historyOutput) {
-          const hBlocks = historyOutput.split("***************************");
-          hBlocks.forEach((block) => {
-            if (!block.trim()) return;
-            const timeMatch = block.match(/start_time:\s+([^\n]+)/);
-            const userMatch = block.match(/user_host:\s+([^\n]+)/);
-            const qTimeMatch = block.match(/query_time:\s+([^\n]+)/);
-            const dbMatch = block.match(/db:\s+([^\n]+)/);
-            const queryMatch = block.match(/query:\s+([\s\S]+)$/);
+      processRows.forEach((row) => {
+        const dbName = getRowVal(row, "db") || "system";
+        const command = getRowVal(row, "Command") || "Sleep";
+        const time = parseInt(getRowVal(row, "Time")) || 0;
+        const info = getRowVal(row, "Info");
+        const user = getRowVal(row, "User") || "";
+        const host = getRowVal(row, "Host") || "";
+        const state = getRowVal(row, "State") || "";
+        const id = getRowVal(row, "Id") || "0";
 
-            if (queryMatch) {
-              const qTimeStr = qTimeMatch ? qTimeMatch[1].trim() : "00:00:00";
-              const parts = qTimeStr.split(":");
-              let seconds = 0;
-              if (parts.length === 3) {
-                seconds =
-                  parseFloat(parts[0]) * 3600 +
-                  parseFloat(parts[1]) * 60 +
-                  parseFloat(parts[2]);
-              }
+        dbCounts[dbName] = (dbCounts[dbName] || 0) + 1;
 
-              historicalSlowQueries.push({
-                id: "HIST",
-                user: userMatch ? userMatch[1].trim() : "",
-                db:
-                  !dbMatch || dbMatch[1].trim() === "NULL"
-                    ? "system"
-                    : dbMatch[1].trim(),
-                time: Math.round(seconds),
-                query: queryMatch[1].trim(),
-                start_time: timeMatch ? timeMatch[1].trim() : null,
-                is_historical: true,
-              });
+        // Count as active if it's not Sleeping/System background
+        if (
+          command !== "Sleep" &&
+          command !== "Connect" &&
+          command !== "Binlog Dump" &&
+          command !== "Daemon"
+        ) {
+          activeQueriesMap[dbName] = (activeQueriesMap[dbName] || 0) + 1;
+
+          if (info && !String(info).includes("SHOW FULL PROCESSLIST")) {
+            const qData = {
+              id: String(id),
+              user,
+              host,
+              db: dbName,
+              time,
+              state,
+              query: String(info),
+            };
+            activeQueriesList.push(qData);
+            if (time >= 5) liveSlowQueries.push(qData);
+          }
+        }
+      });
+
+      const databases = Object.keys(dbCounts).map((name) => ({
+        name,
+        connections: dbCounts[name],
+        active_queries: activeQueriesMap[name] || 0,
+      }));
+
+      if (databases.length > 0) {
+        metrics.push({
+          identifier: "active_databases_list",
+          value: databases.length,
+          unit: "databases",
+          metadata: { ...baseMeta, databases },
+        });
+      }
+
+      if (activeQueriesList.length > 0) {
+        metrics.push({
+          identifier: "active_queries_list",
+          value: activeQueriesList.length,
+          unit: "queries",
+          metadata: { ...baseMeta, queries: activeQueriesList },
+        });
+        metrics.push({
+          identifier: "active_queries",
+          value: activeQueriesList.length,
+          unit: "queries",
+          metadata: baseMeta,
+        });
+      }
+
+      // 4. Historical Slow Queries
+      try {
+        console.log("[DEBUG] Fetching MySQL slow queries");
+        let historicalSlowQueries = [];
+
+        try {
+          const [slowRows] = await connection.query(
+            "SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20",
+          );
+          historicalSlowQueries = slowRows.map((row) => {
+            const parts = String(getRowVal(row, "query_time")).split(":");
+            let seconds = 0;
+            if (parts.length === 3) {
+              seconds =
+                parseFloat(parts[0]) * 3600 +
+                parseFloat(parts[1]) * 60 +
+                parseFloat(parts[2]);
             }
+            return {
+              id: "HIST",
+              user: getRowVal(row, "user_host"),
+              db: getRowVal(row, "db") || "system",
+              time: Math.round(seconds),
+              query: getRowVal(row, "query"),
+              start_time: getRowVal(row, "start_time"),
+              is_historical: true,
+            };
           });
+        } catch (slowLogErr) {
+          console.log(
+            "[DEBUG] mysql.slow_log table not available, trying performance_schema...",
+          );
+          try {
+            const [psRows] = await connection.query(`
+              SELECT 
+                s.EVENT_ID as id,
+                t.PROCESSLIST_USER as user,
+                s.CURRENT_SCHEMA as db,
+                ROUND(s.TIMER_WAIT / 1000000000000, 2) as time,
+                s.SQL_TEXT as query
+              FROM performance_schema.events_statements_history_long s
+              JOIN performance_schema.threads t ON s.THREAD_ID = t.THREAD_ID
+              WHERE s.TIMER_WAIT > 5000000000
+              ORDER BY s.TIMER_WAIT DESC
+              LIMIT 20
+            `);
+            historicalSlowQueries = psRows.map((row) => ({
+              id: "PS_" + getRowVal(row, "id"),
+              user: getRowVal(row, "user"),
+              db: getRowVal(row, "db") || "system",
+              time: Math.round(getRowVal(row, "time")),
+              query: getRowVal(row, "query"),
+              is_historical: true,
+            }));
+          } catch (psErr) {
+            console.log(
+              "[DEBUG] Failed to fetch performance_schema:",
+              psErr.message,
+            );
+          }
         }
 
-        const mergedSlowQueries = [...slowQueriesList];
-        const liveQueriesText = new Set(slowQueriesList.map((q) => q.query));
+        const mergedSlowQueries = [...liveSlowQueries];
+        const liveQueriesText = new Set(liveSlowQueries.map((q) => q.query));
         historicalSlowQueries.forEach((hq) => {
           if (!liveQueriesText.has(hq.query)) mergedSlowQueries.push(hq);
         });
@@ -926,53 +918,68 @@ export class SystemCollector {
             identifier: "slow_queries_list",
             value: mergedSlowQueries.length,
             unit: "queries",
-            metadata: { queries: mergedSlowQueries },
+            metadata: { ...baseMeta, queries: mergedSlowQueries },
           });
           metrics.push({
             identifier: "slow_queries",
             value: mergedSlowQueries.length,
             unit: "queries",
+            metadata: baseMeta,
           });
         }
+      } catch (e) {
+        console.log("[DEBUG] Failed to fetch slow queries:", e.message);
+      }
 
-        // 5. Try to get open tables
-        const openOutput = await runCmd(
-          `mysql ${auth} -e "SHOW OPEN TABLES WHERE In_use > 0 OR Name_locked > 0\\G"`,
+      // 5. Open tables
+      try {
+        console.log("[DEBUG] Fetching MySQL open tables");
+        let [openRows] = await connection.query(
+          "SHOW OPEN TABLES WHERE In_use > 0 OR Name_locked > 0",
         );
-        if (openOutput) {
-          const oBlocks = openOutput.split("***************************");
-          const openTablesList = [];
-          oBlocks.forEach((block) => {
-            if (!block.trim()) return;
-            const dbMatch = block.match(/Database:\s+([^\n]+)/);
-            const tableMatch = block.match(/Table:\s+([^\n]+)/);
-            const inUseMatch = block.match(/In_use:\s+(\d+)/);
-            const lockedMatch = block.match(/Name_locked:\s+(\d+)/);
-
-            if (tableMatch) {
-              openTablesList.push({
-                db: dbMatch ? dbMatch[1].trim() : "",
-                table: tableMatch[1].trim(),
-                in_use: inUseMatch ? parseInt(inUseMatch[1]) : 0,
-                locked: lockedMatch ? parseInt(lockedMatch[1]) : 0,
-              });
-            }
-          });
-
-          if (openTablesList.length > 0) {
-            metrics.push({
-              identifier: "open_tables_list",
-              value: openTablesList.length,
-              unit: "tables",
-              metadata: { tables: openTablesList },
-            });
-          }
+        if (openRows.length === 0) {
+          console.log(
+            "[DEBUG] SHOW OPEN TABLES returned nothing, falling back to information_schema...",
+          );
+          const [schemaRows] = await connection.query(
+            "SELECT TABLE_SCHEMA as `Database`, TABLE_NAME as `Table`, 0 as In_use, 0 as Name_locked FROM information_schema.tables WHERE TABLE_SCHEMA NOT IN ('information_schema', 'mysql', 'performance_schema', 'sys') LIMIT 20",
+          );
+          openRows = schemaRows;
         }
+
+        console.log(`[DEBUG] Found ${openRows.length} table rows for display`);
+        if (openRows.length > 0) {
+          console.log(
+            "[DEBUG] Raw first table row:",
+            JSON.stringify(openRows[0]),
+          );
+        }
+
+        const openTablesList = openRows.map((row) => ({
+          db: getRowVal(row, "Database") || getRowVal(row, "db") || "",
+          table: getRowVal(row, "Table") || "",
+          in_use: parseInt(getRowVal(row, "In_use")) || 0,
+          locked: parseInt(getRowVal(row, "Name_locked")) || 0,
+        }));
+
+        if (openTablesList.length > 0) {
+          metrics.push({
+            identifier: "open_tables_list",
+            value: openTablesList.length,
+            unit: "tables",
+            metadata: { ...baseMeta, tables: openTablesList },
+          });
+        }
+      } catch (e) {
+        console.log("[DEBUG] Failed to fetch open tables:", e.message);
       }
     } catch (err) {
-      if (err.message && !err.message.includes("Execution failed")) {
-        console.error("Database metrics collection failed:", err.message);
-      }
+      console.error("[Database] Collection failed:", err.message);
+    } finally {
+      if (connection) await connection.end();
+      console.log(
+        `[DEBUG] MySQL collection complete. Sent ${metrics.length} metrics.`,
+      );
     }
     return metrics;
   }
