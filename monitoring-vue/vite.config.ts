@@ -7,14 +7,6 @@ const shared = fileURLToPath(new URL("./src/shared", import.meta.url));
 
 // https://vite.dev/config/
 export default defineConfig({
-  server: {
-    host: true,
-    allowedHosts: ["test.monitorapp.app"],
-    hmr: {
-      host: "test.monitorapp.app",
-      protocol: "wss",
-    },
-  },
   plugins: [vue()],
   resolve: {
     alias: {
@@ -41,34 +33,12 @@ export default defineConfig({
       "@composables": fileURLToPath(
         new URL("./src/shared/composables", import.meta.url),
       ),
-      "@plugins": fileURLToPath(new URL("./src/shared/plugins", import.meta.url)),
+      "@plugins": fileURLToPath(
+        new URL("./src/shared/plugins", import.meta.url),
+      ),
     },
   },
   build: {
     assetsInlineLimit: 0,
-    cssCodeSplit: true,
-    chunkSizeWarningLimit: 1000,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (id.includes("node_modules")) {
-            if (id.includes("vuetify")) return "vendor-vuetify";
-            if (id.includes("highcharts")) return "vendor-highcharts";
-            if (id.includes("chart.js") || id.includes("vue-chartjs"))
-              return "vendor-charts";
-            if (id.includes("moment")) return "vendor-moment";
-            if (id.includes("axios") || id.includes("socket.io-client"))
-              return "vendor-network";
-            if (
-              id.includes("vue") ||
-              id.includes("vue-router") ||
-              id.includes("pinia")
-            )
-              return "vendor-core";
-            return "vendor";
-          }
-        },
-      },
-    },
   },
 });

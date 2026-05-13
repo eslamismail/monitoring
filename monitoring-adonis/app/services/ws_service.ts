@@ -34,7 +34,7 @@ function resolveSocketCors(): boolean | string | string[] {
 async function isRoomJoinAllowed(user: User, room: string): Promise<boolean> {
   if (!room || typeof room !== 'string') return false
 
-  const userRoom = `user:${user.id}`
+  const userRoom = `room:user:${user.id}`
   if (room === userRoom) {
     return true
   }
@@ -43,7 +43,7 @@ async function isRoomJoinAllowed(user: User, room: string): Promise<boolean> {
     return true
   }
 
-  const deviceMatch = /^device\.(\d+)$/.exec(room)
+  const deviceMatch = /^room:device:(\d+)$/.exec(room)
   if (deviceMatch) {
     const deviceId = Number.parseInt(deviceMatch[1]!, 10)
     const owned = await Device.query().where('id', deviceId).where('user_id', user.id).first()
@@ -68,7 +68,7 @@ class WsService {
     }
 
     const userId = typeof target === 'number' ? target : target.id
-    return this.io.to(`user:${userId}`)
+    return this.io.to(`room:user:${userId}`)
   }
 
   /**
@@ -83,7 +83,7 @@ class WsService {
    */
   public async toUser(user: number | string | User) {
     const id = typeof user === 'object' ? user.id : user
-    return this.to(`user:${id}`)
+    return this.to(`room:user:${id}`)
   }
   private dockerPollers = new Map<number, NodeJS.Timeout>()
   private connectionsPollers = new Map<number, NodeJS.Timeout>()
@@ -164,6 +164,12 @@ class WsService {
         socket.data.user = user
         socket.data.subscriptions = new Set<string>()
 
+        // Extract deviceId if present in handshake
+        const deviceId = socket.handshake.auth.deviceId || socket.handshake.query.deviceId
+        if (deviceId) {
+          socket.data.deviceId = deviceId
+        }
+
         // Renew token on activity
         const authService = await app.container.make(AuthService)
         await authService.renewToken(parsedToken.identifier)
@@ -177,10 +183,27 @@ class WsService {
 
     this.io.on('connection', async (socket) => {
       const user = socket.data.user as User
+      const handshakeDeviceId = socket.data.deviceId as string | undefined
       logger.info(`Client connected: ${socket.id} (User: ${user?.email ?? 'unknown'})`)
 
-      const userRoom = `user:${user.id}`
+      const userRoom = `room:user:${user.id}`
       await socket.join(userRoom)
+      const subscriptions = socket.data.subscriptions as Set<string>
+      subscriptions.add(userRoom)
+
+      // Automatically join Device Room if provided
+      if (handshakeDeviceId) {
+        const deviceRoom = `room:device:${handshakeDeviceId}`
+        const allowed = await isRoomJoinAllowed(user, deviceRoom)
+        if (allowed) {
+          await socket.join(deviceRoom)
+          subscriptions.add(deviceRoom)
+          const parsedId = Number.parseInt(handshakeDeviceId, 10)
+          this.startDockerPolling(parsedId)
+          this.startConnectionsPolling(parsedId)
+          logger.info(`Socket ${socket.id} auto-joined device room: ${deviceRoom}`)
+        }
+      }
 
       try {
         await UserSocket.create({
@@ -208,7 +231,7 @@ class WsService {
         logger.debug(`Socket ${socket.id} subscribed to: ${room}`)
 
         // Check if we need to start Docker polling
-        const deviceMatch = /^device\.(\d+)$/.exec(room)
+        const deviceMatch = /^room:device:(\d+)$/.exec(room)
         if (deviceMatch) {
           const deviceId = Number.parseInt(deviceMatch[1]!, 10)
           this.startDockerPolling(deviceId)
@@ -236,7 +259,7 @@ class WsService {
         logger.debug(`Socket ${socket.id} unsubscribed from: ${room}`)
 
         // Check if we can stop Docker polling
-        const deviceMatch = /^device\.(\d+)$/.exec(room)
+        const deviceMatch = /^room:device:(\d+)$/.exec(room)
         if (deviceMatch) {
           const deviceId = Number.parseInt(deviceMatch[1]!, 10)
           await this.stopDockerPolling(deviceId)
@@ -253,7 +276,7 @@ class WsService {
         const currentSubs = socket.data.subscriptions as Set<string>
         if (currentSubs) {
           for (const room of currentSubs) {
-            const deviceMatch = /^device\.(\d+)$/.exec(room)
+            const deviceMatch = /^room:device:(\d+)$/.exec(room)
             if (deviceMatch) {
               const deviceId = Number.parseInt(deviceMatch[1]!, 10)
               // Use a short delay or process.nextTick to ensure the socket is counted as "gone" from the room
@@ -304,7 +327,7 @@ class WsService {
   }
 
   private async stopDockerPolling(deviceId: number) {
-    const room = `device.${deviceId}`
+    const room = `room:device:${deviceId}`
     // Check if ANY connected socket still has this device in their subscriptions
     const allSockets = await this.io?.fetchSockets()
     const stillInterested = allSockets?.some((s) => {
@@ -466,7 +489,7 @@ class WsService {
   }
 
   private async stopConnectionsPolling(deviceId: number) {
-    const room = `device.${deviceId}`
+    const room = `room:device:${deviceId}`
     const allSockets = await this.io?.fetchSockets()
     const stillInterested = allSockets?.some((s) => {
       const subs = s.data?.subscriptions as Set<string> | undefined
@@ -496,7 +519,7 @@ class WsService {
       if (!owner) return
 
       const connections = await devicesService.getActiveUsers(deviceId, owner)
-      const target = await this.to(`device.${deviceId}`)
+      const target = await this.to(`room:device:${deviceId}`)
       target?.emit('connections.updated', { device_id: deviceId, ...(connections || {}) })
     } catch (error) {
       logger.error(`Error refreshing connections for device ${deviceId}: ${error.message}`)

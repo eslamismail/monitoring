@@ -6,6 +6,7 @@ import { useTheme } from "vuetify";
 import { useAuthStore } from "@stores/auth";
 import { useSettingsStore } from "@stores/settings";
 import { useMonitoringStore } from "@stores/monitoring";
+import { useSocketStore } from "@stores/socket";
 import { useSocket } from "@composables/useSocket";
 import socketInstance from "@utils/socket";
 import axios from "@utils/axios";
@@ -15,14 +16,15 @@ import { MAIN_NAV_ITEMS, MANAGEMENT_NAV_ITEMS } from "@constants/navigation";
 const auth = useAuthStore();
 const settingsStore = useSettingsStore();
 const monitoringStore = useMonitoringStore();
-const { on, connect, disconnect, isConnected: checkConnection } = useSocket();
+const socketStore = useSocketStore();
+const { on, connect, disconnect, isConnected } = useSocket();
 const socket = socketInstance;
 
 watch(
   () => auth.isAuthenticated,
   (val) => {
     if (val) {
-      if (!checkConnection()) connect();
+      if (!isConnected.value) connect();
     } else {
       disconnect();
     }
@@ -156,6 +158,8 @@ onMounted(async () => {
 
   updateTime();
   setInterval(updateTime, 60000);
+
+  socketStore.initializeSocketListeners();
 
   if (auth.isAuthenticated) {
     connect();

@@ -60,11 +60,10 @@ const {
   hasAcknowledgedIssues,
 } = useDeviceStatus();
 const { baseLineOptions, createLineDataset, metricColors } = useChartOptions();
-const { on, emit, join, isConnected: checkConnection } = useSocket();
+const { on, emit, connect, isConnected } = useSocket();
 
 const device = ref(null);
 const loading = ref(true);
-const isConnected = ref(false);
 const isPolling = ref(false);
 const updatingAgent = ref(false);
 const updateConfirmDialog = ref(false);
@@ -274,18 +273,10 @@ onMounted(() => {
     currentTime.value = Date.now();
   }, 1000);
 
-  on("connect", () => {
-    isConnected.value = true;
-  });
-  on("disconnect", () => {
-    isConnected.value = false;
-  });
-
   const deviceId = route.params.id;
-  join(`device.${deviceId}`);
+  connect(deviceId);
 
   on("device.updated", (event) => {
-    isConnected.value = true;
     if (event.status && device.value && device.value.status !== event.status) {
       device.value.status = event.status;
     }

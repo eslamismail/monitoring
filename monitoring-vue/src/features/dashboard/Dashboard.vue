@@ -12,13 +12,12 @@ import type { Device, Incident, PaginatedResponse } from "@types";
 
 const router = useRouter();
 const settingsStore = useSettingsStore();
-const { on, isConnected: checkConnection } = useSocket();
+const { on, isConnected, connect } = useSocket();
 
 // ─── State ──────────────────────────────────────────────────────────
 const liveDevices = ref<Device[]>([]);
 const liveIncidents = ref<Incident[]>([]);
 const lastUpdated = ref<moment.Moment>(moment());
-const isConnected = ref(false);
 const loading = ref(true);
 const now = ref<moment.Moment>(moment()); // ticks every second
 
@@ -203,8 +202,6 @@ const fetchData = async () => {
 };
 
 // ─── WebSocket Handlers ───────────────────────────────────────────
-const onConnect = () => (isConnected.value = true);
-const onDisconnect = () => (isConnected.value = false);
 
 const onDashboardUpdated = (event: any) => {
   lastUpdated.value = moment();
@@ -325,6 +322,7 @@ const onMetricsUpdated = (event: any) => {
 
 // ─── Lifecycle ────────────────────────────────────────────────────
 onMounted(() => {
+  connect();
   fetchData();
 
   // Clock: tick every second
@@ -332,14 +330,10 @@ onMounted(() => {
     now.value = moment();
   }, 1000);
 
-  on("connect", onConnect);
-  on("disconnect", onDisconnect);
   on("dashboard.updated", onDashboardUpdated);
   on("alert.triggered", onAlertTriggered);
   on("incident.updated", onIncidentUpdated);
   on("metrics.updated", onMetricsUpdated);
-
-  if (checkConnection()) onConnect();
 });
 
 onUnmounted(() => {

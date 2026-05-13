@@ -110,6 +110,6 @@ export default class BroadcastService {
     payload: any
   ): Promise<void> {
     const id = typeof user === 'object' ? user.id : user
-    return this.emit(`user:${id}`, event, payload)
+    return this.emit(`room:user:${id}`, event, payload)
   }
 }
