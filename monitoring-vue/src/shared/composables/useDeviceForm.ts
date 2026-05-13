@@ -209,6 +209,12 @@ export function useDeviceForm() {
       }));
     }
 
+    // Always clear sensitive fields in edit mode
+    form.snmp_auth_password = "";
+    form.snmp_priv_password = "";
+    form.winrm_password = "";
+    form.agent_token = "";
+
     // Load database configs
     if (device.databases && Array.isArray(device.databases)) {
       form.databases = device.databases.map((db: any) => ({
@@ -218,7 +224,7 @@ export function useDeviceForm() {
         db_host: db.db_host || db.dbHost || "127.0.0.1",
         db_port: db.db_port || db.dbPort || 3306,
         db_username: db.db_username || db.dbUsername || "",
-        db_password: db.db_password || db.dbPassword || "",
+        db_password: "", // Always clear database passwords in edit mode
         is_active: db.is_active !== undefined ? !!db.is_active : true,
       }));
     }

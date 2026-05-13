@@ -481,6 +481,20 @@ export default class DevicesService {
 
   async update(id: number, data: any, user: User) {
     const device = await this.show(id, user)
+
+    // Remove empty sensitive fields to avoid overwriting existing values
+    const sensitiveFields = [
+      'snmp_auth_password',
+      'snmp_priv_password',
+      'winrm_password',
+      'agent_token',
+    ]
+    for (const field of sensitiveFields) {
+      if (data[field] === '') {
+        delete data[field]
+      }
+    }
+
     device.merge(data)
     await device.save()
 
@@ -508,18 +522,24 @@ export default class DevicesService {
       for (const dbData of data.databases) {
         if (dbData.id) {
           // Update existing
+          const updateData: any = {
+            label: dbData.label,
+            db_type: dbData.db_type,
+            db_host: dbData.db_host,
+            db_port: dbData.db_port,
+            db_username: dbData.db_username,
+            is_active: dbData.is_active ?? true,
+          }
+
+          // Only update password if not empty
+          if (dbData.db_password && dbData.db_password !== '') {
+            updateData.db_password = dbData.db_password
+          }
+
           await DeviceDatabase.query()
             .where('id', dbData.id)
             .where('device_id', device.id)
-            .update({
-              label: dbData.label,
-              db_type: dbData.db_type,
-              db_host: dbData.db_host,
-              db_port: dbData.db_port,
-              db_username: dbData.db_username,
-              db_password: dbData.db_password,
-              is_active: dbData.is_active ?? true,
-            })
+            .update(updateData)
         } else {
           // Create new
           await device.related('databases').create({
@@ -528,7 +548,7 @@ export default class DevicesService {
             db_host: dbData.db_host,
             db_port: dbData.db_port,
             db_username: dbData.db_username,
-            db_password: dbData.db_password,
+            db_password: dbData.db_password || '',
             is_active: dbData.is_active ?? true,
           })
         }
