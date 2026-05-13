@@ -30,6 +30,12 @@ services:
       - MSSQL_PID=Developer
     volumes:
       - mssql-data:/var/opt/mssql
+    deploy:
+      resources:
+        limits:
+          memory: 2048M
+        reservations:
+          memory: 1024M
     networks:
       ml-network:
         ipv4_address: 172.19.0.5

@@ -4,6 +4,7 @@ import { exec, spawn } from "child_process";
 import { promisify } from "util";
 import mysql from "mysql2/promise";
 import sql from "mssql";
+import dns from "dns/promises";
 
 const execAsync = promisify(exec);
 
@@ -222,6 +223,47 @@ export class SystemCollector {
     }
   }
 
+  /**
+   * Resolves a hostname, providing fallbacks for local development if DNS lookup fails.
+   * Supports HOST_MAP environment variable (e.g. HOST_MAP=monitoring-sqlserver:127.0.0.1)
+   */
+  async _resolveHost(host) {
+    if (!host) return "127.0.0.1";
+
+    // 1. Check explicit HOST_MAP env var
+    const hostMap = process.env.HOST_MAP || "";
+    if (hostMap) {
+      try {
+        const mappings = hostMap.split(",").reduce((acc, curr) => {
+          const [k, v] = curr.split(":");
+          if (k && v) acc[k.trim()] = v.trim();
+          return acc;
+        }, {});
+        if (mappings[host]) {
+          return mappings[host];
+        }
+      } catch (e) {
+        console.warn("[Collector] Failed to parse HOST_MAP env var:", e.message);
+      }
+    }
+
+    // 2. Built-in fallback for local dev with Docker
+    // If it fails with ENOTFOUND, it's likely a local dev environment pointing to Docker containers
+    // while the agent is running natively.
+    try {
+      await dns.lookup(host);
+    } catch (err) {
+      if (err.code === "ENOTFOUND") {
+        console.log(
+          `[Collector] Host "${host}" not found via DNS. Falling back to "127.0.0.1" (Local Dev/Docker Mode)`,
+        );
+        return "127.0.0.1";
+      }
+    }
+
+    return host;
+  }
+
   // ============================================================
   // FIX 1: Merge this.dbConfig with passed config BEFORE routing
   // so that type/db_type set via updateDbConfig() is respected.
@@ -274,10 +316,12 @@ export class SystemCollector {
         ...config,
       };
 
+      const resolvedHost = await this._resolveHost(host);
+
       const sqlConfig = {
         user: username,
         password: password,
-        server: host,
+        server: resolvedHost,
         port: parseInt(port) || 1433,
         options: {
           encrypt: false, // For local dev/internal networks
@@ -397,7 +441,7 @@ export class SystemCollector {
         const r = await pool
           .request()
           .query(
-            `SELECT ISNULL(COUNT(*), 0) as val FROM sys.dm_os_memory_cache_entries WHERE cacheobjtype = 'Compiled Plan'`,
+            `SELECT ISNULL(COUNT(*), 0) as val FROM sys.dm_exec_cached_plans`,
           );
         metrics.push({
           identifier: "open_tables",
@@ -583,8 +627,10 @@ export class SystemCollector {
       const mergedConfig = { ...this.dbConfig, ...config };
       const { host, port, username, password } = mergedConfig;
 
+      const resolvedHost = await this._resolveHost(host);
+
       connection = await mysql.createConnection({
-        host: host || "127.0.0.1",
+        host: resolvedHost || "127.0.0.1",
         port: parseInt(port) || 3306,
         user: username,
         password: password,
@@ -592,18 +638,25 @@ export class SystemCollector {
       });
 
       // 1. General status
-      const [statusRows] = await connection.execute("SHOW GLOBAL STATUS");
+      console.log("[DEBUG] Fetching MySQL global status");
+      const [statusRows] = await connection.query("SHOW GLOBAL STATUS");
       const statusMap = {};
       statusRows.forEach((row) => {
-        statusMap[row.Variable_name] = row.Value;
+        const key = (
+          row.Variable_name ||
+          row.variable_name ||
+          row.Variable_Name ||
+          ""
+        ).toLowerCase();
+        statusMap[key] = row.Value !== undefined ? row.Value : row.value;
       });
 
-      const uptime = statusMap["Uptime"];
-      const threads = statusMap["Threads_connected"];
-      const questions = statusMap["Questions"];
-      const slowQueries = statusMap["Slow_queries"];
-      const openTables = statusMap["Open_tables"];
-      const queriesPerSec = statusMap["Queries"] / uptime;
+      const uptime = statusMap["uptime"];
+      const threads = statusMap["threads_connected"];
+      const questions = statusMap["questions"];
+      const slowQueries = statusMap["slow_queries"];
+      const openTables = statusMap["open_tables"];
+      const queriesPerSec = (statusMap["queries"] || 0) / (uptime || 1);
 
       if (uptime)
         metrics.push({
@@ -644,7 +697,8 @@ export class SystemCollector {
 
       // 2. Replication status
       try {
-        const [slaveRows] = await connection.execute("SHOW SLAVE STATUS");
+        console.log("[DEBUG] Fetching MySQL slave status");
+        const [slaveRows] = await connection.query("SHOW SLAVE STATUS");
         if (slaveRows.length > 0) {
           const slave = slaveRows[0];
           metrics.push({
@@ -672,7 +726,8 @@ export class SystemCollector {
       }
 
       // 3. Process list
-      const [processRows] = await connection.execute("SHOW FULL PROCESSLIST");
+      console.log("[DEBUG] Fetching MySQL process list");
+      const [processRows] = await connection.query("SHOW FULL PROCESSLIST");
       const dbCounts = {};
       const activeQueries = {};
       const activeQueriesList = [];
@@ -742,29 +797,80 @@ export class SystemCollector {
 
       // 4. Historical slow queries
       try {
-        const [slowRows] = await connection.execute(
-          "SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20",
+        console.log("[DEBUG] Fetching MySQL slow queries");
+        // First check if slow log is enabled and outputting to TABLE
+        const [logConfig] = await connection.query(
+          "SHOW VARIABLES LIKE 'log_output'",
         );
-        const historicalSlowQueries = slowRows.map((row) => {
-          const parts = String(row.query_time).split(":");
-          let seconds = 0;
-          if (parts.length === 3) {
-            seconds =
-              parseFloat(parts[0]) * 3600 +
-              parseFloat(parts[1]) * 60 +
-              parseFloat(parts[2]);
-          }
+        const isTableOutput = logConfig.some(
+          (v) => v.Value && v.Value.toUpperCase().includes("TABLE"),
+        );
 
-          return {
-            id: "HIST",
-            user: row.user_host,
-            db: row.db || "system",
-            time: Math.round(seconds),
-            query: row.query,
-            start_time: row.start_time,
-            is_historical: true,
-          };
-        });
+        let historicalSlowQueries = [];
+        if (isTableOutput) {
+          const [slowRows] = await connection.query(
+            "SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20",
+          );
+          historicalSlowQueries = slowRows.map((row) => {
+            const parts = String(row.query_time).split(":");
+            let seconds = 0;
+            if (parts.length === 3) {
+              seconds =
+                parseFloat(parts[0]) * 3600 +
+                parseFloat(parts[1]) * 60 +
+                parseFloat(parts[2]);
+            }
+
+            return {
+              id: "HIST",
+              user: row.user_host,
+              db: row.db || "system",
+              time: Math.round(seconds),
+              query: row.query,
+              start_time: row.start_time,
+              is_historical: true,
+            };
+          });
+        } else {
+          console.log(
+            "[DEBUG] MySQL slow_log table is not enabled. Trying performance_schema fallback...",
+          );
+          try {
+            const [psRows] = await connection.query(`
+              SELECT 
+                s.EVENT_ID as id,
+                t.PROCESSLIST_USER as user,
+                s.CURRENT_SCHEMA as db,
+                ROUND(s.TIMER_WAIT / 1000000000000, 2) as time,
+                s.SQL_TEXT as query,
+                SUBSTRING(s.SQL_TEXT, 1, 100) as digest
+              FROM performance_schema.events_statements_history_long s
+              JOIN performance_schema.threads t ON s.THREAD_ID = t.THREAD_ID
+              WHERE s.TIMER_WAIT > 5000000000
+              ORDER BY s.TIMER_WAIT DESC
+              LIMIT 20
+            `);
+            historicalSlowQueries = psRows.map((row) => ({
+              id: "PS_" + row.id,
+              user: row.user,
+              db: row.db || "system",
+              time: Math.round(row.time),
+              query: row.query || row.digest,
+              is_historical: true,
+              source: "performance_schema",
+            }));
+            if (historicalSlowQueries.length > 0) {
+              console.log(
+                `[DEBUG] Found ${historicalSlowQueries.length} slow queries in performance_schema`,
+              );
+            }
+          } catch (psErr) {
+            console.log(
+              "[DEBUG] performance_schema fallback failed (likely disabled):",
+              psErr.message,
+            );
+          }
+        }
 
         const mergedSlowQueries = [...slowQueriesList];
         const liveQueriesText = new Set(slowQueriesList.map((q) => q.query));
@@ -791,14 +897,24 @@ export class SystemCollector {
 
       // 5. Open tables
       try {
-        const [openRows] = await connection.execute(
+        console.log("[DEBUG] Fetching MySQL open tables");
+        let [openRows] = await connection.query(
           "SHOW OPEN TABLES WHERE In_use > 0 OR Name_locked > 0",
         );
+
+        // If no tables are "in use", fall back to showing top open tables in the cache
+        if (openRows.length === 0) {
+          const [allOpenRows] = await connection.query(
+            "SHOW OPEN TABLES LIMIT 20",
+          );
+          openRows = allOpenRows;
+        }
+
         const openTablesList = openRows.map((row) => ({
           db: row.Database,
           table: row.Table,
-          in_use: row.In_use,
-          locked: row.Name_locked,
+          in_use: parseInt(row.In_use) || 0,
+          locked: parseInt(row.Name_locked) || 0,
         }));
 
         if (openTablesList.length > 0) {
@@ -814,6 +930,9 @@ export class SystemCollector {
       throw err;
     } finally {
       if (connection) await connection.end();
+      console.log(
+        `[DEBUG] MySQL collection complete. Total metrics: ${metrics.length}`,
+      );
     }
     return metrics;
   }
