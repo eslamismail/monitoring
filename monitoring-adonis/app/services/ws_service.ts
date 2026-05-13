@@ -10,7 +10,6 @@ import fs from 'node:fs'
 import { join } from 'node:path'
 import DockerService from '#services/docker_service'
 // import DevicesService from '#services/devices_service'
-import UserSocket from '#models/user_socket'
 import AuthService from '#services/auth_service'
 
 function resolveSocketCors(): boolean | string | string[] {
@@ -106,23 +105,11 @@ class WsService {
     }
   }
 
-  private static isFirstBoot = true
-
   public async boot() {
     if (this.io || app.getEnvironment() !== 'web') {
       return
     }
 
-    // delete all user sockets only on the first boot
-    if (WsService.isFirstBoot) {
-      WsService.isFirstBoot = false
-      try {
-        logger.info('Deleted all user sockets')
-        await UserSocket.query().delete()
-      } catch (error) {
-        logger.error({ err: error }, 'Failed to delete user sockets')
-      }
-    }
     this.io = new Server(server.getNodeServer(), {
       cors: {
         origin: resolveSocketCors(),
@@ -184,14 +171,6 @@ class WsService {
       const subscriptions = socket.data.subscriptions as Set<string>
       subscriptions.add(userRoom)
 
-      try {
-        await UserSocket.create({
-          userId: user.id,
-          socketId: socket.id,
-        })
-      } catch (error) {
-        logger.error(`[WsService] Failed to save socket_id for user ${user.id}: ${error.message}`)
-      }
 
       socket.on('join', async (room: unknown, ack?: (err?: Error) => void) => {
         if (typeof room !== 'string') {
@@ -274,11 +253,6 @@ class WsService {
 
       socket.on('disconnect', async () => {
         logger.info(`Client disconnected: ${socket.id}`)
-        try {
-          await UserSocket.query().where('socket_id', socket.id).delete()
-        } catch (error) {
-          logger.error(`[WsService] Failed to remove socket_id ${socket.id}: ${error.message}`)
-        }
       })
     })
   }
