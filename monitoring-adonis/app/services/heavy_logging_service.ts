@@ -193,22 +193,30 @@ export default class HeavyLoggingService {
       throw new Error(`Device ${device.id} has no user_id; cannot record AI incident`)
     }
 
-    let aiAlert = await Alert.query()
-      .where('user_id', device.user_id)
-      .where('metric_type', MetricType.AI_ANOMALY)
-      .first()
-
-    if (!aiAlert) {
-      aiAlert = await Alert.create({
-        name: 'AI Anomaly Detector',
-        user_id: device.user_id,
-        metric_type: MetricType.AI_ANOMALY,
-        operator: AlertOperator.GT,
-        threshold: 0.8,
-        severity: AlertSeverity.WARNING,
-        is_active: true,
-      })
+    // Atomic firstOrCreate to prevent duplicates during race conditions
+    let aiAlert: Alert
+    try {
+      aiAlert = await Alert.firstOrCreate(
+        {
+          user_id: null,
+          metric_type: MetricType.AI_ANOMALY,
+        },
+        {
+          name: 'AI Anomaly Detector',
+          operator: AlertOperator.GT,
+          threshold: 0.8,
+          severity: AlertSeverity.WARNING,
+          is_active: true,
+        }
+      )
+    } catch (error) {
+      // In case of a very tight race where firstOrCreate still fails the unique constraint
+      aiAlert = await Alert.query()
+        .whereNull('user_id')
+        .where('metric_type', MetricType.AI_ANOMALY)
+        .firstOrFail()
     }
+
 
     const existing = await Incident.query()
       .where('alert_id', aiAlert.id)

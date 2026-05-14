@@ -121,7 +121,11 @@ export default class AlertEngineService {
     // Fire email notification asynchronously
     this.mailService
       .sendAlertNotification(incident, device)
-      .catch((err) => logger.error(`Failed to trigger email notification: ${err.message}`))
+      .catch((err) =>
+        logger.error(
+          `Failed to trigger email notification for incident ${incident.id} on device ${device.id}: ${err.message}`
+        )
+      )
 
     if (device.user_id) {
       const stats = await this.getIncidentStats(device.user_id)

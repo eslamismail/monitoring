@@ -8,6 +8,7 @@ import { AlertSeverity } from '../enums/alert_enums.js'
 import { Edge } from 'edge.js'
 import app from '@adonisjs/core/services/app'
 import User from '#models/user'
+import env from '#start/env'
 
 /**
  * Centralized mail service.
@@ -28,11 +29,23 @@ export default class MailService {
    * Build a nodemailer transport from the DB-stored SMTP settings.
    */
   private async createTransport() {
-    const smtpHost = await this.settingsService.get<string>('smtp_host', '')
-    const smtpPort = await this.settingsService.get<number>('smtp_port', 587)
-    const smtpUsername = await this.settingsService.get<string>('smtp_username', '')
-    const smtpPassword = await this.settingsService.get<string>('smtp_password', '')
-    const smtpSecure = await this.settingsService.get<boolean>('smtp_secure', false)
+    const smtpHost = await this.settingsService.get<string>('smtp_host', env.get('SMTP_HOST', ''))
+    const smtpPort = await this.settingsService.get<number>(
+      'smtp_port',
+      Number(env.get('SMTP_PORT', '587'))
+    )
+    const smtpUsername = await this.settingsService.get<string>(
+      'smtp_username',
+      env.get('SMTP_USERNAME', '')
+    )
+    const smtpPassword = await this.settingsService.get<string>(
+      'smtp_password',
+      env.get('SMTP_PASSWORD', '')
+    )
+    const smtpSecure = await this.settingsService.get<boolean>(
+      'smtp_secure',
+      env.get('SMTP_SECURE', false)
+    )
 
     if (!smtpHost) {
       throw new Error('SMTP host is not configured.')
@@ -109,15 +122,25 @@ export default class MailService {
    * Send an alert notification email for a triggered incident.
    */
   async sendAlertNotification(incident: Incident, device: Device): Promise<void> {
-    const emailEnabled = await this.settingsService.get<boolean>('email_notifications', false)
+    const emailEnabled = await this.settingsService.get<boolean>(
+      'email_notifications',
+      env.get('EMAIL_NOTIFICATIONS', !!env.get('SMTP_HOST'))
+    )
 
     const admin = await User.query()
       .whereHas('userRoles', (q) => q.where('slug', 'admin'))
       .first()
 
     if (!emailEnabled) {
-      logger.debug('Email notifications disabled in settings, skipping.')
+      logger.debug(
+        `Email notifications disabled in settings for incident ${incident.id}, skipping.`
+      )
       return
+    }
+
+    // Preload user to ensure we can send to the owner if needed
+    if (!device.user && device.user_id) {
+      await device.load('user')
     }
 
     if (
@@ -127,21 +150,49 @@ export default class MailService {
       return
     }
 
-    const smtpHost = await this.settingsService.get<string>('smtp_host', '')
+    const smtpHost = await this.settingsService.get<string>('smtp_host', env.get('SMTP_HOST', ''))
     if (!smtpHost) {
-      logger.warn('SMTP host not configured in settings, skipping email notification.')
+      logger.warn(
+        `SMTP host not configured in settings or .env, skipping email notification for incident ${incident.id}.`
+      )
       return
     }
 
     const fromAddress = await this.settingsService.get<string>(
       'smtp_from_address',
-      'monitoring@localhost'
-    )
-    const adminEmail = await this.settingsService.get<string>(
-      'notification_email',
-      device?.user?.email || admin?.email || 'admin@localhost'
+      env.get('SMTP_FROM_ADDRESS', 'monitoring@localhost')
     )
 
+    // Collect all recipients
+    const recipients = new Set<string>()
+
+    // 1. Global notification email (mentioned admin)
+    const globalNotifyEmail = await this.settingsService.get<string>('notification_email', '')
+    if (globalNotifyEmail) {
+      recipients.add(globalNotifyEmail)
+    }
+
+    // 1b. Admin email from settings
+    const adminEmailSetting = await this.settingsService.get<string>('admin_email', '')
+    if (adminEmailSetting) {
+      recipients.add(adminEmailSetting)
+    }
+
+    // 2. Device owner email
+    if (device.user?.email) {
+      recipients.add(device.user.email)
+    }
+
+    // Fallback if no specific recipients found
+    if (recipients.size === 0) {
+      if (admin?.email) {
+        recipients.add(admin.email)
+      } else {
+        recipients.add(env.get('ADMIN_EMAIL', 'admin@localhost'))
+      }
+    }
+
+    const toAddresses = Array.from(recipients).join(', ')
     const transport = await this.createTransport()
 
     const isCritical = incident.severity === AlertSeverity.CRITICAL
@@ -157,11 +208,11 @@ export default class MailService {
 
     await transport.sendMail({
       from: fromAddress,
-      to: adminEmail,
+      to: toAddresses,
       subject: `[${incident.severity.toUpperCase()}] Device Alert: ${device.name}`,
       html,
     })
 
-    logger.info(`Alert email sent to ${adminEmail} for incident ${incident.id}`)
+    logger.info(`Alert email sent to ${toAddresses} for incident ${incident.id}`)
   }
 }

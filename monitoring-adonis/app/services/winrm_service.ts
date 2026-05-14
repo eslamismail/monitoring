@@ -1001,9 +1001,7 @@ export default class WinrmService implements DeviceProtocolService {
         safeExecute(
           `mysql ${auth} -e 'SELECT start_time, user_host, query_time, db, CAST(sql_text AS CHAR) as query FROM mysql.slow_log ORDER BY start_time DESC LIMIT 20\\G'`
         ),
-        safeExecute(
-          `mysql ${auth} -e 'SHOW OPEN TABLES WHERE In_use > 0 OR Name_locked > 0\\G'`
-        ),
+        safeExecute(`mysql ${auth} -e 'SHOW OPEN TABLES WHERE In_use > 0 OR Name_locked > 0\\G'`),
       ])
 
       // Fallback for open tables if the above is empty
@@ -1148,7 +1146,12 @@ export default class WinrmService implements DeviceProtocolService {
           const state = stateMatch ? stateMatch[1].trim() : ''
 
           dbCounts[dbName] = (dbCounts[dbName] || 0) + 1
-          if (command !== 'Sleep' && command !== 'Connect' && command !== 'Binlog Dump' && command !== 'Daemon') {
+          if (
+            command !== 'Sleep' &&
+            command !== 'Connect' &&
+            command !== 'Binlog Dump' &&
+            command !== 'Daemon'
+          ) {
             activeQueriesMap[dbName] = (activeQueriesMap[dbName] || 0) + 1
 
             if (info && !info.includes('SHOW FULL PROCESSLIST')) {

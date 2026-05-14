@@ -40,6 +40,10 @@ export default await Env.create(new URL('../', import.meta.url), {
   SMTP_PORT: Env.schema.string.optional(),
   SMTP_USERNAME: Env.schema.string.optional(),
   SMTP_PASSWORD: Env.schema.string.optional(),
+  SMTP_SECURE: Env.schema.boolean.optional(),
+  SMTP_FROM_ADDRESS: Env.schema.string.optional(),
+  EMAIL_NOTIFICATIONS: Env.schema.boolean.optional(),
+  ADMIN_EMAIL: Env.schema.string.optional(),
   DATA_RETENTION_DAYS: Env.schema.number.optional(),
   STORAGE_PATH: Env.schema.string.optional(),
 

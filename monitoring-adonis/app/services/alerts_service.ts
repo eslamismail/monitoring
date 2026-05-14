@@ -18,14 +18,17 @@ export default class AlertsService {
     const page = query.page || 1
     const limit = query.limit !== undefined ? Number(query.limit) : 15
 
-    const qb = Alert.query()
+    const qb = Alert.query().preload('user')
     if (
       !(await user.hasRole('admin')) &&
       !(await user.hasRole('super_admin')) &&
       !(await user.hasRole('superadmin'))
     ) {
-      qb.where('user_id', user.id)
+      qb.where((query) => {
+        query.where('user_id', user.id).orWhereNull('user_id')
+      })
     }
+
 
     if (query.severity) {
       qb.where('severity', query.severity)
@@ -69,8 +72,11 @@ export default class AlertsService {
       !(await user.hasRole('super_admin')) &&
       !(await user.hasRole('superadmin'))
     ) {
-      qb.where('user_id', user.id)
+      qb.where((query) => {
+        query.where('user_id', user.id).orWhereNull('user_id')
+      })
     }
+
     return qb.firstOrFail()
   }
 
@@ -89,6 +95,16 @@ export default class AlertsService {
 
   async update(id: number, user: User, data: any) {
     const alert = await this.show(id, user)
+    const isAdmin =
+      (await user.hasRole('admin')) ||
+      (await user.hasRole('super_admin')) ||
+      (await user.hasRole('superadmin'))
+
+    if ((alert.metric_type === 'ai_anomaly' || alert.user_id === null) && !isAdmin) {
+      throw new Error('System alerts cannot be modified')
+    }
+
+
     alert.merge({
       name: data.name ?? alert.name,
       metric_type: data.metric_type ?? alert.metric_type,
@@ -104,11 +120,25 @@ export default class AlertsService {
 
   async destroy(id: number, user: User) {
     const alert = await this.show(id, user)
+    if (alert.metric_type === 'ai_anomaly' || alert.user_id === null) {
+      throw new Error('System alerts cannot be deleted')
+    }
+
     await alert.delete()
   }
 
   async toggle(id: number, user: User, targetIsActive?: boolean) {
     const alert = await this.show(id, user)
+    const isAdmin =
+      (await user.hasRole('admin')) ||
+      (await user.hasRole('super_admin')) ||
+      (await user.hasRole('superadmin'))
+
+    if ((alert.metric_type === 'ai_anomaly' || alert.user_id === null) && !isAdmin) {
+      throw new Error('System alerts cannot be toggled')
+    }
+
+
     if (targetIsActive !== undefined) {
       alert.is_active = targetIsActive
     } else {
