@@ -1,4 +1,5 @@
 import { HttpContext } from '@adonisjs/core/http'
+import User from '#models/user'
 
 /**
  * BaseController provides helper methods for consistent API responses.
@@ -52,5 +53,13 @@ export default class BaseController {
       message,
       meta: null,
     })
+  }
+
+  /**
+   * Check if user has a specific feature in their active plan.
+   */
+  protected async checkFeature(ctx: HttpContext, feature: string) {
+    const user = ctx.auth.getUserOrFail() as User
+    return await user.hasFeature(feature)
   }
 }

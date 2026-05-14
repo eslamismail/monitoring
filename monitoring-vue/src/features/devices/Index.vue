@@ -10,10 +10,12 @@ import ConfirmDialog from "@base/ConfirmDialog.vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { deviceService } from "@api";
 import { useSocket } from "@composables/useSocket";
+import { useAuthStore } from "@stores/auth";
 import { formatUptime, formatDate, formatDateTime } from "@utils/format";
 import type { Device, PaginatedResponse } from "@types";
 
 const router = useRouter();
+const authStore = useAuthStore();
 const { on } = useSocket();
 const { getEffectiveStatus, hasAcknowledgedIssues } = useDeviceStatus();
 
@@ -256,6 +258,7 @@ const toggleDeviceStatus = async (device: Device) => {
           prepend-icon="mdi-plus"
           rounded="lg"
           elevation="0"
+          :disabled="!authStore.canAddDevice(devices.meta.total)"
           @click="router.push({ name: 'devices.create' })"
           >Add Device</v-btn
         >

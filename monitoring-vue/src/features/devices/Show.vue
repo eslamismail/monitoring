@@ -31,6 +31,7 @@ import { deviceService } from "@api";
 import axios from "@utils/axios";
 import { useSocket } from "@composables/useSocket";
 import { useMonitoringStore } from "@stores/monitoring";
+import { useAuthStore } from "@stores/auth";
 import {
   formatTimeOnly,
   formatRelativeTime,
@@ -61,6 +62,7 @@ const {
 } = useDeviceStatus();
 const { baseLineOptions, createLineDataset, metricColors } = useChartOptions();
 const { join, on, emit, connect, isConnected } = useSocket();
+const authStore = useAuthStore();
 
 const device = ref(null);
 const loading = ref(true);
@@ -716,6 +718,7 @@ provide("deviceContext", {
                 Processes
               </router-link>
               <router-link
+                v-if="authStore.hasFeature('AI') || authStore.hasFeature('Forensics')"
                 :to="{
                   name: 'devices.show.ai-history',
                   params: { id: route.params.id },
@@ -729,6 +732,10 @@ provide("deviceContext", {
                 <v-icon size="14">mdi-robot-outline</v-icon>
                 AI History
               </router-link>
+              <div v-else class="device-tab device-tab--locked" @click="router.push({ name: 'settings.plans' })">
+                <v-icon size="14">mdi-lock-outline</v-icon>
+                AI History
+              </div>
               <router-link
                 :to="{
                   name: 'devices.show.history',
@@ -744,7 +751,7 @@ provide("deviceContext", {
               </router-link>
 
               <router-link
-                v-if="device?.db_monitor || device?.databases?.length > 0"
+                v-if="authStore.hasFeature('Database') && (device?.db_monitor || device?.databases?.length > 0)"
                 :to="{
                   name: 'devices.show.database',
                   params: { id: route.params.id },
@@ -757,8 +764,13 @@ provide("deviceContext", {
                 <v-icon size="14">mdi-database</v-icon>
                 Database
               </router-link>
+              <div v-else-if="device?.db_monitor || device?.databases?.length > 0" class="device-tab device-tab--locked" @click="router.push({ name: 'settings.plans' })">
+                <v-icon size="14">mdi-lock-outline</v-icon>
+                Database
+              </div>
 
               <router-link
+                v-if="authStore.hasFeature('Docker')"
                 :to="{
                   name: 'devices.show.docker',
                   params: { id: route.params.id },
@@ -779,6 +791,10 @@ provide("deviceContext", {
                   >Not Found</v-chip
                 >
               </router-link>
+              <div v-else class="device-tab device-tab--locked" @click="router.push({ name: 'settings.plans' })">
+                <v-icon size="14">mdi-lock-outline</v-icon>
+                Docker
+              </div>
             </div>
           </div>
 
@@ -1415,6 +1431,18 @@ provide("deviceContext", {
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-primary));
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.device-tab--locked {
+  opacity: 0.6;
+  cursor: pointer;
+  background: #f5f5f5 !important;
+  color: #9e9e9e !important;
+}
+
+.device-tab--locked:hover {
+  background: #eeeeee !important;
+  color: rgb(var(--v-theme-primary)) !important;
 }
 
 @media (max-width: 600px) {

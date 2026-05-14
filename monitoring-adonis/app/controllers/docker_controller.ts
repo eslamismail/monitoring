@@ -10,9 +10,14 @@ export default class DockerController extends BaseController {
     super()
   }
 
-  async metrics({ request, response }: HttpContext) {
+  async metrics(ctx: HttpContext) {
+    const { request, response } = ctx
     const deviceId = request.param('id')
     const device = await Device.findOrFail(deviceId)
+
+    if (!(await this.checkFeature(ctx, 'Docker'))) {
+      return this.error(ctx, 'Docker monitoring is not included in your current plan. Please upgrade.', 403)
+    }
 
     if (!device.has_docker) {
       return response.badRequest({ message: 'Device does not have docker support enabled.' })
@@ -20,18 +25,23 @@ export default class DockerController extends BaseController {
 
     try {
       const metrics = await this.dockerService.getMetrics(device)
-      return this.success({ response } as any, metrics)
+      return this.success(ctx, metrics)
     } catch (e: any) {
-      return this.error({ response } as any, 'Failed to fetch docker metrics', 500, e.message)
+      return this.error(ctx, 'Failed to fetch docker metrics', 500, e.message)
     }
   }
 
-  async action({ request, response }: HttpContext) {
+  async action(ctx: HttpContext) {
+    const { request, response } = ctx
     const deviceId = request.param('id')
     const containerId = request.param('containerId')
     const action = request.param('action')
 
     const device = await Device.findOrFail(deviceId)
+
+    if (!(await this.checkFeature(ctx, 'Docker'))) {
+      return this.error(ctx, 'Docker monitoring is not included in your current plan.', 403)
+    }
 
     if (!device.has_docker) {
       return response.badRequest({ message: 'Device does not have docker support enabled.' })
@@ -57,19 +67,24 @@ export default class DockerController extends BaseController {
         // Trigger a background broadcast to refresh everything else
         this.dockerService.broadcastMetrics(device).catch(() => {})
 
-        return this.success({ response } as any, null, `Container ${action}ed successfully.`)
+        return this.success(ctx, null, `Container ${action}ed successfully.`)
       } else {
-        return this.error({ response } as any, `Failed to ${action} container.`, 500)
+        return this.error(ctx, `Failed to ${action} container.`, 500)
       }
     } catch (e: any) {
-      return this.error({ response } as any, `Action ${action} failed.`, 500, e.message)
+      return this.error(ctx, `Action ${action} failed.`, 500, e.message)
     }
   }
 
-  async logs({ request, response }: HttpContext) {
+  async logs(ctx: HttpContext) {
+    const { request, response } = ctx
     const deviceId = request.param('id')
     const containerId = request.param('containerId')
     const device = await Device.findOrFail(deviceId)
+
+    if (!(await this.checkFeature(ctx, 'Docker'))) {
+      return this.error(ctx, 'Docker monitoring is not included in your current plan.', 403)
+    }
 
     if (!device.has_docker) {
       return response.badRequest({ message: 'Device does not have docker support enabled.' })
@@ -77,25 +92,30 @@ export default class DockerController extends BaseController {
 
     try {
       const logs = await this.dockerService.getLogs(device, containerId)
-      return this.success({ response } as any, { logs })
+      return this.success(ctx, { logs })
     } catch (e: any) {
-      return this.error({ response } as any, 'Failed to fetch container logs', 500, e.message)
+      return this.error(ctx, 'Failed to fetch container logs', 500, e.message)
     }
   }
 
-  async verify({ request, response }: HttpContext) {
+  async verify(ctx: HttpContext) {
+    const { request } = ctx
     const deviceId = request.param('id')
     const device = await Device.findOrFail(deviceId)
+
+    if (!(await this.checkFeature(ctx, 'Docker'))) {
+      return this.error(ctx, 'Docker monitoring is not included in your current plan.', 403)
+    }
 
     try {
       const hasDocker = await this.dockerService.verifyAndSavePresence(device)
       return this.success(
-        { response } as any,
+        ctx,
         { hasDocker },
         hasDocker ? 'Docker detected and enabled.' : 'Docker not detected on this host.'
       )
     } catch (e: any) {
-      return this.error({ response } as any, 'Verification failed', 500, e.message)
+      return this.error(ctx, 'Verification failed', 500, e.message)
     }
   }
 }

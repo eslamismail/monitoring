@@ -449,12 +449,12 @@ export default class DevicesService {
       status: 'unknown' as any,
     })
 
-    if (data.custom_oids && Array.isArray(data.custom_oids)) {
+    if (data.custom_oids && Array.isArray(data.custom_oids) && (await user.hasFeature('Custom OIDs'))) {
       await device.related('custom_oids').createMany(data.custom_oids)
     }
 
     // Create database configs if provided
-    if (data.databases && Array.isArray(data.databases)) {
+    if (data.databases && Array.isArray(data.databases) && (await user.hasFeature('Database'))) {
       await device.related('databases').createMany(data.databases)
     }
 
@@ -498,13 +498,13 @@ export default class DevicesService {
     device.merge(data)
     await device.save()
 
-    if (data.custom_oids && Array.isArray(data.custom_oids)) {
+    if (data.custom_oids && Array.isArray(data.custom_oids) && (await user.hasFeature('Custom OIDs'))) {
       await device.related('custom_oids').query().delete()
       await device.related('custom_oids').createMany(data.custom_oids)
     }
 
     // Sync database configs: delete removed, update existing, create new
-    if (data.databases && Array.isArray(data.databases)) {
+    if (data.databases && Array.isArray(data.databases) && (await user.hasFeature('Database'))) {
       const incomingIds = data.databases.filter((d: any) => d.id).map((d: any) => d.id)
 
       // Delete configs that were removed

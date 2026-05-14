@@ -1,4 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import db from '@adonisjs/lucid/services/db'
 import { inject } from '@adonisjs/core'
 import DevicesService from '../services/devices_service.js'
 import User from '#models/user'
@@ -33,8 +34,20 @@ export default class DevicesController extends BaseController {
    * Create a new device.
    */
   async store(ctx: HttpContext) {
-    const data = await ctx.request.validateUsing(storeDeviceValidator)
     const user = ctx.auth.getUserOrFail() as unknown as User
+    
+    // Check plan limitation
+    const plan = await user.getActivePlan()
+    if (plan && plan.max_devices !== 0) {
+      const deviceCount = await db.from('devices').where('user_id', user.id).count('* as total')
+      const total = Number(deviceCount[0].total)
+      
+      if (total >= plan.max_devices) {
+        return this.error(ctx, `Device limit reached (${plan.max_devices}). Please upgrade your plan.`, 403)
+      }
+    }
+
+    const data = await ctx.request.validateUsing(storeDeviceValidator)
     const device = await this.devicesService.create(data, user)
     return this.success(ctx, device, 'Device created successfully', 201)
   }
@@ -44,6 +57,11 @@ export default class DevicesController extends BaseController {
    */
   async getAiPredictions(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
+
+    if (!(await this.checkFeature(ctx, 'AI'))) {
+      return this.error(ctx, 'AI Insights are not included in your current plan.', 403)
+    }
+
     const data = await this.devicesService.getAllAiPredictions(user)
     return this.success(ctx, data)
   }
@@ -109,6 +127,11 @@ export default class DevicesController extends BaseController {
    */
   async train(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
+
+    if (!(await this.checkFeature(ctx, 'AI'))) {
+      return this.error(ctx, 'AI Insights are not included in your current plan. Please upgrade.', 403)
+    }
+
     const result = await this.devicesService.trainModel(ctx.params.id, user)
     return this.success(ctx, result, 'Model training initiated')
   }
@@ -147,6 +170,11 @@ export default class DevicesController extends BaseController {
    */
   async predictionHistory(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as User
+
+    if (!(await this.checkFeature(ctx, 'AI'))) {
+      return this.error(ctx, 'AI Insights are not included in your current plan.', 403)
+    }
+
     const limit = ctx.request.input('limit') ? Number(ctx.request.input('limit')) : 50
     const data = await this.devicesService.getPredictionHistory(ctx.params.id, user, limit)
     return this.success(ctx, data)

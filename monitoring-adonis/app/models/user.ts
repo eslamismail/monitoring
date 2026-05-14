@@ -103,4 +103,25 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
     })
     return this.subscription?.plan || null
   }
+
+  public async hasFeature(featureName: string) {
+    if (
+      (await this.hasRole('admin')) ||
+      (await this.hasRole('super_admin')) ||
+      (await this.hasRole('superadmin'))
+    ) {
+      return true
+    }
+
+    const plan = await this.getActivePlan()
+    if (!plan) return false
+
+    const features = Array.isArray(plan.features)
+      ? plan.features
+      : typeof plan.features === 'string'
+        ? JSON.parse(plan.features)
+        : []
+
+    return features.some((f: string) => f.toLowerCase().includes(featureName.toLowerCase()))
+  }
 }
