@@ -2524,7 +2524,7 @@ const filteredSections = computed(() => {
                   integrated subscription management.
                 </p>
 
-                <v-row class="mb-6">
+                <v-row v-if="manualData26.length > 0" class="mb-6">
                   <v-col
                     v-for="plan in manualData26"
                     :key="plan.tier"
@@ -2568,6 +2568,12 @@ const filteredSections = computed(() => {
                     </v-card>
                   </v-col>
                 </v-row>
+
+                <div v-else class="text-center pa-10 border rounded-xl mb-6" style="background: rgba(var(--v-theme-on-surface), 0.02)">
+                  <v-icon size="48" color="medium-emphasis" class="mb-3">mdi-package-variant-closed</v-icon>
+                  <div class="text-subtitle-1 font-weight-bold">No active plans configured.</div>
+                  <div class="text-caption text-medium-emphasis">Subscription details will appear here once plans are added to the system.</div>
+                </div>
 
                 <v-alert
                   type="warning"

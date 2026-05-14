@@ -184,7 +184,7 @@ const confirmUpgrade = async () => {
 
     <!-- Pricing Cards Grid -->
     <v-container class="mt-n16 px-8 max-width-xl">
-      <v-row justify="center" align="stretch">
+      <v-row v-if="plans.length > 0" justify="center" align="stretch">
         <v-col
           v-for="plan in plans"
           :key="plan.id"
@@ -206,8 +206,33 @@ const confirmUpgrade = async () => {
         </v-col>
       </v-row>
 
+      <!-- Empty State -->
+      <v-row v-else justify="center" class="my-16">
+        <v-col cols="12" md="6" class="text-center">
+          <div class="pa-12 rounded-xl bg-surface border-dashed-2">
+            <v-icon size="80" color="primary" class="mb-6 opacity-40">mdi-package-variant-closed</v-icon>
+            <h2 class="text-h4 font-weight-black mb-4">No Plans Available</h2>
+            <p class="text-h6 text-medium-emphasis mb-8">
+              It looks like there are no subscription plans configured yet.
+              {{ authStore.isAdmin ? 'Create your first plan to start offering subscriptions.' : 'Please check back later or contact support.' }}
+            </p>
+            <v-btn
+              v-if="authStore.isAdmin"
+              color="primary"
+              size="x-large"
+              rounded="xl"
+              prepend-icon="mdi-plus"
+              class="font-weight-black px-12"
+              @click="handleCreate"
+            >
+              Create Your First Plan
+            </v-btn>
+          </div>
+        </v-col>
+      </v-row>
+
       <!-- Feature Comparison Matrix -->
-      <div class="mt-16 mb-16">
+      <div v-if="plans.length > 0" class="mt-16 mb-16">
         <div class="text-center mb-12">
           <h2 class="text-h4 font-weight-bold mb-2">Compare Features</h2>
           <p class="text-body-1 text-medium-emphasis">
