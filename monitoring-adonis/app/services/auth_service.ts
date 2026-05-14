@@ -1,11 +1,25 @@
 import User from '#models/user'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
+import SubscriptionPlan from '#models/subscription_plan'
+import Subscription from '#models/subscription'
 
 export default class AuthService {
   async register(data: any) {
     const user = await User.create(data)
     await user.syncRoles(['user'])
+
+    // Assign Silver plan by default
+    const silverPlan = await SubscriptionPlan.findBy('slug', 'silver')
+    if (silverPlan) {
+      await Subscription.create({
+        user_id: user.id,
+        plan_id: silverPlan.id,
+        status: 'active',
+        start_date: DateTime.now(),
+      })
+    }
+
     return user
   }
 
@@ -32,6 +46,17 @@ export default class AuthService {
 
     if (isNew) {
       await user.syncRoles(['user'])
+
+      // Assign Silver plan by default
+      const silverPlan = await SubscriptionPlan.findBy('slug', 'silver')
+      if (silverPlan) {
+        await Subscription.create({
+          user_id: user.id,
+          plan_id: silverPlan.id,
+          status: 'active',
+          start_date: DateTime.now(),
+        })
+      }
     }
 
     return user

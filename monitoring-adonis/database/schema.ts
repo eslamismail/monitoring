@@ -539,6 +539,56 @@ export class SettingSchema extends BaseModel {
   declare value: string | null
 }
 
+export class SubscriptionPlanSchema extends BaseModel {
+  static $columns = ['billingCycle', 'createdAt', 'features', 'id', 'isActive', 'maxDevices', 'name', 'price', 'retentionDays', 'slug', 'updatedAt'] as const
+  $columns = SubscriptionPlanSchema.$columns
+  @column()
+  declare billingCycle: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime | null
+  @column()
+  declare features: any | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isActive: boolean
+  @column()
+  declare maxDevices: number
+  @column()
+  declare name: string
+  @column()
+  declare price: string
+  @column()
+  declare retentionDays: number
+  @column()
+  declare slug: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class SubscriptionSchema extends BaseModel {
+  static $columns = ['createdAt', 'endDate', 'id', 'planId', 'startDate', 'status', 'trialEndsAt', 'updatedAt', 'userId'] as const
+  $columns = SubscriptionSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime | null
+  @column.dateTime()
+  declare endDate: DateTime | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare planId: number | null
+  @column.dateTime()
+  declare startDate: DateTime
+  @column()
+  declare status: string
+  @column.dateTime()
+  declare trialEndsAt: DateTime | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare userId: number | null
+}
+
 export class UserSchema extends BaseModel {
   static $columns = ['avatarUrl', 'createdAt', 'email', 'emailVerifiedAt', 'googleId', 'id', 'name', 'password', 'uiSettings', 'updatedAt'] as const
   $columns = UserSchema.$columns

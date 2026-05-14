@@ -194,6 +194,12 @@ const routes: Array<RouteRecordRaw> = [
     meta: { requiresAuth: true, adminOnly: true },
   },
   {
+    path: "/plans",
+    name: "plans",
+    component: () => import("@features/settings/Plans.vue"),
+    meta: { requiresAuth: true, title: "Subscription Plans — MonitorApp" },
+  },
+  {
     path: "/manual",
     name: "manual",
     component: () => import("@features/manual/Index.vue"),

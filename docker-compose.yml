@@ -19,13 +19,23 @@ services:
         ipv4_address: 172.19.0.2
 
   sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04
     container_name: monitoring-sqlserver
     restart: unless-stopped
     ports:
       - "1433:1433"
+    privileged: true
+    user: root
+    shm_size: '2gb'
+    security_opt:
+      - seccomp:unconfined
+    ulimits:
+      memlock: -1
+      stack: 67108864
     cap_add:
       - SYS_PTRACE
+      - SYS_ADMIN
+      - SYS_NICE
 
     environment:
       - ACCEPT_EULA=Y
@@ -33,16 +43,16 @@ services:
       - MSSQL_PID=Developer
     volumes:
       - ./mssql-data:/var/opt/mssql
-    deploy:
-      resources:
-        limits:
-          memory: 4096M
-        reservations:
-          memory: 2048M
+    # cpus: 4
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: 6144M
+    #     reservations:
+    #       memory: 3072M
     networks:
       ml-network:
         ipv4_address: 172.19.0.5
-
 
 networks:
   ml-network:

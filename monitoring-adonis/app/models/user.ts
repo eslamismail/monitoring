@@ -1,8 +1,8 @@
 import { DateTime } from 'luxon'
 import hash from '@adonisjs/core/services/hash'
 import { compose } from '@adonisjs/core/helpers'
-import { BaseModel, beforeSave, column, hasMany, manyToMany } from '@adonisjs/lucid/orm'
-import type { HasMany, ManyToMany } from '@adonisjs/lucid/types/relations'
+import { BaseModel, beforeSave, column, hasMany, manyToMany, hasOne } from '@adonisjs/lucid/orm'
+import type { HasMany, ManyToMany, HasOne } from '@adonisjs/lucid/types/relations'
 import { withAuthFinder } from '@adonisjs/auth/mixins/lucid'
 import { DbAccessTokensProvider } from '@adonisjs/auth/access_tokens'
 
@@ -15,6 +15,7 @@ import { CustomNamingStrategy } from '#start/naming_strategy'
 import { hasPermissions } from '@holoyan/adonisjs-permissions'
 import Alert from '#models/alert'
 import Role from '#models/role'
+import Subscription from '#models/subscription'
 
 export default class User extends compose(BaseModel, AuthFinder, hasPermissions()) {
   static namingStrategy = new CustomNamingStrategy()
@@ -90,4 +91,16 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
     serializeAs: 'roles',
   })
   declare userRoles: ManyToMany<typeof Role>
+
+  @hasOne(() => Subscription, {
+    foreignKey: 'user_id',
+  })
+  declare subscription: HasOne<typeof Subscription>
+
+  public async getActivePlan() {
+    await this.load('subscription', (query) => {
+      query.preload('plan').where('status', 'active')
+    })
+    return this.subscription?.plan || null
+  }
 }

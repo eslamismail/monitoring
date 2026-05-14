@@ -59,6 +59,12 @@ export const MANAGEMENT_NAV_ITEMS: NavItem[] = [
     route: "manual",
   },
   {
+    title: "Plans & Billing",
+    icon: "mdi-credit-card-outline",
+    activeIcon: "mdi-credit-card",
+    route: "plans",
+  },
+  {
     title: "Users",
     icon: "mdi-account-group-outline",
     activeIcon: "mdi-account-group",
