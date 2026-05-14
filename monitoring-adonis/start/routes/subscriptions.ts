@@ -1,40 +1,19 @@
 import router from '@adonisjs/core/services/router'
 import { middleware } from '#start/kernel'
-import SubscriptionPlan from '#models/subscription_plan'
-import Subscription from '#models/subscription'
-import { DateTime } from 'luxon'
+const SubscriptionsController = () => import('#controllers/subscriptions_controller')
 
 router.group(() => {
-  router.get('/subscription-plans', async () => {
-    return await SubscriptionPlan.query().where('is_active', true)
-  })
+  // Public
+  router.get('/subscription-plans', [SubscriptionsController, 'plans'])
 
-  router.get('/subscription/current', async ({ auth }) => {
-    const user = auth.user!
-    await user.load('subscription', (q) => q.preload('plan'))
-    return user.subscription?.plan || null
-  })
+  // User
+  router.get('/subscription/current', [SubscriptionsController, 'current']).use(middleware.auth())
+  router.post('/subscription/subscribe', [SubscriptionsController, 'subscribe']).use(middleware.auth())
 
-  router.post('/subscription/subscribe', async ({ auth, request, response }) => {
-    const user = auth.user!
-    const planId = request.input('plan_id')
-
-    // Find the plan
-    const plan = await SubscriptionPlan.findOrFail(planId)
-
-    // Update or create subscription
-    const subscription = await Subscription.updateOrCreate(
-      { user_id: user.id },
-      {
-        plan_id: plan.id,
-        status: 'active',
-        start_date: DateTime.now(),
-        // Simple logic for trial or duration
-        end_date: DateTime.now().plus({ months: 1 })
-      }
-    )
-
-    return subscription
-  }).use(middleware.auth())
-
-}).prefix('/api')
+  // Admin Only
+  router.group(() => {
+    router.post('/subscription-plans', [SubscriptionsController, 'store'])
+    router.put('/subscription-plans/:id', [SubscriptionsController, 'update'])
+    router.delete('/subscription-plans/:id', [SubscriptionsController, 'destroy'])
+  }).use([middleware.auth(), middleware.admin()])
+})

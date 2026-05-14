@@ -60,6 +60,12 @@ export type ScannedRoutes = {
     'docker.logs': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue} }
     'docker.action': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue,'action': ParamValue} }
     'tools.ip_lookup': { paramsTuple?: []; params?: {} }
+    'subscriptions.plans': { paramsTuple?: []; params?: {} }
+    'subscriptions.current': { paramsTuple?: []; params?: {} }
+    'subscriptions.subscribe': { paramsTuple?: []; params?: {} }
+    'subscriptions.store': { paramsTuple?: []; params?: {} }
+    'subscriptions.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'subscriptions.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   POST: {
     'auth.register': { paramsTuple?: []; params?: {} }
@@ -79,6 +85,8 @@ export type ScannedRoutes = {
     'users.store': { paramsTuple?: []; params?: {} }
     'docker.verify': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'docker.action': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue,'action': ParamValue} }
+    'subscriptions.subscribe': { paramsTuple?: []; params?: {} }
+    'subscriptions.store': { paramsTuple?: []; params?: {} }
   }
   GET: {
     'social_auth.redirect': { paramsTuple?: []; params?: {} }
@@ -111,6 +119,8 @@ export type ScannedRoutes = {
     'docker.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'docker.logs': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue} }
     'tools.ip_lookup': { paramsTuple?: []; params?: {} }
+    'subscriptions.plans': { paramsTuple?: []; params?: {} }
+    'subscriptions.current': { paramsTuple?: []; params?: {} }
   }
   HEAD: {
     'social_auth.redirect': { paramsTuple?: []; params?: {} }
@@ -143,6 +153,8 @@ export type ScannedRoutes = {
     'docker.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'docker.logs': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue} }
     'tools.ip_lookup': { paramsTuple?: []; params?: {} }
+    'subscriptions.plans': { paramsTuple?: []; params?: {} }
+    'subscriptions.current': { paramsTuple?: []; params?: {} }
   }
   PUT: {
     'auth.update_profile': { paramsTuple?: []; params?: {} }
@@ -151,11 +163,13 @@ export type ScannedRoutes = {
     'alerts.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.update': { paramsTuple?: []; params?: {} }
     'users.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'subscriptions.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   DELETE: {
     'devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'alerts.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'users.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'subscriptions.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

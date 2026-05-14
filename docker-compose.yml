@@ -42,7 +42,7 @@ services:
       - MSSQL_SA_PASSWORD=StrongPassword123!
       - MSSQL_PID=Developer
     volumes:
-      - ./mssql-data:/var/opt/mssql
+      - mssql-data:/var/opt/mssql
     # cpus: 4
     # deploy:
     #   resources:

@@ -1,11 +1,19 @@
 import { DateTime } from 'luxon'
-import { BaseModel, column, hasMany } from '@adonisjs/lucid/orm'
+import { BaseModel, beforeSave, column, hasMany } from '@adonisjs/lucid/orm'
 import type { HasMany } from '@adonisjs/lucid/types/relations'
 import Subscription from '#models/subscription'
 import { CustomNamingStrategy } from '#start/naming_strategy'
+import string from '@adonisjs/core/helpers/string'
 
 export default class SubscriptionPlan extends BaseModel {
   static namingStrategy = new CustomNamingStrategy()
+
+  @beforeSave()
+  public static async generateSlug(plan: SubscriptionPlan) {
+    if (plan.$dirty.name && !plan.slug) {
+      plan.slug = string.dashCase(plan.name)
+    }
+  }
 
   @column({ isPrimary: true })
   declare id: number

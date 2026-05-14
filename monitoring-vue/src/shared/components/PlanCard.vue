@@ -1,79 +1,107 @@
 <template>
-  <div
-    class="relative flex flex-col p-8 rounded-3xl transition-all duration-500 group"
-    :class="[
-      isPopular
-        ? 'bg-gradient-to-br from-indigo-600/20 to-purple-600/20 border-2 border-indigo-500/50 scale-105 z-10'
-        : 'bg-white/5 border border-white/10 hover:border-white/20 hover:bg-white/[0.07]',
-    ]"
+  <v-card
+    :variant="isPopular || isCurrent ? 'elevated' : 'flat'"
+    :color="isPopular || isCurrent ? 'primary' : 'white'"
+    class="rounded-xl pa-0 d-flex flex-column h-100 transition-all plan-card overflow-visible"
+    :elevation="isPopular || isCurrent ? 12 : 1"
+    border
   >
     <!-- Popular Badge -->
-    <div
-      v-if="isPopular"
-      class="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1 bg-indigo-500 text-white text-xs font-bold rounded-full tracking-wider uppercase shadow-lg shadow-indigo-500/50"
-    >
-      Most Popular
+    <div v-if="isPopular" class="popular-tag">
+      <div class="best-value-badge">
+        <v-icon size="14" class="mr-1">mdi-star</v-icon>
+        BEST VALUE
+      </div>
     </div>
 
-    <!-- Header -->
-    <div class="mb-8">
-      <h3 class="text-2xl font-bold text-white mb-2">{{ plan.name }}</h3>
-      <p class="text-slate-400 text-sm leading-relaxed">
-        {{ plan.description || 'Perfect for your growing infrastructure' }}
-      </p>
+    <!-- Admin Actions -->
+    <div v-if="disabled && !isCurrent" class="admin-actions-wrap">
+      <v-btn
+        icon="mdi-pencil"
+        variant="tonal"
+        size="x-small"
+        color="primary"
+        class="admin-btn"
+        @click.stop="$emit('edit', plan)"
+      ></v-btn>
+      <v-btn
+        icon="mdi-delete"
+        variant="tonal"
+        size="x-small"
+        color="error"
+        class="admin-btn"
+        @click.stop="$emit('delete', plan)"
+      ></v-btn>
     </div>
 
-    <!-- Price -->
-    <div class="flex items-baseline gap-1 mb-8">
-      <span class="text-4xl font-bold text-white">${{ plan.price }}</span>
-      <span class="text-slate-400 text-sm">/ {{ plan.billing_cycle === 'monthly' ? 'mo' : 'yr' }}</span>
-    </div>
+    <div class="pa-8 flex-grow-1 d-flex flex-column">
+      <div class="mb-6">
+        <h3 class="text-h4 font-weight-bold mb-2" :class="isPopular || isCurrent ? 'text-white' : 'text-primary'">
+          {{ plan.name }}
+          <v-chip v-if="isCurrent" size="x-small" color="white" class="ml-2 font-weight-bold" variant="flat" style="color: rgb(var(--v-theme-primary)) !important">
+            ACTIVE
+          </v-chip>
+        </h3>
+        <p class="text-body-2 mb-0" :class="isPopular || isCurrent ? 'text-white opacity-80' : 'text-medium-emphasis'">
+          {{ plan.description || 'Enterprise-grade monitoring for growing teams' }}
+        </p>
+      </div>
 
-    <!-- Features -->
-    <ul class="flex-1 space-y-4 mb-10">
-      <li v-for="(feature, index) in parsedFeatures" :key="index" class="flex items-start gap-3 group/item">
-        <div class="mt-1 p-0.5 rounded-full bg-emerald-500/20 text-emerald-400">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="h-3.5 w-3.5"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-          >
-            <path
-              fill-rule="evenodd"
-              d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-              clip-rule="evenodd"
-            />
-          </svg>
-        </div>
-        <span class="text-sm text-slate-300 group-hover/item:text-white transition-colors">
-          {{ feature }}
+      <div class="d-flex align-baseline mb-6">
+        <span class="text-h3 font-weight-black" :class="{ 'text-white': isPopular || isCurrent }">
+          ${{ Math.floor(plan.price) }}
         </span>
-      </li>
-    </ul>
+        <span class="text-h6 font-weight-medium opacity-70 ml-1" :class="{ 'text-white': isPopular || isCurrent }">
+          .{{ (plan.price % 1).toFixed(2).split('.')[1] }}
+        </span>
+        <span class="text-subtitle-1 ml-2" :class="isPopular || isCurrent ? 'text-white opacity-70' : 'text-medium-emphasis'">
+          / {{ plan.billing_cycle === 'monthly' ? 'month' : 'year' }}
+        </span>
+      </div>
 
-    <!-- Action -->
-    <button
-      @click="$emit('select', plan)"
-      class="w-full py-4 rounded-2xl font-bold transition-all duration-300"
-      :class="[
-        isCurrent
-          ? 'bg-white/10 text-white cursor-default'
-          : isPopular
-          ? 'bg-indigo-500 hover:bg-indigo-400 text-white shadow-lg shadow-indigo-500/30'
-          : 'bg-white text-slate-900 hover:bg-slate-200',
-      ]"
-      :disabled="isCurrent"
-    >
-      {{ isCurrent ? 'Current Plan' : 'Upgrade Plan' }}
-    </button>
+      <v-divider class="mb-8" :thickness="1" :color="isPopular || isCurrent ? 'white' : 'primary'" style="opacity: 0.15"></v-divider>
 
-    <!-- Background Decoration -->
-    <div
-      v-if="isPopular"
-      class="absolute inset-0 -z-10 bg-indigo-500/20 blur-[80px] rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-700"
-    ></div>
-  </div>
+      <v-list density="comfortable" class="bg-transparent flex-grow-1 pa-0 mb-8 overflow-visible">
+        <v-list-item
+          v-for="(feature, index) in parsedFeatures"
+          :key="index"
+          class="pa-0 min-h-0 mb-4"
+        >
+          <template v-slot:prepend>
+            <div class="feature-icon-wrap mr-3">
+              <v-icon :color="isPopular || isCurrent ? 'white' : 'success'" size="20">
+                mdi-check-circle
+              </v-icon>
+            </div>
+          </template>
+          <v-list-item-title 
+            class="text-body-1 font-weight-medium" 
+            :class="isPopular || isCurrent ? 'text-white' : 'text-high-emphasis'"
+          >
+            {{ feature }}
+          </v-list-item-title>
+        </v-list-item>
+      </v-list>
+
+      <div class="mt-auto">
+        <v-btn
+          block
+          :color="isPopular || isCurrent ? 'white' : 'primary'"
+          variant="elevated"
+          size="x-large"
+          rounded="lg"
+          class="font-weight-black text-uppercase tracking-wider action-btn"
+          :class="{ 'text-primary': isPopular || isCurrent, 'text-white': !isPopular && !isCurrent }"
+          @click="$emit('select', plan)"
+          :disabled="isCurrent"
+          height="60"
+          elevation="2"
+        >
+          {{ isCurrent ? 'Active Plan' : 'Select Plan' }}
+        </v-btn>
+      </div>
+    </div>
+  </v-card>
 </template>
 
 <script setup lang="ts">
@@ -83,9 +111,10 @@ const props = defineProps<{
   plan: any
   isPopular?: boolean
   isCurrent?: boolean
+  disabled?: boolean
 }>()
 
-defineEmits(['select'])
+defineEmits(['select', 'edit', 'delete'])
 
 const parsedFeatures = computed(() => {
   if (typeof props.plan.features === 'string') {
@@ -100,7 +129,87 @@ const parsedFeatures = computed(() => {
 </script>
 
 <style scoped>
-.group:hover {
-  transform: translateY(-8px);
+.plan-card {
+  transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+  position: relative;
+  overflow: visible !important;
+}
+
+.plan-card:hover {
+  transform: translateY(-12px);
+  box-shadow: 0 20px 40px rgba(0,0,0,0.12) !important;
+}
+
+.popular-tag {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  pointer-events: none;
+}
+
+.best-value-badge {
+  background: #ffc107;
+  color: #000;
+  padding: 6px 16px;
+  border-radius: 30px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.admin-actions-wrap {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  gap: 8px;
+  z-index: 5;
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(8px);
+  border-radius: 12px;
+  padding: 4px;
+}
+
+.plan-card:not(.v-card--variant-elevated) .admin-actions-wrap {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.admin-btn {
+  transition: transform 0.2s;
+}
+
+.admin-btn:hover {
+  transform: scale(1.1);
+}
+
+.feature-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.action-btn {
+  transition: all 0.3s;
+}
+
+.action-btn:hover:not(:disabled) {
+  transform: scale(1.02);
+  filter: brightness(1.1);
+}
+
+/* Custom styling for primary colored cards */
+.plan-card.v-card--variant-elevated {
+  background: linear-gradient(135deg, #4f46e5 0%, #312e81 100%) !important;
+  border: none !important;
+}
+
+.tracking-wider {
+  letter-spacing: 0.05em !important;
 }
 </style>
