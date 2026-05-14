@@ -57,7 +57,7 @@ onMounted(async () => {
     // The auth store should have a method to handle manual token injection
     // or we can just set it and call 'me()'
     await auth.socialLogin(token);
-    router.push({ name: "dashboard" });
+    router.push("/");
   } catch (err) {
     loading.value = false;
     error.value = "Failed to synchronize your session. Please try again.";

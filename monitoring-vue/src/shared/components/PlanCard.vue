@@ -36,32 +36,72 @@
 
     <div class="pa-8 flex-grow-1 d-flex flex-column">
       <div class="mb-6">
-        <h3 class="text-h4 font-weight-bold mb-2" :class="isPopular || isCurrent ? 'text-white' : 'text-primary'">
+        <h3
+          class="text-h4 font-weight-bold mb-2"
+          :class="isPopular || isCurrent ? 'text-white' : 'text-primary'"
+        >
           {{ plan.name }}
-          <v-chip v-if="isCurrent" size="x-small" color="white" class="ml-2 font-weight-bold" variant="flat" style="color: rgb(var(--v-theme-primary)) !important">
+          <v-chip
+            v-if="isCurrent"
+            size="x-small"
+            color="white"
+            class="ml-2 font-weight-bold"
+            variant="flat"
+            style="color: rgb(var(--v-theme-primary)) !important"
+          >
             ACTIVE
           </v-chip>
         </h3>
-        <p class="text-body-2 mb-0" :class="isPopular || isCurrent ? 'text-white opacity-80' : 'text-medium-emphasis'">
-          {{ plan.description || 'Enterprise-grade monitoring for growing teams' }}
+        <p
+          class="text-body-2 mb-0"
+          :class="
+            isPopular || isCurrent
+              ? 'text-white opacity-80'
+              : 'text-medium-emphasis'
+          "
+        >
+          {{
+            plan.description || "Enterprise-grade monitoring for growing teams"
+          }}
         </p>
       </div>
 
       <div class="d-flex align-baseline mb-6">
-        <span class="text-h3 font-weight-black" :class="{ 'text-white': isPopular || isCurrent }">
+        <span
+          class="text-h3 font-weight-black"
+          :class="{ 'text-white': isPopular || isCurrent }"
+        >
           ${{ Math.floor(plan.price) }}
         </span>
-        <span class="text-h6 font-weight-medium opacity-70 ml-1" :class="{ 'text-white': isPopular || isCurrent }">
-          .{{ (plan.price % 1).toFixed(2).split('.')[1] }}
+        <span
+          class="text-h6 font-weight-medium opacity-70 ml-1"
+          :class="{ 'text-white': isPopular || isCurrent }"
+        >
+          .{{ (plan.price % 1).toFixed(2).split(".")[1] }}
         </span>
-        <span class="text-subtitle-1 ml-2" :class="isPopular || isCurrent ? 'text-white opacity-70' : 'text-medium-emphasis'">
-          / {{ plan.billing_cycle === 'monthly' ? 'month' : 'year' }}
+        <span
+          class="text-subtitle-1 ml-2"
+          :class="
+            isPopular || isCurrent
+              ? 'text-white opacity-70'
+              : 'text-medium-emphasis'
+          "
+        >
+          / {{ plan.billing_cycle === "monthly" ? "month" : "year" }}
         </span>
       </div>
 
-      <v-divider class="mb-8" :thickness="1" :color="isPopular || isCurrent ? 'white' : 'primary'" style="opacity: 0.15"></v-divider>
+      <v-divider
+        class="mb-8"
+        :thickness="1"
+        :color="isPopular || isCurrent ? 'white' : 'primary'"
+        style="opacity: 0.15"
+      ></v-divider>
 
-      <v-list density="comfortable" class="bg-transparent flex-grow-1 pa-0 mb-8 overflow-visible">
+      <v-list
+        density="comfortable"
+        class="bg-transparent flex-grow-1 pa-0 mb-8 overflow-visible"
+      >
         <v-list-item
           v-for="(feature, index) in parsedFeatures"
           :key="index"
@@ -69,14 +109,19 @@
         >
           <template v-slot:prepend>
             <div class="feature-icon-wrap mr-3">
-              <v-icon :color="isPopular || isCurrent ? 'white' : 'success'" size="20">
+              <v-icon
+                :color="isPopular || isCurrent ? 'white' : 'success'"
+                size="20"
+              >
                 mdi-check-circle
               </v-icon>
             </div>
           </template>
-          <v-list-item-title 
-            class="text-body-1 font-weight-medium" 
-            :class="isPopular || isCurrent ? 'text-white' : 'text-high-emphasis'"
+          <v-list-item-title
+            class="text-body-1 font-weight-medium"
+            :class="
+              isPopular || isCurrent ? 'text-white' : 'text-high-emphasis'
+            "
           >
             {{ feature }}
           </v-list-item-title>
@@ -91,13 +136,16 @@
           size="x-large"
           rounded="lg"
           class="font-weight-black text-uppercase tracking-wider action-btn"
-          :class="{ 'text-primary': isPopular || isCurrent, 'text-white': !isPopular && !isCurrent }"
+          :class="{
+            'text-primary': isPopular || isCurrent,
+            'text-white': !isPopular && !isCurrent,
+          }"
           @click="$emit('select', plan)"
           :disabled="isCurrent"
           height="60"
           elevation="2"
         >
-          {{ isCurrent ? 'Active Plan' : 'Select Plan' }}
+          {{ isCurrent ? "Active Plan" : "Select Plan" }}
         </v-btn>
       </div>
     </div>
@@ -105,27 +153,27 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed } from "vue";
 
 const props = defineProps<{
-  plan: any
-  isPopular?: boolean
-  isCurrent?: boolean
-  disabled?: boolean
-}>()
+  plan: any;
+  isPopular?: boolean;
+  isCurrent?: boolean;
+  disabled?: boolean;
+}>();
 
-defineEmits(['select', 'edit', 'delete'])
+defineEmits(["select", "edit", "delete"]);
 
 const parsedFeatures = computed(() => {
-  if (typeof props.plan.features === 'string') {
+  if (typeof props.plan.features === "string") {
     try {
-      return JSON.parse(props.plan.features)
+      return JSON.parse(props.plan.features);
     } catch {
-      return []
+      return [];
     }
   }
-  return props.plan.features || []
-})
+  return props.plan.features || [];
+});
 </script>
 
 <style scoped>
@@ -137,7 +185,7 @@ const parsedFeatures = computed(() => {
 
 .plan-card:hover {
   transform: translateY(-12px);
-  box-shadow: 0 20px 40px rgba(0,0,0,0.12) !important;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.12) !important;
 }
 
 .popular-tag {
@@ -157,7 +205,7 @@ const parsedFeatures = computed(() => {
   font-size: 11px;
   font-weight: 900;
   letter-spacing: 1px;
-  box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
   display: flex;
   align-items: center;
   white-space: nowrap;

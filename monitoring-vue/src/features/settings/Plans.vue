@@ -2,18 +2,26 @@
   <v-container fluid class="pa-0 plans-page">
     <!-- Hero Header -->
     <div class="hero-header pa-12 pb-16">
-      <div class="d-flex align-center justify-space-between max-width-xl mx-auto">
+      <div
+        class="d-flex align-center justify-space-between max-width-xl mx-auto"
+      >
         <div class="hero-content">
-          <v-chip color="primary" variant="tonal" size="small" class="mb-4 font-weight-black">PRICING & PLANS</v-chip>
+          <v-chip
+            color="primary"
+            variant="tonal"
+            size="small"
+            class="mb-4 font-weight-black"
+            >PRICING & PLANS</v-chip
+          >
           <h1 class="text-h2 font-weight-black text-primary mb-4">
             Scale your <span class="text-gradient">Potential</span>
           </h1>
           <p class="text-h6 text-medium-emphasis mb-0" style="max-width: 600px">
-            Choose a plan that grows with your infrastructure. Powerful AI insights, 
-            enterprise security, and dedicated support at every tier.
+            Choose a plan that grows with your infrastructure. Powerful AI
+            insights, enterprise security, and dedicated support at every tier.
           </p>
         </div>
-        
+
         <div v-if="authStore.isAdmin" class="hero-actions">
           <v-btn
             color="primary"
@@ -58,29 +66,57 @@
       <div class="mt-16 mb-16">
         <div class="text-center mb-12">
           <h2 class="text-h4 font-weight-bold mb-2">Compare Features</h2>
-          <p class="text-body-1 text-medium-emphasis">Find the perfect match for your infrastructure needs</p>
+          <p class="text-body-1 text-medium-emphasis">
+            Find the perfect match for your infrastructure needs
+          </p>
         </div>
 
-        <v-card variant="flat" border class="rounded-xl overflow-hidden feature-matrix">
+        <v-card
+          variant="flat"
+          border
+          class="rounded-xl overflow-hidden feature-matrix"
+        >
           <v-table class="bg-transparent">
             <thead>
               <tr class="bg-grey-lighten-4">
-                <th class="text-left py-6 pl-8 font-weight-black text-subtitle-1">Feature Breakdown</th>
-                <th class="text-center py-6 font-weight-black text-subtitle-1">Silver</th>
-                <th class="text-center py-6 font-weight-black text-subtitle-1 text-primary">Gold</th>
-                <th class="text-center py-6 font-weight-black text-subtitle-1">On-Prem</th>
+                <th
+                  class="text-left py-6 pl-8 font-weight-black text-subtitle-1"
+                >
+                  Feature Breakdown
+                </th>
+                <th class="text-center py-6 font-weight-black text-subtitle-1">
+                  Silver
+                </th>
+                <th
+                  class="text-center py-6 font-weight-black text-subtitle-1 text-primary"
+                >
+                  Gold
+                </th>
+                <th class="text-center py-6 font-weight-black text-subtitle-1">
+                  On-Prem
+                </th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="feature in comparisonFeatures" :key="feature.name" class="matrix-row">
+              <tr
+                v-for="feature in comparisonFeatures"
+                :key="feature.name"
+                class="matrix-row"
+              >
                 <td class="pl-8 py-4 font-weight-bold text-high-emphasis">
                   {{ feature.name }}
                 </td>
-                <td class="text-center text-medium-emphasis">{{ feature.silver }}</td>
-                <td class="text-center font-weight-bold text-primary bg-primary-lighten-5">
+                <td class="text-center text-medium-emphasis">
+                  {{ feature.silver }}
+                </td>
+                <td
+                  class="text-center font-weight-bold text-primary bg-primary-lighten-5"
+                >
                   {{ feature.gold }}
                 </td>
-                <td class="text-center text-medium-emphasis">{{ feature.onPrem }}</td>
+                <td class="text-center text-medium-emphasis">
+                  {{ feature.onPrem }}
+                </td>
               </tr>
             </tbody>
           </v-table>
@@ -166,7 +202,11 @@
                 <v-select
                   v-model="featureForm.aiAlerts"
                   label="AI Alerts Level"
-                  :items="['Basic AI Alerts', 'Advanced AI Alerts', 'Full AI Suite']"
+                  :items="[
+                    'Basic AI Alerts',
+                    'Advanced AI Alerts',
+                    'Full AI Suite',
+                  ]"
                   variant="outlined"
                   clearable
                 ></v-select>
@@ -175,7 +215,11 @@
                 <v-select
                   v-model="featureForm.support"
                   label="Support Tier"
-                  :items="['Standard Support', 'Priority Support', '24/7 Dedicated Support']"
+                  :items="[
+                    'Standard Support',
+                    'Priority Support',
+                    '24/7 Dedicated Support',
+                  ]"
                   variant="outlined"
                   clearable
                 ></v-select>
@@ -255,9 +299,11 @@
 import { ref, onMounted } from "vue";
 import PlanCard from "@components/PlanCard.vue";
 import ConfirmDialog from "@base/ConfirmDialog.vue";
+import { useRouter } from "vue-router";
 import { useAuthStore } from "@stores/auth";
 import axios from "@utils/axios";
 
+const router = useRouter();
 const authStore = useAuthStore();
 const plans = ref<any[]>([]);
 const currentPlan = ref<any>(null);
@@ -470,9 +516,14 @@ const confirmUpgrade = async () => {
     await axios.post("/subscription/subscribe", {
       plan_id: selectedPlan.value.id,
     });
-    // Refresh subscription status
+    // Refresh subscription status globally
+    await authStore.fetchUser();
+    // Also refresh local component state
     await fetchCurrentSubscription();
     upgradeDialog.value = false;
+
+    // Navigate to dashboard
+    router.push({ name: "dashboard" });
   } catch (error) {
     console.error("Upgrade failed", error);
   } finally {
@@ -500,7 +551,11 @@ const confirmUpgrade = async () => {
   left: 0;
   right: 0;
   height: 100%;
-  background-image: radial-gradient(circle at 2px 2px, rgba(var(--v-theme-primary), 0.05) 1px, transparent 0);
+  background-image: radial-gradient(
+    circle at 2px 2px,
+    rgba(var(--v-theme-primary), 0.05) 1px,
+    transparent 0
+  );
   background-size: 40px 40px;
 }
 
@@ -509,7 +564,11 @@ const confirmUpgrade = async () => {
 }
 
 .text-gradient {
-  background: linear-gradient(135deg, rgb(var(--v-theme-primary)) 0%, #1e3a8a 100%);
+  background: linear-gradient(
+    135deg,
+    rgb(var(--v-theme-primary)) 0%,
+    #1e3a8a 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;

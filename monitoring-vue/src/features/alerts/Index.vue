@@ -154,10 +154,12 @@ const deleteAlert = async () => {
             <div class="alert-card__info">
               <div class="alert-card__name">{{ alert.name }}</div>
               <div class="alert-card__scope">
-                {{ alert.user && authStore.isAdmin ? `User: ${alert.user.name || alert.user.email}` : 'Global — All Devices' }}
+                {{
+                  alert.user && authStore.isAdmin
+                    ? `User: ${alert.user.name || alert.user.email}`
+                    : "Global — All Devices"
+                }}
               </div>
-
-
             </div>
             <v-switch
               v-model="alert.is_active"
@@ -167,10 +169,11 @@ const deleteAlert = async () => {
               hide-details
               density="compact"
               class="flex-shrink-0"
-              :disabled="(alert.metric_type === 'ai_anomaly' || !alert.user_id) && !authStore.isAdmin"
-
+              :disabled="
+                (alert.metric_type === 'ai_anomaly' || !alert.user_id) &&
+                !authStore.isAdmin
+              "
             />
-
           </div>
 
           <!-- Rule display -->
@@ -205,11 +208,17 @@ const deleteAlert = async () => {
               @click="
                 router.push({ name: 'alerts.edit', params: { id: alert.id } })
               "
-              :disabled="(alert.metric_type === 'ai_anomaly' || !alert.user_id) && !authStore.isAdmin"
-
+              :disabled="
+                (alert.metric_type === 'ai_anomaly' || !alert.user_id) &&
+                !authStore.isAdmin
+              "
             >
               <v-icon size="14" class="mr-1">mdi-pencil-outline</v-icon>
-              {{ alert.metric_type === 'ai_anomaly' || !alert.user_id ? 'System Managed' : 'Edit' }}
+              {{
+                alert.metric_type === "ai_anomaly" || !alert.user_id
+                  ? "System Managed"
+                  : "Edit"
+              }}
             </button>
 
             <button
@@ -219,7 +228,6 @@ const deleteAlert = async () => {
             >
               <v-icon size="14">mdi-delete-outline</v-icon>
             </button>
-
           </div>
         </div>
       </v-col>

@@ -271,6 +271,7 @@ const routerViewKey = computed(() => {
   <v-app>
     <!-- ─── Sidebar ───────────────────────────────────────────────── -->
     <v-navigation-drawer
+      v-if="auth.hasActiveSubscription"
       v-model="drawer"
       :rail="rail && !isMobile"
       :permanent="!isMobile"
@@ -369,6 +370,7 @@ const routerViewKey = computed(() => {
     <!-- ─── Top Bar ────────────────────────────────────────────────── -->
     <v-app-bar elevation="0" class="topbar" height="58">
       <v-app-bar-nav-icon
+        v-if="auth.hasActiveSubscription"
         @click.stop="drawer = !drawer"
         class="d-lg-none ml-2"
         size="small"

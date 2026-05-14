@@ -5,6 +5,7 @@ import socket from "@utils/socket";
 export const useAuthStore = defineStore("auth", {
   state: () => ({
     user: null as any,
+    subscription: null as any,
     token: localStorage.getItem("token") || null,
     loading: false,
   }),
@@ -12,18 +13,34 @@ export const useAuthStore = defineStore("auth", {
     isAuthenticated: (state) => !!state.token,
     isAdmin: (state) => {
       if (!state.user) return false;
-      return Array.isArray(state.user.roles)
-        ? state.user.roles.some((r: any) =>
+      const roles = state.user.roles || state.user.userRoles;
+      return Array.isArray(roles)
+        ? roles.some((r: any) =>
             ["admin", "super_admin", "superadmin"].includes(r.slug),
           )
         : false;
     },
+    hasActiveSubscription: (state): boolean => {
+      if (!state.user) return false;
+
+      // Use the isAdmin getter logic
+      const roles = state.user.roles || state.user.userRoles;
+      const isAdmin =
+        Array.isArray(roles) &&
+        roles.some((r: any) =>
+          ["admin", "super_admin", "superadmin"].includes(r.slug),
+        );
+
+      if (isAdmin) return true;
+
+      // Check if there is an active plan in the subscription object
+      return !!state.subscription;
+    },
     isSuperAdmin: (state) => {
       if (!state.user) return false;
-      return Array.isArray(state.user.roles)
-        ? state.user.roles.some((r: any) =>
-            ["super_admin", "superadmin"].includes(r.slug),
-          )
+      const roles = state.user.roles || state.user.userRoles;
+      return Array.isArray(roles)
+        ? roles.some((r: any) => ["super_admin", "superadmin"].includes(r.slug))
         : false;
     },
   },
@@ -67,13 +84,28 @@ export const useAuthStore = defineStore("auth", {
       if (!this.token) return;
       try {
         const res = await authService.getCurrentUser();
-        this.user = res?.data ?? res;
-      } catch {
+        // Backend returns { status, data: user, ... }
+        const userData = res?.data || res;
+        this.user = userData;
+
+        // Extract plan from nested subscription if it exists and is active
+        if (
+          userData.subscription &&
+          userData.subscription.status === "active" &&
+          userData.subscription.plan
+        ) {
+          this.subscription = userData.subscription.plan;
+        } else {
+          this.subscription = null;
+        }
+      } catch (error) {
+        console.error("Fetch user failed:", error);
         this.logout();
       }
     },
     async logout() {
       this.user = null;
+      this.subscription = null;
       this.token = null;
       await authService.logout();
       await socket.disconnect();

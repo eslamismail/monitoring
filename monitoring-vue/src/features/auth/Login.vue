@@ -128,7 +128,7 @@ const showPassword = ref(false);
 const handleLogin = async () => {
   try {
     await auth.login(form);
-    router.push({ name: "dashboard" });
+    router.push("/");
   } catch {
     // error notification shown automatically by axios interceptor
   }

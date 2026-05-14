@@ -29,6 +29,9 @@ export default class AuthController extends BaseController {
   async me(ctx: HttpContext) {
     const user = await ctx.auth.getUserOrFail()
     await user.load('userRoles')
+    await user.load('subscription', (q) => {
+      q.preload('plan')
+    })
     return this.success(ctx, user)
   }
 

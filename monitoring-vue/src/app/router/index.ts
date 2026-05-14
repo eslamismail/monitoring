@@ -225,21 +225,46 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
-  const token = localStorage.getItem("token");
+  const authStore = useAuthStore();
+  const token = authStore.token;
+
+  // 1. Handle Guest vs Auth
   if (to.meta.requiresAuth && !token) {
     return { name: "login" };
-  } else if (to.meta.guest && token) {
-    return { name: "dashboard" };
   }
 
-  if (to.meta.adminOnly) {
-    const authStore = useAuthStore();
-    if (!authStore.user && token) {
-      await authStore.fetchUser();
+  // 2. Load user data if we have a token but no user state
+  if (token && !authStore.user) {
+    await authStore.fetchUser();
+  }
+
+  // 3. Subscription & Guest Redirection
+  // If user is logged in...
+  if (token) {
+    const isRegularUser = !authStore.isAdmin;
+    const noSubscription = !authStore.hasActiveSubscription;
+
+    // A) If trying to access Guest pages (Login/Register/Landing), redirect to App Home
+    if (to.meta.guest) {
+      return noSubscription && isRegularUser
+        ? { name: "plans" }
+        : { name: "dashboard" };
     }
-    if (!authStore.isAdmin) {
-      return { name: "dashboard" };
+
+    // B) If trying to access protected pages without a plan
+    if (
+      to.meta.requiresAuth &&
+      isRegularUser &&
+      noSubscription &&
+      to.name !== "plans"
+    ) {
+      return { name: "plans" };
     }
+  }
+
+  // 4. Admin Guard
+  if (to.meta.adminOnly && !authStore.isAdmin) {
+    return { name: "dashboard" };
   }
 
   return true;
