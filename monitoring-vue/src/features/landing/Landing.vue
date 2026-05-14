@@ -10,6 +10,7 @@
         <div class="nav__links d-none d-md-flex">
           <a href="#features">Features</a>
           <a href="#how-it-works">How It Works</a>
+          <a href="#pricing">Pricing</a>
           <a href="#tech">Tech Stack</a>
         </div>
         <div class="nav__actions">
@@ -138,6 +139,39 @@
         </div>
       </section>
 
+      <!-- PRICING -->
+      <section id="pricing" class="pricing" aria-label="Pricing plans">
+        <div class="section-container">
+          <div class="section-header" v-fade-in>
+            <div class="section-badge">Pricing</div>
+            <h2 class="section-title">
+              Choose your <span class="text-gradient">monitoring tier</span>
+            </h2>
+            <p class="section-desc">
+              Transparent pricing that scales with your growth. No hidden fees.
+            </p>
+          </div>
+
+          <v-row justify="center" class="mt-8">
+            <v-col
+              v-for="plan in plans"
+              :key="plan.id"
+              cols="12"
+              sm="6"
+              md="4"
+              class="d-flex"
+            >
+              <PlanCard
+                :plan="plan"
+                :is-popular="plan.slug === 'gold'"
+                class="flex-grow-1"
+                @select="$router.push({ name: 'register' })"
+              />
+            </v-col>
+          </v-row>
+        </div>
+      </section>
+
       <!-- HOW IT WORKS -->
       <section id="how-it-works" class="steps" aria-label="How it works">
         <div class="section-container">
@@ -219,9 +253,30 @@
 </template>
 
 <script setup lang="ts">
+import { ref, onMounted } from "vue";
 import { useSettingsStore } from "@stores/settings";
+import axios from "@utils/axios";
+import PlanCard from "@components/PlanCard.vue";
 
 const settingsStore = useSettingsStore();
+const plans = ref<any[]>([]);
+const loadingPlans = ref(false);
+
+const fetchPlans = async () => {
+  loadingPlans.value = true;
+  try {
+    const res = (await axios.get("/subscription-plans")) as any;
+    plans.value = res.data || res;
+  } catch (err) {
+    console.error("Failed to fetch plans", err);
+  } finally {
+    loadingPlans.value = false;
+  }
+};
+
+onMounted(() => {
+  fetchPlans();
+});
 
 const stats = [
   {
@@ -284,7 +339,7 @@ const features = [
     icon: "mdi-database-search",
     title: "Database Monitoring",
     description:
-      "Deep MySQL/PostgreSQL metrics — queries, connections, replication lag, and Docker instances.",
+      "Deep MySQL, SQL Server metrics — queries, connections, replication lag, and Docker instances.",
     highlight: "Deep Inspection",
   },
   {
@@ -322,7 +377,8 @@ const techStack = [
   { icon: "mdi-language-python", name: "Python ML" },
   { icon: "mdi-nodejs", name: "Node.js" },
   { icon: "mdi-vuejs", name: "Vue 3" },
-  { icon: "mdi-database", name: "MySQL" },
+  { icon: "mdi-database", name: "MySQL / PostgreSQL" },
+  { icon: "mdi-microsoft-sql-server", name: "SQL Server" },
 ];
 
 const vFadeIn = {
@@ -345,6 +401,12 @@ const vFadeIn = {
   },
 };
 </script>
+
+<style>
+html {
+  scroll-behavior: smooth;
+}
+</style>
 
 <style scoped>
 /* ─── BASE ────────────────────────────────────── */
@@ -782,6 +844,11 @@ const vFadeIn = {
   font-size: 0.88rem;
   color: rgba(var(--v-theme-on-surface), 0.5);
   line-height: 1.65;
+}
+
+/* ─── PRICING ─────────────────────────────────── */
+.pricing {
+  padding: 100px 0;
 }
 
 /* ─── TECH ────────────────────────────────────── */
