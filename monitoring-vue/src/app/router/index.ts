@@ -116,15 +116,9 @@ const routes: Array<RouteRecordRaw> = [
     meta: { requiresAuth: true },
   },
   {
-    path: "/alerts/:id/edit",
-    name: "alerts.edit",
-    component: () => import("@features/alerts/Edit.vue"),
-    meta: { requiresAuth: true },
-  },
-  {
-    path: "/alerts/create",
-    name: "alerts.create",
-    component: () => import("@features/alerts/Create.vue"),
+    path: "/alerts",
+    name: "alerts.index",
+    component: () => import("@features/alerts/Index.vue"),
     meta: { requiresAuth: true },
   },
   {

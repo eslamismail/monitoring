@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from "vue";
-import { useRouter } from "vue-router";
 import PageHeader from "@common/PageHeader.vue";
 import EmptyState from "@base/EmptyState.vue";
 import FilterBar from "@common/FilterBar.vue";
 import ConfirmDialog from "@base/ConfirmDialog.vue";
+import AlertDialog from "./partials/AlertDialog.vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { useFormatters } from "@composables/useFormatters";
 import { alertService } from "@api";
 import { useAuthStore } from "@stores/auth";
 
-const router = useRouter();
 const authStore = useAuthStore();
 
 const { getSeverityColor, getSeverityIcon } = useDeviceStatus();
@@ -20,9 +19,12 @@ const alerts = ref<any[]>([]);
 const loading = ref(false);
 const filterSeverity = ref(null);
 const filterMetricType = ref(null);
+
+const alertDialog = ref(false);
 const deleteDialog = ref(false);
 const deleteLoading = ref(false);
 const alertToDelete = ref<any>(null);
+const alertToEdit = ref<any>(null);
 
 const fetchData = async () => {
   loading.value = true;
@@ -71,6 +73,16 @@ const deleteAlert = async () => {
     deleteLoading.value = false;
   }
 };
+
+const openCreate = () => {
+  alertToEdit.value = null;
+  alertDialog.value = true;
+};
+
+const openEdit = (alert: any) => {
+  alertToEdit.value = alert;
+  alertDialog.value = true;
+};
 </script>
 
 <template>
@@ -85,7 +97,7 @@ const deleteAlert = async () => {
           prepend-icon="mdi-plus"
           rounded="lg"
           elevation="0"
-          @click="router.push({ name: 'alerts.create' })"
+          @click="openCreate"
           >Create Alert</v-btn
         >
       </template>
@@ -205,9 +217,7 @@ const deleteAlert = async () => {
           <div class="alert-card__footer">
             <button
               class="alert-card__edit-btn"
-              @click="
-                router.push({ name: 'alerts.edit', params: { id: alert.id } })
-              "
+              @click="openEdit(alert)"
               :disabled="
                 (alert.metric_type === 'ai_anomaly' || !alert.user_id) &&
                 !authStore.isAdmin
@@ -232,6 +242,12 @@ const deleteAlert = async () => {
         </div>
       </v-col>
     </v-row>
+
+    <AlertDialog
+      v-model="alertDialog"
+      :alert="alertToEdit"
+      @saved="fetchData"
+    />
 
     <ConfirmDialog
       v-model="deleteDialog"
