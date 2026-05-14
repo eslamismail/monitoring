@@ -296,7 +296,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, computed } from "vue";
 import PlanCard from "@components/PlanCard.vue";
 import ConfirmDialog from "@base/ConfirmDialog.vue";
 import { useRouter } from "vue-router";
@@ -308,34 +308,76 @@ const authStore = useAuthStore();
 const plans = ref<any[]>([]);
 const currentPlan = ref<any>(null);
 
-const comparisonFeatures = [
-  {
-    name: "Max Devices",
-    silver: "3 Servers",
-    gold: "5 Servers",
-    onPrem: "Unlimited*",
-  },
-  {
-    name: "Data Retention",
-    silver: "30 Days",
-    gold: "60 Days",
-    onPrem: "Custom (Default 365)",
-  },
-  {
-    name: "AI Anomalies",
-    silver: "Basic",
-    gold: "Advanced",
-    onPrem: "Full Suite",
-  },
-  {
-    name: "Support",
-    silver: "Standard",
-    gold: "Priority",
-    onPrem: "24/7 Dedicated",
-  },
-  { name: "Custom OIDs", silver: "No", gold: "Yes", onPrem: "Yes" },
-  { name: "Docker Support", silver: "No", gold: "Yes", onPrem: "Yes" },
-];
+const getPlanBySlug = (slug: string) => plans.value.find((p) => p.slug === slug);
+
+const hasFeature = (plan: any, featureName: string) => {
+  if (!plan || !Array.isArray(plan.features)) return "No";
+  return plan.features.some((f: string) =>
+    f.toLowerCase().includes(featureName.toLowerCase())
+  )
+    ? "Yes"
+    : "No";
+};
+
+const getFeatureValue = (plan: any, prefix: string) => {
+  if (!plan || !Array.isArray(plan.features)) return "N/A";
+  const feature = plan.features.find((f: string) =>
+    f.toLowerCase().includes(prefix.toLowerCase())
+  );
+  return feature || "N/A";
+};
+
+const comparisonFeatures = computed(() => {
+  const silver = getPlanBySlug("silver");
+  const gold = getPlanBySlug("gold");
+  const onPrem =
+    getPlanBySlug("on-prem") ||
+    getPlanBySlug("onprem") ||
+    getPlanBySlug("enterprise");
+
+  return [
+    {
+      name: "Max Devices",
+      silver: silver ? `${silver.max_devices} Servers` : "3 Servers",
+      gold: gold ? `${gold.max_devices} Servers` : "5 Servers",
+      onPrem: onPrem
+        ? onPrem.max_devices === 0
+          ? "Unlimited*"
+          : `${onPrem.max_devices} Servers`
+        : "Unlimited*",
+    },
+    {
+      name: "Data Retention",
+      silver: silver ? `${silver.retention_days} Days` : "30 Days",
+      gold: gold ? `${gold.retention_days} Days` : "60 Days",
+      onPrem: onPrem ? `${onPrem.retention_days} Days` : "Custom (365+)",
+    },
+    {
+      name: "AI Alerts",
+      silver: getFeatureValue(silver, "AI Alerts"),
+      gold: getFeatureValue(gold, "AI Alerts"),
+      onPrem: getFeatureValue(onPrem, "AI Alerts"),
+    },
+    {
+      name: "Support",
+      silver: getFeatureValue(silver, "Support"),
+      gold: getFeatureValue(gold, "Support"),
+      onPrem: getFeatureValue(onPrem, "Support"),
+    },
+    {
+      name: "Custom OIDs",
+      silver: hasFeature(silver, "Custom OIDs"),
+      gold: hasFeature(gold, "Custom OIDs"),
+      onPrem: hasFeature(onPrem, "Custom OIDs"),
+    },
+    {
+      name: "Docker Support",
+      silver: hasFeature(silver, "Docker Support"),
+      gold: hasFeature(gold, "Docker Support"),
+      onPrem: hasFeature(onPrem, "Docker Support"),
+    },
+  ];
+});
 
 const loading = ref(false);
 const upgradeDialog = ref(false);

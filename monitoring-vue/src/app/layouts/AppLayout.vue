@@ -265,13 +265,18 @@ const routerViewKey = computed(() => {
   }
   return route.fullPath;
 });
+const showSidebar = computed(() => {
+  // Only show sidebar if authenticated AND has an active subscription
+  // Regular users without a plan should NEVER see the sidebar
+  return auth.isAuthenticated && auth.hasActiveSubscription;
+});
 </script>
 
 <template>
-  <v-app>
+  <v-app :class="{ 'no-sidebar': !showSidebar }">
     <!-- ─── Sidebar ───────────────────────────────────────────────── -->
     <v-navigation-drawer
-      v-if="auth.hasActiveSubscription"
+      v-if="showSidebar"
       v-model="drawer"
       :rail="rail && !isMobile"
       :permanent="!isMobile"
@@ -370,7 +375,7 @@ const routerViewKey = computed(() => {
     <!-- ─── Top Bar ────────────────────────────────────────────────── -->
     <v-app-bar elevation="0" class="topbar" height="58">
       <v-app-bar-nav-icon
-        v-if="auth.hasActiveSubscription"
+        v-if="showSidebar"
         @click.stop="drawer = !drawer"
         class="d-lg-none ml-2"
         size="small"
@@ -882,20 +887,42 @@ const routerViewKey = computed(() => {
 }
 
 /* ── Animations ──────────────────────────────────── */
+.no-sidebar {
+  --v-layout-left: 0px !important;
+  --v-layout-right: 0px !important;
+}
+
+.no-sidebar .topbar {
+  padding: 0 48px;
+  left: 0 !important;
+  width: 100% !important;
+}
+
+.no-sidebar .main-content {
+  background: #f8fafc;
+  padding-left: 0 !important;
+}
+
+.no-sidebar .main-content__inner {
+  max-width: 100% !important;
+  padding: 0 !important;
+}
+
 .page-enter-active,
 .page-leave-active {
   transition:
-    opacity 0.18s ease,
-    transform 0.18s ease;
+    opacity 0.2s,
+    transform 0.2s;
 }
 
 .page-enter-from {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(10px);
 }
+
 .page-leave-to {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(-10px);
 }
 
 .fade-enter-active,
