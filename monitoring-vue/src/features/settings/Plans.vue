@@ -43,19 +43,34 @@ onMounted(() => {
 });
 
 
+const parseFeatures = (plan: any) => {
+  if (!plan) return [];
+  if (Array.isArray(plan.features)) return plan.features;
+  if (typeof plan.features === "string") {
+    try {
+      return JSON.parse(plan.features);
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
+
 const hasFeature = (plan: any, featureName: string) => {
-  if (!plan || !Array.isArray(plan.features)) return "No";
-  return plan.features.some((f: string) =>
+  const features = parseFeatures(plan);
+  return features.some((f: string) =>
     f.toLowerCase().includes(featureName.toLowerCase())
   )
     ? "Yes"
     : "No";
 };
 
-const getFeatureValue = (plan: any, prefix: string) => {
-  if (!plan || !Array.isArray(plan.features)) return "N/A";
-  const feature = plan.features.find((f: string) =>
-    f.toLowerCase().includes(prefix.toLowerCase())
+const getFeatureValue = (plan: any, keywords: string | string[]) => {
+  const features = parseFeatures(plan);
+  const searchTerms = Array.isArray(keywords) ? keywords : [keywords];
+  
+  const feature = features.find((f: string) =>
+    searchTerms.some(term => f.toLowerCase().includes(term.toLowerCase()))
   );
   return feature || "N/A";
 };
@@ -66,8 +81,8 @@ const comparisonFeatures = computed(() => {
   const featureKeys = [
     { name: "Max Devices", key: "max_devices", suffix: " Servers" },
     { name: "Data Retention", key: "retention_days", suffix: " Days" },
-    { name: "AI Alerts", prefix: "AI Alerts" },
-    { name: "Support", prefix: "Support" },
+    { name: "AI Alerts", keywords: ["AI", "Alert", "Forensics", "Suite"] },
+    { name: "Support", keywords: ["Support", "SLA"] },
     { name: "Custom OIDs", match: "Custom OIDs" },
     { name: "Docker Support", match: "Docker Support" },
   ];
@@ -77,8 +92,8 @@ const comparisonFeatures = computed(() => {
     plans.value.forEach((plan) => {
       if (fKey.key) {
         row[plan.id] = (plan[fKey.key] === 0 ? "Unlimited*" : plan[fKey.key]) + (fKey.suffix || "");
-      } else if (fKey.prefix) {
-        row[plan.id] = getFeatureValue(plan, fKey.prefix);
+      } else if (fKey.keywords) {
+        row[plan.id] = getFeatureValue(plan, fKey.keywords);
       } else if (fKey.match) {
         row[plan.id] = hasFeature(plan, fKey.match);
       }
