@@ -102,7 +102,14 @@ export default class AlertEngineService {
     if (existing) return null
 
     const incident = await this.createIncident(alert, value, device, source)
+    await this.emitIncidentNotifications(incident, device, alert)
+    return incident
+  }
 
+  /**
+   * Send WebSocket broadcasts and trigger email notifications for an incident.
+   */
+  public async emitIncidentNotifications(incident: Incident, device: Device, alert: Alert) {
     const alertPayload = {
       incident_id: incident.id,
       device_id: incident.device_id,
@@ -137,9 +144,9 @@ export default class AlertEngineService {
         stats,
       })
     }
-
-    return incident
   }
+
+
 
   /**
    * Create a new incident record for a triggered alert.
@@ -148,9 +155,10 @@ export default class AlertEngineService {
     alert: Alert,
     triggeredValue: number,
     device: Device,
-    source?: string
+    source?: string,
+    customMessage?: string
   ): Promise<Incident> {
-    const message = this.buildMessage(alert, triggeredValue)
+    const message = customMessage || this.buildMessage(alert, triggeredValue)
     const incident = await Incident.create({
       alert_id: alert.id,
       device_id: device.id,
@@ -162,6 +170,7 @@ export default class AlertEngineService {
       triggered_at: DateTime.now(),
       source: source || 'system',
     })
+
 
     logger.info(
       `Alert triggered — alert=${alert.id} device=${device.id} incident=${incident.id} value=${triggeredValue}`

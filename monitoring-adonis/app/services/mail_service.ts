@@ -128,8 +128,10 @@ export default class MailService {
     )
 
     const admin = await User.query()
-      .whereHas('userRoles', (q) => q.where('slug', 'admin'))
+      .whereHas('userRoles', (q) => q.whereIn('slug', ['admin', 'super_admin', 'superadmin']))
       .first()
+
+    logger.info(`Checking email notification for incident ${incident.id}: enabled=${emailEnabled}`)
 
     if (!emailEnabled) {
       logger.debug(
@@ -193,6 +195,7 @@ export default class MailService {
     }
 
     const toAddresses = Array.from(recipients).join(', ')
+    logger.info(`Sending alert email for incident ${incident.id} to: ${toAddresses}`)
     const transport = await this.createTransport()
 
     const isCritical = incident.severity === AlertSeverity.CRITICAL

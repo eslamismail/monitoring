@@ -14,6 +14,8 @@ import AgentService from '#services/agent_service'
 import SnmpService from '#services/snmp_service'
 // import BroadcastService from '#services/broadcast_service'
 import StorageService from '#services/storage_service'
+import AlertEngineService from '#services/alert_engine_service'
+
 
 import { AlertOperator, AlertSeverity } from '../enums/alert_enums.js'
 import { IncidentStatus } from '../enums/incident_status.js'
@@ -25,7 +27,9 @@ export default class HeavyLoggingService {
     private winrm: WinrmService,
     private agent: AgentService,
     private snmp: SnmpService,
-    private storage: StorageService
+    private storage: StorageService,
+    private alertEngine: AlertEngineService
+
   ) {}
 
   /**
@@ -228,16 +232,12 @@ export default class HeavyLoggingService {
       return existing
     }
 
-    return await Incident.create({
-      alert_id: aiAlert.id,
-      device_id: device.id,
-      user_id: device.user_id,
-      status: IncidentStatus.OPEN,
-      severity: aiAlert.severity,
-      message: `AI Anomaly Detected: Forensic data captured (Score: ${anomalyScore})`,
-      triggered_value: anomalyScore,
-      triggered_at: DateTime.now(),
-      source: 'AI',
-    })
+    const message = `AI Anomaly Detected: Forensic data captured (Score: ${anomalyScore})`
+    const incident = await this.alertEngine.createIncident(aiAlert, anomalyScore, device, 'AI', message)
+
+    await this.alertEngine.emitIncidentNotifications(incident, device, aiAlert)
+
+    return incident
   }
+
 }
