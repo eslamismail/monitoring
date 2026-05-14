@@ -4,16 +4,12 @@ export default class extends BaseSchema {
   protected tableName = 'alerts'
 
   async up() {
-    // 1. Drop old unique index
+    // 1. Drop old unique index explicitly using raw SQL to ensure it's removed
     try {
-      await this.schema.alterTable(this.tableName, (table) => {
-        table.dropUnique(['user_id', 'metric_type', 'identifier', 'operator', 'threshold', 'severity'], 'alerts_unique_rule_idx')
-      })
+      await this.db.rawQuery(`ALTER TABLE ${this.tableName} DROP INDEX alerts_unique_rule_idx`)
     } catch (e) {
-      // Ignore if index doesn't exist (e.g. from a failed previous run)
+      // Ignore if index doesn't exist
     }
-
-
 
     // 2. Deduplicate ai_anomaly alerts and make them global
     const aiAlerts = await this.db.from(this.tableName).where('metric_type', 'ai_anomaly').orderBy('created_at', 'asc')
@@ -31,23 +27,27 @@ export default class extends BaseSchema {
       }
     }
 
-    // 3. Add new unique index that supports NULL user_id using IFNULL
-    // Using raw SQL because Lucid schema builder doesn't support expressions in unique constraints easily
+    // 3. Add new unique index with a DIFFERENT name to avoid any collision issues
+    // Using raw SQL because Lucid schema builder doesn't support expressions in unique constraints
     await this.db.rawQuery(`
       ALTER TABLE ${this.tableName} 
-      ADD UNIQUE alerts_unique_rule_idx ((IFNULL(user_id, 0)), metric_type, identifier, operator, threshold, severity)
+      ADD UNIQUE alerts_global_rule_idx ((IFNULL(user_id, 0)), metric_type, identifier, operator, threshold, severity)
     `)
   }
 
+
   async down() {
     this.schema.alterTable(this.tableName, (table) => {
-      table.dropUnique(['user_id', 'metric_type', 'identifier', 'operator', 'threshold', 'severity'], 'alerts_unique_rule_idx')
+      table.dropUnique(
+        ['user_id', 'metric_type', 'identifier', 'operator', 'threshold', 'severity'],
+        'alerts_global_rule_idx'
+      )
       
-      // Re-add the old simple index (it will fail if user_id is still NULL and there are duplicates, 
-      // but down is usually just for completeness)
+      // Re-add the old simple index
       table.unique(['user_id', 'metric_type', 'identifier', 'operator', 'threshold', 'severity'], {
         indexName: 'alerts_unique_rule_idx'
       })
     })
   }
+
 }
