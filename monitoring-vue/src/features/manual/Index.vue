@@ -1,9 +1,26 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onMounted } from "vue";
+import { useSettingsStore } from "@stores/settings";
 import PageHeader from "@common/PageHeader.vue";
+import axios from "@utils/axios";
 
+const settingsStore = useSettingsStore();
 const activeTab = ref("overview");
 const searchQuery = ref("");
+const plans = ref<any[]>([]);
+
+const fetchPlans = async () => {
+  try {
+    const res = await axios.get("/subscription-plans");
+    plans.value = res.data?.data || res.data || res;
+  } catch (error) {
+    console.error("Failed to fetch plans for manual", error);
+  }
+};
+
+onMounted(() => {
+  fetchPlans();
+});
 
 const troubleshootingItems = [
   {
@@ -128,13 +145,14 @@ const manualData1 = [
 ];
 
 const manualData2 = [
-  "Deploy the backend (AdonisJS) and run database migrations",
-  "Build and serve the frontend (Vue 3 / Vite → Nginx)",
-  "Log in with the seeded admin account and change the default password",
-  "Add your first device via Devices → Add Device",
-  "Configure at least one alert rule on the device",
-  "Install the Node Agent on any servers requiring deep metrics (optional)",
-  "Visit AI Insights after 5+ data points to enable predictive analysis",
+  "Provision infrastructure & deploy backend (AdonisJS v6)",
+  "Run database migrations & initial data seeding",
+  "Build & serve the Vue 3 frontend via high-performance Nginx",
+  "Initialize application settings & custom branding",
+  "Onboard your first monitoring target via the Device Wizard",
+  "Configure intelligent alert rules & notification relays",
+  "Enable AI-driven predictive insights after data warm-up",
+  "Manage user access & role-based permissions",
 ];
 
 const manualData3 = [
@@ -394,7 +412,7 @@ const manualData15 = [
   ],
   [
     "App Name",
-    "MonitorApp",
+    settingsStore.appName,
     "Displayed in the browser tab title and sidebar logo.",
   ],
 ];
@@ -403,32 +421,32 @@ const manualData16 = [
   {
     label: "Node.js",
     version: "≥ 20 LTS",
-    note: "Worker Threads require Node 12+; ONNX native bindings require Node 18+.",
+    note: "Primary runtime. Worker Threads utilized for AI inference and metric processing.",
   },
   {
-    label: "MySQL",
-    version: "8.0+ or MariaDB 10.6+",
-    note: "Uses JSON columns for metric metadata storage.",
+    label: "MySQL / MSSQL",
+    version: "8.0+ / 2012+",
+    note: "System database and metrics storage. Supports high-concurrency write operations.",
   },
   {
-    label: "npm",
-    version: "≥ 9",
-    note: "Required to install backend and frontend dependencies.",
+    label: "npm / pnpm",
+    version: "≥ 9 / ≥ 8",
+    note: "Package management for building backend services and frontend assets.",
   },
   {
-    label: "PM2",
+    label: "PM2 / Docker",
     version: "Latest",
-    note: "Recommended process manager for production deployments.",
+    note: "Recommended process managers for production service orchestration.",
   },
 ];
 
 const manualData17 = [
   [
-    "API Server",
+    "API Gateway",
     "3333",
     "TCP",
     "Inbound",
-    "REST API and Socket.IO WebSocket endpoint",
+    "AdonisJS v6 REST API and Socket.IO real-time endpoint",
   ],
   [
     "SNMP v1/v2c/v3",
@@ -648,6 +666,51 @@ const manualData24 = [
   },
 ];
 
+const manualData25 = [
+  {
+    title: "SQL Server (MSSQL)",
+    metrics: [
+      "Buffer Pool Hit Ratio",
+      "Page Life Expectancy",
+      "Active User Connections",
+      "Transactions/sec",
+      "Lock Waits/sec",
+      "Deadlocks",
+    ],
+    desc: "Deep integration for SQL Server 2012–2022. Monitors memory pressure, locking contention, and transaction throughput.",
+  },
+  {
+    title: "MySQL / MariaDB",
+    metrics: [
+      "Threads Connected",
+      "Questions/Queries/sec",
+      "Slow Queries",
+      "Innodb Buffer Pool Usage",
+      "Select/Insert/Update deltas",
+    ],
+    desc: "Performance monitoring for MySQL 5.7+ and MariaDB. Tracks query efficiency and InnoDB buffer pool health.",
+  },
+  {
+    title: "PostgreSQL",
+    metrics: [
+      "Backends Active",
+      "Transaction Commit Ratio",
+      "Cache Hit Ratio",
+      "Deadlock Count",
+      "Rollback Count",
+    ],
+    desc: "Insight into Postgres health including cache efficiency and transaction integrity across all databases.",
+  },
+];
+
+const manualData26 = computed(() => {
+  return plans.value.map((p) => ({
+    tier: p.name,
+    limit: (p.max_devices === 0 ? "Unlimited" : p.max_devices) + " Devices",
+    features: Array.isArray(p.features) ? p.features : [],
+  }));
+});
+
 const sections = [
   {
     group: "Introduction",
@@ -675,6 +738,7 @@ const sections = [
       },
       { value: "network", title: "Network Monitoring", icon: "mdi-lan" },
       { value: "docker", title: "Docker Monitoring", icon: "mdi-docker" },
+      { value: "database", title: "Database Monitoring", icon: "mdi-database" },
     ],
   },
   {
@@ -685,6 +749,16 @@ const sections = [
         value: "alerts",
         title: "Alerts & Incidents",
         icon: "mdi-alert-circle-outline",
+      },
+    ],
+  },
+  {
+    group: "Commerce & Scale",
+    items: [
+      {
+        value: "subscriptions",
+        title: "Plans & Billing",
+        icon: "mdi-credit-card-outline",
       },
     ],
   },
@@ -753,7 +827,7 @@ const filteredSections = computed(() => {
   <div>
     <PageHeader
       title="User Manual"
-      subtitle="Complete reference guide for MonitorApp — infrastructure monitoring & AI-driven incident management."
+      :subtitle="`Complete reference guide for ${settingsStore.appName} — infrastructure monitoring & AI-driven incident management.`"
     />
 
     <v-card rounded="xl" elevation="0" border class="mt-6 overflow-hidden">
@@ -1260,6 +1334,65 @@ const filteredSections = computed(() => {
                   ifOutOctets) can wrap at 2³² on 32-bit counters. MonitorApp
                   detects and corrects counter rollovers automatically using the
                   delta calculation engine.
+                </v-alert>
+              </div>
+            </v-window-item>
+
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  X. DATABASE MONITORING                             -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <v-window-item value="database">
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">
+                  Database Monitoring
+                </h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  Deep inspection for relational database management systems.
+                  This feature enables performance tracking at the query and
+                  transaction level, providing insights into potential
+                  bottlenecks before they affect application uptime.
+                </p>
+
+                <v-row class="mb-6">
+                  <v-col
+                    v-for="db in manualData25"
+                    :key="db.title"
+                    cols="12"
+                    md="4"
+                  >
+                    <v-card variant="flat" border class="rounded-xl pa-4 h-100">
+                      <div class="d-flex align-center ga-2 mb-3">
+                        <v-icon color="primary" size="20">mdi-database</v-icon>
+                        <div class="text-subtitle-2 font-weight-bold">
+                          {{ db.title }}
+                        </div>
+                      </div>
+                      <p class="text-caption text-medium-emphasis mb-4">
+                        {{ db.desc }}
+                      </p>
+                      <div class="text-caption font-weight-bold mb-2">
+                        Key Metrics Captured:
+                      </div>
+                      <div class="d-flex flex-wrap ga-1">
+                        <v-chip
+                          v-for="m in db.metrics"
+                          :key="m"
+                          size="x-small"
+                          variant="tonal"
+                          color="secondary"
+                          >{{ m }}</v-chip
+                        >
+                      </div>
+                    </v-card>
+                  </v-col>
+                </v-row>
+
+                <v-alert type="info" variant="tonal" rounded="lg">
+                  <strong>Configuration:</strong> Database monitoring is
+                  enabled per device. Ensure the configured database user has
+                  sufficient privileges (e.g., <code>VIEW SERVER STATE</code>
+                  on MSSQL or <code>pg_monitor</code> on Postgres) to read
+                  performance counters.
                 </v-alert>
               </div>
             </v-window-item>
@@ -2376,6 +2509,75 @@ const filteredSections = computed(() => {
                   exclusively via SNMP can view container metrics but cannot
                   perform start / stop / restart / log operations. Install the
                   Node Agent on the host for full container management.
+                </v-alert>
+              </div>
+            </v-window-item>
+
+            <!-- ══════════════════════════════════════════════════ -->
+            <!--  Y. SUBSCRIPTIONS & BILLING                         -->
+            <!-- ══════════════════════════════════════════════════ -->
+            <v-window-item value="subscriptions">
+              <div class="pa-7">
+                <h2 class="text-h5 font-weight-bold mb-2">Plans & Billing</h2>
+                <p class="text-body-1 text-medium-emphasis mb-6">
+                  Manage your platform capabilities and device limits through
+                  integrated subscription management.
+                </p>
+
+                <v-row class="mb-6">
+                  <v-col
+                    v-for="plan in manualData26"
+                    :key="plan.tier"
+                    cols="12"
+                    md="4"
+                  >
+                    <v-card
+                      variant="flat"
+                      border
+                      class="rounded-xl pa-5 h-100"
+                      :style="
+                        plan.tier.includes('Pro')
+                          ? 'border: 2px solid rgba(var(--v-theme-primary), 0.3) !important'
+                          : ''
+                      "
+                    >
+                      <div class="text-subtitle-1 font-weight-bold mb-1">
+                        {{ plan.tier }}
+                      </div>
+                      <div
+                        class="text-h6 font-weight-bold text-primary mb-3"
+                      >
+                        {{ plan.limit }}
+                      </div>
+                      <v-divider class="mb-4" />
+                      <v-list density="compact" class="bg-transparent pa-0">
+                        <v-list-item
+                          v-for="f in plan.features"
+                          :key="f"
+                          class="px-0 py-0"
+                          style="min-height: 24px"
+                        >
+                          <template #prepend>
+                            <v-icon color="success" size="14" class="mr-2"
+                              >mdi-check-circle-outline</v-icon
+                            >
+                          </template>
+                          <span class="text-caption">{{ f }}</span>
+                        </v-list-item>
+                      </v-list>
+                    </v-card>
+                  </v-col>
+                </v-row>
+
+                <v-alert
+                  type="warning"
+                  variant="tonal"
+                  rounded="lg"
+                  prepend-icon="mdi-shield-lock"
+                >
+                  <strong>Quota Management:</strong> When a device limit is
+                  reached, additional devices cannot be added until the plan
+                  is upgraded or existing devices are removed.
                 </v-alert>
               </div>
             </v-window-item>

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref } from "vue";
+import { useSettingsStore } from "@stores/settings";
 import axios from "@utils/axios";
 import PageHeader from "@common/PageHeader.vue";
 
+const settingsStore = useSettingsStore();
 const isDownloading = ref(false);
 const copiedKey = ref<string | null>(null);
 
@@ -43,7 +45,7 @@ pm2 save
 pm2 startup`;
 
 const systemdScript = `[Unit]
-Description=MonitorApp Node Agent
+Description=${settingsStore.appName} Node Agent
 After=network.target
 
 [Service]
@@ -72,9 +74,9 @@ nssm start monitorapp-collector`;
 
 const troubleshootingSteps = [
   {
-    problem: "Device shows Offline in MonitorApp",
+    problem: `Device shows Offline in ${settingsStore.appName}`,
     cause: "Agent not running, wrong IP, or firewall blocking the port.",
-    fix: "Run curl http://{agent-ip}:{PORT}/health from the MonitorApp server. If it fails, check the agent process and firewall rules.",
+    fix: `Run curl http://{agent-ip}:{PORT}/health from the ${settingsStore.appName} server. If it fails, check the agent process and firewall rules.`,
   },
   {
     problem: "401 Unauthorized errors in backend logs",
@@ -316,7 +318,7 @@ AUTH_TOKEN={{token}}
                 >
                   The <strong>AUTH_TOKEN</strong> must exactly match the token
                   you enter in the <em>Agent Token</em> field when adding the
-                  device in MonitorApp. Mismatched tokens return
+                  device in {{ settingsStore.appName }}. Mismatched tokens return
                   <code>401 Unauthorized</code>.
                 </v-alert>
               </v-timeline-item>

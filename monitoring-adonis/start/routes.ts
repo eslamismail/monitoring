@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 
 router.get('/', async () => {
   return {
-    name: 'MonitorApp API',
+    name: 'Monitor App API',
     version: '1.0.0',
     status: 'online',
   }

@@ -244,7 +244,7 @@
       <div class="footer__inner">
         <div class="footer__brand">
           <v-icon color="primary" size="22" class="mr-2">mdi-pulse</v-icon>
-          <span class="font-weight-bold">MonitorApp</span>
+          <span class="font-weight-bold">{{ settingsStore.appName }}</span>
         </div>
         <p class="footer__copy">© 2026 Eslam Ismail. All Rights Reserved.</p>
       </div>
@@ -275,6 +275,7 @@ const fetchPlans = async () => {
 };
 
 onMounted(() => {
+  settingsStore.fetchPublicSettings();
   fetchPlans();
 });
 

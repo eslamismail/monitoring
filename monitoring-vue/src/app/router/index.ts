@@ -8,14 +8,14 @@ const routes: Array<RouteRecordRaw> = [
     component: () => import("@features/landing/Landing.vue"),
     meta: {
       guest: true,
-      title: "MonitorApp — AI-Powered Infrastructure Monitor App",
+      title: "AI-Powered Infrastructure Monitoring",
     },
   },
   {
     path: "/dashboard",
     name: "dashboard",
     component: () => import("@features/dashboard/Dashboard.vue"),
-    meta: { requiresAuth: true, title: "Dashboard — MonitorApp" },
+    meta: { requiresAuth: true, title: "Dashboard" },
   },
   {
     path: "/devices",
