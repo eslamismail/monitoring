@@ -24,6 +24,9 @@ services:
     restart: unless-stopped
     ports:
       - "1433:1433"
+    cap_add:
+      - SYS_PTRACE
+
     environment:
       - ACCEPT_EULA=Y
       - MSSQL_SA_PASSWORD=StrongPassword123!
@@ -33,12 +36,13 @@ services:
     deploy:
       resources:
         limits:
-          memory: 2048M
+          memory: 4096M
         reservations:
-          memory: 1024M
+          memory: 2048M
     networks:
       ml-network:
         ipv4_address: 172.19.0.5
+
 
 networks:
   ml-network:
