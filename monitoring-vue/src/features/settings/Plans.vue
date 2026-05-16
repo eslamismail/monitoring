@@ -42,7 +42,6 @@ onMounted(() => {
   fetchCurrentSubscription();
 });
 
-
 const parseFeatures = (plan: any) => {
   if (!plan) return [];
   if (Array.isArray(plan.features)) return plan.features;
@@ -59,7 +58,7 @@ const parseFeatures = (plan: any) => {
 const hasFeature = (plan: any, featureName: string) => {
   const features = parseFeatures(plan);
   return features.some((f: string) =>
-    f.toLowerCase().includes(featureName.toLowerCase())
+    f.toLowerCase().includes(featureName.toLowerCase()),
   )
     ? "Yes"
     : "No";
@@ -68,9 +67,9 @@ const hasFeature = (plan: any, featureName: string) => {
 const getFeatureValue = (plan: any, keywords: string | string[]) => {
   const features = parseFeatures(plan);
   const searchTerms = Array.isArray(keywords) ? keywords : [keywords];
-  
+
   const feature = features.find((f: string) =>
-    searchTerms.some(term => f.toLowerCase().includes(term.toLowerCase()))
+    searchTerms.some((term) => f.toLowerCase().includes(term.toLowerCase())),
   );
   return feature || "N/A";
 };
@@ -91,7 +90,9 @@ const comparisonFeatures = computed(() => {
     const row: any = { name: fKey.name };
     plans.value.forEach((plan) => {
       if (fKey.key) {
-        row[plan.id] = (plan[fKey.key] === 0 ? "Unlimited*" : plan[fKey.key]) + (fKey.suffix || "");
+        row[plan.id] =
+          (plan[fKey.key] === 0 ? "Unlimited*" : plan[fKey.key]) +
+          (fKey.suffix || "");
       } else if (fKey.keywords) {
         row[plan.id] = getFeatureValue(plan, fKey.keywords);
       } else if (fKey.match) {
@@ -225,11 +226,17 @@ const confirmUpgrade = async () => {
       <v-row v-else justify="center" class="my-16">
         <v-col cols="12" md="6" class="text-center">
           <div class="pa-12 rounded-xl bg-surface border-dashed-2">
-            <v-icon size="80" color="primary" class="mb-6 opacity-40">mdi-package-variant-closed</v-icon>
+            <v-icon size="80" color="primary" class="mb-6 opacity-40"
+              >mdi-package-variant-closed</v-icon
+            >
             <h2 class="text-h4 font-weight-black mb-4">No Plans Available</h2>
             <p class="text-h6 text-medium-emphasis mb-8">
               It looks like there are no subscription plans configured yet.
-              {{ authStore.isAdmin ? 'Create your first plan to start offering subscriptions.' : 'Please check back later or contact support.' }}
+              {{
+                authStore.isAdmin
+                  ? "Create your first plan to start offering subscriptions."
+                  : "Please check back later or contact support."
+              }}
             </p>
             <v-btn
               v-if="authStore.isAdmin"
@@ -327,11 +334,7 @@ const confirmUpgrade = async () => {
     />
 
     <!-- Edit/Create Plan Dialog -->
-    <PlanDialog
-      v-model="planDialog"
-      :plan="selectedPlan"
-      @saved="fetchPlans"
-    />
+    <PlanDialog v-model="planDialog" :plan="selectedPlan" @saved="fetchPlans" />
   </v-container>
 </template>
 

@@ -171,11 +171,7 @@ const deleteUser = async () => {
     </v-card>
 
     <!-- User Dialog (Create/Edit) -->
-    <UserDialog
-      v-model="userDialog"
-      :user="userToEdit"
-      @saved="fetchUsers"
-    />
+    <UserDialog v-model="userDialog" :user="userToEdit" @saved="fetchUsers" />
 
     <!-- Delete Dialog -->
     <ConfirmDialog
@@ -189,4 +185,3 @@ const deleteUser = async () => {
     />
   </div>
 </template>
-

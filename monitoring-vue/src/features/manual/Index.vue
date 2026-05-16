@@ -1388,11 +1388,11 @@ const filteredSections = computed(() => {
                 </v-row>
 
                 <v-alert type="info" variant="tonal" rounded="lg">
-                  <strong>Configuration:</strong> Database monitoring is
-                  enabled per device. Ensure the configured database user has
-                  sufficient privileges (e.g., <code>VIEW SERVER STATE</code>
-                  on MSSQL or <code>pg_monitor</code> on Postgres) to read
-                  performance counters.
+                  <strong>Configuration:</strong> Database monitoring is enabled
+                  per device. Ensure the configured database user has sufficient
+                  privileges (e.g., <code>VIEW SERVER STATE</code> on MSSQL or
+                  <code>pg_monitor</code> on Postgres) to read performance
+                  counters.
                 </v-alert>
               </div>
             </v-window-item>
@@ -2544,9 +2544,7 @@ const filteredSections = computed(() => {
                       <div class="text-subtitle-1 font-weight-bold mb-1">
                         {{ plan.tier }}
                       </div>
-                      <div
-                        class="text-h6 font-weight-bold text-primary mb-3"
-                      >
+                      <div class="text-h6 font-weight-bold text-primary mb-3">
                         {{ plan.limit }}
                       </div>
                       <v-divider class="mb-4" />
@@ -2569,10 +2567,21 @@ const filteredSections = computed(() => {
                   </v-col>
                 </v-row>
 
-                <div v-else class="text-center pa-10 border rounded-xl mb-6" style="background: rgba(var(--v-theme-on-surface), 0.02)">
-                  <v-icon size="48" color="medium-emphasis" class="mb-3">mdi-package-variant-closed</v-icon>
-                  <div class="text-subtitle-1 font-weight-bold">No active plans configured.</div>
-                  <div class="text-caption text-medium-emphasis">Subscription details will appear here once plans are added to the system.</div>
+                <div
+                  v-else
+                  class="text-center pa-10 border rounded-xl mb-6"
+                  style="background: rgba(var(--v-theme-on-surface), 0.02)"
+                >
+                  <v-icon size="48" color="medium-emphasis" class="mb-3"
+                    >mdi-package-variant-closed</v-icon
+                  >
+                  <div class="text-subtitle-1 font-weight-bold">
+                    No active plans configured.
+                  </div>
+                  <div class="text-caption text-medium-emphasis">
+                    Subscription details will appear here once plans are added
+                    to the system.
+                  </div>
                 </div>
 
                 <v-alert
@@ -2582,8 +2591,8 @@ const filteredSections = computed(() => {
                   prepend-icon="mdi-shield-lock"
                 >
                   <strong>Quota Management:</strong> When a device limit is
-                  reached, additional devices cannot be added until the plan
-                  is upgraded or existing devices are removed.
+                  reached, additional devices cannot be added until the plan is
+                  upgraded or existing devices are removed.
                 </v-alert>
               </div>
             </v-window-item>

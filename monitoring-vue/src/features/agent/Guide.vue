@@ -318,8 +318,8 @@ AUTH_TOKEN={{token}}
                 >
                   The <strong>AUTH_TOKEN</strong> must exactly match the token
                   you enter in the <em>Agent Token</em> field when adding the
-                  device in {{ settingsStore.appName }}. Mismatched tokens return
-                  <code>401 Unauthorized</code>.
+                  device in {{ settingsStore.appName }}. Mismatched tokens
+                  return <code>401 Unauthorized</code>.
                 </v-alert>
               </v-timeline-item>
 

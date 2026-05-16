@@ -61,7 +61,7 @@ export function useAlertForm() {
         form.operator = "eq";
         form.threshold = 1;
       }
-    }
+    },
   );
 
   const submit = async () => {

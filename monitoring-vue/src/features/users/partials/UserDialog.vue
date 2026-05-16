@@ -10,14 +10,8 @@ const props = defineProps<{
 
 const emit = defineEmits(["update:modelValue", "saved"]);
 
-const {
-  form,
-  saving,
-  formError,
-  resetForm,
-  populateForm,
-  submit,
-} = useUserForm();
+const { form, saving, formError, resetForm, populateForm, submit } =
+  useUserForm();
 
 const isEdit = computed(() => !!props.user);
 
@@ -36,7 +30,7 @@ watch(
         resetForm();
       }
     }
-  }
+  },
 );
 
 const handleSave = async () => {
@@ -58,9 +52,9 @@ const handleSave = async () => {
     <v-card rounded="xl">
       <v-card-title class="pa-5 pb-2">
         <v-icon class="mr-2" color="primary">
-          {{ isEdit ? 'mdi-account-edit-outline' : 'mdi-account-plus-outline' }}
+          {{ isEdit ? "mdi-account-edit-outline" : "mdi-account-plus-outline" }}
         </v-icon>
-        {{ isEdit ? 'Edit User' : 'Create User' }}
+        {{ isEdit ? "Edit User" : "Create User" }}
       </v-card-title>
 
       <v-card-text class="px-5 pt-2">
@@ -120,14 +114,16 @@ const handleSave = async () => {
 
       <v-card-actions class="pa-5 pt-0">
         <v-spacer />
-        <v-btn variant="text" @click="emit('update:modelValue', false)">Cancel</v-btn>
+        <v-btn variant="text" @click="emit('update:modelValue', false)"
+          >Cancel</v-btn
+        >
         <v-btn
           color="primary"
           variant="flat"
           :loading="saving"
           @click="handleSave"
         >
-          {{ isEdit ? 'Save Changes' : 'Create User' }}
+          {{ isEdit ? "Save Changes" : "Create User" }}
         </v-btn>
       </v-card-actions>
     </v-card>

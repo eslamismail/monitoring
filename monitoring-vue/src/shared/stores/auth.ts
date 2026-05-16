@@ -46,21 +46,33 @@ export const useAuthStore = defineStore("auth", {
     hasFeature: (state) => (featureName: string) => {
       if (state.user && (state.user.roles || state.user.userRoles)) {
         const roles = state.user.roles || state.user.userRoles;
-        if (roles.some((r: any) => ["admin", "super_admin", "superadmin"].includes(r.slug))) {
+        if (
+          roles.some((r: any) =>
+            ["admin", "super_admin", "superadmin"].includes(r.slug),
+          )
+        ) {
           return true;
         }
       }
       if (!state.subscription || !state.subscription.features) return false;
       const features = Array.isArray(state.subscription.features)
         ? state.subscription.features
-        : (typeof state.subscription.features === "string" ? JSON.parse(state.subscription.features) : []);
-      
-      return features.some((f: string) => f.toLowerCase().includes(featureName.toLowerCase()));
+        : typeof state.subscription.features === "string"
+          ? JSON.parse(state.subscription.features)
+          : [];
+
+      return features.some((f: string) =>
+        f.toLowerCase().includes(featureName.toLowerCase()),
+      );
     },
     canAddDevice: (state) => (currentCount: number) => {
       if (state.user && (state.user.roles || state.user.userRoles)) {
         const roles = state.user.roles || state.user.userRoles;
-        if (roles.some((r: any) => ["admin", "super_admin", "superadmin"].includes(r.slug))) {
+        if (
+          roles.some((r: any) =>
+            ["admin", "super_admin", "superadmin"].includes(r.slug),
+          )
+        ) {
           return true;
         }
       }

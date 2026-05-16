@@ -326,7 +326,13 @@ const setPort = (val) => emit("update:currentPort", val);
                         :disabled="!authStore.hasFeature('Database')"
                       />
                     </div>
-                    <v-alert v-if="!authStore.hasFeature('Database')" type="warning" variant="tonal" density="compact" class="mx-4 mb-4">
+                    <v-alert
+                      v-if="!authStore.hasFeature('Database')"
+                      type="warning"
+                      variant="tonal"
+                      density="compact"
+                      class="mx-4 mb-4"
+                    >
                       Upgrade to unlock database monitoring.
                     </v-alert>
                     <v-divider v-if="form.db_monitor" />
@@ -391,7 +397,13 @@ const setPort = (val) => emit("update:currentPort", val);
                         :disabled="!authStore.hasFeature('Docker')"
                       />
                     </div>
-                    <v-alert v-if="!authStore.hasFeature('Docker')" type="warning" variant="tonal" density="compact" class="mx-4 mb-4">
+                    <v-alert
+                      v-if="!authStore.hasFeature('Docker')"
+                      type="warning"
+                      variant="tonal"
+                      density="compact"
+                      class="mx-4 mb-4"
+                    >
                       Upgrade to unlock Docker monitoring.
                     </v-alert>
                     <v-divider v-if="form.has_docker" />
@@ -964,19 +976,25 @@ const setPort = (val) => emit("update:currentPort", val);
                     <h4 class="text-subtitle-1 font-weight-bold">
                       Custom Metrics
                     </h4>
-                      <v-btn
-                        variant="tonal"
-                        size="small"
-                        color="primary"
-                        prepend-icon="mdi-plus"
-                        :disabled="!authStore.hasFeature('Custom OIDs')"
-                        @click="emit('addCustomMetric')"
-                        >Add Metric</v-btn
-                      >
-                    </div>
-                    <v-alert v-if="!authStore.hasFeature('Custom OIDs')" type="warning" variant="tonal" density="compact" class="mb-4">
-                      Upgrade to unlock custom metrics.
-                    </v-alert>
+                    <v-btn
+                      variant="tonal"
+                      size="small"
+                      color="primary"
+                      prepend-icon="mdi-plus"
+                      :disabled="!authStore.hasFeature('Custom OIDs')"
+                      @click="emit('addCustomMetric')"
+                      >Add Metric</v-btn
+                    >
+                  </div>
+                  <v-alert
+                    v-if="!authStore.hasFeature('Custom OIDs')"
+                    type="warning"
+                    variant="tonal"
+                    density="compact"
+                    class="mb-4"
+                  >
+                    Upgrade to unlock custom metrics.
+                  </v-alert>
 
                   <div
                     v-if="form.custom_oids.length === 0"

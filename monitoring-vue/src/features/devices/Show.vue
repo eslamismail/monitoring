@@ -718,7 +718,10 @@ provide("deviceContext", {
                 Processes
               </router-link>
               <router-link
-                v-if="authStore.hasFeature('AI') || authStore.hasFeature('Forensics')"
+                v-if="
+                  authStore.hasFeature('AI') ||
+                  authStore.hasFeature('Forensics')
+                "
                 :to="{
                   name: 'devices.show.ai-history',
                   params: { id: route.params.id },
@@ -732,7 +735,11 @@ provide("deviceContext", {
                 <v-icon size="14">mdi-robot-outline</v-icon>
                 AI History
               </router-link>
-              <div v-else class="device-tab device-tab--locked" @click="router.push({ name: 'settings.plans' })">
+              <div
+                v-else
+                class="device-tab device-tab--locked"
+                @click="router.push({ name: 'settings.plans' })"
+              >
                 <v-icon size="14">mdi-lock-outline</v-icon>
                 AI History
               </div>
@@ -751,7 +758,10 @@ provide("deviceContext", {
               </router-link>
 
               <router-link
-                v-if="authStore.hasFeature('Database') && (device?.db_monitor || device?.databases?.length > 0)"
+                v-if="
+                  authStore.hasFeature('Database') &&
+                  (device?.db_monitor || device?.databases?.length > 0)
+                "
                 :to="{
                   name: 'devices.show.database',
                   params: { id: route.params.id },
@@ -764,7 +774,11 @@ provide("deviceContext", {
                 <v-icon size="14">mdi-database</v-icon>
                 Database
               </router-link>
-              <div v-else-if="device?.db_monitor || device?.databases?.length > 0" class="device-tab device-tab--locked" @click="router.push({ name: 'settings.plans' })">
+              <div
+                v-else-if="device?.db_monitor || device?.databases?.length > 0"
+                class="device-tab device-tab--locked"
+                @click="router.push({ name: 'settings.plans' })"
+              >
                 <v-icon size="14">mdi-lock-outline</v-icon>
                 Database
               </div>
@@ -791,7 +805,11 @@ provide("deviceContext", {
                   >Not Found</v-chip
                 >
               </router-link>
-              <div v-else class="device-tab device-tab--locked" @click="router.push({ name: 'settings.plans' })">
+              <div
+                v-else
+                class="device-tab device-tab--locked"
+                @click="router.push({ name: 'settings.plans' })"
+              >
                 <v-icon size="14">mdi-lock-outline</v-icon>
                 Docker
               </div>

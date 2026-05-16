@@ -59,7 +59,8 @@ export function useUserForm() {
           ? msgs[0]?.message
           : err.message || "Validation failed";
       } else {
-        formError.value = err.response?.data?.message || err.message || "An error occurred";
+        formError.value =
+          err.response?.data?.message || err.message || "An error occurred";
       }
       return false;
     } finally {

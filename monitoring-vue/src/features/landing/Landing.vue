@@ -174,11 +174,16 @@
           <v-row v-else justify="center" class="mt-8">
             <v-col cols="12" md="8" class="text-center">
               <div class="pa-10 rounded-xl bg-surface border-dashed-2">
-                <v-icon size="48" color="primary" class="mb-4">mdi-briefcase-outline</v-icon>
-                <h3 class="text-h5 font-weight-black mb-2">Tailored Solutions for Your Fleet</h3>
+                <v-icon size="48" color="primary" class="mb-4"
+                  >mdi-briefcase-outline</v-icon
+                >
+                <h3 class="text-h5 font-weight-black mb-2">
+                  Tailored Solutions for Your Fleet
+                </h3>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  We are currently onboarding new clients with customized infrastructure needs. 
-                  Contact our sales team for a demo and personalized quote.
+                  We are currently onboarding new clients with customized
+                  infrastructure needs. Contact our sales team for a demo and
+                  personalized quote.
                 </p>
                 <v-btn
                   color="primary"

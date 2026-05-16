@@ -65,7 +65,8 @@ export function usePlanForm() {
 
     const featArr = Array.isArray(features) ? features : [];
     Object.assign(featureForm, {
-      aiAlerts: featArr.find((f) => f.includes("AI") || f.includes("Alerts")) || "",
+      aiAlerts:
+        featArr.find((f) => f.includes("AI") || f.includes("Alerts")) || "",
       support: featArr.find((f) => f.includes("Support")) || "",
       dbMonitor: featArr.includes("Database Monitoring"),
       customOids: featArr.includes("Custom OIDs"),

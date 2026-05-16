@@ -9,14 +9,8 @@ const props = defineProps<{
 
 const emit = defineEmits(["update:modelValue", "saved"]);
 
-const {
-  form,
-  featureForm,
-  loading,
-  resetForm,
-  populateForm,
-  submit,
-} = usePlanForm();
+const { form, featureForm, loading, resetForm, populateForm, submit } =
+  usePlanForm();
 
 const isEdit = computed(() => !!props.plan);
 
@@ -30,7 +24,7 @@ watch(
         resetForm();
       }
     }
-  }
+  },
 );
 
 const handleSave = async () => {
@@ -189,7 +183,9 @@ const handleSave = async () => {
       </v-card-text>
       <v-card-actions class="pa-4">
         <v-spacer></v-spacer>
-        <v-btn variant="text" @click="emit('update:modelValue', false)">Cancel</v-btn>
+        <v-btn variant="text" @click="emit('update:modelValue', false)"
+          >Cancel</v-btn
+        >
         <v-btn
           color="primary"
           variant="elevated"

@@ -9,14 +9,8 @@ const props = defineProps<{
 
 const emit = defineEmits(["update:modelValue", "saved"]);
 
-const {
-  form,
-  processing,
-  errors,
-  resetForm,
-  populateForm,
-  submit,
-} = useAlertForm();
+const { form, processing, errors, resetForm, populateForm, submit } =
+  useAlertForm();
 
 const isEdit = computed(() => !!props.alert);
 
@@ -45,7 +39,7 @@ watch(
         resetForm();
       }
     }
-  }
+  },
 );
 
 const handleSave = async () => {
@@ -67,9 +61,9 @@ const handleSave = async () => {
     <v-card rounded="xl">
       <v-card-title class="pa-5 pb-2">
         <v-icon class="mr-2" color="primary">
-          {{ isEdit ? 'mdi-bell-ring-outline' : 'mdi-bell-plus-outline' }}
+          {{ isEdit ? "mdi-bell-ring-outline" : "mdi-bell-plus-outline" }}
         </v-icon>
-        {{ isEdit ? 'Edit Alert' : 'Create Alert' }}
+        {{ isEdit ? "Edit Alert" : "Create Alert" }}
       </v-card-title>
 
       <v-card-text class="px-5 pt-2">
@@ -168,14 +162,16 @@ const handleSave = async () => {
 
       <v-card-actions class="pa-5 pt-0">
         <v-spacer />
-        <v-btn variant="text" @click="emit('update:modelValue', false)">Cancel</v-btn>
+        <v-btn variant="text" @click="emit('update:modelValue', false)"
+          >Cancel</v-btn
+        >
         <v-btn
           color="primary"
           variant="flat"
           :loading="processing"
           @click="handleSave"
         >
-          {{ isEdit ? 'Save Changes' : 'Create Alert' }}
+          {{ isEdit ? "Save Changes" : "Create Alert" }}
         </v-btn>
       </v-card-actions>
     </v-card>
