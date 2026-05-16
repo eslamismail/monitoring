@@ -7,7 +7,12 @@ export default class extends BaseSchema {
     this.schema.createTable(this.tableName, (table) => {
       table.increments('id')
       table.integer('user_id').unsigned().references('id').inTable('users').onDelete('CASCADE')
-      table.integer('plan_id').unsigned().references('id').inTable('subscription_plans').onDelete('SET NULL')
+      table
+        .integer('plan_id')
+        .unsigned()
+        .references('id')
+        .inTable('subscription_plans')
+        .onDelete('SET NULL')
       table.string('status', 20).notNullable().defaultTo('active')
       table.timestamp('start_date').notNullable()
       table.timestamp('end_date').nullable()

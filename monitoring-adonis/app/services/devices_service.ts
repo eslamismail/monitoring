@@ -449,7 +449,11 @@ export default class DevicesService {
       status: 'unknown' as any,
     })
 
-    if (data.custom_oids && Array.isArray(data.custom_oids) && (await user.hasFeature('Custom OIDs'))) {
+    if (
+      data.custom_oids &&
+      Array.isArray(data.custom_oids) &&
+      (await user.hasFeature('Custom OIDs'))
+    ) {
       await device.related('custom_oids').createMany(data.custom_oids)
     }
 
@@ -498,7 +502,11 @@ export default class DevicesService {
     device.merge(data)
     await device.save()
 
-    if (data.custom_oids && Array.isArray(data.custom_oids) && (await user.hasFeature('Custom OIDs'))) {
+    if (
+      data.custom_oids &&
+      Array.isArray(data.custom_oids) &&
+      (await user.hasFeature('Custom OIDs'))
+    ) {
       await device.related('custom_oids').query().delete()
       await device.related('custom_oids').createMany(data.custom_oids)
     }

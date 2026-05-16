@@ -146,8 +146,6 @@ export default class AlertEngineService {
     }
   }
 
-
-
   /**
    * Create a new incident record for a triggered alert.
    */
@@ -170,7 +168,6 @@ export default class AlertEngineService {
       triggered_at: DateTime.now(),
       source: source || 'system',
     })
-
 
     logger.info(
       `Alert triggered — alert=${alert.id} device=${device.id} incident=${incident.id} value=${triggeredValue}`

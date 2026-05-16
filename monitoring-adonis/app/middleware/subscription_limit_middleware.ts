@@ -30,7 +30,7 @@ export default class SubscriptionLimitMiddleware {
         message: `You have reached the limit of ${plan.max_devices} devices for your ${plan.name} plan. Please upgrade your plan to add more servers.`,
         limit_reached: true,
         current_plan: plan.name,
-        limit: plan.max_devices
+        limit: plan.max_devices,
       })
     }
 

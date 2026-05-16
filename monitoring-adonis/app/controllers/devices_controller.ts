@@ -35,15 +35,19 @@ export default class DevicesController extends BaseController {
    */
   async store(ctx: HttpContext) {
     const user = ctx.auth.getUserOrFail() as unknown as User
-    
+
     // Check plan limitation
     const plan = await user.getActivePlan()
     if (plan && plan.max_devices !== 0) {
       const deviceCount = await db.from('devices').where('user_id', user.id).count('* as total')
       const total = Number(deviceCount[0].total)
-      
+
       if (total >= plan.max_devices) {
-        return this.error(ctx, `Device limit reached (${plan.max_devices}). Please upgrade your plan.`, 403)
+        return this.error(
+          ctx,
+          `Device limit reached (${plan.max_devices}). Please upgrade your plan.`,
+          403
+        )
       }
     }
 
@@ -129,7 +133,11 @@ export default class DevicesController extends BaseController {
     const user = ctx.auth.getUserOrFail() as User
 
     if (!(await this.checkFeature(ctx, 'AI'))) {
-      return this.error(ctx, 'AI Insights are not included in your current plan. Please upgrade.', 403)
+      return this.error(
+        ctx,
+        'AI Insights are not included in your current plan. Please upgrade.',
+        403
+      )
     }
 
     const result = await this.devicesService.trainModel(ctx.params.id, user)

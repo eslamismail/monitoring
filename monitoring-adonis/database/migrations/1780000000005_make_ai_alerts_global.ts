@@ -12,14 +12,17 @@ export default class extends BaseSchema {
     }
 
     // 2. Deduplicate ai_anomaly alerts and make them global
-    const aiAlerts = await this.db.from(this.tableName).where('metric_type', 'ai_anomaly').orderBy('created_at', 'asc')
+    const aiAlerts = await this.db
+      .from(this.tableName)
+      .where('metric_type', 'ai_anomaly')
+      .orderBy('created_at', 'asc')
     if (aiAlerts.length > 0) {
       const first = aiAlerts[0]
       // Update the first one to be global
       await this.db.from(this.tableName).where('id', first.id).update({ user_id: null })
-      
+
       if (aiAlerts.length > 1) {
-        const others = aiAlerts.slice(1).map(a => a.id)
+        const others = aiAlerts.slice(1).map((a) => a.id)
         // Redirect incidents to the global alert
         await this.db.from('incidents').whereIn('alert_id', others).update({ alert_id: first.id })
         // Delete the duplicate alerts
@@ -35,19 +38,17 @@ export default class extends BaseSchema {
     `)
   }
 
-
   async down() {
     this.schema.alterTable(this.tableName, (table) => {
       table.dropUnique(
         ['user_id', 'metric_type', 'identifier', 'operator', 'threshold', 'severity'],
         'alerts_global_rule_idx'
       )
-      
+
       // Re-add the old simple index
       table.unique(['user_id', 'metric_type', 'identifier', 'operator', 'threshold', 'severity'], {
-        indexName: 'alerts_unique_rule_idx'
+        indexName: 'alerts_unique_rule_idx',
       })
     })
   }
-
 }

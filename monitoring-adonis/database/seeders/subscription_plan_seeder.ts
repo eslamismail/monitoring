@@ -15,9 +15,9 @@ export default class extends BaseSeeder {
           'Up to 3 Servers',
           '30 Days Data Retention',
           'Basic Alerting',
-          'Standard Support'
+          'Standard Support',
         ]),
-        is_active: true
+        is_active: true,
       },
       {
         name: 'Gold',
@@ -31,9 +31,9 @@ export default class extends BaseSeeder {
           '60 Days Data Retention',
           'Advanced AI Alerts',
           'Priority Support',
-          'Database Monitoring'
+          'Database Monitoring',
         ]),
-        is_active: true
+        is_active: true,
       },
       {
         name: 'On-Prem',
@@ -47,10 +47,10 @@ export default class extends BaseSeeder {
           '365 Days Data Retention',
           'Full AI Suite',
           '24/7 Dedicated Support',
-          'Custom Reporting'
+          'Custom Reporting',
         ]),
-        is_active: true
-      }
+        is_active: true,
+      },
     ])
   }
 }

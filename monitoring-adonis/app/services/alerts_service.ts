@@ -29,7 +29,6 @@ export default class AlertsService {
       })
     }
 
-
     if (query.severity) {
       qb.where('severity', query.severity)
     }
@@ -104,7 +103,6 @@ export default class AlertsService {
       throw new Error('System alerts cannot be modified')
     }
 
-
     alert.merge({
       name: data.name ?? alert.name,
       metric_type: data.metric_type ?? alert.metric_type,
@@ -137,7 +135,6 @@ export default class AlertsService {
     if ((alert.metric_type === 'ai_anomaly' || alert.user_id === null) && !isAdmin) {
       throw new Error('System alerts cannot be toggled')
     }
-
 
     if (targetIsActive !== undefined) {
       alert.is_active = targetIsActive

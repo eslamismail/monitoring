@@ -16,7 +16,11 @@ export default class DockerController extends BaseController {
     const device = await Device.findOrFail(deviceId)
 
     if (!(await this.checkFeature(ctx, 'Docker'))) {
-      return this.error(ctx, 'Docker monitoring is not included in your current plan. Please upgrade.', 403)
+      return this.error(
+        ctx,
+        'Docker monitoring is not included in your current plan. Please upgrade.',
+        403
+      )
     }
 
     if (!device.has_docker) {
