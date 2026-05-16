@@ -180,7 +180,8 @@ const formatRelativeTime = (time) => moment(time).fromNow();
         <div
           v-for="inc in liveIncidents.slice(0, 5)"
           :key="inc.id"
-          class="incident"
+          class="incident cursor-pointer"
+          @click="router.push({ name: 'incidents.show', params: { id: inc.id } })"
         >
           <v-icon size="12">{{ getSeverityIcon(inc.severity) }}</v-icon>
 
@@ -341,6 +342,11 @@ const formatRelativeTime = (time) => moment(time).fromNow();
   gap: 10px;
   padding: 10px 12px;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+  transition: all 0.2s ease;
+}
+
+.incident:hover {
+  background: rgba(var(--v-theme-on-surface), 0.05);
 }
 
 .incident__body {
