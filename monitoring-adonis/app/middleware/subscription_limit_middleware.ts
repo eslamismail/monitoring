@@ -10,6 +10,15 @@ export default class SubscriptionLimitMiddleware {
       return ctx.response.unauthorized({ message: 'Authentication required' })
     }
 
+    // Admins have no limits
+    if (
+      (await user.hasRole('admin')) ||
+      (await user.hasRole('super_admin')) ||
+      (await user.hasRole('superadmin'))
+    ) {
+      return await next()
+    }
+
     const plan = await user.getActivePlan()
 
     // If no active plan, we might want to default to a free plan or block

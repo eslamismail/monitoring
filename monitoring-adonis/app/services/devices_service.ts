@@ -597,7 +597,7 @@ export default class DevicesService {
   async destroy(id: number, user: User) {
     const device = await this.show(id, user)
 
-    await this.mlPredictionService.deleteModels(id)
+    await this.mlPredictionService.deleteModels(id, device)
     await this.heavyLogging.deleteLogs(id)
 
     await device.delete()

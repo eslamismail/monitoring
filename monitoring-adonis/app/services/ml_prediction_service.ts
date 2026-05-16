@@ -152,6 +152,7 @@ export default class MlPredictionService {
 
       const response = await got.post(`${MlPredictionService.ML_SERVICE_URL}/train/${deviceId}`, {
         json: {
+          device_name: device.name,
           specs,
           raw_metrics: rawMetrics,
           throttle_delay_ms: 0,
@@ -254,6 +255,7 @@ export default class MlPredictionService {
         `${MlPredictionService.ML_SERVICE_URL}/predict/${device.id}`,
         {
           json: {
+            device_name: device.name,
             specs,
             history_metrics: history,
             latest_metrics: latestMetrics,
@@ -437,10 +439,11 @@ export default class MlPredictionService {
     }
   }
 
-  async deleteModels(deviceId: number) {
+  async deleteModels(deviceId: number, device?: Device) {
     try {
       logger.info(`[MlPredictionService] Deleting models for device ${deviceId}`)
       await got.delete(`${MlPredictionService.ML_SERVICE_URL}/models/${deviceId}`, {
+        searchParams: { device_name: device?.name },
         responseType: 'json',
       })
       return true

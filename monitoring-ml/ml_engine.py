@@ -124,8 +124,25 @@ def get_ts(m: Dict[str, Any]) -> float:
     except (TypeError, ValueError):
         return time.time()
 
-def get_device_path(device_id: int) -> str:
-    path = os.path.join(STORAGE_PATH, str(device_id))
+def get_device_path(device_id: int, device_name: str = None) -> str:
+    # If device_name is provided, construct the target folder name
+    if device_name:
+        # Sanitize device name: alphanumeric, spaces, dashes, underscores only
+        safe_name = "".join([c for c in device_name if c.isalnum() or c in (" ", "-", "_")]).strip()
+        folder_name = f"{safe_name} - {device_id}"
+    else:
+        # Fallback/Backward compatibility: 
+        # Search for any directory in STORAGE_PATH that ends with " - {device_id}"
+        folder_name = str(device_id)
+        if os.path.exists(STORAGE_PATH):
+            suffix = f" - {device_id}"
+            for item in os.listdir(STORAGE_PATH):
+                item_path = os.path.join(STORAGE_PATH, item)
+                if os.path.isdir(item_path) and item.endswith(suffix):
+                    folder_name = item
+                    break
+    
+    path = os.path.join(STORAGE_PATH, folder_name)
     try:
         if not os.path.exists(path):
             logger.info(f"Creating storage directory for device {device_id}: {path}")
@@ -137,7 +154,6 @@ def get_device_path(device_id: int) -> str:
         return path
     except Exception as e:
         logger.error(f"Failed to ensure storage directory {path}: {e}")
-        # Still return path and let the caller handle the IO error if it persists
         return path
 
 class MLEngine:
@@ -242,8 +258,8 @@ class MLEngine:
             logger.error(f"Failed to load resource {path}: {e}", exc_info=True)
             return None
 
-    def train(self, device_id: int, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int = 0):
-        device_path = get_device_path(device_id)
+    def train(self, device_id: int, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int = 0, device_name: str = None):
+        device_path = get_device_path(device_id, device_name)
         
         based_on_data_days = 0.0
         data_start_date = None
@@ -363,7 +379,7 @@ class MLEngine:
             
         # 3. Save Capacity Model
         # Ensure path still exists (might have been deleted during long training)
-        device_path = get_device_path(device_id)
+        device_path = get_device_path(device_id, device_name)
         
         try:
             with open(os.path.join(device_path, "capacity_model.json"), "w") as f:
@@ -407,7 +423,7 @@ class MLEngine:
 
         # 5. Final Save and Cleanup
         # Final directory check before bulk saves
-        device_path = get_device_path(device_id)
+        device_path = get_device_path(device_id, device_name)
         
         metadata = {
             "anomaly_threshold": anomaly_threshold,
@@ -449,8 +465,8 @@ class MLEngine:
 
         return {"success": True, "scaler": scaler.to_json()}
 
-    def predict(self, device_id: int, specs: Dict[str, Any], history_metrics: List[Dict[str, Any]], latest_metrics: Dict[str, Any]):
-        device_path = get_device_path(device_id)
+    def predict(self, device_id: int, specs: Dict[str, Any], history_metrics: List[Dict[str, Any]], latest_metrics: Dict[str, Any], device_name: str = None):
+        device_path = get_device_path(device_id, device_name)
         needs_retraining = False
         
         # 1. Check if training is already in progress
@@ -661,11 +677,13 @@ class MLEngine:
             "is_training": is_training or False
         }
 
-    def delete_models(self, device_id: int):
+    def delete_models(self, device_id: int, device_name: str = None):
         import shutil
-        device_path = os.path.join(STORAGE_PATH, str(device_id))
+        device_path = get_device_path(device_id, device_name)
+        
+        # Also clean cache specifically for this device path
         for cache in [self._model_cache, self._scaler_cache]:
-            keys_to_remove = [k for k in cache.keys() if f"/{device_id}/" in k]
+            keys_to_remove = [k for k in cache.keys() if device_path in k]
             for k in keys_to_remove:
                 del cache[k]
         if os.path.exists(device_path):

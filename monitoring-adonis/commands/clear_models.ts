@@ -26,11 +26,11 @@ export default class ClearModels extends BaseCommand {
 
     try {
       this.logger.info('Fetching devices to clear their models...')
-      const devices = await Device.query().select('id')
+      const devices = await Device.query().select('id', 'name')
 
       let deletedCount = 0
       for (const device of devices) {
-        await mlService.deleteModels(device.id)
+        await mlService.deleteModels(device.id, device)
         await heavyLogging.deleteLogs(device.id)
         deletedCount++
       }

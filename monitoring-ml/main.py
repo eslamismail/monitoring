@@ -29,11 +29,13 @@ executor = ThreadPoolExecutor(max_workers=1)
 engine.set_training_statuses(training_statuses)
 
 class TrainRequest(BaseModel):
+    device_name: Optional[str] = None
     specs: Dict[str, Any]
     raw_metrics: Any # Use Any to avoid slow recursive validation of thousands of items
     throttle_delay_ms: Optional[int] = 0
 
 class PredictRequest(BaseModel):
+    device_name: Optional[str] = None
     specs: Dict[str, Any]
     history_metrics: Any # Use Any to avoid slow recursive validation
     latest_metrics: Dict[str, Any]
@@ -53,7 +55,7 @@ async def global_exception_handler(request: Request, exc: Exception):
 async def health():
     return {"status": "healthy", "timestamp": time.time()}
 
-def run_training_task_sync(device_id: int, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int, status_store: Dict[int, Dict[str, Any]]):
+def run_training_task_sync(device_id: int, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int, status_store: Dict[int, Dict[str, Any]], device_name: str = None):
     """Execution function that runs in a background thread (same process, shares TF)"""
     try:
         status_store[device_id] = {
@@ -67,7 +69,8 @@ def run_training_task_sync(device_id: int, specs: Dict[str, Any], raw_metrics: L
             device_id=device_id,
             specs=specs,
             raw_metrics=raw_metrics,
-            throttle_delay_ms=throttle_delay_ms
+            throttle_delay_ms=throttle_delay_ms,
+            device_name=device_name
         )
         
         if result.get("success"):
@@ -110,7 +113,8 @@ async def train(device_id: int, request: TrainRequest):
         request.specs, 
         request.raw_metrics, 
         request.throttle_delay_ms,
-        training_statuses
+        training_statuses,
+        request.device_name
     )
     
     duration = time.time() - start
@@ -143,7 +147,8 @@ async def predict(device_id: int, request: PredictRequest):
             device_id=device_id,
             specs=request.specs,
             history_metrics=request.history_metrics,
-            latest_metrics=request.latest_metrics
+            latest_metrics=request.latest_metrics,
+            device_name=request.device_name
         )
         duration = time.time() - start
         logger.info(f"Handled prediction for device {device_id} in {duration:.4f}s")
@@ -173,7 +178,7 @@ async def delete_all_models():
     return result
 
 @app.delete("/models/{device_id}")
-async def delete_models(device_id: int):
+async def delete_models(device_id: int, device_name: Optional[str] = None):
     # Check if this specific device is training
     status = training_statuses.get(device_id)
     if status and status["status"] in ["queued", "training"]:
@@ -183,7 +188,7 @@ async def delete_models(device_id: int):
             "error": f"Cannot delete models for device {device_id}: a background training task is currently active. Please wait or try again later."
         }
 
-    result = engine.delete_models(device_id)
+    result = engine.delete_models(device_id, device_name)
     if not result.get("success"):
         raise HTTPException(status_code=500, detail=result.get("error"))
     
