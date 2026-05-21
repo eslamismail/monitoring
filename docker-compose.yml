@@ -50,9 +50,9 @@ services:
     #       memory: 6144M
     #     reservations:
     #       memory: 3072M
-    networks:
-      ml-network:
-        ipv4_address: 172.19.0.5
+    # networks:
+    #   ml-network:
+    #     ipv4_address: 172.19.0.5
 
 networks:
   ml-network:
