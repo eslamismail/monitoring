@@ -19,20 +19,7 @@ export class AddUiSettingsToUserSchema extends BaseModel {
 }
 
 export class AlertSchema extends BaseModel {
-  static $columns = [
-    'createdAt',
-    'duration',
-    'id',
-    'identifier',
-    'isActive',
-    'metricType',
-    'name',
-    'operator',
-    'severity',
-    'threshold',
-    'updatedAt',
-    'userId',
-  ] as const
+  static $columns = ['createdAt', 'duration', 'id', 'identifier', 'isActive', 'metricType', 'name', 'operator', 'severity', 'threshold', 'updatedAt', 'userId'] as const
   $columns = AlertSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -61,18 +48,7 @@ export class AlertSchema extends BaseModel {
 }
 
 export class AuthAccessTokenSchema extends BaseModel {
-  static $columns = [
-    'abilities',
-    'createdAt',
-    'expiresAt',
-    'hash',
-    'id',
-    'lastUsedAt',
-    'name',
-    'tokenableId',
-    'type',
-    'updatedAt',
-  ] as const
+  static $columns = ['abilities', 'createdAt', 'expiresAt', 'hash', 'id', 'lastUsedAt', 'name', 'tokenableId', 'type', 'updatedAt'] as const
   $columns = AuthAccessTokenSchema.$columns
   @column()
   declare abilities: string
@@ -116,28 +92,7 @@ export class CustomOidSchema extends BaseModel {
 }
 
 export class DeviceActiveUserSchema extends BaseModel {
-  static $columns = [
-    'city',
-    'country',
-    'countryCode',
-    'createdAt',
-    'deviceId',
-    'id',
-    'ipAddress',
-    'isActive',
-    'isp',
-    'lastAccess',
-    'latitude',
-    'localPort',
-    'longitude',
-    'processName',
-    'protocol',
-    'region',
-    'remotePort',
-    'reverseDns',
-    'state',
-    'updatedAt',
-  ] as const
+  static $columns = ['city', 'country', 'countryCode', 'createdAt', 'deviceId', 'id', 'ipAddress', 'isActive', 'isp', 'lastAccess', 'latitude', 'localPort', 'longitude', 'processName', 'protocol', 'region', 'remotePort', 'reverseDns', 'state', 'updatedAt'] as const
   $columns = DeviceActiveUserSchema.$columns
   @column()
   declare city: string | null
@@ -182,19 +137,7 @@ export class DeviceActiveUserSchema extends BaseModel {
 }
 
 export class DeviceDatabaseSchema extends BaseModel {
-  static $columns = [
-    'createdAt',
-    'dbHost',
-    'dbPassword',
-    'dbPort',
-    'dbType',
-    'dbUsername',
-    'deviceId',
-    'id',
-    'isActive',
-    'label',
-    'updatedAt',
-  ] as const
+  static $columns = ['createdAt', 'dbHost', 'dbPassword', 'dbPort', 'dbType', 'dbUsername', 'deviceId', 'id', 'isActive', 'label', 'updatedAt'] as const
   $columns = DeviceDatabaseSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime | null
@@ -221,17 +164,7 @@ export class DeviceDatabaseSchema extends BaseModel {
 }
 
 export class DeviceSpecSchema extends BaseModel {
-  static $columns = [
-    'cpuCores',
-    'createdAt',
-    'deviceId',
-    'id',
-    'osName',
-    'osVersion',
-    'ramTotalGb',
-    'storageTotalGb',
-    'updatedAt',
-  ] as const
+  static $columns = ['cpuCores', 'createdAt', 'deviceId', 'id', 'osName', 'osVersion', 'ramTotalGb', 'storageTotalGb', 'updatedAt'] as const
   $columns = DeviceSpecSchema.$columns
   @column()
   declare cpuCores: number | null
@@ -254,54 +187,7 @@ export class DeviceSpecSchema extends BaseModel {
 }
 
 export class DeviceSchema extends BaseModel {
-  static $columns = [
-    'agentPort',
-    'agentToken',
-    'agentUseHttps',
-    'connectionType',
-    'consecutiveAnomalies',
-    'createdAt',
-    'dbMonitor',
-    'hasDocker',
-    'hostname',
-    'id',
-    'ipAddress',
-    'lastHeavyLogAt',
-    'lastPolledAt',
-    'lastPredictedAt',
-    'lastSuccessfulPollAt',
-    'lastTrainedAt',
-    'latestPrediction',
-    'name',
-    'notes',
-    'pollingInterval',
-    'predictionAnomalyScore',
-    'predictionStatus',
-    'snmpAuthPassword',
-    'snmpAuthProtocol',
-    'snmpCommunity',
-    'snmpPort',
-    'snmpPrivPassword',
-    'snmpPrivProtocol',
-    'snmpRetries',
-    'snmpSecurityLevel',
-    'snmpTimeout',
-    'snmpUsername',
-    'snmpVersion',
-    'status',
-    'sysContact',
-    'sysDescr',
-    'sysLocation',
-    'sysName',
-    'tags',
-    'updatedAt',
-    'userId',
-    'winrmPassword',
-    'winrmPort',
-    'winrmUseHttps',
-    'winrmUsername',
-    'winrmVerifySsl',
-  ] as const
+  static $columns = ['agentPort', 'agentToken', 'agentUseHttps', 'connectionType', 'consecutiveAnomalies', 'createdAt', 'dbMonitor', 'hasDocker', 'hostname', 'id', 'ipAddress', 'lastHeavyLogAt', 'lastPolledAt', 'lastPredictedAt', 'lastSuccessfulPollAt', 'lastTrainedAt', 'latestPrediction', 'name', 'notes', 'pollingInterval', 'predictionAnomalyScore', 'predictionStatus', 'snmpAuthPassword', 'snmpAuthProtocol', 'snmpCommunity', 'snmpPort', 'snmpPrivPassword', 'snmpPrivProtocol', 'snmpRetries', 'snmpSecurityLevel', 'snmpTimeout', 'snmpUsername', 'snmpVersion', 'status', 'sysContact', 'sysDescr', 'sysLocation', 'sysName', 'tags', 'updatedAt', 'userId', 'winrmPassword', 'winrmPort', 'winrmUseHttps', 'winrmUsername', 'winrmVerifySsl'] as const
   $columns = DeviceSchema.$columns
   @column()
   declare agentPort: number | null
@@ -398,16 +284,7 @@ export class DeviceSchema extends BaseModel {
 }
 
 export class DockerMetricsHistorySchema extends BaseModel {
-  static $columns = [
-    'containerId',
-    'containerName',
-    'cpuPercent',
-    'createdAt',
-    'deviceId',
-    'id',
-    'memoryPercent',
-    'memoryUsage',
-  ] as const
+  static $columns = ['containerId', 'containerName', 'cpuPercent', 'createdAt', 'deviceId', 'id', 'memoryPercent', 'memoryUsage'] as const
   $columns = DockerMetricsHistorySchema.$columns
   @column()
   declare containerId: string
@@ -443,24 +320,7 @@ export class IncidentLogSchema extends BaseModel {
 }
 
 export class IncidentSchema extends BaseModel {
-  static $columns = [
-    'acknowledgedAt',
-    'acknowledgedBy',
-    'alertId',
-    'createdAt',
-    'deviceId',
-    'id',
-    'message',
-    'notes',
-    'resolvedAt',
-    'severity',
-    'source',
-    'status',
-    'triggeredAt',
-    'triggeredValue',
-    'updatedAt',
-    'userId',
-  ] as const
+  static $columns = ['acknowledgedAt', 'acknowledgedBy', 'alertId', 'createdAt', 'deviceId', 'id', 'message', 'notes', 'resolvedAt', 'severity', 'source', 'status', 'triggeredAt', 'triggeredValue', 'updatedAt', 'userId'] as const
   $columns = IncidentSchema.$columns
   @column.dateTime()
   declare acknowledgedAt: DateTime | null
@@ -497,18 +357,7 @@ export class IncidentSchema extends BaseModel {
 }
 
 export class MetricSchema extends BaseModel {
-  static $columns = [
-    'collectedAt',
-    'deviceId',
-    'id',
-    'identifier',
-    'intervalStart',
-    'metadata',
-    'metricType',
-    'oid',
-    'unit',
-    'value',
-  ] as const
+  static $columns = ['collectedAt', 'deviceId', 'id', 'identifier', 'intervalStart', 'metadata', 'metricType', 'oid', 'unit', 'value'] as const
   $columns = MetricSchema.$columns
   @column.dateTime()
   declare collectedAt: DateTime
@@ -563,17 +412,7 @@ export class ModelRoleSchema extends BaseModel {
 }
 
 export class PermissionSchema extends BaseModel {
-  static $columns = [
-    'allowed',
-    'createdAt',
-    'entityId',
-    'entityType',
-    'id',
-    'scope',
-    'slug',
-    'title',
-    'updatedAt',
-  ] as const
+  static $columns = ['allowed', 'createdAt', 'entityId', 'entityType', 'id', 'scope', 'slug', 'title', 'updatedAt'] as const
   $columns = PermissionSchema.$columns
   @column()
   declare allowed: boolean
@@ -596,27 +435,7 @@ export class PermissionSchema extends BaseModel {
 }
 
 export class PredictionHistorySchema extends BaseModel {
-  static $columns = [
-    'anomalyScore',
-    'confidenceLabel',
-    'confidenceScore',
-    'createdAt',
-    'deviceId',
-    'featureImportance',
-    'forecastAnomalyMinutes',
-    'id',
-    'isRecurring',
-    'predictedDate',
-    'predictedDays',
-    'predictedHours',
-    'predictedUsers',
-    'qualityLabel',
-    'reasons',
-    'reconstructionError',
-    'solutions',
-    'status',
-    'updatedAt',
-  ] as const
+  static $columns = ['anomalyScore', 'confidenceLabel', 'confidenceScore', 'createdAt', 'deviceId', 'featureImportance', 'forecastAnomalyMinutes', 'id', 'isRecurring', 'predictedDate', 'predictedDays', 'predictedHours', 'predictedUsers', 'qualityLabel', 'reasons', 'reconstructionError', 'solutions', 'status', 'updatedAt'] as const
   $columns = PredictionHistorySchema.$columns
   @column()
   declare anomalyScore: string | null
@@ -683,17 +502,7 @@ export class RolePermissionSchema extends BaseModel {
 }
 
 export class RoleSchema extends BaseModel {
-  static $columns = [
-    'allowed',
-    'createdAt',
-    'entityId',
-    'entityType',
-    'id',
-    'scope',
-    'slug',
-    'title',
-    'updatedAt',
-  ] as const
+  static $columns = ['allowed', 'createdAt', 'entityId', 'entityType', 'id', 'scope', 'slug', 'title', 'updatedAt'] as const
   $columns = RoleSchema.$columns
   @column()
   declare allowed: boolean
@@ -731,19 +540,7 @@ export class SettingSchema extends BaseModel {
 }
 
 export class SubscriptionPlanSchema extends BaseModel {
-  static $columns = [
-    'billingCycle',
-    'createdAt',
-    'features',
-    'id',
-    'isActive',
-    'maxDevices',
-    'name',
-    'price',
-    'retentionDays',
-    'slug',
-    'updatedAt',
-  ] as const
+  static $columns = ['billingCycle', 'createdAt', 'features', 'id', 'isActive', 'maxDevices', 'name', 'price', 'retentionDays', 'slug', 'updatedAt'] as const
   $columns = SubscriptionPlanSchema.$columns
   @column()
   declare billingCycle: string
@@ -770,17 +567,7 @@ export class SubscriptionPlanSchema extends BaseModel {
 }
 
 export class SubscriptionSchema extends BaseModel {
-  static $columns = [
-    'createdAt',
-    'endDate',
-    'id',
-    'planId',
-    'startDate',
-    'status',
-    'trialEndsAt',
-    'updatedAt',
-    'userId',
-  ] as const
+  static $columns = ['createdAt', 'endDate', 'id', 'planId', 'startDate', 'status', 'trialEndsAt', 'updatedAt', 'userId'] as const
   $columns = SubscriptionSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime | null
@@ -803,18 +590,7 @@ export class SubscriptionSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = [
-    'avatarUrl',
-    'createdAt',
-    'email',
-    'emailVerifiedAt',
-    'googleId',
-    'id',
-    'name',
-    'password',
-    'uiSettings',
-    'updatedAt',
-  ] as const
+  static $columns = ['avatarUrl', 'createdAt', 'email', 'emailVerifiedAt', 'googleId', 'id', 'name', 'password', 'uiSettings', 'updatedAt'] as const
   $columns = UserSchema.$columns
   @column()
   declare avatarUrl: string | null
