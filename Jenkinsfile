@@ -174,7 +174,7 @@ pipeline {
         always {
             echo 'Finalizing build process... '
             // Optional: Clean workspace after build to save disk space
-            // cleanWs()
+            cleanWs()
         }
     }
 }
