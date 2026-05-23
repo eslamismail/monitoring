@@ -26,7 +26,7 @@ pipeline {
                     echo 'Building MonitorApp Backend...'
                     // Ensure .env exists in the workspace
                     sh 'if [ ! -f .env ]; then cp .env.example .env; fi'
-                    sh 'rm -rf node_modules pnpm-lock.yaml'
+                    sh 'sudo rm -rf node_modules pnpm-lock.yaml'
                     sh 'pnpm install'
                     sh 'LOG_FILE=/tmp/adonis_jenkins.log pnpm run build'
                     sh 'free -m || true'
