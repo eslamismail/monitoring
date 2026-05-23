@@ -1362,13 +1362,15 @@ export class SystemCollector {
         // We can use awk to skip `offset` lines and print `limit` lines.
         // However, journalctl outputs JSON, one object per line.
         
-        const countResult = await this.executeCommand(["sh", "-c", "journalctl -p 3 | wc -l"]);
+        // A better approach: limit to the last 10000 entries so we don't timeout on huge logs.
+        const countResult = await this.executeCommand(["sh", "-c", "journalctl -p 3 --reverse -n 10000 | wc -l"]);
         let total = 0;
         if (countResult && !isNaN(parseInt(countResult.trim()))) {
-          total = parseInt(countResult.trim()) - 1; // subtract 1 for the 'Logs begin at...' header
+          total = parseInt(countResult.trim());
+          if (total > 10000) total = 10000;
         }
 
-        const awkCmd = `journalctl -p 3 --reverse -o json | awk 'NR>${offset} && NR<=${offset + limit}'`;
+        const awkCmd = `journalctl -p 3 --reverse -n 10000 -o json | awk 'NR>${offset} && NR<=${offset + limit}'`;
         const dataResult = await this.executeCommand(["sh", "-c", awkCmd]);
 
         let logs = [];
