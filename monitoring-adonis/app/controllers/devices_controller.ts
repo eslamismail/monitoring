@@ -164,6 +164,17 @@ export default class DevicesController extends BaseController {
   }
 
   /**
+   * Get system logs for a device.
+   */
+  async logs(ctx: HttpContext) {
+    const user = ctx.auth.getUserOrFail() as User
+    const page = ctx.request.input('page', 1)
+    const limit = ctx.request.input('limit', 50)
+    const data = await this.devicesService.getLogs(ctx.params.id, user, page, limit)
+    return this.success(ctx, data)
+  }
+
+  /**
    * Get paginated metrics history for a device (for data table).
    */
   async metricsHistory(ctx: HttpContext) {

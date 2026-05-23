@@ -746,6 +746,20 @@ provide("deviceContext", {
                 Processes
               </router-link>
               <router-link
+                v-if="device?.connection_type === 'local_agent' || device?.connection_type === 'winrm'"
+                :to="{
+                  name: 'devices.show.logs',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.logs',
+                }"
+              >
+                <v-icon size="14">mdi-text-box-outline</v-icon>
+                Logs
+              </router-link>
+              <router-link
                 v-if="
                   authStore.hasFeature('AI') ||
                   authStore.hasFeature('Forensics')

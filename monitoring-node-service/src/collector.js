@@ -1318,6 +1318,95 @@ export class SystemCollector {
     return [];
   }
 
+  async fetchPaginatedLogs(page = 1, limit = 50) {
+    const offset = (page - 1) * limit;
+    
+    try {
+      if (this.isWindows) {
+        const psScriptCount = `(Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3}).Count`;
+        const psScriptData = `Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} | Select-Object -Skip ${offset} -First ${limit} | Select-Object @{N='time_created';E={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}} | ConvertTo-Json`;
+        
+        const [countResult, dataResult] = await Promise.all([
+          this.executeCommand(["powershell", "-Command", psScriptCount]),
+          this.executeCommand(["powershell", "-Command", psScriptData])
+        ]);
+
+        let total = 0;
+        if (countResult && !isNaN(parseInt(countResult.trim()))) {
+          total = parseInt(countResult.trim());
+        }
+
+        let logs = [];
+        if (dataResult) {
+          try {
+            const parsed = JSON.parse(dataResult);
+            logs = Array.isArray(parsed) ? parsed : (parsed ? [parsed] : []);
+          } catch (e) {
+            // Ignore parse errors on empty
+          }
+        }
+
+        return {
+          data: logs,
+          meta: {
+            total,
+            per_page: limit,
+            current_page: page,
+            last_page: Math.ceil(total / limit) || 1
+          }
+        };
+      } else {
+        // journalctl doesn't support offset easily. We can use --reverse and grab more, but it's inefficient.
+        // A better approach: tail/head or awk.
+        // Since `journalctl -p 3 --reverse` returns the newest first:
+        // We can use awk to skip `offset` lines and print `limit` lines.
+        // However, journalctl outputs JSON, one object per line.
+        
+        const countResult = await this.executeCommand(["sh", "-c", "journalctl -p 3 | wc -l"]);
+        let total = 0;
+        if (countResult && !isNaN(parseInt(countResult.trim()))) {
+          total = parseInt(countResult.trim()) - 1; // subtract 1 for the 'Logs begin at...' header
+        }
+
+        const awkCmd = `journalctl -p 3 --reverse -o json | awk 'NR>${offset} && NR<=${offset + limit}'`;
+        const dataResult = await this.executeCommand(["sh", "-c", awkCmd]);
+
+        let logs = [];
+        if (dataResult) {
+          logs = dataResult
+            .trim()
+            .split("\n")
+            .map((line) => {
+              try {
+                const log = JSON.parse(line);
+                return {
+                  time_created: new Date(parseInt(log.__REALTIME_TIMESTAMP) / 1000).toISOString(),
+                  level_display_name: "Error",
+                  message: log.MESSAGE,
+                };
+              } catch {
+                return null;
+              }
+            })
+            .filter(Boolean);
+        }
+
+        return {
+          data: logs,
+          meta: {
+            total: total > 0 ? total : 0,
+            per_page: limit,
+            current_page: page,
+            last_page: Math.ceil(total / limit) || 1
+          }
+        };
+      }
+    } catch (error) {
+      console.error("Paginated Log collection failed:", error.message);
+      return { data: [], meta: { total: 0, per_page: limit, current_page: page, last_page: 1 } };
+    }
+  }
+
   // ---------------- DOCKER ----------------
   async getDockerContainers() {
     try {

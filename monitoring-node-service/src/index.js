@@ -193,7 +193,9 @@ app.all("/database", async (req, res) => {
 
 app.get("/logs", async (req, res) => {
   try {
-    const data = await collector.getSystemLogs();
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 50;
+    const data = await collector.fetchPaginatedLogs(page, limit);
     res.json(data);
   } catch (error) {
     console.error("Logs error:", error);

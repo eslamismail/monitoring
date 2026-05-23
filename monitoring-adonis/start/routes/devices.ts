@@ -19,6 +19,7 @@ router
     router.post('/devices/:id/train', [DevicesController, 'train'])
     router.get('/devices/:id/metrics', [DevicesController, 'metrics'])
     router.get('/devices/:id/processes', [DevicesController, 'processes'])
+    router.get('/devices/:id/logs', [DevicesController, 'logs'])
     router.get('/devices/:id/metrics-history', [DevicesController, 'metricsHistory'])
     router.get('/devices/:id/prediction-history', [DevicesController, 'predictionHistory'])
     router.get('/devices/:id/active-users', [DevicesController, 'activeUsers'])

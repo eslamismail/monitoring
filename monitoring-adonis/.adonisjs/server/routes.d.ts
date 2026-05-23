@@ -27,6 +27,7 @@ export type ScannedRoutes = {
     'devices.train': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.processes': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'devices.logs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.metrics_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.prediction_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.active_users': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -99,6 +100,7 @@ export type ScannedRoutes = {
     'devices.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.processes': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'devices.logs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.metrics_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.prediction_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.active_users': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -133,6 +135,7 @@ export type ScannedRoutes = {
     'devices.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.processes': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'devices.logs': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.metrics_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.prediction_history': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.active_users': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

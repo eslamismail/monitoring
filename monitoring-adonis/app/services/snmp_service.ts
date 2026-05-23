@@ -927,6 +927,13 @@ export default class SnmpService implements DeviceProtocolService {
     }
   }
 
+  public async getLogs(_device: Device, page: number = 1, limit: number = 50): Promise<any> {
+    return {
+      data: [],
+      meta: { total: 0, current_page: page, per_page: limit, last_page: 1 }
+    }
+  }
+
   async getDatabaseMetricsForConfig(
     _device: Device,
     _dbConfig: any,

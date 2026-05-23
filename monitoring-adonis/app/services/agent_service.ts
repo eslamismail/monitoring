@@ -325,16 +325,24 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  async getLogs(device: Device): Promise<any[]> {
-    const data = await this.request(device, '/logs')
+  async getLogs(device: Device, page: number = 1, limit: number = 50): Promise<any> {
+    const data = await this.request(device, `/logs?page=${page}&limit=${limit}`)
 
-    if (!Array.isArray(data)) return []
+    if (!data || !data.data) {
+      return {
+        data: [],
+        meta: { total: 0, current_page: page, per_page: limit, last_page: 1 },
+      }
+    }
 
-    return data.map((log: any) => ({
-      message: log.message || '',
-      level_display_name: log.level_display_name || 'Info',
-      time_created: log.time_created || new Date().toISOString(),
-    }))
+    return {
+      data: data.data.map((log: any) => ({
+        message: log.message || '',
+        level_display_name: log.level_display_name || 'Info',
+        time_created: log.time_created || new Date().toISOString(),
+      })),
+      meta: data.meta || { total: 0, current_page: page, per_page: limit, last_page: 1 },
+    }
   }
 
   async getDeviceSpecs(device: Device, force: boolean = false) {

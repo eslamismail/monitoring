@@ -550,6 +550,7 @@ export default class WinrmService implements DeviceProtocolService {
     }
   }
 
+
   /**
    * Captures deep Windows forensics via WinRM/PowerShell (Optimized Single Rountrip)
    */
@@ -1290,5 +1291,75 @@ export default class WinrmService implements DeviceProtocolService {
     }
 
     return metrics
+  }
+
+  /**
+   * Fetch system event logs from Windows via WinRM.
+   * Supports pagination.
+   */
+  async getLogs(device: Device, page: number = 1, limit: number = 50): Promise<any> {
+    try {
+      const offset = (page - 1) * limit
+      
+      const countScript = `(Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -ErrorAction SilentlyContinue).Count`
+      const dataScript = `
+        Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -ErrorAction SilentlyContinue |
+        Select-Object -Skip ${offset} -First ${limit} |
+        Select-Object @{N='time_created';E={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}} |
+        ConvertTo-Json -Compress
+      `
+
+      // Run both in one shot if possible, or sequentially
+      // Running them sequentially here
+      const countOutput = await this.executePs(device, countScript)
+      const dataOutput = await this.executePs(device, dataScript)
+
+      let total = 0
+      if (typeof countOutput === 'string' || typeof countOutput === 'number') {
+        const parsed = parseInt(String(countOutput).trim(), 10)
+        if (!isNaN(parsed)) total = parsed
+      } else if (Array.isArray(countOutput) && countOutput.length > 0) {
+        // Sometimes it returns array
+        total = parseInt(String(countOutput[0]).trim(), 10) || 0
+      } else if (typeof countOutput === 'object' && countOutput !== null) {
+        total = parseInt(String((countOutput as any).value || 0), 10) || 0
+      }
+
+      let logs: any[] = []
+      if (dataOutput) {
+        if (typeof dataOutput === 'string') {
+          try {
+            const parsed = JSON.parse(dataOutput)
+            logs = Array.isArray(parsed) ? parsed : [parsed]
+          } catch {
+            logs = []
+          }
+        } else if (Array.isArray(dataOutput)) {
+          logs = dataOutput
+        } else if (typeof dataOutput === 'object') {
+          logs = [dataOutput]
+        }
+      }
+
+      return {
+        data: logs.map((log) => ({
+          message: log.message || '',
+          level_display_name: log.level_display_name || 'Info',
+          time_created: log.time_created || new Date().toISOString(),
+        })),
+        meta: {
+          total,
+          current_page: page,
+          per_page: limit,
+          last_page: Math.ceil(total / limit) || 1,
+        },
+      }
+    } catch (err: any) {
+      logger.error(`WinRM getLogs failed for device ${device.id}: ${err.message}`)
+      return {
+        data: [],
+        meta: { total: 0, current_page: page, per_page: limit, last_page: 1 },
+      }
+    }
   }
 }
