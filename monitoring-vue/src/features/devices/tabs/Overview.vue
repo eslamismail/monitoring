@@ -181,7 +181,9 @@ const formatRelativeTime = (time) => moment(time).fromNow();
           v-for="inc in liveIncidents.slice(0, 5)"
           :key="inc.id"
           class="incident cursor-pointer"
-          @click="router.push({ name: 'incidents.show', params: { id: inc.id } })"
+          @click="
+            router.push({ name: 'incidents.show', params: { id: inc.id } })
+          "
         >
           <v-icon size="12">{{ getSeverityIcon(inc.severity) }}</v-icon>
 
