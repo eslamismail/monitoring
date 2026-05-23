@@ -324,13 +324,6 @@ const slowHeaders = [
   { title: "DB", key: "db", align: "start" },
   { title: "Time", key: "time", align: "center", width: "90px" },
   { title: "Query", key: "query", align: "start" },
-  {
-    title: "Actions",
-    key: "actions",
-    align: "center",
-    width: "80px",
-    sortable: false,
-  },
 ];
 
 const runningHeaders = [
@@ -355,35 +348,6 @@ const formatNumber = (val) => {
   if (isNaN(num)) return val;
   // If it's a whole number, don't show decimals. Otherwise show up to 2.
   return num % 1 === 0 ? num.toString() : num.toFixed(2);
-};
-
-// SQL Enhancement Logic
-const optimizingQueryId = ref(null);
-const optimizationResult = ref(null);
-const optimizationDialog = ref(false);
-const enhancementError = ref(null);
-
-const enhanceQuery = async (item) => {
-  optimizingQueryId.value = item.id + (item.is_historical ? "-hist" : "-live");
-  enhancementError.value = null;
-  optimizationResult.value = null;
-  optimizationDialog.value = true;
-
-  try {
-    const res = await axios.post(`/devices/${device.value.id}/optimize-query`, {
-      query: item.query,
-    });
-    if (res.success) {
-      optimizationResult.value = res;
-    } else {
-      enhancementError.value = res.error || "Failed to optimize query";
-    }
-  } catch (err) {
-    enhancementError.value =
-      err.response?.data?.message || err.message || "An error occurred";
-  } finally {
-    optimizingQueryId.value = null;
-  }
 };
 
 const copyToClipboard = (text) => {
@@ -810,177 +774,10 @@ const copyToClipboard = (text) => {
                 <code>{{ item.query }}</code>
               </div>
             </template>
-
-            <template v-slot:item.actions="{ item }">
-              <v-btn
-                icon="mdi-auto-fix"
-                variant="text"
-                size="x-small"
-                color="primary"
-                :loading="
-                  optimizingQueryId ===
-                  item.id + (item.is_historical ? '-hist' : '-live')
-                "
-                @click="enhanceQuery(item)"
-              >
-                <v-tooltip activator="parent" location="top"
-                  >Enhance with AI</v-tooltip
-                >
-              </v-btn>
-            </template>
           </v-data-table>
         </div>
       </div>
     </template>
-
-    <!-- Enhancement Result Dialog -->
-    <v-dialog v-model="optimizationDialog" max-width="800px" scrollable>
-      <v-card rounded="xl" class="optimization-card">
-        <v-card-title class="d-flex align-center py-4 px-6">
-          <v-icon color="primary" class="mr-3">mdi-sparkles</v-icon>
-          <span class="text-h6 font-weight-bold">AI Query Optimizer</span>
-          <v-spacer></v-spacer>
-          <v-btn
-            icon="mdi-close"
-            variant="text"
-            size="small"
-            @click="optimizationDialog = false"
-          ></v-btn>
-        </v-card-title>
-
-        <v-divider></v-divider>
-
-        <v-card-text class="pa-6">
-          <div
-            v-if="optimizingQueryId"
-            class="d-flex flex-column align-center py-10"
-          >
-            <v-progress-circular
-              indeterminate
-              color="primary"
-              size="64"
-              width="6"
-              class="mb-4"
-            ></v-progress-circular>
-            <div class="text-h6">Analyzing Query...</div>
-            <div class="text-caption text-medium-emphasis">
-              Consulting AI model for performance improvements
-            </div>
-          </div>
-
-          <div
-            v-else-if="enhancementError"
-            class="d-flex flex-column align-center py-10"
-          >
-            <v-icon size="64" color="error" class="mb-4"
-              >mdi-alert-circle-outline</v-icon
-            >
-            <div class="text-h6 text-error">Optimization Failed</div>
-            <div class="text-body-2 text-medium-emphasis text-center mt-2">
-              {{ enhancementError }}
-            </div>
-            <v-btn
-              color="primary"
-              variant="tonal"
-              class="mt-6"
-              @click="optimizationDialog = false"
-              >Close</v-btn
-            >
-          </div>
-
-          <div v-else-if="optimizationResult" class="optimization-content">
-            <!-- Optimized Query -->
-            <div class="mb-6">
-              <div class="d-flex align-center justify-space-between mb-2">
-                <span class="text-overline font-weight-bold text-primary"
-                  >Optimized SQL</span
-                >
-                <v-btn
-                  size="x-small"
-                  variant="text"
-                  prepend-icon="mdi-content-copy"
-                  @click="copyToClipboard(optimizationResult.optimized_query)"
-                >
-                  Copy Query
-                </v-btn>
-              </div>
-              <div class="code-block">
-                <code>{{ optimizationResult.optimized_query }}</code>
-              </div>
-            </div>
-
-            <!-- Explanation -->
-            <div class="mb-6">
-              <span
-                class="text-overline font-weight-bold text-primary d-block mb-2"
-                >Optimization Explanation</span
-              >
-              <p class="text-body-2 text-medium-emphasis">
-                {{ optimizationResult.explanation }}
-              </p>
-            </div>
-
-            <!-- Index Suggestions -->
-            <div
-              v-if="optimizationResult.index_suggestions?.length"
-              class="mb-6"
-            >
-              <span
-                class="text-overline font-weight-bold text-primary d-block mb-2"
-                >Recommended Indexes</span
-              >
-              <div class="d-flex flex-wrap gap-2">
-                <v-chip
-                  v-for="idx in optimizationResult.index_suggestions"
-                  :key="idx"
-                  size="small"
-                  color="success"
-                  variant="tonal"
-                  class="font-weight-medium"
-                >
-                  {{ idx }}
-                </v-chip>
-              </div>
-            </div>
-
-            <!-- Performance Tips -->
-            <div v-if="optimizationResult.performance_tips?.length">
-              <span
-                class="text-overline font-weight-bold text-primary d-block mb-2"
-                >Pro Tips</span
-              >
-              <ul class="tips-list">
-                <li
-                  v-for="tip in optimizationResult.performance_tips"
-                  :key="tip"
-                  class="text-caption text-medium-emphasis"
-                >
-                  {{ tip }}
-                </li>
-              </ul>
-            </div>
-          </div>
-        </v-card-text>
-
-        <v-divider></v-divider>
-        <v-card-actions class="pa-4 bg-grey-lighten-5">
-          <v-spacer></v-spacer>
-          <v-btn variant="text" rounded="lg" @click="optimizationDialog = false"
-            >Close</v-btn
-          >
-          <v-btn
-            v-if="optimizationResult"
-            color="primary"
-            variant="flat"
-            rounded="lg"
-            prepend-icon="mdi-check"
-            @click="optimizationDialog = false"
-          >
-            Got it
-          </v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
   </div>
 </template>
 
@@ -1156,38 +953,5 @@ const copyToClipboard = (text) => {
 }
 .text-primary {
   color: #3b82f6 !important;
-}
-
-.optimization-card {
-  overflow: hidden;
-}
-
-.code-block {
-  background: rgba(var(--v-theme-on-surface), 0.05);
-  padding: 16px;
-  border-radius: 12px;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
-  font-family: "Fira Code", "Roboto Mono", monospace;
-  font-size: 13px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
-.code-block code {
-  color: var(--v-theme-primary);
-}
-
-.gap-2 {
-  gap: 8px;
-}
-
-.tips-list {
-  padding-left: 20px;
-  margin: 0;
-}
-
-.tips-list li {
-  margin-bottom: 4px;
 }
 </style>

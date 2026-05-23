@@ -32,7 +32,6 @@ export type ScannedRoutes = {
     'devices.active_users': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.test_agent': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'devices.optimize_query': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'alerts.index': { paramsTuple?: []; params?: {} }
     'alerts.store': { paramsTuple?: []; params?: {} }
     'alerts.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -77,7 +76,6 @@ export type ScannedRoutes = {
     'devices.poll': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.train': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
-    'devices.optimize_query': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'alerts.store': { paramsTuple?: []; params?: {} }
     'incidents.acknowledge': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'incidents.resolve': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

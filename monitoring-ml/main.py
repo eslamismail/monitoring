@@ -3,7 +3,6 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
 from ml_engine import engine
-from query_optimizer import optimizer
 import time
 import logging
 import os
@@ -39,9 +38,6 @@ class PredictRequest(BaseModel):
     specs: Dict[str, Any]
     history_metrics: Any # Use Any to avoid slow recursive validation
     latest_metrics: Dict[str, Any]
-
-class OptimizeRequest(BaseModel):
-    query: str
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
@@ -197,19 +193,6 @@ async def delete_models(device_id: int, device_name: Optional[str] = None):
         del training_statuses[device_id]
         
     return result
-
-@app.post("/optimize-query")
-async def optimize_query(request: OptimizeRequest):
-    start = time.time()
-    try:
-        logger.info(f"Incoming optimization request for query length: {len(request.query)}")
-        result = optimizer.optimize(request.query)
-        duration = time.time() - start
-        logger.info(f"Handled optimization in {duration:.4f}s")
-        return result
-    except Exception as e:
-        logger.error(f"Optimization endpoint failed: {str(e)}")
-        raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":
     import uvicorn

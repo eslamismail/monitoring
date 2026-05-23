@@ -393,9 +393,7 @@ export default class AgentService implements DeviceProtocolService {
     }
 
     const url = `${this.getBaseUrl(device)}/database`
-    logger.info(
-      `[DEBUG] AgentService (Secondary): Sending DB metrics request for "${dbConfig.label}" to ${url}`
-    )
+
     const data: Record<string, any> = {
       db_monitor: 'true',
       db_type: dbConfig.db_type,

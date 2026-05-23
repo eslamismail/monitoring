@@ -24,6 +24,5 @@ router
     router.get('/devices/:id/active-users', [DevicesController, 'activeUsers'])
     router.post('/devices/:id/agent-update', [AgentController, 'update'])
     router.get('/devices/:id/test-agent', [AgentController, 'testAgent'])
-    router.post('/devices/:id/optimize-query', [DevicesController, 'optimizeQuery'])
   })
   .use([middleware.auth(), middleware.throttle({ limiter: 'api' })])
