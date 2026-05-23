@@ -167,9 +167,12 @@ pipeline {
     post {
         success {
             echo 'Build completed successfully!'
+            cleanWs()
         }
         failure {
             echo 'Build failed. Please check the console output.'
+            // Optional: Clean workspace after build to save disk space
+            cleanWs()
         }
         always {
             echo 'Finalizing build process... '

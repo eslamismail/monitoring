@@ -23,7 +23,7 @@ const headers = [
 const fetchLogs = async (options) => {
   if (options) {
     page.value = options.page || 1;
-    itemsPerPage.value = options.itemsPerPage || 50;
+    itemsPerPage.value = options.itemsPerPage || 10;
   }
   loading.value = true;
   try {
@@ -71,7 +71,6 @@ const toggleAutoRefresh = () => {
   }
 };
 
-onMounted(() => fetchLogs());
 onUnmounted(() => {
   if (refreshInterval) clearInterval(refreshInterval);
 });
