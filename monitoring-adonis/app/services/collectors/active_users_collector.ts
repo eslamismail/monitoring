@@ -121,10 +121,10 @@ export default class ActiveUsersCollector implements MetricCollector {
       while (retries > 0) {
         try {
           await db.transaction(async (trx) => {
-            // Mark all as inactive first for this device
+            // Delete old connections instead of keeping them as inactive
             await DeviceActiveUser.query({ client: trx })
               .where('device_id', device.id)
-              .update({ is_active: false })
+              .delete()
 
             // Update or create active entries
             for (const item of syncData) {
