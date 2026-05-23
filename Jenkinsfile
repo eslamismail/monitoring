@@ -91,16 +91,7 @@ pipeline {
                     sh "sudo mkdir -p ${backendPath}"
                     sh "sudo chown -R jenkins:jenkins ${backendPath}"
                     // Stop service before sync — force kill if graceful stop takes too long
-                    sh """
-                        sudo systemctl stop monitoring-backend &
-                        STOP_PID=\$!
-                        sleep 5
-                        if kill -0 \$STOP_PID 2>/dev/null; then
-                            echo 'Graceful stop timed out, force killing...'
-                            sudo systemctl kill -s SIGKILL monitoring-backend || true
-                            wait \$STOP_PID 2>/dev/null || true
-                        fi
-                    """
+                    sh 'sudo systemctl kill -s SIGKILL monitoring-backend'
                     sh "rsync -rlptD --delete --exclude '.env' monitoring-adonis/build/ ${backendPath}/"
                     sh "cp -f monitoring-adonis/pnpm-workspace.yaml ${backendPath}/pnpm-workspace.yaml"
                     // NOTE: .env is excluded from rsync --delete and NOT copied from workspace.
