@@ -1296,13 +1296,19 @@ export default class WinrmService implements DeviceProtocolService {
    * Fetch system event logs from Windows via WinRM.
    * Supports pagination.
    */
-  async getLogs(device: Device, page: number = 1, limit: number = 50): Promise<any> {
+  async getLogs(device: Device, page: number = 1, limit: number = 50, search: string = ''): Promise<any> {
     try {
       const offset = (page - 1) * limit
 
-      const countScript = `(Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -ErrorAction SilentlyContinue).Count`
+      let filterCmd = `Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -MaxEvents 10000 -ErrorAction SilentlyContinue`
+      if (search) {
+        const safeSearch = search.replace(/'/g, "''")
+        filterCmd += ` | Where-Object { $_.Message -like '*${safeSearch}*' }`
+      }
+
+      const countScript = `(${filterCmd}).Count`
       const dataScript = `
-        Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -ErrorAction SilentlyContinue |
+        ${filterCmd} |
         Select-Object -Skip ${offset} -First ${limit} |
         Select-Object @{N='time_created';E={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}} |
         ConvertTo-Json -Compress

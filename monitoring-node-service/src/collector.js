@@ -1318,13 +1318,22 @@ export class SystemCollector {
     return [];
   }
 
-  async fetchPaginatedLogs(page = 1, limit = 50) {
+  async fetchPaginatedLogs(page = 1, limit = 50, search = "") {
     const offset = (page - 1) * limit;
     
     try {
       if (this.isWindows) {
-        const psScriptCount = `(Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3}).Count`;
-        const psScriptData = `Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} | Select-Object -Skip ${offset} -First ${limit} | Select-Object @{N='time_created';E={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}} | ConvertTo-Json`;
+        let filterCmd = `Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -MaxEvents 10000 -ErrorAction SilentlyContinue`;
+        if (search) {
+          const safeSearch = search.replace(/'/g, "''");
+          filterCmd += ` | Where-Object { $_.Message -like '*${safeSearch}*' }`;
+        }
+
+        const psScriptCount = `(${filterCmd}).Count`;
+        const psScriptData = `
+          ${filterCmd} | Select-Object -Skip ${offset} -First ${limit} |
+          Select-Object @{N='time_created';E={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}} | ConvertTo-Json
+        `;
         
         const [countResult, dataResult] = await Promise.all([
           this.executeCommand(["powershell", "-Command", psScriptCount]),
@@ -1357,20 +1366,21 @@ export class SystemCollector {
         };
       } else {
         // journalctl doesn't support offset easily. We can use --reverse and grab more, but it's inefficient.
-        // A better approach: tail/head or awk.
-        // Since `journalctl -p 3 --reverse` returns the newest first:
-        // We can use awk to skip `offset` lines and print `limit` lines.
-        // However, journalctl outputs JSON, one object per line.
-        
         // A better approach: limit to the last 10000 entries so we don't timeout on huge logs.
-        const countResult = await this.executeCommand(["sh", "-c", "journalctl -p 3 --reverse -n 10000 | wc -l"]);
+        let grepFilter = "";
+        if (search) {
+          const safeSearch = search.replace(/'/g, "'\\''");
+          grepFilter = ` | grep -i '${safeSearch}'`;
+        }
+
+        const countResult = await this.executeCommand(["sh", "-c", `journalctl -p 3 --reverse -n 10000${grepFilter} | wc -l`]);
         let total = 0;
         if (countResult && !isNaN(parseInt(countResult.trim()))) {
           total = parseInt(countResult.trim());
           if (total > 10000) total = 10000;
         }
 
-        const awkCmd = `journalctl -p 3 --reverse -n 10000 -o json | awk 'NR>${offset} && NR<=${offset + limit}'`;
+        const awkCmd = `journalctl -p 3 --reverse -n 10000 -o json${grepFilter} | awk 'NR>${offset} && NR<=${offset + limit}'`;
         const dataResult = await this.executeCommand(["sh", "-c", awkCmd]);
 
         let logs = [];

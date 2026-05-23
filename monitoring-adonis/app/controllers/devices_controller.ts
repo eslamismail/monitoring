@@ -170,7 +170,8 @@ export default class DevicesController extends BaseController {
     const user = ctx.auth.getUserOrFail() as User
     const page = ctx.request.input('page', 1)
     const limit = ctx.request.input('limit', 50)
-    const data = await this.devicesService.getLogs(ctx.params.id, user, page, limit)
+    const search = ctx.request.input('search', '')
+    const data = await this.devicesService.getLogs(ctx.params.id, user, page, limit, search)
     return this.success(ctx, data)
   }
 

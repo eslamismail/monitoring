@@ -325,8 +325,12 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  async getLogs(device: Device, page: number = 1, limit: number = 50): Promise<any> {
-    const data = await this.request(device, `/logs?page=${page}&limit=${limit}`)
+  async getLogs(device: Device, page: number = 1, limit: number = 50, search: string = ''): Promise<any> {
+    let url = `/logs?page=${page}&limit=${limit}`
+    if (search) {
+      url += `&search=${encodeURIComponent(search)}`
+    }
+    const data = await this.request(device, url)
 
     if (!data || !data.data) {
       return {

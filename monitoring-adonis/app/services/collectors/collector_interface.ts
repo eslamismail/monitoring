@@ -48,5 +48,5 @@ export interface DeviceProtocolService {
     dbConfig: DeviceDatabase,
     force?: boolean
   ): Promise<any[] | null>
-  getLogs(device: Device, page?: number, limit?: number): Promise<any>
+  getLogs(device: Device, page?: number, limit?: number, search?: string): Promise<any>
 }

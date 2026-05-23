@@ -22,8 +22,8 @@ const headers = [
 
 const fetchLogs = async (options) => {
   if (options) {
-    page.value = options.page || 1;
-    itemsPerPage.value = options.itemsPerPage || 10;
+    page.value = options.page || page.value || 1;
+    itemsPerPage.value = options.itemsPerPage || itemsPerPage.value || 10;
   }
   loading.value = true;
   try {
@@ -31,6 +31,7 @@ const fetchLogs = async (options) => {
       params: {
         page: page.value,
         limit: itemsPerPage.value,
+        search: search.value || undefined,
       },
     });
     const responseData = response.data.data || response.data;
@@ -89,13 +90,19 @@ onUnmounted(() => {
       <div class="logs-toolbar__right">
         <v-text-field
           v-model="search"
-          placeholder="Search logs..."
+          placeholder="Search logs... (Press Enter)"
           prepend-inner-icon="mdi-magnify"
           hide-details
           density="compact"
           variant="outlined"
           rounded="lg"
           style="max-width: 250px"
+          clearable
+          @keyup.enter="fetchLogs()"
+          @click:clear="
+            search = '';
+            fetchLogs();
+          "
         />
         <v-btn
           :color="autoRefresh ? 'success' : undefined"
