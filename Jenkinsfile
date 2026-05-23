@@ -111,7 +111,6 @@ pipeline {
                         sh 'pnpm install'
                         sh 'ls -a .'
                         sh 'node ace migration:run --force'
-                        sh 'sudo systemctl start monitoring-backend || true'
                     }
 
                     // Deploy Frontend (Vue)
