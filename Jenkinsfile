@@ -40,6 +40,7 @@ pipeline {
                     echo 'Building MonitorApp Frontend...'
                     sh 'rm -rf node_modules pnpm-lock.yaml'
                     sh 'pnpm install'
+                    sh 'cp -f ../../.env.front .env'
                     sh 'pnpm run build'
                     sh 'free -m || true'
                 }
@@ -101,6 +102,7 @@ pipeline {
                         sh 'pnpm install'
                         sh 'ls -a .'
                         sh 'node ace migration:run --force'
+                        sh 'sudo systemctl start monitoring-backend || true'
                     }
 
                     // Deploy Frontend (Vue)
