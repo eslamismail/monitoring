@@ -550,7 +550,6 @@ export default class WinrmService implements DeviceProtocolService {
     }
   }
 
-
   /**
    * Captures deep Windows forensics via WinRM/PowerShell (Optimized Single Rountrip)
    */
@@ -1300,7 +1299,7 @@ export default class WinrmService implements DeviceProtocolService {
   async getLogs(device: Device, page: number = 1, limit: number = 50): Promise<any> {
     try {
       const offset = (page - 1) * limit
-      
+
       const countScript = `(Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -ErrorAction SilentlyContinue).Count`
       const dataScript = `
         Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -ErrorAction SilentlyContinue |

@@ -73,19 +73,23 @@ const reScanningDocker = ref(false);
 const toggleLoading = ref(false);
 
 const overallDiskPercentage = computed(() => {
-  if (!liveLatestMetrics.disk || Object.keys(liveLatestMetrics.disk).length === 0) return null;
+  if (
+    !liveLatestMetrics.disk ||
+    Object.keys(liveLatestMetrics.disk).length === 0
+  )
+    return null;
   let totalKb = 0;
   let usedKb = 0;
   let validSizes = false;
-  
-  Object.values(liveLatestMetrics.disk).forEach(d => {
+
+  Object.values(liveLatestMetrics.disk).forEach((d) => {
     if (d.metadata && d.metadata.total_kb) {
       validSizes = true;
       totalKb += d.metadata.total_kb;
       if (d.metadata.used_kb !== undefined) {
         usedKb += d.metadata.used_kb;
       } else if (d.metadata.free_kb !== undefined) {
-        usedKb += (d.metadata.total_kb - d.metadata.free_kb);
+        usedKb += d.metadata.total_kb - d.metadata.free_kb;
       } else {
         usedKb += ((parseFloat(d.value) || 0) / 100) * d.metadata.total_kb;
       }
@@ -95,8 +99,10 @@ const overallDiskPercentage = computed(() => {
   if (validSizes && totalKb > 0) {
     return (usedKb / totalKb) * 100;
   }
-  
-  const vals = Object.values(liveLatestMetrics.disk).map(d => parseFloat(d.value) || 0);
+
+  const vals = Object.values(liveLatestMetrics.disk).map(
+    (d) => parseFloat(d.value) || 0,
+  );
   return vals.reduce((a, b) => a + b, 0) / vals.length;
 });
 
@@ -746,7 +752,10 @@ provide("deviceContext", {
                 Processes
               </router-link>
               <router-link
-                v-if="device?.connection_type === 'local_agent' || device?.connection_type === 'winrm'"
+                v-if="
+                  device?.connection_type === 'local_agent' ||
+                  device?.connection_type === 'winrm'
+                "
                 :to="{
                   name: 'devices.show.logs',
                   params: { id: route.params.id },
@@ -1012,7 +1021,11 @@ provide("deviceContext", {
           <!-- Live metric pills -->
           <div
             class="dinfo-card"
-            v-if="liveLatestMetrics.cpu || liveLatestMetrics.memory || liveLatestMetrics.disk"
+            v-if="
+              liveLatestMetrics.cpu ||
+              liveLatestMetrics.memory ||
+              liveLatestMetrics.disk
+            "
           >
             <div class="dinfo-card__header">
               <v-icon size="15" color="primary">mdi-pulse</v-icon>
@@ -1059,8 +1072,11 @@ provide("deviceContext", {
                   ></div>
                 </div>
               </div>
-              
-              <div v-if="overallDiskPercentage !== null" class="dinfo-metric mt-3">
+
+              <div
+                v-if="overallDiskPercentage !== null"
+                class="dinfo-metric mt-3"
+              >
                 <div class="dinfo-metric__top">
                   <span class="dinfo-metric__label">Disk</span>
                   <span
@@ -1074,7 +1090,9 @@ provide("deviceContext", {
                   <div
                     class="dinfo-metric__fill"
                     :class="`dinfo-metric__fill--${getMetricColor(overallDiskPercentage)}`"
-                    :style="{ width: `${Math.min(overallDiskPercentage, 100)}%` }"
+                    :style="{
+                      width: `${Math.min(overallDiskPercentage, 100)}%`,
+                    }"
                   ></div>
                 </div>
               </div>

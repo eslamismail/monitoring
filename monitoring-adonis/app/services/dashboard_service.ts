@@ -61,7 +61,10 @@ export default class DashboardService {
         if (latestMetricIds.length > 0) {
           averages = await db
             .from('metrics')
-            .whereIn('id', latestMetricIds.map((r: any) => r.max_id))
+            .whereIn(
+              'id',
+              latestMetricIds.map((r: any) => r.max_id)
+            )
             .select('metric_type')
             .select(db.raw('AVG(value) as avg_value'))
             .groupBy('metric_type')
@@ -156,7 +159,10 @@ export default class DashboardService {
       if (latestMetricIds.length > 0) {
         allLatestMetrics = await db
           .from('metrics')
-          .whereIn('id', latestMetricIds.map((r: any) => r.max_id))
+          .whereIn(
+            'id',
+            latestMetricIds.map((r: any) => r.max_id)
+          )
           .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at')
       }
     }
@@ -179,7 +185,10 @@ export default class DashboardService {
       const chartTimeWindow = await this.settingsService.get<number>('chart_time_window', 60)
       const since = new Date(Date.now() - chartTimeWindow * 1000)
 
-      const deviceRows = await db.from('devices').select('id').if(userId, (q) => q.where('user_id', userId!))
+      const deviceRows = await db
+        .from('devices')
+        .select('id')
+        .if(userId, (q) => q.where('user_id', userId!))
       const deviceIds = deviceRows.map((d: any) => d.id)
 
       if (deviceIds.length === 0) return []
@@ -247,7 +256,10 @@ export default class DashboardService {
       if (latestUptimeIds.length > 0) {
         latestUptimeMetrics = await db
           .from('metrics')
-          .whereIn('id', latestUptimeIds.map((r: any) => r.max_id))
+          .whereIn(
+            'id',
+            latestUptimeIds.map((r: any) => r.max_id)
+          )
           .select('device_id', 'value', 'collected_at')
       }
     }
