@@ -1296,39 +1296,22 @@ export default class WinrmService implements DeviceProtocolService {
    * Fetch system event logs from Windows via WinRM.
    * Supports pagination.
    */
-  async getLogs(device: Device, page: number = 1, limit: number = 50, search: string = ''): Promise<any> {
+  async getLogs(
+    device: Device,
+    page: number = 1,
+    limit: number = 50,
+    search: string = ''
+  ): Promise<any> {
     try {
-      const offset = (page - 1) * limit
-
-      let filterCmd = `Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -MaxEvents 10000 -ErrorAction SilentlyContinue`
-      if (search) {
-        const safeSearch = search.replace(/'/g, "''")
-        filterCmd += ` | Where-Object { $_.Message -like '*${safeSearch}*' }`
-      }
-
-      const countScript = `(${filterCmd}).Count`
+      // Fetch a larger batch without search filter (faster, avoids Where-Object timeout)
+      const batchSize = 500
       const dataScript = `
-        ${filterCmd} |
-        Select-Object -Skip ${offset} -First ${limit} |
+        Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -MaxEvents ${batchSize} -ErrorAction SilentlyContinue |
         Select-Object @{N='time_created';E={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}} |
         ConvertTo-Json -Compress
       `
 
-      // Run both in one shot if possible, or sequentially
-      // Running them sequentially here
-      const countOutput = await this.executePs(device, countScript)
       const dataOutput = await this.executePs(device, dataScript)
-
-      let total = 0
-      if (typeof countOutput === 'string' || typeof countOutput === 'number') {
-        const parsed = parseInt(String(countOutput).trim(), 10)
-        if (!isNaN(parsed)) total = parsed
-      } else if (Array.isArray(countOutput) && countOutput.length > 0) {
-        // Sometimes it returns array
-        total = parseInt(String(countOutput[0]).trim(), 10) || 0
-      } else if (typeof countOutput === 'object' && countOutput !== null) {
-        total = parseInt(String((countOutput as any).value || 0), 10) || 0
-      }
 
       let logs: any[] = []
       if (dataOutput) {
@@ -1346,12 +1329,26 @@ export default class WinrmService implements DeviceProtocolService {
         }
       }
 
+      // Normalize
+      logs = logs.map((log) => ({
+        message: log.message || '',
+        level_display_name: log.level_display_name || 'Info',
+        time_created: log.time_created || new Date().toISOString(),
+      }))
+
+      // Filter by search in the backend
+      if (search) {
+        const lowerSearch = search.toLowerCase()
+        logs = logs.filter((log: any) => (log.message || '').toLowerCase().includes(lowerSearch))
+      }
+
+      // Paginate the filtered results
+      const total = logs.length
+      const offset = (page - 1) * limit
+      const paginatedLogs = logs.slice(offset, offset + limit)
+
       return {
-        data: logs.map((log) => ({
-          message: log.message || '',
-          level_display_name: log.level_display_name || 'Info',
-          time_created: log.time_created || new Date().toISOString(),
-        })),
+        data: paginatedLogs,
         meta: {
           total,
           current_page: page,

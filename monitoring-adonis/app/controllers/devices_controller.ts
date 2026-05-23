@@ -171,6 +171,9 @@ export default class DevicesController extends BaseController {
     const page = ctx.request.input('page', 1)
     const limit = ctx.request.input('limit', 50)
     const search = ctx.request.input('search', '')
+    console.log(
+      `[LOGS DEBUG] device=${ctx.params.id} page=${page} limit=${limit} search="${search}"`
+    )
     const data = await this.devicesService.getLogs(ctx.params.id, user, page, limit, search)
     return this.success(ctx, data)
   }

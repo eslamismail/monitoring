@@ -325,12 +325,15 @@ export default class AgentService implements DeviceProtocolService {
     }
   }
 
-  async getLogs(device: Device, page: number = 1, limit: number = 50, search: string = ''): Promise<any> {
-    let url = `/logs?page=${page}&limit=${limit}`
-    if (search) {
-      url += `&search=${encodeURIComponent(search)}`
-    }
-    const data = await this.request(device, url)
+  async getLogs(
+    device: Device,
+    page: number = 1,
+    limit: number = 50,
+    search: string = ''
+  ): Promise<any> {
+    // Fetch a large batch from the agent (agents may not support search param)
+    const batchSize = 500
+    const data = await this.request(device, `/logs?page=1&limit=${batchSize}`)
 
     if (!data || !data.data) {
       return {
@@ -339,13 +342,31 @@ export default class AgentService implements DeviceProtocolService {
       }
     }
 
+    let logs = data.data.map((log: any) => ({
+      message: log.message || '',
+      level_display_name: log.level_display_name || 'Info',
+      time_created: log.time_created || new Date().toISOString(),
+    }))
+
+    // Filter by search in the backend
+    if (search) {
+      const lowerSearch = search.toLowerCase()
+      logs = logs.filter((log: any) => (log.message || '').toLowerCase().includes(lowerSearch))
+    }
+
+    // Paginate the filtered results
+    const total = logs.length
+    const offset = (page - 1) * limit
+    const paginatedLogs = logs.slice(offset, offset + limit)
+
     return {
-      data: data.data.map((log: any) => ({
-        message: log.message || '',
-        level_display_name: log.level_display_name || 'Info',
-        time_created: log.time_created || new Date().toISOString(),
-      })),
-      meta: data.meta || { total: 0, current_page: page, per_page: limit, last_page: 1 },
+      data: paginatedLogs,
+      meta: {
+        total,
+        per_page: limit,
+        current_page: page,
+        last_page: Math.ceil(total / limit) || 1,
+      },
     }
   }
 

@@ -21,9 +21,14 @@ const headers = [
 ];
 
 const fetchLogs = async (options) => {
-  if (options) {
-    page.value = options.page || page.value || 1;
-    itemsPerPage.value = options.itemsPerPage || itemsPerPage.value || 10;
+  // Only read page/itemsPerPage from real table options, not from DOM events
+  if (
+    options &&
+    options.page !== undefined &&
+    options.itemsPerPage !== undefined
+  ) {
+    page.value = options.page;
+    itemsPerPage.value = options.itemsPerPage;
   }
   loading.value = true;
   try {
@@ -42,6 +47,11 @@ const fetchLogs = async (options) => {
   } finally {
     loading.value = false;
   }
+};
+
+const onSearch = () => {
+  page.value = 1; // Reset to first page on new search
+  fetchLogs();
 };
 
 const formatTime = (time) => moment(time).format("YYYY-MM-DD HH:mm:ss");
@@ -98,10 +108,10 @@ onUnmounted(() => {
           rounded="lg"
           style="max-width: 250px"
           clearable
-          @keyup.enter="fetchLogs()"
+          @keyup.enter="onSearch"
           @click:clear="
             search = '';
-            fetchLogs();
+            onSearch();
           "
         />
         <v-btn
