@@ -298,14 +298,23 @@ export default class MlPredictionService {
         this.trainForDevice(device.id).catch(() => {})
       }
 
+      const dataDays =
+        result.based_on_data_days !== undefined
+          ? result.based_on_data_days
+          : firstMetricDate
+            ? Math.max(0, DateTime.now().diff(firstMetricDate, 'days').days)
+            : 0
+
       // 4. Smart Result Blending (Hybrid AI + Mathematical Formula)
-      // DYNAMIC TRUST: trust is high (85) only if error is low (< 0.15) and validated
+      // DYNAMIC TRUST: base trust starts at 85 and scales up to 99 based on historical data length
       const reconstructionError = result.reconstruction_error || 0
-      let trust = result.is_validated ? 85 : 40
+      
+      const maxTrust = Math.min(99, 85 + Math.floor(dataDays / 2))
+      let trust = result.is_validated ? maxTrust : 40
 
       if (result.is_validated) {
         // Decrease trust as reconstruction error increases within valid bounds
-        trust = Math.max(60, 85 - Math.floor(reconstructionError * 100))
+        trust = Math.max(60, maxTrust - Math.floor(reconstructionError * 100))
       } else {
         trust = Math.min(50, 40 - Math.floor(reconstructionError * 20))
       }
@@ -318,12 +327,6 @@ export default class MlPredictionService {
       // 3. OR if data history is very short (< 3 days)
       // 4. OR if system is in an objectively critical state (RAM/CPU > 85%)
       const isCritical = latestMetrics.cpu?.value > 85 || latestMetrics.memory?.value > 85
-      const dataDays =
-        result.based_on_data_days !== undefined
-          ? result.based_on_data_days
-          : firstMetricDate
-            ? Math.max(0, DateTime.now().diff(firstMetricDate, 'days').days)
-            : 0
 
       if (trust < 60 || reconstructionError > 1.0 || dataDays < 3 || isCritical) {
         // High reliance on mathematical formula for low-trust/new/anomalous/critical models

@@ -907,17 +907,6 @@ export default class DevicesService {
       qb.whereIn('local_port', ports)
     }
 
-    if (query.states) {
-      const states = Array.isArray(query.states) ? query.states : query.states.split(',')
-      const isActiveFilter: boolean[] = []
-      if (states.includes('Active')) isActiveFilter.push(true)
-      if (states.includes('Inactive')) isActiveFilter.push(false)
-
-      if (isActiveFilter.length > 0) {
-        qb.whereIn('is_active', isActiveFilter)
-      }
-    }
-
     if (limit === -1) {
       const rows = await qb
       return {
