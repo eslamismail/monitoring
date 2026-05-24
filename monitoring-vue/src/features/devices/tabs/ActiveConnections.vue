@@ -310,7 +310,7 @@ onMounted(() => {
       }
     }
   });
-  join(`device.${device.value.id}`);
+  join(`room:device:${device.value.id}`);
 });
 
 onUnmounted(() => {

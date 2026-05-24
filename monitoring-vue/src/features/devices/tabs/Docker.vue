@@ -164,7 +164,7 @@ const formatPorts = (ports) => {
 onMounted(() => {
   fetchMetrics();
   if (device.value?.id) {
-    join(`device.${device.value.id}`);
+    join(`room:device:${device.value.id}`);
     on("docker_metrics_update", (data) => {
       if (data.device_id === device.value.id) {
         updateContainers(data.containers);

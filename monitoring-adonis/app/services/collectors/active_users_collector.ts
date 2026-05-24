@@ -78,6 +78,12 @@ export default class ActiveUsersCollector implements MetricCollector {
       const now = DateTime.now()
       const syncData = connections
         .filter((conn) => conn.ip && conn.ip !== 'unknown' && !this.ipService.isPrivate(conn.ip))
+        .filter((conn) => {
+          if (!conn.state) return true
+          const s = conn.state.toUpperCase()
+          // Filter out closed/closing states like TIME_WAIT, CLOSE_WAIT, FIN_WAIT, etc.
+          return !['TIME_WAIT', 'CLOSE_WAIT', 'FIN_WAIT1', 'FIN_WAIT2', 'LAST_ACK', 'CLOSING', 'CLOSED'].includes(s)
+        })
         .map((conn) => {
           let geoData = {}
           if (existingGeoCache.has(conn.ip)) {
