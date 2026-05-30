@@ -3,6 +3,7 @@ import { ref, watch, computed } from "vue";
 import { userService } from "@shared/api/userService";
 import type { User } from "@shared/types";
 import axios from "@utils/axios";
+import ConfirmDialog from "@base/ConfirmDialog.vue";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -15,6 +16,7 @@ const availablePlans = ref<any[]>([]);
 const loadingPlans = ref(false);
 const saving = ref(false);
 const cancelling = ref(false);
+const confirmCancelDialog = ref(false);
 const errorMsg = ref("");
 
 const form = ref({
@@ -72,10 +74,13 @@ const handleSave = async () => {
   }
 };
 
-const handleCancel = async () => {
+const handleCancel = () => {
   if (!props.user) return;
-  if (!confirm("Are you sure you want to cancel this user's subscription?")) return;
-  
+  confirmCancelDialog.value = true;
+};
+
+const doCancel = async () => {
+  if (!props.user) return;
   cancelling.value = true;
   errorMsg.value = "";
   try {
@@ -87,6 +92,7 @@ const handleCancel = async () => {
       err.response?.data?.message || err.message || "Failed to cancel subscription";
   } finally {
     cancelling.value = false;
+    confirmCancelDialog.value = false;
   }
 };
 </script>
@@ -183,4 +189,15 @@ const handleCancel = async () => {
       </v-card-actions>
     </v-card>
   </v-dialog>
+
+  <!-- Confirm Cancel Dialog -->
+  <ConfirmDialog
+    v-model="confirmCancelDialog"
+    title="Cancel Subscription?"
+    message="Are you sure you want to cancel this user's subscription? This action cannot be undone."
+    confirm-text="Cancel Plan"
+    confirm-color="error"
+    :loading="cancelling"
+    @confirm="doCancel"
+  />
 </template>
