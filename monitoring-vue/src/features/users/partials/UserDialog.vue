@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { computed, watch, ref } from "vue";
 import { useUserForm } from "@composables/useUserForm";
 import type { User } from "@shared/types";
+import axios from "@utils/axios";
 
 const props = defineProps<{
   modelValue: boolean;
@@ -20,10 +21,22 @@ const roleOptions = [
   { title: "User", value: "user" },
 ];
 
+const availablePlans = ref<any[]>([]);
+
+const fetchPlans = async () => {
+  try {
+    const { data } = await axios.get("/subscription-plans");
+    availablePlans.value = data.data || data || [];
+  } catch (err) {
+    console.error("Failed to fetch plans", err);
+  }
+};
+
 watch(
   () => props.modelValue,
   (val) => {
     if (val) {
+      fetchPlans();
       if (props.user) {
         populateForm(props.user);
       } else {
@@ -109,7 +122,36 @@ const handleSave = async () => {
           density="comfortable"
           prepend-inner-icon="mdi-shield-account-outline"
           hide-details="auto"
+          class="mb-4"
         />
+
+        <div class="text-subtitle-2 mb-2 font-weight-medium">Subscription Plan</div>
+        <v-row dense class="mb-2">
+          <v-col cols="6">
+            <v-card
+              :color="form.plan_id === null ? 'grey-darken-3' : ''"
+              :variant="form.plan_id === null ? 'flat' : 'outlined'"
+              class="cursor-pointer text-center py-3 rounded-lg border"
+              elevation="0"
+              @click="form.plan_id = null"
+            >
+              <v-icon size="24" :color="form.plan_id === null ? 'white' : 'grey'" class="mb-1">mdi-cancel</v-icon>
+              <div class="font-weight-bold text-caption">No Plan</div>
+            </v-card>
+          </v-col>
+          <v-col v-for="plan in availablePlans" :key="plan.id" cols="6">
+            <v-card
+              :color="form.plan_id === plan.id ? 'primary' : ''"
+              :variant="form.plan_id === plan.id ? 'flat' : 'outlined'"
+              class="cursor-pointer text-center py-3 rounded-lg border"
+              elevation="0"
+              @click="form.plan_id = plan.id"
+            >
+              <v-icon size="24" :color="form.plan_id === plan.id ? 'white' : 'primary'" class="mb-1">mdi-star-circle-outline</v-icon>
+              <div class="font-weight-bold text-caption">{{ plan.name }}</div>
+            </v-card>
+          </v-col>
+        </v-row>
       </v-card-text>
 
       <v-card-actions class="pa-5 pt-0">

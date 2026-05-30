@@ -71,8 +71,16 @@ export interface User {
   id: number;
   name: string;
   email: string;
-  ui_settings?: Record<string, any>;
+  avatar_url?: string;
+  ui_settings?: any;
+  created_at: string;
   roles?: UserRole[];
+  subscription?: {
+    plan?: {
+      id: number;
+      name: string;
+    };
+  };
 }
 
 export interface AuthResponse {

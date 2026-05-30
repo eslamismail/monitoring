@@ -23,6 +23,7 @@ const tableHeaders = [
   { title: "Name", key: "name" },
   { title: "Email", key: "email" },
   { title: "Roles", key: "roles", sortable: false },
+  { title: "Plan", key: "plan", sortable: false },
   { title: "Joined", key: "created_at" },
   {
     title: "Actions",
@@ -126,6 +127,20 @@ const deleteUser = async () => {
             {{ roleLabel(item) }}
           </v-chip>
           <span v-else class="text-caption text-medium-emphasis">No roles</span>
+        </template>
+
+        <!-- Plan -->
+        <template #item.plan="{ item }">
+          <v-chip
+            v-if="item.subscription?.plan?.name"
+            color="info"
+            size="small"
+            variant="flat"
+          >
+            <v-icon start size="small">mdi-star-circle-outline</v-icon>
+            {{ item.subscription.plan.name }}
+          </v-chip>
+          <span v-else class="text-caption text-medium-emphasis">None</span>
         </template>
 
         <!-- Joined date -->
