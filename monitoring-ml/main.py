@@ -82,12 +82,22 @@ def run_training_task_sync(device_id: int, specs: Dict[str, Any], raw_metrics: L
                 "error": result.get("error", "Unknown training error")
             }
             
+        # Cleanup if the device was deleted while training was running
+        if device_id in aborted_trainings:
+            logger.warning(f"Device {device_id} training finished but device was deleted. Cleaning up models.")
+            engine.delete_models(device_id, device_name)
+            aborted_trainings.discard(device_id)
+            if device_id in status_store:
+                del status_store[device_id]
+                
     except Exception as e:
         status_store[device_id] = {
             "status": "failed",
             "last_updated": time.time(),
             "error": str(e)
         }
+        if device_id in aborted_trainings:
+            aborted_trainings.discard(device_id)
 
 @app.post("/train/{device_id}", status_code=202)
 async def train(device_id: int, request: TrainRequest):
@@ -173,16 +183,15 @@ async def delete_all_models():
         
     return result
 
+aborted_trainings = set()
+
 @app.delete("/models/{device_id}")
 async def delete_models(device_id: int, device_name: Optional[str] = None):
-    # Check if this specific device is training
+    # If training is in progress, mark it as aborted so we can clean it up after it finishes
     status = training_statuses.get(device_id)
     if status and status["status"] in ["queued", "training"]:
-        logger.warning(f"Prevented model deletion for device {device_id}: training in progress")
-        return {
-            "success": False, 
-            "error": f"Cannot delete models for device {device_id}: a background training task is currently active. Please wait or try again later."
-        }
+        logger.warning(f"Device {device_id} models deleted while training is in progress. Marking as aborted.")
+        aborted_trainings.add(device_id)
 
     result = engine.delete_models(device_id, device_name)
     if not result.get("success"):
