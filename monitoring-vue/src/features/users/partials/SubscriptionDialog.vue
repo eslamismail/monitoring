@@ -68,7 +68,9 @@ const handleSave = async () => {
     emit("update:modelValue", false);
   } catch (err: any) {
     errorMsg.value =
-      err.response?.data?.message || err.message || "Failed to update subscription";
+      err.response?.data?.message ||
+      err.message ||
+      "Failed to update subscription";
   } finally {
     saving.value = false;
   }
@@ -89,7 +91,9 @@ const doCancel = async () => {
     emit("update:modelValue", false);
   } catch (err: any) {
     errorMsg.value =
-      err.response?.data?.message || err.message || "Failed to cancel subscription";
+      err.response?.data?.message ||
+      err.message ||
+      "Failed to cancel subscription";
   } finally {
     cancelling.value = false;
     confirmCancelDialog.value = false;
@@ -120,9 +124,13 @@ const doCancel = async () => {
         >
           {{ errorMsg }}
         </v-alert>
-        
+
         <div class="mb-4 text-body-2 text-medium-emphasis">
-          Managing subscription for <span class="font-weight-bold text-high-emphasis">{{ user?.name }}</span>.
+          Managing subscription for
+          <span class="font-weight-bold text-high-emphasis">{{
+            user?.name
+          }}</span
+          >.
         </div>
 
         <div class="text-subtitle-2 mb-2 font-weight-medium">Select Plan</div>
@@ -135,7 +143,12 @@ const doCancel = async () => {
               elevation="0"
               @click="form.plan_id = plan.id"
             >
-              <v-icon size="24" :color="form.plan_id === plan.id ? 'white' : 'primary'" class="mb-1">mdi-package-variant</v-icon>
+              <v-icon
+                size="24"
+                :color="form.plan_id === plan.id ? 'white' : 'primary'"
+                class="mb-1"
+                >mdi-package-variant</v-icon
+              >
               <div class="font-weight-bold text-caption">{{ plan.name }}</div>
             </v-card>
           </v-col>
@@ -149,19 +162,18 @@ const doCancel = async () => {
           class="w-100 rounded-lg border mb-2"
           variant="outlined"
         >
-          <v-btn value="monthly" class="flex-grow-1">
-            Monthly
-          </v-btn>
-          <v-btn value="yearly" class="flex-grow-1">
-            Yearly
-          </v-btn>
+          <v-btn value="monthly" class="flex-grow-1"> Monthly </v-btn>
+          <v-btn value="yearly" class="flex-grow-1"> Yearly </v-btn>
         </v-btn-toggle>
         <div class="text-caption text-medium-emphasis mb-2">
-          The subscription will start immediately and end automatically based on the chosen duration.
+          The subscription will start immediately and end automatically based on
+          the chosen duration.
         </div>
       </v-card-text>
 
-      <v-card-actions class="pa-5 pt-0 d-flex justify-space-between align-center">
+      <v-card-actions
+        class="pa-5 pt-0 d-flex justify-space-between align-center"
+      >
         <div>
           <v-btn
             v-if="isEditing"
@@ -175,7 +187,9 @@ const doCancel = async () => {
           </v-btn>
         </div>
         <div class="d-flex ga-2">
-          <v-btn variant="text" @click="emit('update:modelValue', false)">Close</v-btn>
+          <v-btn variant="text" @click="emit('update:modelValue', false)"
+            >Close</v-btn
+          >
           <v-btn
             color="primary"
             variant="flat"

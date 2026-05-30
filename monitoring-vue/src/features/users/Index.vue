@@ -170,7 +170,10 @@ const deleteUser = async () => {
 
         <!-- Start Date -->
         <template #item.start_date="{ item }">
-          <span v-if="item.subscription?.start_date" class="text-caption text-high-emphasis">
+          <span
+            v-if="item.subscription?.start_date"
+            class="text-caption text-high-emphasis"
+          >
             {{ formatDateTime(item.subscription.start_date) }}
           </span>
           <span v-else class="text-caption text-medium-emphasis">-</span>
@@ -178,7 +181,10 @@ const deleteUser = async () => {
 
         <!-- End Date -->
         <template #item.end_date="{ item }">
-          <span v-if="item.subscription?.end_date" class="text-caption text-high-emphasis">
+          <span
+            v-if="item.subscription?.end_date"
+            class="text-caption text-high-emphasis"
+          >
             {{ formatDateTime(item.subscription.end_date) }}
           </span>
           <span v-else class="text-caption text-medium-emphasis">-</span>
@@ -212,7 +218,9 @@ const deleteUser = async () => {
               @click="openSubscription(item)"
             >
               <v-icon size="16">mdi-star-circle-outline</v-icon>
-              <v-tooltip activator="parent" location="top">Manage Subscription</v-tooltip>
+              <v-tooltip activator="parent" location="top"
+                >Manage Subscription</v-tooltip
+              >
             </v-btn>
             <v-btn
               icon
@@ -240,7 +248,11 @@ const deleteUser = async () => {
     <UserDialog v-model="userDialog" :user="userToEdit" @saved="fetchUsers" />
 
     <!-- Subscription Dialog -->
-    <SubscriptionDialog v-model="subscriptionDialog" :user="userToManage" @saved="fetchUsers" />
+    <SubscriptionDialog
+      v-model="subscriptionDialog"
+      :user="userToManage"
+      @saved="fetchUsers"
+    />
 
     <!-- Delete Dialog -->
     <ConfirmDialog

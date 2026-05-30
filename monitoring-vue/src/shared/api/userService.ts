@@ -29,7 +29,10 @@ export const userService = {
     const res = await axios.delete(`/users/${id}`);
     return res.data;
   },
-  async updateSubscription(id: number, data: { plan_id: number; duration: "monthly" | "yearly" }) {
+  async updateSubscription(
+    id: number,
+    data: { plan_id: number; duration: "monthly" | "yearly" },
+  ) {
     const res = await axios.put(`/users/${id}/subscription`, data);
     return res.data;
   },
