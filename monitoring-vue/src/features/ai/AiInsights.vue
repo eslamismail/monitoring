@@ -356,6 +356,7 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
             val: globalStats.total,
             icon: 'mdi-server-network',
             color: 'primary',
+            pulse: false,
           },
           {
             label: 'CRITICAL RISKS',
@@ -369,12 +370,14 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
             val: globalStats.confidence + '%',
             icon: 'mdi-shield-star',
             color: 'success',
+            pulse: false,
           },
           {
             label: 'NEURAL DRIFT',
             val: globalStats.anomalous,
             icon: 'mdi-leak',
             color: 'warning',
+            pulse: false,
           },
         ]"
         :key="key"
