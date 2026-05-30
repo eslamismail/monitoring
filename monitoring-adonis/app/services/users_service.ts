@@ -59,22 +59,22 @@ export default class UsersService {
   async updateSubscription(id: number, data: { plan_id: number; duration: 'monthly' | 'yearly' }) {
     const user = await this.show(id)
     let subscription = await Subscription.query().where('user_id', user.id).first()
-    
+
     if (!subscription) {
       subscription = new Subscription()
       subscription.user_id = user.id
     }
-    
+
     subscription.plan_id = data.plan_id
     subscription.status = 'active'
     subscription.start_date = DateTime.now()
-    
+
     if (data.duration === 'yearly') {
       subscription.end_date = DateTime.now().plus({ years: 1 })
     } else {
       subscription.end_date = DateTime.now().plus({ months: 1 })
     }
-    
+
     await subscription.save()
     await user.load('subscription', (q) => q.preload('plan'))
     return user

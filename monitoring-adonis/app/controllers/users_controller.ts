@@ -1,7 +1,11 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { inject } from '@adonisjs/core'
 import UsersService from '#services/users_service'
-import { createUserValidator, updateUserValidator, updateUserSubscriptionValidator } from '#validators/user'
+import {
+  createUserValidator,
+  updateUserValidator,
+  updateUserSubscriptionValidator,
+} from '#validators/user'
 
 import BaseController from '#controllers/base_controller'
 
