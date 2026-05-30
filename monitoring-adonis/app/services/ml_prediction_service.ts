@@ -308,7 +308,7 @@ export default class MlPredictionService {
       // 4. Smart Result Blending (Hybrid AI + Mathematical Formula)
       // DYNAMIC TRUST: base trust starts at 85 and scales up to 99 based on historical data length
       const reconstructionError = result.reconstruction_error || 0
-      
+
       const maxTrust = Math.min(99, 85 + Math.floor(dataDays / 2))
       let trust = result.is_validated ? maxTrust : 40
 

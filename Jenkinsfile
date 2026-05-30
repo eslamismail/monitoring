@@ -116,7 +116,7 @@ pipeline {
                     sh "sudo mkdir -p ${nodeServicePath}/temp"
                     sh "sudo chown -R jenkins:jenkins ${nodeServicePath}"
                     // Stop service before sync to avoid file locks
-                    sh "sudo sudo systemctl kill -s SIGKILL monitoring-node-service || true"
+                    sh "sudo systemctl kill -s SIGKILL monitoring-node-service || true"
                     sh "rsync -rlptD --delete --exclude 'node_modules' --exclude 'src .env' --exclude 'build.js' monitoring-node-service/ ${nodeServicePath}/"
                     sh "cp -f monitoring-node-service/pnpm-workspace.yaml ${nodeServicePath}/pnpm-workspace.yaml"
                    

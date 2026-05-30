@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted } from "vue";
 import axios from "@utils/axios";
 import socket from "@utils/socket";
 import { formatPreciseDateTime } from "@utils/format";
+import ConfirmDialog from "@base/ConfirmDialog.vue";
 import type { UnifiedResponse } from "@types";
 
 interface LogEntry {
@@ -18,6 +19,7 @@ const logs = ref<LogEntry[]>([]);
 const search = ref("");
 const selectedLevel = ref<string | null>(null);
 const clearing = ref(false);
+const confirmClear = ref({ show: false, loading: false });
 
 const options = ref({
   page: 1,
@@ -57,16 +59,22 @@ const handleFilterChange = () => {
   fetchLogs();
 };
 
-const clearLogs = async () => {
-  if (!confirm("Are you sure you want to clear all server logs?")) return;
+const clearLogs = () => {
+  confirmClear.value.show = true;
+};
+
+const executeClearLogs = async () => {
   try {
+    confirmClear.value.loading = true;
     clearing.value = true;
     await axios.delete("/logs");
     logs.value = [];
     totalItems.value = 0;
+    confirmClear.value.show = false;
   } catch (err) {
   } finally {
     clearing.value = false;
+    confirmClear.value.loading = false;
   }
 };
 
@@ -307,6 +315,17 @@ onUnmounted(() => {
         </template>
       </v-data-table-server>
     </v-card>
+
+    <!-- Confirm Clear Dialog -->
+    <ConfirmDialog
+      v-model="confirmClear.show"
+      title="Clear Logs"
+      message="Are you sure you want to clear all server logs? This action cannot be undone."
+      confirm-text="Clear All"
+      confirm-color="error"
+      :loading="confirmClear.loading"
+      @confirm="executeClearLogs"
+    />
   </div>
 </template>
 

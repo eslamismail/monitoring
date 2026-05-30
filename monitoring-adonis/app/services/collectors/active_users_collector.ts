@@ -82,7 +82,15 @@ export default class ActiveUsersCollector implements MetricCollector {
           if (!conn.state) return true
           const s = conn.state.toUpperCase()
           // Filter out closed/closing states like TIME_WAIT, CLOSE_WAIT, FIN_WAIT, etc.
-          return !['TIME_WAIT', 'CLOSE_WAIT', 'FIN_WAIT1', 'FIN_WAIT2', 'LAST_ACK', 'CLOSING', 'CLOSED'].includes(s)
+          return ![
+            'TIME_WAIT',
+            'CLOSE_WAIT',
+            'FIN_WAIT1',
+            'FIN_WAIT2',
+            'LAST_ACK',
+            'CLOSING',
+            'CLOSED',
+          ].includes(s)
         })
         .map((conn) => {
           let geoData = {}
@@ -128,9 +136,7 @@ export default class ActiveUsersCollector implements MetricCollector {
         try {
           await db.transaction(async (trx) => {
             // Delete old connections instead of keeping them as inactive
-            await DeviceActiveUser.query({ client: trx })
-              .where('device_id', device.id)
-              .delete()
+            await DeviceActiveUser.query({ client: trx }).where('device_id', device.id).delete()
 
             // Update or create active entries
             for (const item of syncData) {
