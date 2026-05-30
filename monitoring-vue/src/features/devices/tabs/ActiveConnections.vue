@@ -30,7 +30,6 @@ const connections = ref([]); // Paginated results for table
 const summary = ref({ bubbles: [], countryStats: [] }); // Aggregated results for map/cards
 const search = ref("");
 const selectedPorts = ref([]);
-const selectedStates = ref([]);
 
 const tableOptions = ref({ page: 1, itemsPerPage: 15 });
 const totalItems = ref(0);
@@ -64,8 +63,6 @@ const localPorts = computed(() => {
     .map((s) => String(s.local_port));
   return [...new Set(ports)].sort((a, b) => Number(a) - Number(b));
 });
-
-const connectionStates = ref(["Active", "Inactive"]);
 
 // Aggregate connections by country and port for the summary card
 const countryPortData = computed(() => {
@@ -291,11 +288,9 @@ onMounted(() => {
   on("connections.updated", (data) => {
     if (data.device_id !== device.value.id) return;
 
-    // Check if we are in a state that should NOT be updated by global socket events
     const isFiltered =
       search.value ||
-      selectedPorts.value.length > 0 ||
-      selectedStates.value.length > 0;
+      selectedPorts.value.length > 0;
     const isFirstPage = tableOptions.value.page === 1;
 
     // Only update if we are on the first page and no filters are applied
@@ -328,7 +323,7 @@ watch(bubbleData, () => {
 
 let filterTimeout = null;
 watch(
-  [search, selectedPorts, selectedStates],
+  [search, selectedPorts],
   () => {
     clearTimeout(filterTimeout);
     filterTimeout = setTimeout(() => {
@@ -356,9 +351,6 @@ const fetchConnections = async () => {
       search: search.value || undefined,
       ports: selectedPorts.value.length
         ? selectedPorts.value.join(",")
-        : undefined,
-      states: selectedStates.value.length
-        ? selectedStates.value.join(",")
         : undefined,
     };
     const res = await axios.get(`/devices/${device.value.id}/active-users`, {
@@ -437,21 +429,6 @@ const getStateColor = (state) => {
       </div>
 
       <div class="connections-toolbar__actions">
-        <v-autocomplete
-          v-model="selectedStates"
-          :items="connectionStates"
-          label="Filter by State"
-          multiple
-          chips
-          closable-chips
-          variant="solo-filled"
-          density="compact"
-          hide-details
-          rounded="lg"
-          flat
-          class="port-select-field"
-          prepend-inner-icon="mdi-shield-search"
-        ></v-autocomplete>
         <v-combobox
           v-model="selectedPorts"
           :items="localPorts"
