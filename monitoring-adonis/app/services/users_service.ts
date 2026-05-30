@@ -2,6 +2,7 @@ import { inject } from '@adonisjs/core'
 import User from '#models/user'
 import Subscription from '#models/subscription'
 import { DateTime } from 'luxon'
+import { Exception } from '@adonisjs/core/exceptions'
 
 @inject()
 export default class UsersService {
@@ -58,6 +59,14 @@ export default class UsersService {
 
   async updateSubscription(id: number, data: { plan_id: number; duration: 'monthly' | 'yearly' }) {
     const user = await this.show(id)
+    
+    const isAdmin = user.userRoles?.some((r) =>
+      ['admin', 'super_admin', 'superadmin'].includes(r.slug)
+    )
+    if (isAdmin) {
+      throw new Exception('Administrators cannot have subscriptions', { status: 403 })
+    }
+
     let subscription = await Subscription.query().where('user_id', user.id).first()
 
     if (!subscription) {
