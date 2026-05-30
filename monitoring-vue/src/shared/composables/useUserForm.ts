@@ -12,7 +12,6 @@ export function useUserForm() {
     email: "",
     password: "",
     role: "user",
-    plan_id: null as number | null,
   });
 
   const resetForm = () => {
@@ -21,7 +20,6 @@ export function useUserForm() {
       email: "",
       password: "",
       role: "user",
-      plan_id: null,
     });
     formError.value = "";
     userToEdit.value = null;
@@ -34,7 +32,6 @@ export function useUserForm() {
       email: user.email,
       password: "",
       role: user.roles?.[0]?.slug ?? "user",
-      plan_id: user.subscription?.plan?.id ?? null,
     });
     formError.value = "";
   };
@@ -49,7 +46,6 @@ export function useUserForm() {
           email: form.email,
           role: form.role,
         };
-        if (form.plan_id !== undefined) payload.plan_id = form.plan_id;
         if (form.password) payload.password = form.password;
         await userService.update(userToEdit.value.id, payload);
       } else {

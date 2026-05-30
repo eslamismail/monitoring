@@ -5,6 +5,7 @@ import { useAuthStore } from "@stores/auth";
 import PageHeader from "@common/PageHeader.vue";
 import ConfirmDialog from "@base/ConfirmDialog.vue";
 import UserDialog from "./partials/UserDialog.vue";
+import SubscriptionDialog from "./partials/SubscriptionDialog.vue";
 import { formatDateTime } from "@shared/utils/format";
 import type { User } from "@shared/types";
 
@@ -15,15 +16,20 @@ const loading = ref(false);
 // ── Dialogs ─────────────────────────────────────────────────────────────────
 const userDialog = ref(false);
 const deleteDialog = ref(false);
+const subscriptionDialog = ref(false);
 const deleteLoading = ref(false);
 const userToDelete = ref<User | null>(null);
 const userToEdit = ref<User | null>(null);
+const userToManage = ref<User | null>(null);
 
 const tableHeaders = [
   { title: "Name", key: "name" },
   { title: "Email", key: "email" },
   { title: "Roles", key: "roles", sortable: false },
   { title: "Plan", key: "plan", sortable: false },
+  { title: "Status", key: "status", sortable: false },
+  { title: "Start Date", key: "start_date" },
+  { title: "End Date", key: "end_date" },
   { title: "Joined", key: "created_at" },
   {
     title: "Actions",
@@ -67,6 +73,12 @@ const openCreate = () => {
 const openEdit = (user: User) => {
   userToEdit.value = user;
   userDialog.value = true;
+};
+
+// ── Manage Subscription ────────────────────────────────────────────────────────
+const openSubscription = (user: User) => {
+  userToManage.value = user;
+  subscriptionDialog.value = true;
 };
 
 // ── Delete ────────────────────────────────────────────────────────────────────
@@ -133,14 +145,43 @@ const deleteUser = async () => {
         <template #item.plan="{ item }">
           <v-chip
             v-if="item.subscription?.plan?.name"
-            color="info"
+            color="primary"
             size="small"
             variant="flat"
           >
-            <v-icon start size="small">mdi-star-circle-outline</v-icon>
+            <v-icon start size="small">mdi-package-variant</v-icon>
             {{ item.subscription.plan.name }}
           </v-chip>
           <span v-else class="text-caption text-medium-emphasis">None</span>
+        </template>
+
+        <!-- Status -->
+        <template #item.status="{ item }">
+          <v-chip
+            v-if="item.subscription?.status"
+            :color="item.subscription.status === 'active' ? 'success' : 'error'"
+            size="small"
+            variant="tonal"
+          >
+            {{ item.subscription.status.toUpperCase() }}
+          </v-chip>
+          <span v-else class="text-caption text-medium-emphasis">-</span>
+        </template>
+
+        <!-- Start Date -->
+        <template #item.start_date="{ item }">
+          <span v-if="item.subscription?.start_date" class="text-caption text-high-emphasis">
+            {{ formatDateTime(item.subscription.start_date) }}
+          </span>
+          <span v-else class="text-caption text-medium-emphasis">-</span>
+        </template>
+
+        <!-- End Date -->
+        <template #item.end_date="{ item }">
+          <span v-if="item.subscription?.end_date" class="text-caption text-high-emphasis">
+            {{ formatDateTime(item.subscription.end_date) }}
+          </span>
+          <span v-else class="text-caption text-medium-emphasis">-</span>
         </template>
 
         <!-- Joined date -->
@@ -167,6 +208,16 @@ const deleteUser = async () => {
               icon
               size="small"
               variant="text"
+              color="info"
+              @click="openSubscription(item)"
+            >
+              <v-icon size="16">mdi-star-circle-outline</v-icon>
+              <v-tooltip activator="parent" location="top">Manage Subscription</v-tooltip>
+            </v-btn>
+            <v-btn
+              icon
+              size="small"
+              variant="text"
               color="error"
               :disabled="item.id === currentUserId"
               @click="confirmDelete(item)"
@@ -187,6 +238,9 @@ const deleteUser = async () => {
 
     <!-- User Dialog (Create/Edit) -->
     <UserDialog v-model="userDialog" :user="userToEdit" @saved="fetchUsers" />
+
+    <!-- Subscription Dialog -->
+    <SubscriptionDialog v-model="subscriptionDialog" :user="userToManage" @saved="fetchUsers" />
 
     <!-- Delete Dialog -->
     <ConfirmDialog

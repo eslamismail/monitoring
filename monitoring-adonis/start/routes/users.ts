@@ -10,5 +10,8 @@ router
     router.get('/users/:id', [UsersController, 'show'])
     router.put('/users/:id', [UsersController, 'update'])
     router.delete('/users/:id', [UsersController, 'destroy'])
+    
+    router.put('/users/:id/subscription', [UsersController, 'updateSubscription'])
+    router.delete('/users/:id/subscription', [UsersController, 'cancelSubscription'])
   })
   .use([middleware.auth(), middleware.admin()])

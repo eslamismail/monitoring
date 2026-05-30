@@ -55,6 +55,8 @@ export type ScannedRoutes = {
     'users.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'users.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'users.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'users.update_subscription': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'users.cancel_subscription': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'docker.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'docker.verify': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'docker.logs': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue} }
@@ -164,12 +166,14 @@ export type ScannedRoutes = {
     'alerts.toggle': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'settings.update': { paramsTuple?: []; params?: {} }
     'users.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'users.update_subscription': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'subscriptions.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   DELETE: {
     'devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'alerts.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'users.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'users.cancel_subscription': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'subscriptions.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
 }

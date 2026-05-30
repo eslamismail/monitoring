@@ -1,7 +1,7 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import { inject } from '@adonisjs/core'
 import UsersService from '#services/users_service'
-import { createUserValidator, updateUserValidator } from '#validators/user'
+import { createUserValidator, updateUserValidator, updateUserSubscriptionValidator } from '#validators/user'
 
 import BaseController from '#controllers/base_controller'
 
@@ -38,5 +38,16 @@ export default class UsersController extends BaseController {
   async destroy(ctx: HttpContext) {
     await this.usersService.destroy(ctx.params.id)
     return this.success(ctx, null, 'User deleted successfully')
+  }
+
+  async updateSubscription(ctx: HttpContext) {
+    const data = await ctx.request.validateUsing(updateUserSubscriptionValidator)
+    const user = await this.usersService.updateSubscription(ctx.params.id, data)
+    return this.success(ctx, user, 'User subscription updated successfully')
+  }
+
+  async cancelSubscription(ctx: HttpContext) {
+    const user = await this.usersService.cancelSubscription(ctx.params.id)
+    return this.success(ctx, user, 'User subscription cancelled successfully')
   }
 }

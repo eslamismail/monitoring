@@ -13,7 +13,6 @@ export const createUserValidator = vine.compile(
       }),
     password: vine.string().minLength(4),
     role: vine.enum(['admin', 'user']).optional(),
-    plan_id: vine.number().optional(),
   })
 )
 
@@ -32,6 +31,12 @@ export const updateUserValidator = vine.compile(
       .optional(),
     password: vine.string().minLength(4).optional(),
     role: vine.enum(['admin', 'user']).optional(),
-    plan_id: vine.number().optional(),
+  })
+)
+
+export const updateUserSubscriptionValidator = vine.compile(
+  vine.object({
+    plan_id: vine.number(),
+    duration: vine.enum(['monthly', 'yearly']),
   })
 )

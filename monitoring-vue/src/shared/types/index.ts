@@ -76,6 +76,9 @@ export interface User {
   created_at: string;
   roles?: UserRole[];
   subscription?: {
+    status?: string;
+    start_date?: string;
+    end_date?: string;
     plan?: {
       id: number;
       name: string;

@@ -20,7 +20,7 @@ export default class UsersService {
       .firstOrFail()
   }
 
-  async create(data: { name: string; email: string; password: string; role?: string; plan_id?: number }) {
+  async create(data: { name: string; email: string; password: string; role?: string }) {
     const user = await User.create({
       name: data.name,
       email: data.email,
@@ -29,14 +29,6 @@ export default class UsersService {
     if (data.role) {
       await user.syncRoles([data.role])
     }
-    if (data.plan_id !== undefined && data.plan_id !== null) {
-      const subscription = new Subscription()
-      subscription.user_id = user.id
-      subscription.plan_id = data.plan_id
-      subscription.status = 'active'
-      subscription.start_date = DateTime.now()
-      await subscription.save()
-    }
     await user.load('userRoles')
     await user.load('subscription', (q) => q.preload('plan'))
     return user
@@ -44,7 +36,7 @@ export default class UsersService {
 
   async update(
     id: number,
-    data: { name?: string; email?: string; password?: string; role?: string; plan_id?: number | null }
+    data: { name?: string; email?: string; password?: string; role?: string }
   ) {
     const user = await this.show(id)
     if (data.name) user.name = data.name
@@ -54,21 +46,6 @@ export default class UsersService {
     if (data.role !== undefined) {
       await user.syncRoles([data.role])
     }
-    if (data.plan_id !== undefined) {
-      let subscription = await Subscription.query().where('user_id', user.id).first()
-      if (data.plan_id === null) {
-        if (subscription) await subscription.delete()
-      } else {
-        if (!subscription) {
-          subscription = new Subscription()
-          subscription.user_id = user.id
-        }
-        subscription.plan_id = data.plan_id
-        subscription.status = 'active'
-        if (!subscription.start_date) subscription.start_date = DateTime.now()
-        await subscription.save()
-      }
-    }
     await user.load('userRoles')
     await user.load('subscription', (q) => q.preload('plan'))
     return user
@@ -77,5 +54,39 @@ export default class UsersService {
   async destroy(id: number) {
     const user = await this.show(id)
     await user.delete()
+  }
+
+  async updateSubscription(id: number, data: { plan_id: number; duration: 'monthly' | 'yearly' }) {
+    const user = await this.show(id)
+    let subscription = await Subscription.query().where('user_id', user.id).first()
+    
+    if (!subscription) {
+      subscription = new Subscription()
+      subscription.user_id = user.id
+    }
+    
+    subscription.plan_id = data.plan_id
+    subscription.status = 'active'
+    subscription.start_date = DateTime.now()
+    
+    if (data.duration === 'yearly') {
+      subscription.end_date = DateTime.now().plus({ years: 1 })
+    } else {
+      subscription.end_date = DateTime.now().plus({ months: 1 })
+    }
+    
+    await subscription.save()
+    await user.load('subscription', (q) => q.preload('plan'))
+    return user
+  }
+
+  async cancelSubscription(id: number) {
+    const user = await this.show(id)
+    const subscription = await Subscription.query().where('user_id', user.id).first()
+    if (subscription) {
+      await subscription.delete()
+    }
+    await user.load('subscription', (q) => q.preload('plan'))
+    return user
   }
 }
