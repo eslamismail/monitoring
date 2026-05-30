@@ -288,9 +288,7 @@ onMounted(() => {
   on("connections.updated", (data) => {
     if (data.device_id !== device.value.id) return;
 
-    const isFiltered =
-      search.value ||
-      selectedPorts.value.length > 0;
+    const isFiltered = search.value || selectedPorts.value.length > 0;
     const isFirstPage = tableOptions.value.page === 1;
 
     // Only update if we are on the first page and no filters are applied
