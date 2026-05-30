@@ -211,7 +211,11 @@ const deleteUser = async () => {
               <v-tooltip activator="parent" location="top">Edit</v-tooltip>
             </v-btn>
             <v-btn
-              v-if="!['admin', 'super_admin', 'superadmin'].includes(getRoleSlug(item))"
+              v-if="
+                !['admin', 'super_admin', 'superadmin'].includes(
+                  getRoleSlug(item),
+                )
+              "
               icon
               size="small"
               variant="text"

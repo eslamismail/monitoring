@@ -59,7 +59,7 @@ export default class UsersService {
 
   async updateSubscription(id: number, data: { plan_id: number; duration: 'monthly' | 'yearly' }) {
     const user = await this.show(id)
-    
+
     const isAdmin = user.userRoles?.some((r) =>
       ['admin', 'super_admin', 'superadmin'].includes(r.slug)
     )
