@@ -35,17 +35,6 @@ const router = useRouter();
 const route = useRoute();
 const theme = useTheme();
 
-// Clear the badge when the user is on the incidents page
-watch(
-  () => route.name,
-  (name) => {
-    if (name && String(name).startsWith("incidents")) {
-      monitoringStore.clearOpenIncidentsCount();
-    }
-  },
-  { immediate: true },
-);
-
 const drawer = ref(window.innerWidth > 1264);
 const rail = ref(false);
 const isMobile = computed(() => {

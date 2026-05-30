@@ -11,6 +11,7 @@ import {
 import { listQueryValidator } from '#validators/common'
 
 import BaseController from '#controllers/base_controller'
+import logger from '@adonisjs/core/services/logger'
 
 @inject()
 export default class DevicesController extends BaseController {
@@ -171,7 +172,7 @@ export default class DevicesController extends BaseController {
     const page = ctx.request.input('page', 1)
     const limit = ctx.request.input('limit', 50)
     const search = ctx.request.input('search', '')
-    console.log(
+    logger.info(
       `[LOGS DEBUG] device=${ctx.params.id} page=${page} limit=${limit} search="${search}"`
     )
     const data = await this.devicesService.getLogs(ctx.params.id, user, page, limit, search)
