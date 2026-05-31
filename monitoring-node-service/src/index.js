@@ -179,10 +179,7 @@ app.all("/database", async (req, res) => {
     console.log(
       `[Database] Requesting metrics for ${config.host || "127.0.0.1"}:${config.port} (${config.username})`,
     );
-    console.log("[DEBUG] Collector getDatabaseMetrics called with:", {
-      ...config,
-      password: config.password ? "***" : undefined,
-    });
+
     const data = await collector.getDatabaseMetrics(config);
     res.json(data);
   } catch (error) {
@@ -268,6 +265,30 @@ app.get("/docker/containers/:id/logs", async (req, res) => {
     res.send(logs);
   } catch (error) {
     console.error(`Docker logs error for ${req.params.id}:`, error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get("/webservers", async (req, res) => {
+  try {
+    const data = await collector.getWebservers();
+    res.json(data);
+  } catch (error) {
+    console.error("Webservers collection error:", error);
+    res.status(500).json({ error: "Failed to collect webservers" });
+  }
+});
+
+app.post("/webservers/:name/:action", async (req, res) => {
+  try {
+    const { name, action } = req.params;
+    if (!["start", "stop", "restart"].includes(action)) {
+      return res.status(400).json({ error: "Invalid action" });
+    }
+    const result = await collector.executeWebserverAction(name, action);
+    res.json({ success: true, result });
+  } catch (error) {
+    console.error(`Webserver action ${action} error for ${name}:`, error);
     res.status(500).json({ error: error.message });
   }
 });

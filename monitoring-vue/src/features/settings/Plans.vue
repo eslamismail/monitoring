@@ -84,6 +84,7 @@ const comparisonFeatures = computed(() => {
     { name: "Support", keywords: ["Support", "SLA"] },
     { name: "Custom OIDs", match: "Custom OIDs" },
     { name: "Docker Support", match: "Docker Support" },
+    { name: "Webserver Monitoring", match: "Webservers" },
   ];
 
   return featureKeys.map((fKey) => {

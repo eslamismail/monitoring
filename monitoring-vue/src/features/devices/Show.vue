@@ -864,6 +864,30 @@ provide("deviceContext", {
                 <v-icon size="14">mdi-lock-outline</v-icon>
                 Docker
               </div>
+
+              <!-- Webservers Tab -->
+              <router-link
+                v-if="authStore.hasFeature('Webservers')"
+                :to="{
+                  name: 'devices.show.webservers',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.webservers',
+                }"
+              >
+                <v-icon size="14">mdi-server-network</v-icon>
+                Webservers
+              </router-link>
+              <div
+                v-else
+                class="device-tab device-tab--locked"
+                @click="router.push({ name: 'settings.plans' })"
+              >
+                <v-icon size="14">mdi-lock-outline</v-icon>
+                Webservers
+              </div>
             </div>
           </div>
 

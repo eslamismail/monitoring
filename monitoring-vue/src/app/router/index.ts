@@ -101,6 +101,12 @@ const routes: Array<RouteRecordRaw> = [
         meta: { feature: "device-details" },
       },
       {
+        path: "webservers",
+        name: "devices.show.webservers",
+        component: () => import("@features/devices/tabs/Webservers.vue"),
+        meta: { feature: "device-details" },
+      },
+      {
         path: "logs",
         name: "devices.show.logs",
         component: () => import("@features/devices/tabs/Logs.vue"),

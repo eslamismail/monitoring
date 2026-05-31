@@ -8,47 +8,48 @@ async function build() {
 
   // 1. Bundle code with esbuild
   console.log("Bundling with esbuild...");
-  const buildResult = await esbuild.build({
-    entryPoints: ["src/index.js"],
+  await esbuild.build({
+    entryPoints: ["src/index.js", "src/worker.js"],
     bundle: true,
     platform: "node",
     target: "node16", // Adjust targeting node version
     format: "esm",
-    outfile: "dist/index.js",
+    outdir: "dist",
     banner: {
       js: "import { createRequire } from 'module'; const require = createRequire(import.meta.url);",
     },
   });
 
-  // 2. Read the bundled output
-  console.log("Reading bundled file...");
-  const code = fs.readFileSync("dist/index.js", "utf8");
+  // 2. Read and obfuscate both bundled files
+  const filesToObfuscate = ["dist/index.js", "dist/worker.js"];
 
-  // 3. Obfuscate the code
-  console.log("Obfuscating code...");
-  const obfuscationResult = JavaScriptObfuscator.obfuscate(code, {
-    compact: true,
-    controlFlowFlattening: true,
-    controlFlowFlatteningThreshold: 1,
-    numbersToExpressions: true,
-    simplify: true,
-    stringArrayShuffle: true,
-    splitStrings: true,
-    splitStringsChunkLength: 5,
-    stringArrayThreshold: 1,
-    // Because node modules and ESM imports are tricky sometimes, we disable renaming globals if needed
-    renameGlobals: false,
-  });
+  for (const file of filesToObfuscate) {
+    console.log(`Reading and obfuscating ${file}...`);
+    const code = fs.readFileSync(file, "utf8");
 
-  // 4. Write obfuscated code back
-  fs.writeFileSync(
-    "dist/index.js",
-    obfuscationResult.getObfuscatedCode(),
-    "utf8",
-  );
+    const obfuscationResult = JavaScriptObfuscator.obfuscate(code, {
+      compact: true,
+      controlFlowFlattening: true,
+      controlFlowFlatteningThreshold: 1,
+      numbersToExpressions: true,
+      simplify: true,
+      stringArrayShuffle: true,
+      splitStrings: true,
+      splitStringsChunkLength: 5,
+      stringArrayThreshold: 1,
+      // Disable renaming globals for module compatibility
+      renameGlobals: false,
+    });
+
+    fs.writeFileSync(
+      file,
+      obfuscationResult.getObfuscatedCode(),
+      "utf8",
+    );
+  }
 
   console.log(
-    "Build and obfuscation completed successfully. Output is in dist/index.js",
+    "Build and obfuscation completed successfully. Output files are in dist/",
   );
 }
 
