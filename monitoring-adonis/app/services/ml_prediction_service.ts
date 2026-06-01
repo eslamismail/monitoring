@@ -12,6 +12,7 @@ import db from '@adonisjs/lucid/services/db'
 import BroadcastService from '#services/broadcast_service'
 import Setting from '#models/setting'
 import PredictionHistory from '#models/prediction_history'
+import SettingsService from '#services/settings_service'
 
 @inject()
 export default class MlPredictionService {
@@ -20,7 +21,8 @@ export default class MlPredictionService {
 
   constructor(
     private heavyLogging: HeavyLoggingService,
-    private broadcast: BroadcastService
+    private broadcast: BroadcastService,
+    private settingsService: SettingsService
   ) {}
 
   private async getMetrics(
@@ -137,7 +139,8 @@ export default class MlPredictionService {
         ram_total_gb: Number(device.spec?.ram_total_gb) || 8,
       }
 
-      const { rows: rawMetrics, actualCount } = await this.getMetrics(deviceId, 30) // Optimized downsampled fetch
+      const retentionDays = await this.settingsService.get<number>('data_retention_days', 30)
+      const { rows: rawMetrics, actualCount } = await this.getMetrics(deviceId, retentionDays) // Optimized downsampled fetch
 
       if (actualCount < 17) {
         logger.warn(
