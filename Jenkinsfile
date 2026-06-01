@@ -168,10 +168,16 @@ pipeline {
     post {
         success {
             echo 'Build completed successfully!'
+            mail to: 'eslam.ismail93@gmail.com',
+                 subject: "Success: Job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}]",
+                 body: "The build completed successfully for job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}].\n\nView details: ${env.BUILD_URL}"
             cleanWs()
         }
         failure {
             echo 'Build failed. Please check the console output.'
+            mail to: 'eslam.ismail93@gmail.com',
+                 subject: "Failure: Job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}]",
+                 body: "The build failed for job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}].\n\nCheck the console output at: ${env.BUILD_URL}"
             // Optional: Clean workspace after build to save disk space
             cleanWs()
         }
