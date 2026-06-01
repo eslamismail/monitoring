@@ -36,16 +36,5 @@
     "typescript": "~5.8.2",
     "vite": "^8.0.8",
     "vue-tsc": "^3.2.6"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@swc/core",
-      "@swc/core-linux-x64-gnu",
-      "@swc/core-linux-x64-musl",
-      "@swc/core-win32-x64-msvc",
-      "@swc/wasm",
-      "esbuild",
-      "@parcel/watcher"
-    ]
   }
 }

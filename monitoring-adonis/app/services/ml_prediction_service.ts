@@ -252,7 +252,11 @@ export default class MlPredictionService {
     }
 
     try {
-      const { rows: history, actualCount, firstMetricDate } = await this.getMetrics(device.id, 14) // Reduced to 14 days for prediction
+      const retentionDays = await this.settingsService.get<number>('data_retention_days', 30)
+      const { rows: history, actualCount, firstMetricDate } = await this.getMetrics(
+        device.id,
+        retentionDays
+      )
 
       const response = await got.post(
         `${MlPredictionService.ML_SERVICE_URL}/predict/${device.id}`,

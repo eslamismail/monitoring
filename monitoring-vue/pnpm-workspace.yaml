@@ -1,4 +1,9 @@
 allowBuilds:
   "@swc/core": true
+  "@swc/core-linux-x64-gnu": true
+  "@swc/core-linux-x64-musl": true
+  "@swc/core-win32-x64-msvc": true
+  "@swc/wasm": true
   esbuild: true
   "@parcel/watcher": true
+

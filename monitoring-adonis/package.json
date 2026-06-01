@@ -113,16 +113,5 @@
       "./app/middleware/*.ts"
     ]
   },
-  "prettier": "@adonisjs/prettier-config",
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@swc/core",
-      "@swc/core-linux-x64-gnu",
-      "@swc/core-linux-x64-musl",
-      "@swc/core-win32-x64-msvc",
-      "@swc/wasm",
-      "esbuild",
-      "@parcel/watcher"
-    ]
-  }
+  "prettier": "@adonisjs/prettier-config"
 }
