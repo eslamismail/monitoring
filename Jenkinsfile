@@ -141,12 +141,6 @@ pipeline {
                     sh "sudo mkdir -p ${webRootPath}/storage/models"
                     sh "sudo chown -R jenkins:jenkins ${webRootPath}/storage"
 
-                    echo 'Setting up MSSQL permissions...'
-                    sh "sudo mkdir -p ${webRootPath}/mssql-data"
-                    sh "sudo chown -R 10001:0 ${webRootPath}/mssql-data"
-                    sh "sudo chmod -R 770 ${webRootPath}/mssql-data"
-
-
                     echo 'Finalizing systemd services...'
                     sh 'sudo systemctl daemon-reload'
                     sh 'sudo systemctl restart monitoring-backend monitoring-node-service'
