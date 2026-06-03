@@ -21,7 +21,7 @@ export default class DashboardService {
         .first()
 
       const { default: IncidentModel } = await import('#models/incident')
-      const activeIncidentsQuery = IncidentModel.query()
+      const activeIncidentsQuery = IncidentModel.query().whereNull('parent_id')
       if (userId) {
         activeIncidentsQuery.where('user_id', userId)
       }
@@ -31,7 +31,7 @@ export default class DashboardService {
       const activeIncidentsTotal =
         activeIncidents.length > 0 ? Number(activeIncidents[0].$extras.total || 0) : 0
 
-      const recentIncidentsQuery = IncidentModel.query()
+      const recentIncidentsQuery = IncidentModel.query().whereNull('parent_id')
       if (userId) {
         recentIncidentsQuery.where('user_id', userId)
       }
@@ -131,6 +131,7 @@ export default class DashboardService {
           .from('incidents')
           .count('*')
           .whereRaw('device_id = devices.id')
+          .whereNull('parent_id')
           .andWhere('status', 'open')
           .as('open_incidents_count')
       )
@@ -139,6 +140,7 @@ export default class DashboardService {
           .from('incidents')
           .count('*')
           .whereRaw('device_id = devices.id')
+          .whereNull('parent_id')
           .andWhere('status', 'acknowledged')
           .as('acknowledged_incidents_count')
       )
@@ -228,6 +230,7 @@ export default class DashboardService {
           .from('incidents')
           .count('*')
           .whereRaw('device_id = devices.id')
+          .whereNull('parent_id')
           .andWhere('status', 'open')
           .as('open_incidents_count')
       )
@@ -236,6 +239,7 @@ export default class DashboardService {
           .from('incidents')
           .count('*')
           .whereRaw('device_id = devices.id')
+          .whereNull('parent_id')
           .andWhere('status', 'acknowledged')
           .as('acknowledged_incidents_count')
       )
@@ -294,7 +298,7 @@ export default class DashboardService {
 
     // Recent open incidents (top 10)
     const { default: IncidentModel } = await import('#models/incident')
-    const incidentsQuery = IncidentModel.query()
+    const incidentsQuery = IncidentModel.query().whereNull('parent_id')
     if (userId) {
       incidentsQuery.where('user_id', userId)
     }

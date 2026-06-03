@@ -1,6 +1,6 @@
 import { DateTime } from 'luxon'
-import { BaseModel, column, belongsTo } from '@adonisjs/lucid/orm'
-import type { BelongsTo } from '@adonisjs/lucid/types/relations'
+import { BaseModel, column, belongsTo, hasMany } from '@adonisjs/lucid/orm'
+import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import Alert from '#models/alert'
 import Device from '#models/device'
 import User from '#models/user'
@@ -52,6 +52,9 @@ export default class Incident extends BaseModel {
   @column()
   declare source: string | null
 
+  @column()
+  declare parent_id: number | null
+
   @column.dateTime({ autoCreate: true })
   declare created_at: DateTime
 
@@ -81,4 +84,10 @@ export default class Incident extends BaseModel {
     foreignKey: 'acknowledged_by',
   })
   declare acknowledged_by_user: BelongsTo<typeof User>
+
+  // @ts-ignore
+  @hasMany(() => Incident, {
+    foreignKey: 'parent_id',
+  })
+  declare children: HasMany<typeof Incident>
 }

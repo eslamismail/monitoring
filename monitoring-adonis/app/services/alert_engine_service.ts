@@ -34,13 +34,13 @@ export default class AlertEngineService {
       if (alert.identifier) {
         const key = `${alert.metric_type}:${alert.identifier}`
         if (key in metricValues) {
-          await this.checkAlert(alert, metricValues[key], device)
+          await this.checkAlert(alert, metricValues[key], device, metricValues)
         }
       } else {
         // Wildcard or exact metric (like offline without an identifier)
         for (const [k, v] of Object.entries(metricValues)) {
           if (k === alert.metric_type || k.startsWith(`${alert.metric_type}:`)) {
-            await this.checkAlert(alert, v, device)
+            await this.checkAlert(alert, v, device, metricValues)
           }
         }
       }
@@ -52,21 +52,55 @@ export default class AlertEngineService {
   /**
    * Check whether a single alert condition is met and create/resolve incidents accordingly.
    */
-  private async checkAlert(alert: Alert, value: number, device: Device): Promise<void> {
+  private async checkAlert(
+    alert: Alert,
+    value: number,
+    device: Device,
+    allMetricValues: Record<string, number> = {}
+  ): Promise<void> {
     if (alert.evaluate(value)) {
       await this.triggerAlert(alert, value, device)
     } else {
-      // Auto-resolve open incidents for this alert+device when condition clears
-      const openIncidents = await Incident.query()
+      // Before auto-resolving, verify that NO other metric matching this alert
+      // is still above the threshold. For example: disk:/dev/sda may be fine, but
+      // disk:/dev/sdb might still exceed the limit — in which case we must NOT resolve.
+      const anyStillTriggered = Object.entries(allMetricValues).some(([k, v]) => {
+        const matches = alert.identifier
+          ? k === `${alert.metric_type}:${alert.identifier}`
+          : k === alert.metric_type || k.startsWith(`${alert.metric_type}:`)
+        return matches && alert.evaluate(v)
+      })
+
+      if (anyStillTriggered) {
+        logger.info(
+          `Skipping auto-resolve for alert=${alert.id} device=${device.id} — another metric value still triggers the condition`
+        )
+        return
+      }
+
+      // Auto-resolve only the PARENT incidents for this alert+device when condition clears.
+      // Children are bulk-updated inline without separate broadcasts.
+      const openParents = await Incident.query()
         .where('alert_id', alert.id)
         .where('device_id', device.id)
+        .whereNull('parent_id')
         .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
 
-      for (const inc of openIncidents) {
+      for (const inc of openParents) {
         inc.status = IncidentStatus.RESOLVED
         inc.resolved_at = DateTime.now()
         inc.notes = 'Auto-resolved: condition cleared'
         await inc.save()
+
+        // Cascade resolve to all children of this parent
+        await Incident.query()
+          .where('parent_id', inc.id)
+          .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
+          .update({
+            status: IncidentStatus.RESOLVED,
+            resolved_at: DateTime.now().toJSDate(),
+            notes: 'Auto-resolved: condition cleared',
+          })
 
         if (device.user_id != null) {
           const stats = await this.getIncidentStats(device.user_id)
@@ -79,29 +113,66 @@ export default class AlertEngineService {
           })
         }
 
-        logger.info(`Auto-resolved incident ${inc.id} for alert=${alert.id} device=${device.id}`)
+        logger.info(
+          `Auto-resolved incident ${inc.id} (and its children) for alert=${alert.id} device=${device.id}`
+        )
       }
     }
   }
 
   /**
-   * Manually trigger an alert incident if one isn't already open.
+   * Trigger an alert incident.
+   * - If a parent already exists for this alert+device (any status), attach as a child.
+   * - Only create a new parent if NO parent has ever been created for this alert+device.
+   * This mirrors the migration: first record = parent, ALL subsequent = children.
    */
   public async triggerAlert(
     alert: Alert,
     value: number,
     device: Device,
-    source?: string
+    source?: string,
+    customMessage?: string
   ): Promise<Incident | null> {
-    const existing = await Incident.query()
+    // Find the existing parent for this alert+device (regardless of status)
+    const parent = await Incident.query()
       .where('alert_id', alert.id)
       .where('device_id', device.id)
-      .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
+      .whereNull('parent_id')
+      .orderBy('id', 'asc')
       .first()
 
-    if (existing) return null
+    if (parent) {
+      // Always attach as a child under the existing parent
+      const child = await this.createIncident(alert, value, device, source, customMessage, parent.id)
 
-    const incident = await this.createIncident(alert, value, device, source)
+      // Keep the parent status in sync: if it was resolved, re-open it
+      if (parent.status === IncidentStatus.RESOLVED) {
+        parent.status = IncidentStatus.OPEN
+        parent.resolved_at = null as any
+        parent.notes = null as any
+      }
+
+      // Update parent to reflect the latest occurrence
+      parent.triggered_at = child.triggered_at
+      parent.triggered_value = child.triggered_value
+      parent.message = child.message
+      await parent.save()
+
+      if (device.user_id) {
+        const stats = await this.getIncidentStats(device.user_id)
+        await this.broadcastService.emitToUser(device.user_id, 'incident.updated', {
+          incident_id: parent.id,
+          status: parent.status,
+          device_id: parent.device_id,
+          user_id: device.user_id,
+          stats,
+        })
+      }
+      return child
+    }
+
+    // No parent exists at all — this is the very first incident for this alert+device
+    const incident = await this.createIncident(alert, value, device, source, customMessage)
     await this.emitIncidentNotifications(incident, device, alert)
     return incident
   }
@@ -154,7 +225,8 @@ export default class AlertEngineService {
     triggeredValue: number,
     device: Device,
     source?: string,
-    customMessage?: string
+    customMessage?: string,
+    parentId?: number
   ): Promise<Incident> {
     const message = customMessage || this.buildMessage(alert, triggeredValue)
     const incident = await Incident.create({
@@ -167,10 +239,11 @@ export default class AlertEngineService {
       triggered_value: triggeredValue,
       triggered_at: DateTime.now(),
       source: source || 'system',
+      parent_id: parentId || null,
     })
 
     logger.info(
-      `Alert triggered — alert=${alert.id} device=${device.id} incident=${incident.id} value=${triggeredValue}`
+      `Alert triggered — alert=${alert.id} device=${device.id} incident=${incident.id} value=${triggeredValue} parent=${parentId || 'none'}`
     )
     return incident
   }
@@ -181,6 +254,7 @@ export default class AlertEngineService {
   public async updateDeviceStatus(device: Device): Promise<void> {
     const criticalIncidents = await Incident.query()
       .where('device_id', device.id)
+      .whereNull('parent_id')
       .where('severity', AlertSeverity.CRITICAL)
       .whereIn('status', [IncidentStatus.OPEN])
       .where('message', '!=', 'Device went offline')
@@ -190,6 +264,7 @@ export default class AlertEngineService {
 
     const warningIncidents = await Incident.query()
       .where('device_id', device.id)
+      .whereNull('parent_id')
       .where('severity', AlertSeverity.WARNING)
       .whereIn('status', [IncidentStatus.OPEN])
       .where('message', '!=', 'Device went offline')
@@ -256,14 +331,17 @@ export default class AlertEngineService {
     const [openRes, ackRes, resolvedRes] = await Promise.all([
       Incident.query()
         .where('user_id', userId)
+        .whereNull('parent_id')
         .where('status', IncidentStatus.OPEN)
         .count('* as total'),
       Incident.query()
         .where('user_id', userId)
+        .whereNull('parent_id')
         .where('status', IncidentStatus.ACKNOWLEDGED)
         .count('* as total'),
       Incident.query()
         .where('user_id', userId)
+        .whereNull('parent_id')
         .where('status', IncidentStatus.RESOLVED)
         .where('resolved_at', '>=', DateTime.now().minus({ hours: 24 }).toJSDate())
         .count('* as total'),

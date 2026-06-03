@@ -91,11 +91,18 @@ export default class IncidentAnalyzerService {
       }
     }
 
-    const logs = system_diagnostics?.system_logs || []
+    let logs: any = system_diagnostics?.system_logs || []
+    if (logs && typeof logs === 'object' && !Array.isArray(logs) && logs.data) {
+      logs = logs.data
+    }
+    if (!Array.isArray(logs)) {
+      logs = []
+    }
+
     const criticalIds = [1000, 7031, 1129, 5719]
     result.os_diagnostics.critical_event_ids = logs
-      .filter((l: any) => criticalIds.includes(l.Id))
-      .map((l: any) => l.Id)
+      .filter((l: any) => criticalIds.includes(l.Id || l.id))
+      .map((l: any) => l.Id || l.id)
 
     if (
       result.os_diagnostics.critical_event_ids.includes(1129) ||

@@ -30,7 +30,7 @@ export default class IncidentsService {
   async getStats(user: User) {
     const twentyFourHoursAgo = DateTime.now().minus({ hours: 24 }).toJSDate()
 
-    const qb = db.from('incidents')
+    const qb = db.from('incidents').whereNull('parent_id')
     if (
       !(await user.hasRole('admin')) &&
       !(await user.hasRole('super_admin')) &&
@@ -82,7 +82,7 @@ export default class IncidentsService {
     const page = query.page || 1
     const limit = query.limit !== undefined ? Number(query.limit) : 15
 
-    const qb = Incident.query()
+    const qb = Incident.query().whereNull('parent_id')
     if (
       !(await user.hasRole('admin')) &&
       !(await user.hasRole('super_admin')) &&
@@ -162,7 +162,14 @@ export default class IncidentsService {
       )
         qb.where('user_id', user.id)
     }
-    return qb.preload('alert').preload('device').preload('acknowledged_by_user').firstOrFail()
+    return qb
+      .preload('alert')
+      .preload('device')
+      .preload('acknowledged_by_user')
+      .preload('children', (childrenQuery) => {
+        childrenQuery.orderBy('triggered_at', 'desc')
+      })
+      .firstOrFail()
   }
 
   /**
@@ -175,6 +182,14 @@ export default class IncidentsService {
     inc.acknowledged_by = user.id
     if (notes) inc.notes = notes
     await inc.save()
+
+    await Incident.query()
+      .where('parent_id', inc.id)
+      .update({
+        status: IncidentStatus.ACKNOWLEDGED,
+        acknowledged_at: new Date(),
+        acknowledged_by: user.id,
+      })
 
     const stats = await this.getStats(user)
     if (inc.user_id != null) {
@@ -203,6 +218,13 @@ export default class IncidentsService {
     inc.resolved_at = DateTime.now()
     if (notes) inc.notes = notes
     await inc.save()
+
+    await Incident.query()
+      .where('parent_id', inc.id)
+      .update({
+        status: IncidentStatus.RESOLVED,
+        resolved_at: new Date(),
+      })
 
     const stats = await this.getStats(user)
     if (inc.user_id != null) {

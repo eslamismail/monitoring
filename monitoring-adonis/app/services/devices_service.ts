@@ -52,6 +52,7 @@ export default class DevicesService {
           .from('incidents')
           .select('id')
           .whereRaw('device_id = devices.id')
+          .whereNull('parent_id')
           .andWhere((q) => {
             q.where('message', 'like', '%validation failed%').orWhere(
               'message',
@@ -68,6 +69,7 @@ export default class DevicesService {
           .from('incidents')
           .count('*')
           .whereRaw('device_id = devices.id')
+          .whereNull('parent_id')
           .andWhere('status', 'open')
           .as('open_incidents_count')
       )
@@ -76,6 +78,7 @@ export default class DevicesService {
           .from('incidents')
           .count('*')
           .whereRaw('device_id = devices.id')
+          .whereNull('parent_id')
           .andWhere('status', 'acknowledged')
           .as('acknowledged_incidents_count')
       )
@@ -337,9 +340,10 @@ export default class DevicesService {
         .where('device_id', id)
         .where('collected_at', '>=', oneHourAgo!)
         .orderBy('collected_at', 'asc'),
-      Incident.query().where('device_id', id).orderBy('triggered_at', 'desc').limit(10),
+      Incident.query().where('device_id', id).whereNull('parent_id').orderBy('triggered_at', 'desc').limit(10),
       Incident.query()
         .where('device_id', id)
+        .whereNull('parent_id')
         .andWhere((q) => {
           q.where('message', 'like', '%validation failed%').orWhere(
             'message',
@@ -351,9 +355,10 @@ export default class DevicesService {
         .first(),
       this.getLatestMetricsById(id),
       this.getPredictionHistory(id, user, 20),
-      Incident.query().where('device_id', id).andWhere('status', 'open').count('* as total'),
+      Incident.query().where('device_id', id).whereNull('parent_id').andWhere('status', 'open').count('* as total'),
       Incident.query()
         .where('device_id', id)
+        .whereNull('parent_id')
         .andWhere('status', 'acknowledged')
         .count('* as total'),
     ])

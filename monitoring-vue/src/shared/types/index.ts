@@ -167,6 +167,8 @@ export interface Incident {
   resolution?: string;
   triggered_value?: number | string;
   notes?: string;
+  parent_id?: number | null;
+  children?: Incident[];
 }
 
 export interface DashboardStats {

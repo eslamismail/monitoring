@@ -8,7 +8,7 @@ import app from '@adonisjs/core/services/app'
 
 import Device from '#models/device'
 import Alert from '#models/alert'
-import Incident from '#models/incident'
+
 import WinrmService from '#services/winrm_service'
 import AgentService from '#services/agent_service'
 import SnmpService from '#services/snmp_service'
@@ -17,7 +17,7 @@ import StorageService from '#services/storage_service'
 import AlertEngineService from '#services/alert_engine_service'
 
 import { AlertOperator, AlertSeverity } from '../enums/alert_enums.js'
-import { IncidentStatus } from '../enums/incident_status.js'
+
 import { MetricType } from '../enums/metric_type.js'
 
 @inject()
@@ -219,18 +219,8 @@ export default class HeavyLoggingService {
         .firstOrFail()
     }
 
-    const existing = await Incident.query()
-      .where('alert_id', aiAlert.id)
-      .where('device_id', device.id)
-      .whereIn('status', [IncidentStatus.OPEN, IncidentStatus.ACKNOWLEDGED])
-      .first()
-
-    if (existing) {
-      return existing
-    }
-
     const message = `AI Anomaly Detected: Forensic data captured (Score: ${anomalyScore})`
-    const incident = await this.alertEngine.createIncident(
+    const incident = await this.alertEngine.triggerAlert(
       aiAlert,
       anomalyScore,
       device,
@@ -238,7 +228,9 @@ export default class HeavyLoggingService {
       message
     )
 
-    await this.alertEngine.emitIncidentNotifications(incident, device, aiAlert)
+    if (!incident) {
+      throw new Error(`Failed to trigger AI Anomaly incident for device ${device.id}`)
+    }
 
     return incident
   }

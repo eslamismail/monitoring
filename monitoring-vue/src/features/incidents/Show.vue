@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { incidentService } from "@api";
 import { formatDateTime, formatRelativeTime } from "@utils/format";
@@ -50,6 +50,22 @@ const isForensicAvailable = (msg: string) => {
   const m = msg?.toLowerCase() || "";
   return m.includes("anomaly") || m.includes("validation failed");
 };
+
+// Children array ordered by triggered_at desc
+const logRows = computed(() => {
+  if (!incident.value) return []
+  const children = (incident.value.children ?? []).map((c: any) => ({ ...c, isParent: false }))
+  return children.sort(
+    (a, b) => new Date(b.triggered_at).getTime() - new Date(a.triggered_at).getTime()
+  )
+})
+
+const logHeaders = [
+  { title: '#', key: 'id', width: '70px', sortable: false },
+  { title: 'Date', key: 'triggered_at', sortable: true },
+  { title: 'Value', key: 'triggered_value', width: '110px', sortable: true },
+  { title: 'Message', key: 'message', sortable: false },
+]
 </script>
 
 <template>
@@ -159,6 +175,45 @@ const isForensicAvailable = (msg: string) => {
                 <span class="inc-detail__value">{{ incident.notes }}</span>
               </div>
             </div>
+          </div>
+
+          <!-- Incident Logs -->
+          <div class="inc-card inc-card--gap">
+            <div class="inc-card__hdr">
+              <span class="mdi mdi-text-box-search-outline inc-card__ico"></span>
+              Incident Occurrence Logs
+              <span class="inc-card__count">{{ logRows.length }}</span>
+            </div>
+            <v-data-table
+              :headers="logHeaders"
+              :items="logRows"
+              :items-per-page="15"
+              density="compact"
+              class="inc-log-table"
+              item-value="id"
+            >
+              <!-- ID column -->
+              <template #item.id="{ item }">
+                <div class="log-id-cell">
+                  <span class="log-id">#{{ item.id }}</span>
+                </div>
+              </template>
+
+              <!-- Date column -->
+              <template #item.triggered_at="{ item }">
+                <span class="log-date">{{ formatDateTime(item.triggered_at) }}</span>
+              </template>
+
+              <!-- Value column -->
+              <template #item.triggered_value="{ item }">
+                <span class="log-value">{{ item.triggered_value }}</span>
+              </template>
+
+              <!-- Message column -->
+              <template #item.message="{ item }">
+                <span class="log-msg">{{ item.message }}</span>
+              </template>
+            </v-data-table>
           </div>
 
           <!-- History table -->
@@ -568,12 +623,12 @@ const isForensicAvailable = (msg: string) => {
 .inc-table__row:hover {
   background: rgba(var(--v-theme-on-surface), 0.04);
 }
-.inc-table__row td {
+.inc-table tr td {
   padding: 9px 14px;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.04);
   vertical-align: middle;
 }
-.inc-table__row:last-child td {
+.inc-table tr:last-child td {
   border-bottom: none;
 }
 .inc-table__date {
@@ -722,5 +777,43 @@ const isForensicAvailable = (msg: string) => {
   .inc-skel-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* Occurrence Logs data-table */
+.inc-log-table {
+  background: transparent !important;
+  font-size: 0.8rem;
+}
+.inc-log-table :deep(thead th) {
+  font-size: 0.7rem !important;
+  font-weight: 600 !important;
+  color: rgba(var(--v-theme-on-surface), 0.4) !important;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.inc-log-table :deep(tbody td) {
+  font-size: 0.8rem !important;
+  vertical-align: middle;
+}
+.log-id-cell {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.log-id {
+  color: rgba(var(--v-theme-on-surface), 0.45);
+  font-size: 0.75rem;
+}
+.log-date {
+  color: rgba(var(--v-theme-on-surface), 0.45);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+.log-value {
+  color: #7c6af7;
+  font-weight: 600;
+}
+.log-msg {
+  color: rgba(var(--v-theme-on-surface), 0.65);
 }
 </style>
