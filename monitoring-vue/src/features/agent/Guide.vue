@@ -100,6 +100,19 @@ const troubleshootingSteps = [
     fix: "After update extraction the agent exits. Without a service manager it will not restart.",
   },
 ];
+
+const apiHeaders = [
+  { title: 'Method', key: 'method' },
+  { title: 'Endpoint', key: 'path' },
+  { title: 'Description', key: 'desc' },
+  { title: 'Auth Required', key: 'auth' }
+];
+
+const apiEndpoints = [
+  { method: 'GET', path: '/metrics', desc: 'Returns full snapshot: CPU, RAM, Disk, Network, Processes, OS info', auth: true },
+  { method: 'GET', path: '/health', desc: 'Lightweight liveness check — returns { status: ok }', auth: false },
+  { method: 'POST', path: '/update', desc: 'Accepts a multipart ZIP file to trigger a remote agent update', auth: true }
+];
 </script>
 
 <template>
@@ -667,63 +680,32 @@ nssm start monitorapp-collector</pre
           </v-card-title>
           <v-divider />
           <v-card-text class="pa-0">
-            <v-table density="compact">
-              <thead>
-                <tr>
-                  <th>Method</th>
-                  <th>Endpoint</th>
-                  <th>Description</th>
-                  <th>Auth Required</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="ep in [
-                    {
-                      method: 'GET',
-                      path: '/metrics',
-                      desc: 'Returns full snapshot: CPU, RAM, Disk, Network, Processes, OS info',
-                      auth: true,
-                    },
-                    {
-                      method: 'GET',
-                      path: '/health',
-                      desc: 'Lightweight liveness check — returns { status: ok }',
-                      auth: false,
-                    },
-                    {
-                      method: 'POST',
-                      path: '/update',
-                      desc: 'Accepts a multipart ZIP file to trigger a remote agent update',
-                      auth: true,
-                    },
-                  ]"
-                  :key="ep.path"
-                >
-                  <td>
-                    <v-chip
-                      size="x-small"
-                      :color="ep.method === 'GET' ? 'success' : 'warning'"
-                      variant="tonal"
-                      >{{ ep.method }}</v-chip
-                    >
-                  </td>
-                  <td>
-                    <code>{{ ep.path }}</code>
-                  </td>
-                  <td class="text-caption text-medium-emphasis">
-                    {{ ep.desc }}
-                  </td>
-                  <td>
-                    <v-icon :color="ep.auth ? 'warning' : 'success'" size="16">
-                      {{
-                        ep.auth ? "mdi-lock-outline" : "mdi-lock-open-outline"
-                      }}
-                    </v-icon>
-                  </td>
-                </tr>
-              </tbody>
-            </v-table>
+            <v-data-table
+              :headers="apiHeaders"
+              :items="apiEndpoints"
+              hide-default-footer
+              disable-sort
+              density="compact"
+            >
+              <template #item.method="{ item }">
+                <v-chip
+                  size="x-small"
+                  :color="item.method === 'GET' ? 'success' : 'warning'"
+                  variant="tonal"
+                >{{ item.method }}</v-chip>
+              </template>
+              <template #item.path="{ item }">
+                <code>{{ item.path }}</code>
+              </template>
+              <template #item.desc="{ item }">
+                <span class="text-caption text-medium-emphasis">{{ item.desc }}</span>
+              </template>
+              <template #item.auth="{ item }">
+                <v-icon :color="item.auth ? 'warning' : 'success'" size="16">
+                  {{ item.auth ? "mdi-lock-outline" : "mdi-lock-open-outline" }}
+                </v-icon>
+              </template>
+            </v-data-table>
             <div class="pa-4 text-caption text-medium-emphasis border-t">
               All authenticated endpoints require the
               <code>Authorization: Bearer &lt;AUTH_TOKEN&gt;</code>

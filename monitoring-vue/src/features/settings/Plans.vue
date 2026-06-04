@@ -104,6 +104,21 @@ const comparisonFeatures = computed(() => {
   });
 });
 
+const planHeaders = computed(() => {
+  const headers: any[] = [
+    { title: 'Feature Breakdown', key: 'name', sortable: false }
+  ];
+  plans.value.forEach(plan => {
+    headers.push({
+      title: plan.name,
+      key: String(plan.id),
+      align: 'center',
+      sortable: false
+    });
+  });
+  return headers;
+});
+
 const handleUpgrade = (plan: any) => {
   selectedPlan.value = plan;
   upgradeDialog.value = true;
@@ -268,48 +283,32 @@ const confirmUpgrade = async () => {
           border
           class="rounded-xl overflow-hidden feature-matrix"
         >
-          <v-table class="bg-transparent">
-            <thead>
-              <tr class="bg-grey-lighten-4">
-                <th
-                  class="text-left py-6 pl-8 font-weight-black text-subtitle-1"
-                >
-                  Feature Breakdown
-                </th>
-                <th
-                  v-for="plan in plans"
-                  :key="plan.id"
-                  class="text-center py-6 font-weight-black text-subtitle-1"
-                  :class="{ 'text-primary': plan.slug === 'gold' }"
-                >
-                  {{ plan.name }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="feature in comparisonFeatures"
-                :key="feature.name"
-                class="matrix-row"
-              >
+          <v-data-table
+            :headers="planHeaders"
+            :items="comparisonFeatures"
+            hide-default-footer
+            disable-sort
+            class="bg-transparent"
+          >
+            <template #item="{ item }">
+              <tr class="matrix-row">
                 <td class="pl-8 py-4 font-weight-bold text-high-emphasis">
-                  {{ feature.name }}
+                  {{ item.name }}
                 </td>
                 <td
                   v-for="plan in plans"
                   :key="plan.id"
                   class="text-center"
                   :class="{
-                    'text-primary bg-primary-lighten-5 font-weight-bold':
-                      plan.slug === 'gold',
-                    'text-medium-emphasis': plan.slug !== 'gold',
+                    'text-primary bg-primary-lighten-5 font-weight-bold': plan.slug === 'gold',
+                    'text-medium-emphasis': plan.slug !== 'gold'
                   }"
                 >
-                  {{ feature[plan.id] }}
+                  {{ item[plan.id] }}
                 </td>
               </tr>
-            </tbody>
-          </v-table>
+            </template>
+          </v-data-table>
         </v-card>
       </div>
     </v-container>

@@ -22,6 +22,77 @@ onMounted(() => {
   fetchPlans();
 });
 
+
+const headersAddingDevice = [
+  { title: 'Protocol', key: 'protocol' },
+  { title: 'Target', key: 'target' },
+  { title: 'Required Configuration', key: 'config' }
+];
+
+const itemsAddingDevice = [
+  { protocol: 'SNMP v1/v2c', color: 'primary', target: 'Linux, routers, switches, NAS', config: 'Community string (default: <code>public</code>), UDP port 161' },
+  { protocol: 'SNMP v3', color: 'primary', target: 'Secure network devices', config: 'Username, auth protocol (SHA), priv protocol (AES), security level' },
+  { protocol: 'WinRM', color: 'secondary', target: 'Windows Server 2012+', config: 'Domain/local username, password, port 5985 (HTTP) or 5986 (HTTPS)' },
+  { protocol: 'Node Agent', color: 'success', target: 'Any OS with Node.js ≥ 18', config: 'Agent port (default 3001), auth token matching the agent\'s <code>.env</code>' }
+];
+
+const headersManual7 = [
+  { title: 'Field', key: 'field' },
+  { title: 'Source', key: 'source' },
+  { title: 'Description', key: 'desc' }
+];
+
+const headersRiskLevel = [
+  { title: 'Level', key: 'level' },
+  { title: 'Condition', key: 'condition' },
+  { title: 'Recommended Action', key: 'action' }
+];
+
+const itemsRiskLevel = [
+  { level: 'Stable', color: 'success', condition: 'Time-to-exhaustion &gt; 168 h (1 week)', action: 'No action required. Continue monitoring.' },
+  { level: 'Warning', color: 'warning', condition: 'Exhaustion predicted within 3 – 7 days', action: 'Schedule capacity review and plan for scaling.' },
+  { level: 'Critical', color: 'error', condition: 'Exhaustion predicted within 72 hours', action: 'Immediate intervention — scale resources or reduce load.' },
+  { level: 'Insufficient Data', color: 'grey', condition: 'Fewer than 5 historical data points', action: 'Wait for more polling cycles to accumulate.' }
+];
+
+const headersManual10 = [
+  { title: 'Field', key: 'field' },
+  { title: 'Example', key: 'example' },
+  { title: 'Notes', key: 'notes' }
+];
+
+const headersManual15 = [
+  { title: 'Setting', key: 'setting' },
+  { title: 'Default', key: 'default' },
+  { title: 'Description', key: 'desc' }
+];
+
+const headersManual17 = [
+  { title: 'Component', key: 'component' },
+  { title: 'Port', key: 'port' },
+  { title: 'Protocol', key: 'protocol' },
+  { title: 'Direction', key: 'direction' },
+  { title: 'Purpose', key: 'purpose' }
+];
+
+const headersManual18 = [
+  { title: 'Variable', key: 'variable' },
+  { title: 'Used In', key: 'used_in' },
+  { title: 'Description', key: 'desc' }
+];
+
+const headersManual19 = [
+  { title: 'Protocol', key: 'protocol' },
+  { title: 'Collection Method', key: 'method' },
+  { title: 'Supported Operations', key: 'operations' }
+];
+
+const headersManual22 = [
+  { title: 'Level', key: 'level' },
+  { title: 'Color', key: 'color_col' },
+  { title: 'When it appears', key: 'appears' }
+];
+
 const troubleshootingItems = [
   {
     title: "Device shows Offline immediately after being added",
@@ -1087,65 +1158,21 @@ const filteredSections = computed(() => {
                   Connection Test.
                 </p>
 
-                <v-table density="compact" class="border rounded-lg mb-6">
-                  <thead>
-                    <tr>
-                      <th>Protocol</th>
-                      <th>Target</th>
-                      <th>Required Configuration</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td>
-                        <v-chip size="x-small" color="primary" variant="tonal"
-                          >SNMP v1/v2c</v-chip
-                        >
-                      </td>
-                      <td>Linux, routers, switches, NAS</td>
-                      <td>
-                        Community string (default: <code>public</code>), UDP
-                        port 161
-                      </td>
-                    </tr>
-                    <tr>
-                      <td>
-                        <v-chip size="x-small" color="primary" variant="tonal"
-                          >SNMP v3</v-chip
-                        >
-                      </td>
-                      <td>Secure network devices</td>
-                      <td>
-                        Username, auth protocol (SHA), priv protocol (AES),
-                        security level
-                      </td>
-                    </tr>
-                    <tr>
-                      <td>
-                        <v-chip size="x-small" color="secondary" variant="tonal"
-                          >WinRM</v-chip
-                        >
-                      </td>
-                      <td>Windows Server 2012+</td>
-                      <td>
-                        Domain/local username, password, port 5985 (HTTP) or
-                        5986 (HTTPS)
-                      </td>
-                    </tr>
-                    <tr>
-                      <td>
-                        <v-chip size="x-small" color="success" variant="tonal"
-                          >Node Agent</v-chip
-                        >
-                      </td>
-                      <td>Any OS with Node.js ≥ 18</td>
-                      <td>
-                        Agent port (default 3001), auth token matching the
-                        agent's <code>.env</code>
-                      </td>
-                    </tr>
-                  </tbody>
-                </v-table>
+                <v-data-table
+                  :headers="headersAddingDevice"
+                  :items="itemsAddingDevice"
+                  hide-default-footer
+                  disable-sort
+                  density="compact"
+                  class="border rounded-lg mb-6"
+                >
+                  <template #item.protocol="{ item }">
+                    <v-chip size="x-small" :color="item.color" variant="tonal">{{ item.protocol }}</v-chip>
+                  </template>
+                  <template #item.config="{ item }">
+                    <span v-html="item.config"></span>
+                  </template>
+                </v-data-table>
 
                 <!-- Device Groups -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
@@ -1296,28 +1323,24 @@ const filteredSections = computed(() => {
                 <div class="text-subtitle-1 font-weight-bold mb-3">
                   Collected Interface Metrics
                 </div>
-                <v-table density="compact" class="border rounded-lg mb-6">
-                  <thead>
-                    <tr>
-                      <th>Field</th>
-                      <th>Source</th>
-                      <th>Description</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="row in manualData7" :key="row[0]">
-                      <td>
-                        <strong>{{ row[0] }}</strong>
-                      </td>
-                      <td>
-                        <v-chip size="x-small" variant="outlined">{{
-                          row[1]
-                        }}</v-chip>
-                      </td>
-                      <td class="text-caption">{{ row[2] }}</td>
-                    </tr>
-                  </tbody>
-                </v-table>
+                <v-data-table
+                  :headers="headersManual7"
+                  :items="manualData7.map(r => ({ field: r[0], source: r[1], desc: r[2] }))"
+                  hide-default-footer
+                  disable-sort
+                  density="compact"
+                  class="border rounded-lg mb-6"
+                >
+                  <template #item.field="{ item }">
+                    <strong>{{ item.field }}</strong>
+                  </template>
+                  <template #item.source="{ item }">
+                    <v-chip size="x-small" variant="outlined">{{ item.source }}</v-chip>
+                  </template>
+                  <template #item.desc="{ item }">
+                    <span class="text-caption">{{ item.desc }}</span>
+                  </template>
+                </v-data-table>
 
                 <div class="text-subtitle-1 font-weight-bold mb-3">
                   Bandwidth Charts
@@ -1487,55 +1510,21 @@ const filteredSections = computed(() => {
                 <div class="text-subtitle-1 font-weight-bold mb-3">
                   Risk Level Definitions
                 </div>
-                <v-table density="compact" class="border rounded-lg mb-6">
-                  <thead>
-                    <tr>
-                      <th>Level</th>
-                      <th>Condition</th>
-                      <th>Recommended Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td>
-                        <v-chip color="success" size="x-small" variant="flat"
-                          >Stable</v-chip
-                        >
-                      </td>
-                      <td>Time-to-exhaustion &gt; 168 h (1 week)</td>
-                      <td>No action required. Continue monitoring.</td>
-                    </tr>
-                    <tr>
-                      <td>
-                        <v-chip color="warning" size="x-small" variant="flat"
-                          >Warning</v-chip
-                        >
-                      </td>
-                      <td>Exhaustion predicted within 3 – 7 days</td>
-                      <td>Schedule capacity review and plan for scaling.</td>
-                    </tr>
-                    <tr>
-                      <td>
-                        <v-chip color="error" size="x-small" variant="flat"
-                          >Critical</v-chip
-                        >
-                      </td>
-                      <td>Exhaustion predicted within 72 hours</td>
-                      <td>
-                        Immediate intervention — scale resources or reduce load.
-                      </td>
-                    </tr>
-                    <tr>
-                      <td>
-                        <v-chip color="grey" size="x-small" variant="flat"
-                          >Insufficient Data</v-chip
-                        >
-                      </td>
-                      <td>Fewer than 5 historical data points</td>
-                      <td>Wait for more polling cycles to accumulate.</td>
-                    </tr>
-                  </tbody>
-                </v-table>
+                <v-data-table
+                  :headers="headersRiskLevel"
+                  :items="itemsRiskLevel"
+                  hide-default-footer
+                  disable-sort
+                  density="compact"
+                  class="border rounded-lg mb-6"
+                >
+                  <template #item.level="{ item }">
+                    <v-chip size="x-small" :color="item.color" variant="flat">{{ item.level }}</v-chip>
+                  </template>
+                  <template #item.condition="{ item }">
+                    <span v-html="item.condition"></span>
+                  </template>
+                </v-data-table>
 
                 <v-alert type="info" variant="tonal" rounded="lg">
                   <strong>Neural Reset:</strong> If you significantly change
@@ -1812,209 +1801,24 @@ const filteredSections = computed(() => {
                 <div class="text-subtitle-1 font-weight-bold mb-3">
                   SMTP Configuration
                 </div>
-                <v-table density="compact" class="border rounded-lg mb-6">
-                  <thead>
-                    <tr>
-                      <th>Field</th>
-                      <th>Example</th>
-                      <th>Notes</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="row in manualData10" :key="row[0]">
-                      <td>
-                        <strong>{{ row[0] }}</strong>
-                      </td>
-                      <td>
-                        <code>{{ row[1] }}</code>
-                      </td>
-                      <td class="text-caption text-medium-emphasis">
-                        {{ row[2] }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </v-table>
-
-                <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Test Connection
-                </div>
-                <p class="text-body-2 mb-4">
-                  After entering SMTP credentials, click
-                  <strong>Test SMTP Connection</strong>
-                  on the Settings page. The backend will attempt to send a test
-                  message to the configured recipient address and report success
-                  or the exact SMTP error.
-                </p>
-
-                <v-alert type="warning" variant="tonal" rounded="lg">
-                  <strong>Gmail users:</strong> Standard Google account
-                  passwords will be rejected. Generate an
-                  <strong>App Password</strong> from your Google Account →
-                  Security → 2-Step Verification → App Passwords.
-                </v-alert>
-              </div>
-            </v-window-item>
-
-            <!-- ══════════════════════════════════════════════════ -->
-            <!--  10. RBAC & USERS                                  -->
-            <!-- ══════════════════════════════════════════════════ -->
-            <v-window-item value="rbac">
-              <div class="pa-7">
-                <h2 class="text-h5 font-weight-bold mb-2">
-                  Users &amp; Access Control
-                </h2>
-                <p class="text-body-1 text-medium-emphasis mb-6">
-                  MonitorApp uses role-based access control with two built-in
-                  roles. User management is available to administrators from the
-                  <strong>Users</strong>
-                  page in the sidebar.
-                </p>
-
-                <!-- Roles -->
-                <div class="text-subtitle-1 font-weight-bold mb-3">Roles</div>
-                <v-row class="mb-6">
-                  <v-col cols="12" md="6">
-                    <div class="border rounded-xl pa-5 h-100">
-                      <div class="d-flex align-center ga-2 mb-3">
-                        <v-icon color="primary" size="20"
-                          >mdi-shield-crown-outline</v-icon
-                        >
-                        <span class="text-subtitle-1 font-weight-bold"
-                          >Administrator</span
-                        >
-                        <v-chip size="x-small" color="primary" variant="tonal"
-                          >admin</v-chip
-                        >
-                      </div>
-                      <v-list density="compact" class="bg-transparent pa-0">
-                        <v-list-item
-                          v-for="p in manualData11"
-                          :key="p"
-                          class="px-0"
-                        >
-                          <template #prepend>
-                            <v-icon color="success" size="14" class="mr-2"
-                              >mdi-check</v-icon
-                            >
-                          </template>
-                          <v-list-item-title class="text-caption">{{
-                            p
-                          }}</v-list-item-title>
-                        </v-list-item>
-                      </v-list>
-                    </div>
-                  </v-col>
-                  <v-col cols="12" md="6">
-                    <div class="border rounded-xl pa-5 h-100">
-                      <div class="d-flex align-center ga-2 mb-3">
-                        <v-icon color="secondary" size="20"
-                          >mdi-account-outline</v-icon
-                        >
-                        <span class="text-subtitle-1 font-weight-bold"
-                          >Operator</span
-                        >
-                        <v-chip size="x-small" color="secondary" variant="tonal"
-                          >user</v-chip
-                        >
-                      </div>
-                      <v-list density="compact" class="bg-transparent pa-0">
-                        <v-list-item
-                          v-for="p in manualData12"
-                          :key="p"
-                          class="px-0"
-                        >
-                          <template #prepend>
-                            <v-icon color="success" size="14" class="mr-2"
-                              >mdi-check</v-icon
-                            >
-                          </template>
-                          <v-list-item-title class="text-caption">{{
-                            p
-                          }}</v-list-item-title>
-                        </v-list-item>
-                        <v-list-item
-                          v-for="p in manualData13"
-                          :key="p"
-                          class="px-0"
-                        >
-                          <template #prepend>
-                            <v-icon color="error" size="14" class="mr-2"
-                              >mdi-close</v-icon
-                            >
-                          </template>
-                          <v-list-item-title class="text-caption">{{
-                            p
-                          }}</v-list-item-title>
-                        </v-list-item>
-                      </v-list>
-                    </div>
-                  </v-col>
-                </v-row>
-
-                <!-- User management -->
-                <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Managing Users
-                </div>
-                <p class="text-body-2 mb-3">
-                  Administrators can perform full CRUD operations from
-                  <strong>Users</strong> in the sidebar:
-                </p>
-                <v-list density="compact" class="bg-transparent pa-0">
-                  <v-list-item
-                    v-for="op in manualData14"
-                    :key="op.label"
-                    class="px-0 mb-2"
-                  >
-                    <template #prepend>
-                      <v-icon :color="op.color" size="18" class="mr-3">{{
-                        op.icon
-                      }}</v-icon>
-                    </template>
-                    <v-list-item-title class="text-body-2 font-weight-medium">{{
-                      op.label
-                    }}</v-list-item-title>
-                    <v-list-item-subtitle class="text-caption">{{
-                      op.desc
-                    }}</v-list-item-subtitle>
-                  </v-list-item>
-                </v-list>
-              </div>
-            </v-window-item>
-
-            <!-- ══════════════════════════════════════════════════ -->
-            <!--  11. SYSTEM SETTINGS                               -->
-            <!-- ══════════════════════════════════════════════════ -->
-            <v-window-item value="settings">
-              <div class="pa-7">
-                <h2 class="text-h5 font-weight-bold mb-2">System Settings</h2>
-                <p class="text-body-1 text-medium-emphasis mb-6">
-                  System-wide configuration accessible to administrators from
-                  <strong>Settings</strong> in the sidebar. Changes take effect
-                  immediately without restarting the server.
-                </p>
-
-                <v-table density="compact" class="border rounded-lg mb-6">
-                  <thead>
-                    <tr>
-                      <th>Setting</th>
-                      <th>Default</th>
-                      <th>Description</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="s in manualData15" :key="s[0]">
-                      <td>
-                        <strong>{{ s[0] }}</strong>
-                      </td>
-                      <td>
-                        <code>{{ s[1] }}</code>
-                      </td>
-                      <td class="text-caption text-medium-emphasis">
-                        {{ s[2] }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </v-table>
+                <v-data-table
+                  :headers="headersManual7"
+                  :items="manualData15.map(r => ({ setting: r[0], default: r[1], desc: r[2] }))"
+                  hide-default-footer
+                  disable-sort
+                  density="compact"
+                  class="border rounded-lg mb-6"
+                >
+                  <template #item.setting="{ item }">
+                    <strong>{{ item.setting }}</strong>
+                  </template>
+                  <template #item.default="{ item }">
+                    <code>{{ item.default }}</code>
+                  </template>
+                  <template #item.desc="{ item }">
+                    <span class="text-caption text-medium-emphasis">{{ item.desc }}</span>
+                  </template>
+                </v-data-table>
 
                 <div class="text-subtitle-1 font-weight-bold mb-3">
                   Profile Settings
@@ -2153,36 +1957,27 @@ const filteredSections = computed(() => {
                 <div class="text-subtitle-1 font-weight-bold mb-3">
                   Required Network Ports
                 </div>
-                <v-table class="border rounded-lg">
-                  <thead>
-                    <tr>
-                      <th>Component</th>
-                      <th>Port</th>
-                      <th>Protocol</th>
-                      <th>Direction</th>
-                      <th>Purpose</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="row in manualData17" :key="row[0]">
-                      <td>
-                        <strong>{{ row[0] }}</strong>
-                      </td>
-                      <td>
-                        <code>{{ row[1] }}</code>
-                      </td>
-                      <td>
-                        <v-chip size="x-small" variant="outlined">{{
-                          row[2]
-                        }}</v-chip>
-                      </td>
-                      <td>{{ row[3] }}</td>
-                      <td class="text-caption text-medium-emphasis">
-                        {{ row[4] }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </v-table>
+                <v-data-table
+                  :headers="headersManual17"
+                  :items="manualData17.map(r => ({ component: r[0], port: r[1], protocol: r[2], direction: r[3], purpose: r[4] }))"
+                  hide-default-footer
+                  disable-sort
+                  density="compact"
+                  class="border rounded-lg"
+                >
+                  <template #item.component="{ item }">
+                    <strong>{{ item.component }}</strong>
+                  </template>
+                  <template #item.port="{ item }">
+                    <code>{{ item.port }}</code>
+                  </template>
+                  <template #item.protocol="{ item }">
+                    <v-chip size="x-small" variant="outlined">{{ item.protocol }}</v-chip>
+                  </template>
+                  <template #item.purpose="{ item }">
+                    <span class="text-caption text-medium-emphasis">{{ item.purpose }}</span>
+                  </template>
+                </v-data-table>
               </div>
             </v-window-item>
 
@@ -2345,30 +2140,24 @@ const filteredSections = computed(() => {
                 <div class="text-subtitle-1 font-weight-bold mb-3">
                   Key Environment Variables
                 </div>
-                <v-table density="compact" class="border rounded-lg">
-                  <thead>
-                    <tr>
-                      <th>Variable</th>
-                      <th>Used In</th>
-                      <th>Description</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="row in manualData18" :key="row[0]">
-                      <td>
-                        <code>{{ row[0] }}</code>
-                      </td>
-                      <td>
-                        <v-chip size="x-small" variant="outlined">{{
-                          row[1]
-                        }}</v-chip>
-                      </td>
-                      <td class="text-caption text-medium-emphasis">
-                        {{ row[2] }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </v-table>
+                <v-data-table
+                  :headers="headersManual18"
+                  :items="manualData18.map(r => ({ variable: r[0], used_in: r[1], desc: r[2] }))"
+                  hide-default-footer
+                  disable-sort
+                  density="compact"
+                  class="border rounded-lg"
+                >
+                  <template #item.variable="{ item }">
+                    <code>{{ item.variable }}</code>
+                  </template>
+                  <template #item.used_in="{ item }">
+                    <v-chip size="x-small" variant="outlined">{{ item.used_in }}</v-chip>
+                  </template>
+                  <template #item.desc="{ item }">
+                    <span class="text-caption text-medium-emphasis">{{ item.desc }}</span>
+                  </template>
+                </v-data-table>
               </div>
             </v-window-item>
 
@@ -2404,37 +2193,28 @@ const filteredSections = computed(() => {
                 <div class="text-subtitle-1 font-weight-bold mb-3">
                   Protocol Support
                 </div>
-                <v-table density="compact" class="border rounded-lg mb-6">
-                  <thead>
-                    <tr>
-                      <th>Protocol</th>
-                      <th>Collection Method</th>
-                      <th>Supported Operations</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="row in manualData19" :key="row[0]">
-                      <td>
-                        <v-chip
-                          size="x-small"
-                          :color="
-                            row[0] === 'SNMP'
-                              ? 'primary'
-                              : row[0] === 'WinRM'
-                                ? 'secondary'
-                                : 'success'
-                          "
-                          variant="tonal"
-                          >{{ row[0] }}</v-chip
-                        >
-                      </td>
-                      <td class="text-caption">{{ row[1] }}</td>
-                      <td class="text-caption text-medium-emphasis">
-                        {{ row[2] }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </v-table>
+                <v-data-table
+                  :headers="headersManual19"
+                  :items="manualData19.map(r => ({ protocol: r[0], method: r[1], operations: r[2] }))"
+                  hide-default-footer
+                  disable-sort
+                  density="compact"
+                  class="border rounded-lg mb-6"
+                >
+                  <template #item.protocol="{ item }">
+                    <v-chip
+                      size="x-small"
+                      :color="item.protocol === 'SNMP' ? 'primary' : item.protocol === 'WinRM' ? 'secondary' : 'success'"
+                      variant="tonal"
+                    >{{ item.protocol }}</v-chip>
+                  </template>
+                  <template #item.method="{ item }">
+                    <span class="text-caption">{{ item.method }}</span>
+                  </template>
+                  <template #item.operations="{ item }">
+                    <span class="text-caption text-medium-emphasis">{{ item.operations }}</span>
+                  </template>
+                </v-data-table>
 
                 <!-- Container metrics -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
@@ -2630,30 +2410,24 @@ const filteredSections = computed(() => {
                 <div class="text-subtitle-1 font-weight-bold mb-3">
                   Log Levels
                 </div>
-                <v-table density="compact" class="border rounded-lg mb-6">
-                  <thead>
-                    <tr>
-                      <th>Level</th>
-                      <th>Color</th>
-                      <th>When it appears</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="row in manualData22" :key="row[0]">
-                      <td>
-                        <v-chip :color="row[1]" size="x-small" variant="flat">{{
-                          row[0]
-                        }}</v-chip>
-                      </td>
-                      <td>
-                        <span class="text-caption">{{ row[1] }}</span>
-                      </td>
-                      <td class="text-caption text-medium-emphasis">
-                        {{ row[2] }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </v-table>
+                <v-data-table
+                  :headers="headersManual22"
+                  :items="manualData22.map(r => ({ level: r[0], color_val: r[1], appears: r[2] }))"
+                  hide-default-footer
+                  disable-sort
+                  density="compact"
+                  class="border rounded-lg mb-6"
+                >
+                  <template #item.level="{ item }">
+                    <v-chip :color="item.color_val" size="x-small" variant="flat">{{ item.level }}</v-chip>
+                  </template>
+                  <template #item.color_col="{ item }">
+                    <span class="text-caption">{{ item.color_val }}</span>
+                  </template>
+                  <template #item.appears="{ item }">
+                    <span class="text-caption text-medium-emphasis">{{ item.appears }}</span>
+                  </template>
+                </v-data-table>
 
                 <!-- Filters -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
