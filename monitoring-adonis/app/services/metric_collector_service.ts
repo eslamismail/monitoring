@@ -446,11 +446,13 @@ export default class MetricCollectorService {
           db
             .from('incidents')
             .where('device_id', device.id)
+            .andWhereNull('parent_id')
             .andWhere('status', 'open')
             .count('* as total'),
           db
             .from('incidents')
             .where('device_id', device.id)
+            .andWhereNull('parent_id')
             .andWhere('status', 'acknowledged')
             .count('* as total'),
         ])

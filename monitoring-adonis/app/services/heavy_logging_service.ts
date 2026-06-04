@@ -89,16 +89,6 @@ export default class HeavyLoggingService {
           incident_id: incident.id,
           anomaly_score: context.anomaly_score,
         })
-
-        await broadcast.emitToUser(device.user_id, 'alert.triggered', {
-          incident_id: incident.id,
-          device_id: incident.device_id,
-          device_name: device.name,
-          severity: incident.severity,
-          message: incident.message,
-          status: incident.status,
-          triggered_at: incident.triggered_at.toISO(),
-        })
       }
 
       logger.info(`✅ [HeavyLogging] Captured forensics for Device ${device.id}`)
