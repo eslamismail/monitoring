@@ -5,6 +5,192 @@ import PageHeader from "@common/PageHeader.vue";
 import axios from "@utils/axios";
 
 const settingsStore = useSettingsStore();
+
+const manualContent = {
+  overview: {
+    title: "MonitorApp",
+    subtitle: "Real-time infrastructure monitoring with AI-driven anomaly detection",
+    introText: "MonitorApp is an enterprise-grade infrastructure monitoring platform that combines multi-protocol device monitoring, real-time WebSocket streaming, and a hybrid machine learning engine to give operations teams complete visibility into their infrastructure health — before issues escalate into outages.",
+    quickStartTitle: "Quick Start Checklist",
+    architectureTitle: "Architecture:",
+    architectureText: "Backend is an AdonisJS v6 API server. Frontend is a Vue 3 SPA served statically. They communicate over REST + Socket.IO. The database is MySQL 8."
+  },
+  dashboard: {
+    title: "Dashboard",
+    introText: "The main control center. All critical health indicators are visible at a glance without navigating away from this page.",
+    globalStatsTitle: "Global Stats Bar",
+    globalStatsText: "The top row shows four counters that update in real-time via WebSocket:",
+    deviceHealthTitle: "Device Health Cards",
+    deviceHealthText: "Each device card shows its current status badge (Online / Offline / Warning / Critical), live CPU, RAM, and Disk gauges, latest polling timestamp, and a sparkline of the last 60 minutes. Clicking the card opens the full Device Detail view.",
+    sidebarBadgeTitle: "Sidebar Incident Badge",
+    sidebarBadgeText: "The red counter next to Incidents in the sidebar reflects the number of currently open incidents. It increments immediately on a new alert.triggered WebSocket event and resets to the authoritative backend count on each incident.updated event. Navigating to the Incidents page automatically clears the badge.",
+    realtimeTitle: "Real-time updates:",
+    realtimeText: "No manual refresh is needed. The dashboard listens on a persistent Socket.IO connection. If the connection drops and reconnects, it automatically re-fetches the current incident count from the server."
+  },
+  devices: {
+    title: "Managing Devices",
+    introText: "Devices are the core monitored objects. Each device represents a physical or virtual machine, network appliance, or any host reachable by the server.",
+    addDeviceTitle: "Adding a Device",
+    addDeviceText: "Navigate to <strong>Devices → Add Device</strong>. The wizard guides you through three steps: Basic Info → Protocol Config → Connection Test.",
+    deviceGroupsTitle: "Device Groups",
+    deviceGroupsText: "Devices can be assigned to logical groups (e.g., <em>Production</em>, <em>Staging</em>, <em>DMZ</em>). Groups are used to filter the device list and to apply alert rules to all members at once. Groups are managed from <strong>Devices → Manage Groups</strong>.",
+    customOidsTitle: "Custom SNMP OIDs",
+    customOidsText: "For SNMP devices you can register additional OIDs beyond the built-in metrics. Each custom OID requires a <strong>Name</strong> (display label), the <strong>OID string</strong> (e.g., <code>1.3.6.1.4.1.9.9.48.1.1.1.5</code>), and an optional <strong>Unit</strong> (e.g., <code>%</code>, <code>ms</code>). Collected values appear in the device's Metrics History table under the custom label.",
+    deviceDetailTabsTitle: "Device Detail Tabs"
+  },
+  metrics: {
+    title: "Metrics & History",
+    introText: "Every polling cycle produces a metric record stored in the database. The Metrics History page provides filtered access to the full dataset across all devices.",
+    availableMetricsTitle: "Available Metric Types",
+    filteringTitle: "Filtering & Pagination",
+    retentionTitle: "Data Retention:",
+    retentionText: "Raw metrics are stored for the number of days configured in <strong>Settings → Data Retention</strong> (default: 30 days). Records older than the retention period are automatically purged during the nightly cleanup job."
+  },
+  network: {
+    title: "Network Monitoring",
+    introText: "The Network tab inside each Device Detail view shows per-interface traffic metrics collected on every polling cycle.",
+    collectedTitle: "Collected Interface Metrics",
+    bandwidthTitle: "Bandwidth Charts",
+    bandwidthText: "A dual-axis area chart plots RX (green) and TX (blue) over the selected time window. The chart is synchronized with the Metrics History filter — changing the time range updates both the table and the chart simultaneously.",
+    snmpNoteTitle: "SNMP Note:",
+    snmpNoteText: "Counter-based OIDs (ifInOctets, ifOutOctets) can wrap at 2³² on 32-bit counters. MonitorApp detects and corrects counter rollovers automatically using the delta calculation engine."
+  },
+  database: {
+    title: "Database Monitoring",
+    introText: "Deep inspection for relational database management systems. This feature enables performance tracking at the query and transaction level, providing insights into potential bottlenecks before they affect application uptime.",
+    keyMetricsTitle: "Key Metrics Captured:",
+    configTitle: "Configuration:",
+    configText: "Database monitoring is enabled per device. Ensure the configured database user has sufficient privileges (e.g., <code>VIEW SERVER STATE</code> on MSSQL or <code>pg_monitor</code> on Postgres) to read performance counters."
+  },
+  ai: {
+    title: "AI Insights",
+    introText: "The AI engine runs per device and produces four outputs: a health risk score, a time-to-exhaustion forecast, a capacity ceiling, and an anomaly explanation. All results are persisted so trends can be tracked longitudinally.",
+    neuralTitle: "Neural Baseline (TensorFlow.js)",
+    neuralText1: "A Deep Neural Network trained on <strong>24 engineered features</strong> including raw CPU/RAM/Disk values, network I/O rates, process spike counts, hardware spec ratios, and 3-lag historical deltas. Training runs in a dedicated <strong>Node.js Worker Thread</strong> to avoid blocking the main event loop.",
+    neuralText2: "Outputs a continuous <strong>risk score</strong> (0–1) mapped to a health label. Minimum 5 data points to activate; optimal accuracy after 30 days of context.",
+    xaiTitle: "XAI Anomaly Engine (ONNX)",
+    xaiText1: "Uses an <strong>ONNX Runtime</strong> model for fast, synchronous inference. Detects anomalies that haven't yet crossed static thresholds. Provides <strong>Explainable AI (XAI)</strong> output identifying which of the 24 features contributed most to the anomaly score via the <em>Anomaly Cause Widget</em>.",
+    xaiText2: "Automatically creates an <strong>\"AI Anomaly\"</strong> incident when the anomaly score exceeds the configured sensitivity threshold.",
+    capacityTitle: "Capacity Planning",
+    capacityText: "A <strong>Polynomial Regression (degree 2)</strong> model fits historical load data to project the number of concurrent users (or workload units) the device can sustain before hitting its hardware ceiling. The dual-constraint model accounts for both <strong>CPU core count</strong> and <strong>physical RAM</strong>, producing a minimum of the two projections as the authoritative capacity limit.",
+    riskLevelsTitle: "Risk Level Definitions",
+    neuralResetTitle: "Neural Reset:",
+    neuralResetText: "If you significantly change hardware (e.g., add RAM or upgrade CPUs) or drastically change workload type, trigger a manual <strong>Neural Reset</strong> from the device's AI tab. This discards the stale model and starts fresh training from the current data window."
+  },
+  alerts: {
+    title: "Alerts & Incidents",
+    introText: "Alerts define the conditions under which an incident should be created. Incidents track the full lifecycle from detection through resolution.",
+    configTitle: "Configuring an Alert Rule",
+    configText: "Each rule is scoped to a <strong>Device</strong> (or all devices in a group), a <strong>Metric</strong>, a <strong>Threshold Operator</strong>, a <strong>Value</strong>, and a <strong>Duration</strong>.",
+    exampleRuleTitle: "EXAMPLE RULE",
+    exampleRuleText: "This rule opens a Critical incident only after CPU has remained above 90% for 5 continuous minutes — preventing false positives from momentary spikes.",
+    lifecycleTitle: "Incident Lifecycle",
+    lifecycleOpenTitle: "Open",
+    lifecycleOpenText: "System detects a threshold breach or AI anomaly. Incident created automatically. Real-time notification pushed to all connected browser sessions via WebSocket.",
+    lifecycleAckTitle: "Acknowledged",
+    lifecycleAckText: "An operator accepts the incident. Suppresses duplicate alert notifications for the same device + metric combination. Timestamp and operator name are recorded.",
+    lifecycleResolvedTitle: "Resolved",
+    lifecycleResolvedText: "Operator marks the incident as resolved with an optional resolution note. The incident is closed and counted toward MTTR (Mean Time to Resolve) analytics.",
+    forensicTitle: "Forensic Snapshot",
+    forensicText: "At the moment an incident is triggered, the platform captures a full system snapshot and attaches it to the incident record. The Forensic Report is accessible from the incident detail page."
+  },
+  agent: {
+    title: "Node Agent",
+    introText: "The Node Agent is a lightweight zero-dependency daemon deployed directly on a monitored host. It exposes a secured HTTP API that the backend polls on each cycle to collect deep OS-level metrics unavailable via SNMP.",
+    guideAlertText: "For the full download, installation commands, and token setup, visit the <strong>Agent Guide</strong> page in the sidebar.",
+    collectedTitle: "Metrics Collected by the Agent",
+    authTitle: "Security & Authentication",
+    authText: "The agent requires a shared <strong>AUTH_TOKEN</strong> set in its <code>.env</code> file. The backend must send the same token in the <code>Authorization: Bearer &lt;token&gt;</code> header. Requests without a valid token are rejected with <code>401 Unauthorized</code>.",
+    runTitle: "Running as a Background Service",
+    pm2Title: "PM2 (Recommended)",
+    pm2Install: "# Install PM2 globally",
+    pm2Start: "# Start agent with auto-restart",
+    pm2Persist: "# Persist across reboots",
+    systemdTitle: "systemd (Linux)"
+  },
+  notifications: {
+    title: "Email Notifications",
+    introText: "The platform can send email alerts whenever an incident is opened. Email delivery is powered by a configurable SMTP connection managed from the Settings page.",
+    smtpTitle: "SMTP Configuration",
+    profileTitle: "Profile Settings",
+    profileText: "Each user can update their own <strong>display name</strong>, <strong>email address</strong>, and <strong>password</strong> from the user menu in the top-right corner → <em>Profile Settings</em>. Password changes require confirming the current password. All changes are saved per-user and do not affect other accounts."
+  },
+  requirements: {
+    title: "Server Requirements",
+    introText: "The following specifications apply to the host running the <strong>MonitorApp backend</strong>. The frontend is served as a static SPA and has no dedicated server requirements beyond a web server (Nginx / Apache / Caddy).",
+    cpuTitle: "CPU",
+    cpuMin: "4-core × 2.5 GHz",
+    cpuRec: "6-core × 3.0 GHz+",
+    cpuNote: "AVX/SIMD instructions required for TensorFlow.js & ONNX operations.",
+    ramTitle: "RAM",
+    ramMin: "8 GB",
+    ramRec: "16 GB",
+    ramNote: "16 GB enables concurrent DNN training without swapping.",
+    storageTitle: "Storage",
+    storageMin: "50 GB SSD",
+    storageRec: "100 GB NVMe SSD",
+    storageNote: "High random I/O needed for metric writes and model persistence.",
+    minLabel: "Minimum",
+    recLabel: "Recommended",
+    softwareTitle: "Software Stack",
+    portsTitle: "Required Network Ports"
+  },
+  deployment: {
+    title: "Deployment & Setup",
+    introText: "Step-by-step instructions to deploy the platform in a production environment.",
+    backendTitle: "Backend — AdonisJS API Server",
+    backendSub: "Port 3333 · Node.js · MySQL",
+    backendAlert: "Copy <code>.env.example</code> to <code>.env</code> and configure <code>DB_HOST</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code>, and <code>APP_KEY</code> before running migrations.",
+    backendStep1: "# 1. Install dependencies",
+    backendStep2: "# 2. Run database migrations",
+    backendStep3: "# 3. Seed default admin account (first run only)",
+    backendStep4: "# 4. Build for production",
+    backendStep5: "# 5. Start with PM2",
+    frontendTitle: "Frontend — Vue 3 SPA (Vite)",
+    frontendSub: "Static files served via Nginx / Apache",
+    frontendAlert: "Set <code>VITE_API_URL=https://your-domain.com/api</code> in <code>.env.production</code> before building.",
+    frontendStep1: "# Install dependencies",
+    frontendStep2: "# Build production bundle",
+    frontendText: "The <code>dist/</code> folder contains the compiled SPA. Point your web server root at this directory. All routes must fall back to <code>index.html</code>:",
+    nginxTitle: "# Nginx location block",
+    envTitle: "Key Environment Variables"
+  },
+  docker: {
+    title: "Docker Monitoring",
+    introText: "Manage and observe containers on monitored hosts — no separate Docker UI required.",
+    mainText: "MonitorApp integrates directly with the Docker daemon on each monitored device to provide container visibility. The Docker tab is available on any device where container data is detected during a polling cycle.",
+    protocolTitle: "Protocol Support",
+    metricsTitle: "Container Metrics",
+    operationsTitle: "Container Operations",
+    permissionsAlert: "<strong>Permissions required:</strong> The user account running the backend process (or the WinRM/Agent user on the remote host) must have access to the Docker socket (<code>/var/run/docker.sock</code> on Linux) or be a member of the <code>docker</code> group. Operations will fail silently if permissions are missing.",
+    snmpAlert: "<strong>SNMP limitation:</strong> Devices monitored exclusively via SNMP can view container metrics but cannot perform start / stop / restart / log operations. Install the Node Agent on the host for full container management."
+  },
+  subscriptions: {
+    title: "Plans & Billing",
+    introText: "Manage your platform capabilities and device limits through integrated subscription management.",
+    emptyTitle: "No active plans configured.",
+    emptyText: "Subscription details will appear here once plans are added to the system.",
+    quotaAlert: "<strong>Quota Management:</strong> When a device limit is reached, additional devices cannot be added until the plan is upgraded or existing devices are removed."
+  },
+  logs: {
+    title: "System Logs",
+    introText: "Structured server-side event log for auditing and diagnostics. Admin only.",
+    mainText: "The System Logs page surfaces internal backend log entries written by the AdonisJS application. Every significant system event — metric collection errors, alert engine evaluations, AI training runs, authentication events — is recorded with a level, timestamp, message, and structured context payload.",
+    levelsTitle: "Log Levels",
+    filtersTitle: "Filtering & Search",
+    contextTitle: "Context Column",
+    contextText: "Each log entry carries a structured <strong>Context</strong> JSON payload attached by the originating service. Common context keys include:",
+    clearTitle: "Clearing Logs",
+    clearText: "Administrators can clear all stored log entries using the <strong>Clear Logs</strong> button at the top of the page. This action is permanent and cannot be undone. A confirmation dialog is shown before the operation proceeds.",
+    accessAlert: "<strong>Access control:</strong> The System Logs page is restricted to users with the <strong>Administrator</strong> role. Operators do not see this page in the sidebar. Attempting to access the route directly will return a <code>403 Forbidden</code> response."
+  },
+  troubleshooting: {
+    title: "Troubleshooting",
+    introText: "Common issues and their resolutions.",
+    stuckAlert: "<strong>Still stuck?</strong> Open the browser DevTools console and the Network tab while reproducing the issue. Check System Logs for server-side context. Most problems surface as <code>ERROR</code>-level entries with a clear message and a <code>deviceId</code> or <code>protocol</code> context key that points to the root cause."
+  }
+};
+
 const activeTab = ref("overview");
 const searchQuery = ref("");
 const plans = ref<any[]>([]);
@@ -891,20 +1077,15 @@ const filteredSections = computed(() => {
                     <v-icon color="primary" size="28">mdi-brain</v-icon>
                   </div>
                   <div>
-                    <h2 class="text-h5 font-weight-bold">MonitorApp</h2>
+                    <h2 class="text-h5 font-weight-bold">{{ manualContent.overview.title }}</h2>
                     <p class="text-body-2 text-medium-emphasis mb-0">
-                      Real-time infrastructure monitoring with AI-driven anomaly
-                      detection
+                      {{ manualContent.overview.subtitle }}
                     </p>
                   </div>
                 </div>
 
                 <p class="text-body-1 mb-6">
-                  MonitorApp is an enterprise-grade infrastructure monitoring
-                  platform that combines multi-protocol device monitoring,
-                  real-time WebSocket streaming, and a hybrid machine learning
-                  engine to give operations teams complete visibility into their
-                  infrastructure health — before issues escalate into outages.
+                  {{ manualContent.overview.introText }}
                 </p>
 
                 <!-- Feature grid -->
@@ -935,7 +1116,7 @@ const filteredSections = computed(() => {
 
                 <!-- Quick start checklist -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Quick Start Checklist
+                  {{ manualContent.overview.quickStartTitle }}
                 </div>
                 <v-list density="compact" class="bg-transparent pa-0">
                   <v-list-item
@@ -960,9 +1141,7 @@ const filteredSections = computed(() => {
                 </v-list>
 
                 <v-alert type="info" variant="tonal" class="mt-6" rounded="lg">
-                  <strong>Architecture:</strong> Backend is an AdonisJS v6 API
-                  server. Frontend is a Vue 3 SPA served statically. They
-                  communicate over REST + Socket.IO. The database is MySQL 8.
+                  <strong>{{ manualContent.overview.architectureTitle }}</strong> {{ manualContent.overview.architectureText }}
                 </v-alert>
               </div>
             </v-window-item>
@@ -972,18 +1151,16 @@ const filteredSections = computed(() => {
             <!-- ══════════════════════════════════════════════════ -->
             <v-window-item value="dashboard">
               <div class="pa-7">
-                <h2 class="text-h5 font-weight-bold mb-2">Dashboard</h2>
+                <h2 class="text-h5 font-weight-bold mb-2">{{ manualContent.dashboard.title }}</h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  The main control center. All critical health indicators are
-                  visible at a glance without navigating away from this page.
+                  {{ manualContent.dashboard.introText }}
                 </p>
 
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Global Stats Bar
+                  {{ manualContent.dashboard.globalStatsTitle }}
                 </div>
                 <p class="text-body-2 mb-4">
-                  The top row shows four counters that update in real-time via
-                  WebSocket:
+                  {{ manualContent.dashboard.globalStatsText }}
                 </p>
                 <v-row class="mb-6">
                   <v-col
@@ -1009,34 +1186,21 @@ const filteredSections = computed(() => {
                 </v-row>
 
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Device Health Cards
+                  {{ manualContent.dashboard.deviceHealthTitle }}
                 </div>
                 <p class="text-body-2 mb-4">
-                  Each device card shows its current status badge (Online /
-                  Offline / Warning / Critical), live CPU, RAM, and Disk gauges,
-                  latest polling timestamp, and a sparkline of the last 60
-                  minutes. Clicking the card opens the full Device Detail view.
+                  {{ manualContent.dashboard.deviceHealthText }}
                 </p>
 
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Sidebar Incident Badge
+                  {{ manualContent.dashboard.sidebarBadgeTitle }}
                 </div>
                 <p class="text-body-2 mb-4">
-                  The red counter next to <strong>Incidents</strong> in the
-                  sidebar reflects the number of currently
-                  <em>open</em> incidents. It increments immediately on a new
-                  <code>alert.triggered</code> WebSocket event and resets to the
-                  authoritative backend count on each
-                  <code>incident.updated</code> event. Navigating to the
-                  Incidents page automatically clears the badge.
+                  <span v-html="manualContent.dashboard.sidebarBadgeText.replace('Incidents', '<strong>Incidents</strong>').replace('alert.triggered', '<code>alert.triggered</code>').replace('incident.updated', '<code>incident.updated</code>')"></span>
                 </p>
 
                 <v-alert type="success" variant="tonal" rounded="lg">
-                  <strong>Real-time updates:</strong> No manual refresh is
-                  needed. The dashboard listens on a persistent Socket.IO
-                  connection. If the connection drops and reconnects, it
-                  automatically re-fetches the current incident count from the
-                  server.
+                  <strong>{{ manualContent.dashboard.realtimeTitle }}</strong> {{ manualContent.dashboard.realtimeText }}
                 </v-alert>
               </div>
             </v-window-item>
@@ -1046,21 +1210,17 @@ const filteredSections = computed(() => {
             <!-- ══════════════════════════════════════════════════ -->
             <v-window-item value="devices">
               <div class="pa-7">
-                <h2 class="text-h5 font-weight-bold mb-2">Managing Devices</h2>
+                <h2 class="text-h5 font-weight-bold mb-2">{{ manualContent.devices.title }}</h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  Devices are the core monitored objects. Each device represents
-                  a physical or virtual machine, network appliance, or any host
-                  reachable by the server.
+                  {{ manualContent.devices.introText }}
                 </p>
 
                 <!-- Adding a device -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Adding a Device
+                  {{ manualContent.devices.addDeviceTitle }}
                 </div>
                 <p class="text-body-2 mb-4">
-                  Navigate to <strong>Devices → Add Device</strong>. The wizard
-                  guides you through three steps: Basic Info → Protocol Config →
-                  Connection Test.
+                  <span v-html="manualContent.devices.addDeviceText"></span>
                 </p>
 
                 <v-data-table
@@ -1081,34 +1241,23 @@ const filteredSections = computed(() => {
 
                 <!-- Device Groups -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Device Groups
+                  {{ manualContent.devices.deviceGroupsTitle }}
                 </div>
                 <p class="text-body-2 mb-4">
-                  Devices can be assigned to logical groups (e.g.,
-                  <em>Production</em>, <em>Staging</em>, <em>DMZ</em>). Groups
-                  are used to filter the device list and to apply alert rules to
-                  all members at once. Groups are managed from
-                  <strong>Devices → Manage Groups</strong>.
+                  <span v-html="manualContent.devices.deviceGroupsText"></span>
                 </p>
 
                 <!-- Custom OIDs -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Custom SNMP OIDs
+                  {{ manualContent.devices.customOidsTitle }}
                 </div>
                 <p class="text-body-2 mb-4">
-                  For SNMP devices you can register additional OIDs beyond the
-                  built-in metrics. Each custom OID requires a
-                  <strong>Name</strong> (display label), the
-                  <strong>OID string</strong> (e.g.,
-                  <code>1.3.6.1.4.1.9.9.48.1.1.1.5</code>), and an optional
-                  <strong>Unit</strong> (e.g., <code>%</code>, <code>ms</code>).
-                  Collected values appear in the device's Metrics History table
-                  under the custom label.
+                  <span v-html="manualContent.devices.customOidsText"></span>
                 </p>
 
                 <!-- Device detail tabs -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Device Detail Tabs
+                  {{ manualContent.devices.deviceDetailTabsTitle }}
                 </div>
                 <v-expansion-panels
                   variant="accordion"
@@ -1141,16 +1290,14 @@ const filteredSections = computed(() => {
             <v-window-item value="metrics">
               <div class="pa-7">
                 <h2 class="text-h5 font-weight-bold mb-2">
-                  Metrics &amp; History
+                  {{ manualContent.metrics.title }}
                 </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  Every polling cycle produces a metric record stored in the
-                  database. The Metrics History page provides filtered access to
-                  the full dataset across all devices.
+                  {{ manualContent.metrics.introText }}
                 </p>
 
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Available Metric Types
+                  {{ manualContent.metrics.availableMetricsTitle }}
                 </div>
                 <v-row class="mb-6">
                   <v-col
@@ -1179,7 +1326,7 @@ const filteredSections = computed(() => {
                 </v-row>
 
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Filtering &amp; Pagination
+                  {{ manualContent.metrics.filteringTitle }}
                 </div>
                 <v-list density="compact" class="bg-transparent pa-0 mb-4">
                   <v-list-item
@@ -1202,11 +1349,7 @@ const filteredSections = computed(() => {
                 </v-list>
 
                 <v-alert type="info" variant="tonal" rounded="lg">
-                  <strong>Data Retention:</strong> Raw metrics are stored for
-                  the number of days configured in
-                  <strong>Settings → Data Retention</strong> (default: 30 days).
-                  Records older than the retention period are automatically
-                  purged during the nightly cleanup job.
+                  <strong>{{ manualContent.metrics.retentionTitle }}</strong> <span v-html="manualContent.metrics.retentionText"></span>
                 </v-alert>
               </div>
             </v-window-item>
@@ -1217,16 +1360,14 @@ const filteredSections = computed(() => {
             <v-window-item value="network">
               <div class="pa-7">
                 <h2 class="text-h5 font-weight-bold mb-2">
-                  Network Monitoring
+                  {{ manualContent.network.title }}
                 </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  The Network tab inside each Device Detail view shows
-                  per-interface traffic metrics collected on every polling
-                  cycle.
+                  {{ manualContent.network.introText }}
                 </p>
 
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Collected Interface Metrics
+                  {{ manualContent.network.collectedTitle }}
                 </div>
                 <v-data-table
                   :headers="headersManual7"
@@ -1248,20 +1389,14 @@ const filteredSections = computed(() => {
                 </v-data-table>
 
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Bandwidth Charts
+                  {{ manualContent.network.bandwidthTitle }}
                 </div>
                 <p class="text-body-2 mb-4">
-                  A dual-axis area chart plots RX (green) and TX (blue) over the
-                  selected time window. The chart is synchronized with the
-                  Metrics History filter — changing the time range updates both
-                  the table and the chart simultaneously.
+                  {{ manualContent.network.bandwidthText }}
                 </p>
 
                 <v-alert type="warning" variant="tonal" rounded="lg">
-                  <strong>SNMP Note:</strong> Counter-based OIDs (ifInOctets,
-                  ifOutOctets) can wrap at 2³² on 32-bit counters. MonitorApp
-                  detects and corrects counter rollovers automatically using the
-                  delta calculation engine.
+                  <strong>{{ manualContent.network.snmpNoteTitle }}</strong> {{ manualContent.network.snmpNoteText }}
                 </v-alert>
               </div>
             </v-window-item>
@@ -1272,13 +1407,10 @@ const filteredSections = computed(() => {
             <v-window-item value="database">
               <div class="pa-7">
                 <h2 class="text-h5 font-weight-bold mb-2">
-                  Database Monitoring
+                  {{ manualContent.database.title }}
                 </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  Deep inspection for relational database management systems.
-                  This feature enables performance tracking at the query and
-                  transaction level, providing insights into potential
-                  bottlenecks before they affect application uptime.
+                  {{ manualContent.database.introText }}
                 </p>
 
                 <v-row class="mb-6">
@@ -1299,7 +1431,7 @@ const filteredSections = computed(() => {
                         {{ db.desc }}
                       </p>
                       <div class="text-caption font-weight-bold mb-2">
-                        Key Metrics Captured:
+                        {{ manualContent.database.keyMetricsTitle }}
                       </div>
                       <div class="d-flex flex-wrap ga-1">
                         <v-chip
@@ -1316,11 +1448,7 @@ const filteredSections = computed(() => {
                 </v-row>
 
                 <v-alert type="info" variant="tonal" rounded="lg">
-                  <strong>Configuration:</strong> Database monitoring is enabled
-                  per device. Ensure the configured database user has sufficient
-                  privileges (e.g., <code>VIEW SERVER STATE</code> on MSSQL or
-                  <code>pg_monitor</code> on Postgres) to read performance
-                  counters.
+                  <strong>{{ manualContent.database.configTitle }}</strong> <span v-html="manualContent.database.configText"></span>
                 </v-alert>
               </div>
             </v-window-item>
@@ -1330,12 +1458,9 @@ const filteredSections = computed(() => {
             <!-- ══════════════════════════════════════════════════ -->
             <v-window-item value="ai">
               <div class="pa-7">
-                <h2 class="text-h5 font-weight-bold mb-2">AI Insights</h2>
+                <h2 class="text-h5 font-weight-bold mb-2">{{ manualContent.ai.title }}</h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  The AI engine runs per device and produces four outputs: a
-                  health risk score, a time-to-exhaustion forecast, a capacity
-                  ceiling, and an anomaly explanation. All results are persisted
-                  so trends can be tracked longitudinally.
+                  {{ manualContent.ai.introText }}
                 </p>
 
                 <!-- Two model cards -->
@@ -1349,22 +1474,14 @@ const filteredSections = computed(() => {
                         <div
                           class="text-subtitle-1 font-weight-bold text-primary"
                         >
-                          Neural Baseline (TensorFlow.js)
+                          {{ manualContent.ai.neuralTitle }}
                         </div>
                       </div>
                       <p class="text-body-2 mb-3">
-                        A Deep Neural Network trained on
-                        <strong>24 engineered features</strong> including raw
-                        CPU/RAM/Disk values, network I/O rates, process spike
-                        counts, hardware spec ratios, and 3-lag historical
-                        deltas. Training runs in a dedicated
-                        <strong>Node.js Worker Thread</strong> to avoid blocking
-                        the main event loop.
+                        <span v-html="manualContent.ai.neuralText1"></span>
                       </p>
                       <div class="text-caption text-medium-emphasis">
-                        Outputs a continuous <strong>risk score</strong> (0–1)
-                        mapped to a health label. Minimum 5 data points to
-                        activate; optimal accuracy after 30 days of context.
+                        <span v-html="manualContent.ai.neuralText2"></span>
                       </div>
                     </v-card>
                   </v-col>
@@ -1377,21 +1494,14 @@ const filteredSections = computed(() => {
                         <div
                           class="text-subtitle-1 font-weight-bold text-secondary"
                         >
-                          XAI Anomaly Engine (ONNX)
+                          {{ manualContent.ai.xaiTitle }}
                         </div>
                       </div>
                       <p class="text-body-2 mb-3">
-                        Uses an <strong>ONNX Runtime</strong> model for fast,
-                        synchronous inference. Detects anomalies that haven't
-                        yet crossed static thresholds. Provides
-                        <strong>Explainable AI (XAI)</strong> output identifying
-                        which of the 24 features contributed most to the anomaly
-                        score via the <em>Anomaly Cause Widget</em>.
+                        <span v-html="manualContent.ai.xaiText1"></span>
                       </p>
                       <div class="text-caption text-medium-emphasis">
-                        Automatically creates an
-                        <strong>"AI Anomaly"</strong> incident when the anomaly
-                        score exceeds the configured sensitivity threshold.
+                        <span v-html="manualContent.ai.xaiText2"></span>
                       </div>
                     </v-card>
                   </v-col>
@@ -1399,21 +1509,15 @@ const filteredSections = computed(() => {
 
                 <!-- Capacity Planning -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Capacity Planning
+                  {{ manualContent.ai.capacityTitle }}
                 </div>
                 <p class="text-body-2 mb-4">
-                  A <strong>Polynomial Regression (degree 2)</strong> model fits
-                  historical load data to project the number of concurrent users
-                  (or workload units) the device can sustain before hitting its
-                  hardware ceiling. The dual-constraint model accounts for both
-                  <strong>CPU core count</strong> and
-                  <strong>physical RAM</strong>, producing a minimum of the two
-                  projections as the authoritative capacity limit.
+                  <span v-html="manualContent.ai.capacityText"></span>
                 </p>
 
                 <!-- Risk levels -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Risk Level Definitions
+                  {{ manualContent.ai.riskLevelsTitle }}
                 </div>
                 <v-data-table
                   :headers="headersRiskLevel"
@@ -1432,12 +1536,7 @@ const filteredSections = computed(() => {
                 </v-data-table>
 
                 <v-alert type="info" variant="tonal" rounded="lg">
-                  <strong>Neural Reset:</strong> If you significantly change
-                  hardware (e.g., add RAM or upgrade CPUs) or drastically change
-                  workload type, trigger a manual
-                  <strong>Neural Reset</strong> from the device's AI tab. This
-                  discards the stale model and starts fresh training from the
-                  current data window.
+                  <strong>{{ manualContent.ai.neuralResetTitle }}</strong> <span v-html="manualContent.ai.neuralResetText"></span>
                 </v-alert>
               </div>
             </v-window-item>
@@ -1448,23 +1547,18 @@ const filteredSections = computed(() => {
             <v-window-item value="alerts">
               <div class="pa-7">
                 <h2 class="text-h5 font-weight-bold mb-2">
-                  Alerts &amp; Incidents
+                  {{ manualContent.alerts.title }}
                 </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  Alerts define the conditions under which an incident should be
-                  created. Incidents track the full lifecycle from detection
-                  through resolution.
+                  {{ manualContent.alerts.introText }}
                 </p>
 
                 <!-- Alert rule config -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Configuring an Alert Rule
+                  {{ manualContent.alerts.configTitle }}
                 </div>
                 <p class="text-body-2 mb-3">
-                  Each rule is scoped to a <strong>Device</strong> (or all
-                  devices in a group), a <strong>Metric</strong>, a
-                  <strong>Threshold Operator</strong>, a <strong>Value</strong>,
-                  and a <strong>Duration</strong>.
+                  <span v-html="manualContent.alerts.configText"></span>
                 </p>
 
                 <div
@@ -1474,7 +1568,7 @@ const filteredSections = computed(() => {
                   <div
                     class="text-caption font-weight-bold text-medium-emphasis mb-3"
                   >
-                    EXAMPLE RULE
+                    {{ manualContent.alerts.exampleRuleTitle }}
                   </div>
                   <div class="d-flex align-center flex-wrap ga-2">
                     <v-chip size="small" variant="tonal" color="primary"
@@ -1509,15 +1603,13 @@ const filteredSections = computed(() => {
                     >
                   </div>
                   <div class="text-caption text-medium-emphasis mt-3">
-                    This rule opens a Critical incident only after CPU has
-                    remained above 90% for 5 continuous minutes — preventing
-                    false positives from momentary spikes.
+                    {{ manualContent.alerts.exampleRuleText }}
                   </div>
                 </div>
 
                 <!-- Incident lifecycle -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Incident Lifecycle
+                  {{ manualContent.alerts.lifecycleTitle }}
                 </div>
                 <v-timeline
                   side="end"
@@ -1527,40 +1619,31 @@ const filteredSections = computed(() => {
                   truncate-line="start"
                 >
                   <v-timeline-item dot-color="error" size="small">
-                    <div class="text-body-2 font-weight-bold">Open</div>
+                    <div class="text-body-2 font-weight-bold">{{ manualContent.alerts.lifecycleOpenTitle }}</div>
                     <div class="text-caption text-medium-emphasis">
-                      System detects a threshold breach or AI anomaly. Incident
-                      created automatically. Real-time notification pushed to
-                      all connected browser sessions via WebSocket.
+                      {{ manualContent.alerts.lifecycleOpenText }}
                     </div>
                   </v-timeline-item>
                   <v-timeline-item dot-color="warning" size="small">
-                    <div class="text-body-2 font-weight-bold">Acknowledged</div>
+                    <div class="text-body-2 font-weight-bold">{{ manualContent.alerts.lifecycleAckTitle }}</div>
                     <div class="text-caption text-medium-emphasis">
-                      An operator accepts the incident. Suppresses duplicate
-                      alert notifications for the same device + metric
-                      combination. Timestamp and operator name are recorded.
+                      {{ manualContent.alerts.lifecycleAckText }}
                     </div>
                   </v-timeline-item>
                   <v-timeline-item dot-color="success" size="small">
-                    <div class="text-body-2 font-weight-bold">Resolved</div>
+                    <div class="text-body-2 font-weight-bold">{{ manualContent.alerts.lifecycleResolvedTitle }}</div>
                     <div class="text-caption text-medium-emphasis">
-                      Operator marks the incident as resolved with an optional
-                      resolution note. The incident is closed and counted toward
-                      MTTR (Mean Time to Resolve) analytics.
+                      {{ manualContent.alerts.lifecycleResolvedText }}
                     </div>
                   </v-timeline-item>
                 </v-timeline>
 
                 <!-- Forensic snapshot -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Forensic Snapshot
+                  {{ manualContent.alerts.forensicTitle }}
                 </div>
                 <p class="text-body-2 mb-4">
-                  At the moment an incident is triggered, the platform captures
-                  a full system snapshot and attaches it to the incident record.
-                  The Forensic Report is accessible from the incident detail
-                  page.
+                  {{ manualContent.alerts.forensicText }}
                 </p>
                 <v-row class="mb-4">
                   <v-col
@@ -1590,23 +1673,18 @@ const filteredSections = computed(() => {
             <!-- ══════════════════════════════════════════════════ -->
             <v-window-item value="agent">
               <div class="pa-7">
-                <h2 class="text-h5 font-weight-bold mb-2">Node Agent</h2>
+                <h2 class="text-h5 font-weight-bold mb-2">{{ manualContent.agent.title }}</h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  The Node Agent is a lightweight Node.js service installed
-                  directly on a monitored host. It exposes a secured HTTP API
-                  that the backend polls on each cycle to collect deep OS-level
-                  metrics unavailable via SNMP.
+                  {{ manualContent.agent.introText }}
                 </p>
 
                 <v-alert type="info" variant="tonal" class="mb-6" rounded="lg">
-                  For the full download, installation commands, and token setup,
-                  visit the
-                  <strong>Agent Guide</strong> page in the sidebar.
+                  <span v-html="manualContent.agent.guideAlertText"></span>
                 </v-alert>
 
                 <!-- What it collects -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Metrics Collected by the Agent
+                  {{ manualContent.agent.collectedTitle }}
                 </div>
                 <v-row class="mb-6">
                   <v-col v-for="m in manualData9" :key="m" cols="12" sm="6">
@@ -1621,25 +1699,20 @@ const filteredSections = computed(() => {
 
                 <!-- Auth -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Security &amp; Authentication
+                  {{ manualContent.agent.authTitle }}
                 </div>
                 <p class="text-body-2 mb-3">
-                  The agent requires a shared <strong>AUTH_TOKEN</strong> set in
-                  its <code>.env</code> file. The backend must send the same
-                  token in the
-                  <code>Authorization: Bearer &lt;token&gt;</code> header.
-                  Requests without a valid token are rejected with
-                  <code>401 Unauthorized</code>.
+                  <span v-html="manualContent.agent.authText"></span>
                 </p>
 
                 <!-- PM2 / Systemd -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Running as a Background Service
+                  {{ manualContent.agent.runTitle }}
                 </div>
                 <v-row>
                   <v-col cols="12" md="6">
                     <div class="text-subtitle-2 font-weight-bold mb-2">
-                      PM2 (Recommended)
+                      {{ manualContent.agent.pm2Title }}
                     </div>
                     <div
                       class="rounded-lg pa-3 font-monospace text-caption mb-2"
@@ -1649,11 +1722,11 @@ const filteredSections = computed(() => {
                       "
                     >
                       <div class="text-medium-emphasis">
-                        # Install PM2 globally
+                        {{ manualContent.agent.pm2Install }}
                       </div>
                       <div>npm install -g pm2</div>
                       <div class="text-medium-emphasis mt-2">
-                        # Start agent with auto-restart
+                        {{ manualContent.agent.pm2Start }}
                       </div>
                       <div>pm2 start server.js --name monitoring-agent</div>
                       <div class="text-medium-emphasis mt-2">
@@ -1695,16 +1768,14 @@ const filteredSections = computed(() => {
             <v-window-item value="notifications">
               <div class="pa-7">
                 <h2 class="text-h5 font-weight-bold mb-2">
-                  Email Notifications
+                  {{ manualContent.notifications.title }}
                 </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  The platform can send email alerts whenever an incident is
-                  opened. Email delivery is powered by a configurable SMTP
-                  connection managed from the Settings page.
+                  {{ manualContent.notifications.introText }}
                 </p>
 
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  SMTP Configuration
+                  {{ manualContent.notifications.smtpTitle }}
                 </div>
                 <v-data-table
                   :headers="headersManual10"
@@ -1726,15 +1797,10 @@ const filteredSections = computed(() => {
                 </v-data-table>
 
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Profile Settings
+                  {{ manualContent.notifications.profileTitle }}
                 </div>
                 <p class="text-body-2 mb-0">
-                  Each user can update their own <strong>display name</strong>,
-                  <strong>email address</strong>, and
-                  <strong>password</strong> from the user menu in the top-right
-                  corner → <em>Profile Settings</em>. Password changes require
-                  confirming the current password. All changes are saved
-                  per-user and do not affect other accounts.
+                  <span v-html="manualContent.notifications.profileText"></span>
                 </p>
               </div>
             </v-window-item>
@@ -1745,13 +1811,10 @@ const filteredSections = computed(() => {
             <v-window-item value="requirements">
               <div class="pa-7">
                 <h2 class="text-h5 font-weight-bold mb-2">
-                  Server Requirements
+                  {{ manualContent.requirements.title }}
                 </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  The following specifications apply to the host running the
-                  <strong>MonitorApp backend</strong>. The frontend is served as
-                  a static SPA and has no dedicated server requirements beyond a
-                  web server (Nginx / Apache / Caddy).
+                  <span v-html="manualContent.requirements.introText"></span>
                 </p>
 
                 <v-row class="mb-6">
@@ -1760,22 +1823,21 @@ const filteredSections = computed(() => {
                       class="text-subtitle-2 font-weight-bold mb-3 d-flex align-center ga-2"
                     >
                       <v-icon color="primary" size="18">mdi-cpu-64-bit</v-icon>
-                      CPU
+                      {{ manualContent.requirements.cpuTitle }}
                     </div>
                     <div class="border rounded-lg pa-3">
-                      <div class="text-body-2 font-weight-medium">Minimum</div>
+                      <div class="text-body-2 font-weight-medium">{{ manualContent.requirements.minLabel }}</div>
                       <div class="text-caption text-medium-emphasis mb-2">
-                        4-core × 2.5 GHz
+                        {{ manualContent.requirements.cpuMin }}
                       </div>
                       <div class="text-body-2 font-weight-medium">
-                        Recommended
+                        {{ manualContent.requirements.recLabel }}
                       </div>
                       <div class="text-caption text-medium-emphasis mb-2">
-                        6-core × 3.0 GHz+
+                        {{ manualContent.requirements.cpuRec }}
                       </div>
                       <div class="text-caption text-warning">
-                        AVX/SIMD instructions required for TensorFlow.js &amp;
-                        ONNX operations.
+                        {{ manualContent.requirements.cpuNote }}
                       </div>
                     </div>
                   </v-col>
@@ -1784,21 +1846,21 @@ const filteredSections = computed(() => {
                       class="text-subtitle-2 font-weight-bold mb-3 d-flex align-center ga-2"
                     >
                       <v-icon color="secondary" size="18">mdi-memory</v-icon>
-                      RAM
+                      {{ manualContent.requirements.ramTitle }}
                     </div>
                     <div class="border rounded-lg pa-3">
-                      <div class="text-body-2 font-weight-medium">Minimum</div>
+                      <div class="text-body-2 font-weight-medium">{{ manualContent.requirements.minLabel }}</div>
                       <div class="text-caption text-medium-emphasis mb-2">
-                        8 GB
+                        {{ manualContent.requirements.ramMin }}
                       </div>
                       <div class="text-body-2 font-weight-medium">
-                        Recommended
+                        {{ manualContent.requirements.recLabel }}
                       </div>
                       <div class="text-caption text-medium-emphasis mb-2">
-                        16 GB
+                        {{ manualContent.requirements.ramRec }}
                       </div>
                       <div class="text-caption text-warning">
-                        16 GB enables concurrent DNN training without swapping.
+                        {{ manualContent.requirements.ramNote }}
                       </div>
                     </div>
                   </v-col>
@@ -1807,29 +1869,28 @@ const filteredSections = computed(() => {
                       class="text-subtitle-2 font-weight-bold mb-3 d-flex align-center ga-2"
                     >
                       <v-icon color="success" size="18">mdi-harddisk</v-icon>
-                      Storage
+                      {{ manualContent.requirements.storageTitle }}
                     </div>
                     <div class="border rounded-lg pa-3">
-                      <div class="text-body-2 font-weight-medium">Minimum</div>
+                      <div class="text-body-2 font-weight-medium">{{ manualContent.requirements.minLabel }}</div>
                       <div class="text-caption text-medium-emphasis mb-2">
-                        50 GB SSD
+                        {{ manualContent.requirements.storageMin }}
                       </div>
                       <div class="text-body-2 font-weight-medium">
-                        Recommended
+                        {{ manualContent.requirements.recLabel }}
                       </div>
                       <div class="text-caption text-medium-emphasis mb-2">
-                        100 GB NVMe SSD
+                        {{ manualContent.requirements.storageRec }}
                       </div>
                       <div class="text-caption text-warning">
-                        High random I/O needed for metric writes and model
-                        persistence.
+                        {{ manualContent.requirements.storageNote }}
                       </div>
                     </div>
                   </v-col>
                 </v-row>
 
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Software Stack
+                  {{ manualContent.requirements.softwareTitle }}
                 </div>
                 <v-row class="mb-6">
                   <v-col
@@ -1860,7 +1921,7 @@ const filteredSections = computed(() => {
                 </v-row>
 
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Required Network Ports
+                  {{ manualContent.requirements.portsTitle }}
                 </div>
                 <v-data-table
                   :headers="headersManual17"
@@ -1892,11 +1953,10 @@ const filteredSections = computed(() => {
             <v-window-item value="deployment">
               <div class="pa-7">
                 <h2 class="text-h5 font-weight-bold mb-2">
-                  Deployment &amp; Setup
+                  {{ manualContent.deployment.title }}
                 </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  Step-by-step instructions to deploy the platform in a
-                  production environment.
+                  {{ manualContent.deployment.introText }}
                 </p>
 
                 <!-- Backend -->
@@ -1914,10 +1974,10 @@ const filteredSections = computed(() => {
                     >
                     <div>
                       <div class="text-subtitle-2 font-weight-bold">
-                        Backend — AdonisJS API Server
+                        {{ manualContent.deployment.backendTitle }}
                       </div>
                       <div class="text-caption text-medium-emphasis">
-                        Port 3333 · Node.js · MySQL
+                        {{ manualContent.deployment.backendSub }}
                       </div>
                     </div>
                   </div>
@@ -1929,10 +1989,7 @@ const filteredSections = computed(() => {
                       class="mb-4"
                       rounded="lg"
                     >
-                      Copy <code>.env.example</code> to <code>.env</code> and
-                      configure <code>DB_HOST</code>, <code>DB_USER</code>,
-                      <code>DB_PASSWORD</code>, and <code>APP_KEY</code> before
-                      running migrations.
+                      <span v-html="manualContent.deployment.backendAlert"></span>
                     </v-alert>
                     <div
                       class="rounded-lg pa-4 font-monospace text-caption"
@@ -1942,23 +1999,23 @@ const filteredSections = computed(() => {
                       "
                     >
                       <div class="text-medium-emphasis">
-                        # 1. Install dependencies
+                        {{ manualContent.deployment.backendStep1 }}
                       </div>
                       <div class="mb-2">npm install</div>
                       <div class="text-medium-emphasis">
-                        # 2. Run database migrations
+                        {{ manualContent.deployment.backendStep2 }}
                       </div>
                       <div class="mb-2">node ace migration:run --force</div>
                       <div class="text-medium-emphasis">
-                        # 3. Seed default admin account (first run only)
+                        {{ manualContent.deployment.backendStep3 }}
                       </div>
                       <div class="mb-2">node ace db:seed</div>
                       <div class="text-medium-emphasis">
-                        # 4. Build for production
+                        {{ manualContent.deployment.backendStep4 }}
                       </div>
                       <div class="mb-2">node ace build</div>
                       <div class="text-medium-emphasis">
-                        # 5. Start with PM2
+                        {{ manualContent.deployment.backendStep5 }}
                       </div>
                       <div>
                         pm2 start build/bin/server.js --name pulse-backend
@@ -1982,10 +2039,10 @@ const filteredSections = computed(() => {
                     >
                     <div>
                       <div class="text-subtitle-2 font-weight-bold">
-                        Frontend — Vue 3 SPA (Vite)
+                        {{ manualContent.deployment.frontendTitle }}
                       </div>
                       <div class="text-caption text-medium-emphasis">
-                        Static files served via Nginx / Apache
+                        {{ manualContent.deployment.frontendSub }}
                       </div>
                     </div>
                   </div>
@@ -1997,10 +2054,7 @@ const filteredSections = computed(() => {
                       class="mb-4"
                       rounded="lg"
                     >
-                      Set
-                      <code>VITE_API_URL=https://your-domain.com/api</code> in
-                      <code>.env.production</code>
-                      before building.
+                      <span v-html="manualContent.deployment.frontendAlert"></span>
                     </v-alert>
                     <div
                       class="rounded-lg pa-4 font-monospace text-caption mb-4"
@@ -2010,18 +2064,16 @@ const filteredSections = computed(() => {
                       "
                     >
                       <div class="text-medium-emphasis">
-                        # Install dependencies
+                        {{ manualContent.deployment.frontendStep1 }}
                       </div>
                       <div class="mb-2">npm install</div>
                       <div class="text-medium-emphasis">
-                        # Build production bundle
+                        {{ manualContent.deployment.frontendStep2 }}
                       </div>
                       <div>npm run build</div>
                     </div>
                     <p class="text-body-2 text-medium-emphasis mb-3">
-                      The <code>dist/</code> folder contains the compiled SPA.
-                      Point your web server root at this directory. All routes
-                      must fall back to <code>index.html</code>:
+                      <span v-html="manualContent.deployment.frontendText"></span>
                     </p>
                     <div
                       class="rounded-lg pa-4 font-monospace text-caption"
@@ -2031,7 +2083,7 @@ const filteredSections = computed(() => {
                       "
                     >
                       <div class="text-medium-emphasis">
-                        # Nginx location block
+                        {{ manualContent.deployment.nginxTitle }}
                       </div>
                       <div>location / &#123;</div>
                       <div>&nbsp;&nbsp;root /var/www/pulse-frontend/dist;</div>
@@ -2043,7 +2095,7 @@ const filteredSections = computed(() => {
 
                 <!-- Environment variables -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Key Environment Variables
+                  {{ manualContent.deployment.envTitle }}
                 </div>
                 <v-data-table
                   :headers="headersManual18"
@@ -2079,24 +2131,20 @@ const filteredSections = computed(() => {
                     <v-icon color="primary" size="28">mdi-docker</v-icon>
                   </div>
                   <div>
-                    <h2 class="text-h5 font-weight-bold">Docker Monitoring</h2>
+                    <h2 class="text-h5 font-weight-bold">{{ manualContent.docker.title }}</h2>
                     <p class="text-body-2 text-medium-emphasis mb-0">
-                      Manage and observe containers on monitored hosts — no
-                      separate Docker UI required.
+                      {{ manualContent.docker.introText }}
                     </p>
                   </div>
                 </div>
 
                 <p class="text-body-1 mb-6">
-                  MonitorApp integrates directly with the Docker daemon on each
-                  monitored device to provide container visibility. The Docker
-                  tab is available on any device where container data is
-                  detected during a polling cycle.
+                  {{ manualContent.docker.mainText }}
                 </p>
 
                 <!-- Protocol support -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Protocol Support
+                  {{ manualContent.docker.protocolTitle }}
                 </div>
                 <v-data-table
                   :headers="headersManual19"
@@ -2123,7 +2171,7 @@ const filteredSections = computed(() => {
 
                 <!-- Container metrics -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Container Metrics
+                  {{ manualContent.docker.metricsTitle }}
                 </div>
                 <v-row class="mb-6">
                   <v-col
@@ -2152,7 +2200,7 @@ const filteredSections = computed(() => {
 
                 <!-- Container operations -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Container Operations
+                  {{ manualContent.docker.operationsTitle }}
                 </div>
                 <v-list density="compact" class="bg-transparent pa-0 mb-6">
                   <v-list-item
@@ -2180,20 +2228,11 @@ const filteredSections = computed(() => {
                   rounded="lg"
                   class="mb-4"
                 >
-                  <strong>Permissions required:</strong> The user account
-                  running the backend process (or the WinRM/Agent user on the
-                  remote host) must have access to the Docker socket (<code
-                    >/var/run/docker.sock</code
-                  >
-                  on Linux) or be a member of the <code>docker</code> group.
-                  Operations will fail silently if permissions are missing.
+                  <span v-html="manualContent.docker.permissionsAlert"></span>
                 </v-alert>
 
                 <v-alert type="info" variant="tonal" rounded="lg">
-                  <strong>SNMP limitation:</strong> Devices monitored
-                  exclusively via SNMP can view container metrics but cannot
-                  perform start / stop / restart / log operations. Install the
-                  Node Agent on the host for full container management.
+                  <span v-html="manualContent.docker.snmpAlert"></span>
                 </v-alert>
               </div>
             </v-window-item>
@@ -2203,10 +2242,9 @@ const filteredSections = computed(() => {
             <!-- ══════════════════════════════════════════════════ -->
             <v-window-item value="subscriptions">
               <div class="pa-7">
-                <h2 class="text-h5 font-weight-bold mb-2">Plans & Billing</h2>
+                <h2 class="text-h5 font-weight-bold mb-2">{{ manualContent.subscriptions.title }}</h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
-                  Manage your platform capabilities and device limits through
-                  integrated subscription management.
+                  {{ manualContent.subscriptions.introText }}
                 </p>
 
                 <v-row v-if="manualData26.length > 0" class="mb-6">
@@ -2261,11 +2299,10 @@ const filteredSections = computed(() => {
                     >mdi-package-variant-closed</v-icon
                   >
                   <div class="text-subtitle-1 font-weight-bold">
-                    No active plans configured.
+                    {{ manualContent.subscriptions.emptyTitle }}
                   </div>
                   <div class="text-caption text-medium-emphasis">
-                    Subscription details will appear here once plans are added
-                    to the system.
+                    {{ manualContent.subscriptions.emptyText }}
                   </div>
                 </div>
 
@@ -2275,9 +2312,7 @@ const filteredSections = computed(() => {
                   rounded="lg"
                   prepend-icon="mdi-shield-lock"
                 >
-                  <strong>Quota Management:</strong> When a device limit is
-                  reached, additional devices cannot be added until the plan is
-                  upgraded or existing devices are removed.
+                  <span v-html="manualContent.subscriptions.quotaAlert"></span>
                 </v-alert>
               </div>
             </v-window-item>
@@ -2295,25 +2330,20 @@ const filteredSections = computed(() => {
                     <v-icon size="28">mdi-text-box-outline</v-icon>
                   </div>
                   <div>
-                    <h2 class="text-h5 font-weight-bold">System Logs</h2>
+                    <h2 class="text-h5 font-weight-bold">{{ manualContent.logs.title }}</h2>
                     <p class="text-body-2 text-medium-emphasis mb-0">
-                      Structured server-side event log for auditing and
-                      diagnostics. Admin only.
+                      {{ manualContent.logs.introText }}
                     </p>
                   </div>
                 </div>
 
                 <p class="text-body-1 mb-6">
-                  The System Logs page surfaces internal backend log entries
-                  written by the AdonisJS application. Every significant system
-                  event — metric collection errors, alert engine evaluations, AI
-                  training runs, authentication events — is recorded with a
-                  level, timestamp, message, and structured context payload.
+                  {{ manualContent.logs.mainText }}
                 </p>
 
                 <!-- Log levels -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Log Levels
+                  {{ manualContent.logs.levelsTitle }}
                 </div>
                 <v-data-table
                   :headers="headersManual22"
@@ -2336,7 +2366,7 @@ const filteredSections = computed(() => {
 
                 <!-- Filters -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Filtering &amp; Search
+                  {{ manualContent.logs.filtersTitle }}
                 </div>
                 <v-list density="compact" class="bg-transparent pa-0 mb-6">
                   <v-list-item
@@ -2360,12 +2390,10 @@ const filteredSections = computed(() => {
 
                 <!-- Context column -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Context Column
+                  {{ manualContent.logs.contextTitle }}
                 </div>
                 <p class="text-body-2 mb-4">
-                  Each log entry carries a structured
-                  <strong>Context</strong> JSON payload attached by the
-                  originating service. Common context keys include:
+                  <span v-html="manualContent.logs.contextText"></span>
                 </p>
                 <v-row class="mb-6">
                   <v-col
@@ -2389,21 +2417,14 @@ const filteredSections = computed(() => {
 
                 <!-- Clear logs -->
                 <div class="text-subtitle-1 font-weight-bold mb-3">
-                  Clearing Logs
+                  {{ manualContent.logs.clearTitle }}
                 </div>
                 <p class="text-body-2 mb-4">
-                  Administrators can clear all stored log entries using the
-                  <strong>Clear Logs</strong> button at the top of the page.
-                  This action is permanent and cannot be undone. A confirmation
-                  dialog is shown before the operation proceeds.
+                  <span v-html="manualContent.logs.clearText"></span>
                 </p>
 
                 <v-alert type="warning" variant="tonal" rounded="lg">
-                  <strong>Access control:</strong> The System Logs page is
-                  restricted to users with the
-                  <strong>Administrator</strong> role. Operators do not see this
-                  page in the sidebar. Attempting to access the route directly
-                  will return a <code>403 Forbidden</code> response.
+                  <span v-html="manualContent.logs.accessAlert"></span>
                 </v-alert>
               </div>
             </v-window-item>
@@ -2423,9 +2444,9 @@ const filteredSections = computed(() => {
                     >
                   </div>
                   <div>
-                    <h2 class="text-h5 font-weight-bold">Troubleshooting</h2>
+                    <h2 class="text-h5 font-weight-bold">{{ manualContent.troubleshooting.title }}</h2>
                     <p class="text-body-2 text-medium-emphasis mb-0">
-                      Common issues and their resolutions.
+                      {{ manualContent.troubleshooting.introText }}
                     </p>
                   </div>
                 </div>
@@ -2480,12 +2501,7 @@ const filteredSections = computed(() => {
                 </v-expansion-panels>
 
                 <v-alert type="info" variant="tonal" rounded="lg">
-                  <strong>Still stuck?</strong> Open the browser DevTools
-                  console and the Network tab while reproducing the issue. Check
-                  System Logs for server-side context. Most problems surface as
-                  <code>ERROR</code>-level entries with a clear message and a
-                  <code>deviceId</code> or <code>protocol</code> context key
-                  that points to the root cause.
+                  <span v-html="manualContent.troubleshooting.stuckAlert"></span>
                 </v-alert>
               </div>
             </v-window-item>
