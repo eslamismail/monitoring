@@ -61,11 +61,7 @@ const headersManual10 = [
   { title: 'Notes', key: 'notes' }
 ];
 
-const headersManual15 = [
-  { title: 'Setting', key: 'setting' },
-  { title: 'Default', key: 'default' },
-  { title: 'Description', key: 'desc' }
-];
+
 
 const headersManual17 = [
   { title: 'Component', key: 'component' },
@@ -1802,21 +1798,21 @@ const filteredSections = computed(() => {
                   SMTP Configuration
                 </div>
                 <v-data-table
-                  :headers="headersManual7"
-                  :items="manualData15.map(r => ({ setting: r[0], default: r[1], desc: r[2] }))"
+                  :headers="headersManual10"
+                  :items="manualData10.map(r => ({ field: r[0], example: r[1], notes: r[2] }))"
                   hide-default-footer
                   disable-sort
                   density="compact"
                   class="border rounded-lg mb-6"
                 >
-                  <template #item.setting="{ item }">
-                    <strong>{{ item.setting }}</strong>
+                  <template #item.field="{ item }">
+                    <strong>{{ item.field }}</strong>
                   </template>
-                  <template #item.default="{ item }">
-                    <code>{{ item.default }}</code>
+                  <template #item.example="{ item }">
+                    <code>{{ item.example }}</code>
                   </template>
-                  <template #item.desc="{ item }">
-                    <span class="text-caption text-medium-emphasis">{{ item.desc }}</span>
+                  <template #item.notes="{ item }">
+                    <span class="text-caption text-medium-emphasis">{{ item.notes }}</span>
                   </template>
                 </v-data-table>
 
