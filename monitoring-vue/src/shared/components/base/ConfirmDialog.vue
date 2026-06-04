@@ -1,4 +1,5 @@
 <script setup>
+import { watch, onBeforeUnmount } from "vue";
 const props = defineProps({
   modelValue: Boolean,
   title: String,
@@ -8,6 +9,37 @@ const props = defineProps({
   loading: { type: Boolean, default: false },
 });
 const emit = defineEmits(["update:modelValue", "confirm"]);
+
+const handleKeydown = (e) => {
+  if (!props.modelValue || props.loading) return;
+
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    emit('update:modelValue', false);
+    return;
+  }
+
+  if (e.key === 'Enter' || e.key === ' ') {
+    // If user focused the cancel button, let it handle its own click natively
+    if (document.activeElement && document.activeElement.classList.contains('confirm-dialog__cancel')) {
+      return;
+    }
+    e.preventDefault();
+    emit('confirm');
+  }
+};
+
+watch(() => props.modelValue, (isOpen) => {
+  if (isOpen) {
+    window.addEventListener('keydown', handleKeydown);
+  } else {
+    window.removeEventListener('keydown', handleKeydown);
+  }
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleKeydown);
+});
 </script>
 
 <template>
