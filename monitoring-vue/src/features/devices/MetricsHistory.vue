@@ -277,6 +277,12 @@ onMounted(() => {
   fetchChartData();
   // table data will be fetched automatically by v-data-table-server on mount
 });
+const tableHeaders = [
+  { title: 'Timestamp', key: 'collected_at' },
+  { title: 'Metric', key: 'metric_type' },
+  { title: 'Value', key: 'value', sortable: false },
+  { title: 'Identifier', key: 'identifier', sortable: false },
+];
 </script>
 
 <template>
@@ -435,12 +441,7 @@ onMounted(() => {
             >
             <v-divider />
             <v-data-table-server
-              :headers="[
-                { title: 'Timestamp', key: 'collected_at' },
-                { title: 'Metric', key: 'metric_type' },
-                { title: 'Value', key: 'value', sortable: false },
-                { title: 'Identifier', key: 'identifier', sortable: false },
-              ]"
+              :headers="tableHeaders"
               :items="historyResponse.data"
               :items-length="totalItems"
               v-model:page="tableOptions.page"

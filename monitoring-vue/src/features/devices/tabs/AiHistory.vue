@@ -28,6 +28,15 @@ const getQualityColor = (label) => {
   if (label === "FAIR") return "warning";
   return "error";
 };
+
+const tableHeaders = [
+  { title: 'Time', key: 'created_at', sortable: false },
+  { title: 'Failure Forecast', key: 'predicted_hours', sortable: false },
+  { title: 'User Impact', key: 'predicted_users', sortable: false },
+  { title: 'Drift Error', key: 'reconstruction_error', sortable: false },
+  { title: 'Anomaly', key: 'anomaly_score', sortable: false },
+  { title: 'Status', key: 'status', sortable: false },
+];
 </script>
 
 <template>
@@ -189,22 +198,7 @@ const getQualityColor = (label) => {
 
       <v-data-table
         v-else
-        :headers="[
-          { title: 'Time', key: 'created_at', sortable: false },
-          {
-            title: 'Failure Forecast',
-            key: 'predicted_hours',
-            sortable: false,
-          },
-          { title: 'User Impact', key: 'predicted_users', sortable: false },
-          {
-            title: 'Drift Error',
-            key: 'reconstruction_error',
-            sortable: false,
-          },
-          { title: 'Anomaly', key: 'anomaly_score', sortable: false },
-          { title: 'Status', key: 'status', sortable: false },
-        ]"
+        :headers="tableHeaders"
         :items="predictionHistory"
         :items-per-page="10"
         hover
