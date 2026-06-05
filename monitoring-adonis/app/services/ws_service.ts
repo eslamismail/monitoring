@@ -191,8 +191,8 @@ class WsService {
         const deviceMatch = /^room:device:(\d+)$/.exec(room)
         if (deviceMatch) {
           const deviceId = Number.parseInt(deviceMatch[1]!, 10)
-          this.startDockerPolling(deviceId)
-          this.startConnectionsPolling(deviceId)
+          this.startDockerPolling(deviceId).catch((err) => logger.error(`Error starting Docker polling: ${err.message}`))
+          this.startConnectionsPolling(deviceId).catch((err) => logger.error(`Error starting Connections polling: ${err.message}`))
         }
 
         if (room === 'admin:logs') {
@@ -237,13 +237,13 @@ class WsService {
             if (deviceMatch) {
               const deviceId = Number.parseInt(deviceMatch[1]!, 10)
               // Use a short delay or process.nextTick to ensure the socket is counted as "gone" from the room
-              process.nextTick(async () => {
-                await this.stopDockerPolling(deviceId)
-                await this.stopConnectionsPolling(deviceId)
+              process.nextTick(() => {
+                this.stopDockerPolling(deviceId).catch((err) => logger.error(err))
+                this.stopConnectionsPolling(deviceId).catch((err) => logger.error(err))
               })
             } else if (room === 'admin:logs') {
-              process.nextTick(async () => {
-                await this.stopLogPolling()
+              process.nextTick(() => {
+                this.stopLogPolling().catch((err) => logger.error(err))
               })
             }
           }
