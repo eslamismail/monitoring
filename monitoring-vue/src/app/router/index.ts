@@ -112,12 +112,6 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import("@features/devices/tabs/Logs.vue"),
         meta: { feature: "device-details" },
       },
-      {
-        path: "speedtest",
-        name: "devices.show.speedtest",
-        component: () => import("@features/devices/tabs/SpeedTest.vue"),
-        meta: { feature: "device-details" },
-      },
     ],
   },
   {
@@ -168,6 +162,12 @@ const routes: Array<RouteRecordRaw> = [
     name: "tools.ip-lookup",
     component: () => import("@features/ip-lookup/IpLookup.vue"),
     meta: { requiresAuth: true, title: "IP Lookup — MonitorApp" },
+  },
+  {
+    path: "/speed-test",
+    name: "tools.speedtest",
+    component: () => import("@features/speed-test/SpeedTest.vue"),
+    meta: { requiresAuth: true, title: "Speed Test — MonitorApp" },
   },
   {
     path: "/login",

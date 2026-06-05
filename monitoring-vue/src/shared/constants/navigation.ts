@@ -47,6 +47,12 @@ export const MANAGEMENT_NAV_ITEMS: NavItem[] = [
     route: "tools.ip-lookup",
   },
   {
+    title: "Speed Test",
+    icon: "mdi-speedometer",
+    activeIcon: "mdi-speedometer",
+    route: "tools.speedtest",
+  },
+  {
     title: "Agent Guide",
     icon: "mdi-download-network-outline",
     activeIcon: "mdi-download-network",

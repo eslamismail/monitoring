@@ -27,4 +27,28 @@ export default class ToolsController extends BaseController {
 
     return this.success(ctx, data)
   }
+
+  /**
+   * Speedtest: Ping endpoint
+   */
+  async speedtestPing(ctx: HttpContext) {
+    return ctx.response.send('pong')
+  }
+
+  /**
+   * Speedtest: Download endpoint
+   */
+  async speedtestDownload(ctx: HttpContext) {
+    const sizeStr = ctx.request.input('size', '10485760')
+    const size = parseInt(sizeStr, 10) || 10485760
+    const buffer = Buffer.alloc(Math.min(size, 104857600)) // Max 100MB
+    return ctx.response.header('Content-Type', 'application/octet-stream').send(buffer)
+  }
+
+  /**
+   * Speedtest: Upload endpoint
+   */
+  async speedtestUpload(ctx: HttpContext) {
+    return ctx.response.send('ok')
+  }
 }

@@ -870,22 +870,6 @@ provide("deviceContext", {
                 Processes
               </router-link>
 
-              <!-- Speed Test Tab (Agent only) -->
-              <router-link
-                v-if="device?.connection_type === 'local_agent'"
-                :to="{
-                  name: 'devices.show.speedtest',
-                  params: { id: route.params.id },
-                }"
-                class="device-tab"
-                :class="{
-                  'device-tab--active': route.name === 'devices.show.speedtest',
-                }"
-              >
-                <v-icon size="14">mdi-speedometer</v-icon>
-                Speed Test
-              </router-link>
-
               <!-- Webservers Tab -->
               <router-link
                 v-if="authStore.hasFeature('Webservers')"

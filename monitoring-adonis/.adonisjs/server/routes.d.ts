@@ -65,6 +65,9 @@ export type ScannedRoutes = {
     'webservers.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'webservers.action': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'id': ParamValue,'name': ParamValue,'action': ParamValue} }
     'tools.ip_lookup': { paramsTuple?: []; params?: {} }
+    'tools.speedtest_ping': { paramsTuple?: []; params?: {} }
+    'tools.speedtest_download': { paramsTuple?: []; params?: {} }
+    'tools.speedtest_upload': { paramsTuple?: []; params?: {} }
     'subscriptions.plans': { paramsTuple?: []; params?: {} }
     'subscriptions.current': { paramsTuple?: []; params?: {} }
     'subscriptions.subscribe': { paramsTuple?: []; params?: {} }
@@ -91,6 +94,7 @@ export type ScannedRoutes = {
     'docker.verify': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'docker.action': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue,'action': ParamValue} }
     'webservers.action': { paramsTuple: [ParamValue,ParamValue,ParamValue]; params: {'id': ParamValue,'name': ParamValue,'action': ParamValue} }
+    'tools.speedtest_upload': { paramsTuple?: []; params?: {} }
     'subscriptions.subscribe': { paramsTuple?: []; params?: {} }
     'subscriptions.store': { paramsTuple?: []; params?: {} }
   }
@@ -127,6 +131,8 @@ export type ScannedRoutes = {
     'docker.logs': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue} }
     'webservers.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tools.ip_lookup': { paramsTuple?: []; params?: {} }
+    'tools.speedtest_ping': { paramsTuple?: []; params?: {} }
+    'tools.speedtest_download': { paramsTuple?: []; params?: {} }
     'subscriptions.plans': { paramsTuple?: []; params?: {} }
     'subscriptions.current': { paramsTuple?: []; params?: {} }
   }
@@ -163,6 +169,8 @@ export type ScannedRoutes = {
     'docker.logs': { paramsTuple: [ParamValue,ParamValue]; params: {'id': ParamValue,'containerId': ParamValue} }
     'webservers.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'tools.ip_lookup': { paramsTuple?: []; params?: {} }
+    'tools.speedtest_ping': { paramsTuple?: []; params?: {} }
+    'tools.speedtest_download': { paramsTuple?: []; params?: {} }
     'subscriptions.plans': { paramsTuple?: []; params?: {} }
     'subscriptions.current': { paramsTuple?: []; params?: {} }
   }
