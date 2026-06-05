@@ -49,6 +49,24 @@ export default class ToolsController extends BaseController {
    * Speedtest: Upload endpoint
    */
   async speedtestUpload(ctx: HttpContext) {
-    return ctx.response.send('ok')
+    const req = ctx.request.request
+    
+    // Manually consume the request body stream to ensure we wait 
+    // for the full upload before returning a response.
+    return new Promise<void>((resolve, reject) => {
+      req.on('data', () => {
+        // discard data chunk
+      })
+
+      req.on('end', () => {
+        ctx.response.send('ok')
+        resolve()
+      })
+
+      req.on('error', (err) => {
+        ctx.response.status(500).send('error')
+        reject(err)
+      })
+    })
   }
 }
