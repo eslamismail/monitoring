@@ -712,63 +712,6 @@ provide("deviceContext", {
                 Overview
               </router-link>
               <router-link
-                :to="{
-                  name: 'devices.show.network',
-                  params: { id: route.params.id },
-                }"
-                class="device-tab"
-                :class="{
-                  'device-tab--active': route.name === 'devices.show.network',
-                }"
-              >
-                <v-icon size="14">mdi-lan</v-icon>
-                Network
-              </router-link>
-              <router-link
-                :to="{
-                  name: 'devices.show.connections',
-                  params: { id: route.params.id },
-                }"
-                class="device-tab"
-                :class="{
-                  'device-tab--active':
-                    route.name === 'devices.show.connections',
-                }"
-              >
-                <v-icon size="14">mdi-account-network-outline</v-icon>
-                Connections
-              </router-link>
-              <router-link
-                :to="{
-                  name: 'devices.show.processes',
-                  params: { id: route.params.id },
-                }"
-                class="device-tab"
-                :class="{
-                  'device-tab--active': route.name === 'devices.show.processes',
-                }"
-              >
-                <v-icon size="14">mdi-application-cog-outline</v-icon>
-                Processes
-              </router-link>
-              <router-link
-                v-if="
-                  device?.connection_type === 'local_agent' ||
-                  device?.connection_type === 'winrm'
-                "
-                :to="{
-                  name: 'devices.show.logs',
-                  params: { id: route.params.id },
-                }"
-                class="device-tab"
-                :class="{
-                  'device-tab--active': route.name === 'devices.show.logs',
-                }"
-              >
-                <v-icon size="14">mdi-text-box-outline</v-icon>
-                Logs
-              </router-link>
-              <router-link
                 v-if="
                   authStore.hasFeature('AI') ||
                   authStore.hasFeature('Forensics')
@@ -794,18 +737,20 @@ provide("deviceContext", {
                 <v-icon size="14">mdi-lock-outline</v-icon>
                 AI History
               </div>
+
               <router-link
                 :to="{
-                  name: 'devices.show.history',
+                  name: 'devices.show.connections',
                   params: { id: route.params.id },
                 }"
                 class="device-tab"
                 :class="{
-                  'device-tab--active': route.name === 'devices.show.history',
+                  'device-tab--active':
+                    route.name === 'devices.show.connections',
                 }"
               >
-                <v-icon size="14">mdi-chart-timeline-variant</v-icon>
-                History
+                <v-icon size="14">mdi-account-network-outline</v-icon>
+                Connections
               </router-link>
 
               <router-link
@@ -864,6 +809,82 @@ provide("deviceContext", {
                 <v-icon size="14">mdi-lock-outline</v-icon>
                 Docker
               </div>
+
+              <router-link
+                :to="{
+                  name: 'devices.show.history',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.history',
+                }"
+              >
+                <v-icon size="14">mdi-chart-timeline-variant</v-icon>
+                History
+              </router-link>
+
+              <router-link
+                v-if="
+                  device?.connection_type === 'local_agent' ||
+                  device?.connection_type === 'winrm'
+                "
+                :to="{
+                  name: 'devices.show.logs',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.logs',
+                }"
+              >
+                <v-icon size="14">mdi-text-box-outline</v-icon>
+                Logs
+              </router-link>
+
+              <router-link
+                :to="{
+                  name: 'devices.show.network',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.network',
+                }"
+              >
+                <v-icon size="14">mdi-lan</v-icon>
+                Network
+              </router-link>
+
+              <router-link
+                :to="{
+                  name: 'devices.show.processes',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.processes',
+                }"
+              >
+                <v-icon size="14">mdi-application-cog-outline</v-icon>
+                Processes
+              </router-link>
+
+              <!-- Speed Test Tab (Agent only) -->
+              <router-link
+                v-if="device?.connection_type === 'local_agent'"
+                :to="{
+                  name: 'devices.show.speedtest',
+                  params: { id: route.params.id },
+                }"
+                class="device-tab"
+                :class="{
+                  'device-tab--active': route.name === 'devices.show.speedtest',
+                }"
+              >
+                <v-icon size="14">mdi-speedometer</v-icon>
+                Speed Test
+              </router-link>
 
               <!-- Webservers Tab -->
               <router-link

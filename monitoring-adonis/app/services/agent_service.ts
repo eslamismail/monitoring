@@ -511,4 +511,76 @@ export default class AgentService implements DeviceProtocolService {
       }
     }
   }
+
+  async runSpeedTest(device: Device): Promise<any> {
+    if (!device.agent_token) {
+      throw new Error('Agent token not configured')
+    }
+
+    const baseUrl = this.getBaseUrl(device)
+    const headers = { 'x-auth-token': device.agent_token! }
+
+    let latency: number | null | string = null
+    let downloadMbps: number | null | string = null
+    let uploadMbps: number | null | string = null
+
+    // Ping
+    try {
+      const pings: number[] = []
+      for (let i = 0; i < 3; i++) {
+        const start = performance.now()
+        await got.get(`${baseUrl}/speedtest/ping`, {
+          headers,
+          timeout: { request: 5000 },
+          https: { rejectUnauthorized: false },
+        })
+        pings.push(performance.now() - start)
+      }
+      latency = Math.round(pings.reduce((a, b) => a + b, 0) / pings.length)
+    } catch (err: any) {
+      logger.error('Ping failed: ' + err.message)
+      latency = 'Err'
+    }
+
+    // Download
+    try {
+      const size = 10485760 // 10MB
+      const start = performance.now()
+      await got.get(`${baseUrl}/speedtest/download?size=${size}`, {
+        headers,
+        responseType: 'buffer',
+        timeout: { request: 15000 },
+        https: { rejectUnauthorized: false },
+      })
+      const end = performance.now()
+      const durationSec = (end - start) / 1000
+      const bits = size * 8
+      downloadMbps = (bits / durationSec / 1000000).toFixed(2)
+    } catch (err: any) {
+      logger.error('Download failed: ' + err.message)
+      downloadMbps = 'Err'
+    }
+
+    // Upload
+    try {
+      const size = 5242880 // 5MB
+      const buffer = Buffer.alloc(size)
+      const start = performance.now()
+      await got.post(`${baseUrl}/speedtest/upload`, {
+        headers,
+        body: buffer,
+        timeout: { request: 15000 },
+        https: { rejectUnauthorized: false },
+      })
+      const end = performance.now()
+      const durationSec = (end - start) / 1000
+      const bits = size * 8
+      uploadMbps = (bits / durationSec / 1000000).toFixed(2)
+    } catch (err: any) {
+      logger.error('Upload failed: ' + err.message)
+      uploadMbps = 'Err'
+    }
+
+    return { latency, downloadMbps, uploadMbps }
+  }
 }

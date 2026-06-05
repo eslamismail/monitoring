@@ -607,6 +607,14 @@ export default class DevicesService {
     await device.delete()
   }
 
+  async runSpeedTest(id: number, user: User) {
+    const device = await this.show(id, user)
+    if (device.connection_type !== 'local_agent') {
+      throw new Error('Speed test is only supported for local agents')
+    }
+    return await this.protocol.agentService.runSpeedTest(device)
+  }
+
   async testConnection(data: any) {
     const mapped: any = {
       ip_address: data.ip_address,

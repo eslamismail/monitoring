@@ -112,6 +112,12 @@ const routes: Array<RouteRecordRaw> = [
         component: () => import("@features/devices/tabs/Logs.vue"),
         meta: { feature: "device-details" },
       },
+      {
+        path: "speedtest",
+        name: "devices.show.speedtest",
+        component: () => import("@features/devices/tabs/SpeedTest.vue"),
+        meta: { feature: "device-details" },
+      },
     ],
   },
   {

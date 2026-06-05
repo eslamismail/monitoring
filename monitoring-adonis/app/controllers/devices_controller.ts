@@ -109,6 +109,15 @@ export default class DevicesController extends BaseController {
   }
 
   /**
+   * Run a speed test for a local agent device.
+   */
+  async runSpeedTest(ctx: HttpContext) {
+    const user = ctx.auth.getUserOrFail() as User
+    const result = await this.devicesService.runSpeedTest(ctx.params.id, user)
+    return this.success(ctx, result)
+  }
+
+  /**
    * Toggle device status (enable/disable).
    */
   async toggleStatus(ctx: HttpContext) {

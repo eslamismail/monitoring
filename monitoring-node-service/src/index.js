@@ -3,6 +3,7 @@ import express from "express";
 import dotenv from "dotenv";
 import { SystemCollector } from "./collector.js";
 import multer from "multer";
+import cors from "cors";
 import { handleUpdate } from "./updater.js";
 
 dotenv.config({ override: true });
@@ -25,6 +26,7 @@ const app = express();
 const port = process.env.PORT || 3001;
 const collector = new SystemCollector();
 const upload = multer({ dest: "temp/" }); // Multer configuration for file uploads
+app.use(cors());
 app.use(express.json());
 
 // Basic Auth & Logging Middleware
@@ -62,6 +64,22 @@ app.use((req, res, next) => {
 
 app.get("/health", (req, res) => {
   res.json({ status: "OK", timestamp: new Date().toISOString() });
+});
+
+app.get("/speedtest/ping", (req, res) => {
+  res.send("pong");
+});
+
+app.get("/speedtest/download", (req, res) => {
+  const size = parseInt(req.query.size) || 10485760; // Default 10MB
+  const buffer = Buffer.alloc(Math.min(size, 104857600)); // Cap at 100MB
+  res.setHeader("Content-Type", "application/octet-stream");
+  res.setHeader("Content-Length", buffer.length);
+  res.send(buffer);
+});
+
+app.post("/speedtest/upload", express.raw({ type: '*/*', limit: '100mb' }), (req, res) => {
+  res.json({ received: req.body ? req.body.length : 0 });
 });
 
 app.get("/system", async (req, res) => {
