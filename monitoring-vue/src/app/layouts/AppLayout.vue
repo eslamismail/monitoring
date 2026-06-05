@@ -233,9 +233,13 @@ const managementNavItems = computed(() => {
   });
 });
 
-const isActive = (routeName: any) =>
-  route.name === routeName ||
-  (route.name && route.name.toString().startsWith(routeName.split(".")[0]));
+const isActive = (routeName: any) => {
+  if (route.name === routeName) return true;
+  if (!route.name) return false;
+  const prefix = routeName.split(".")[0];
+  if (prefix === "tools") return false;
+  return route.name.toString().startsWith(prefix);
+};
 
 onUnmounted(() => {
   socket.off("connect", fetchIncidentsCount);
