@@ -1,5 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import fs from 'node:fs'
+import { execSync } from 'node:child_process'
 import archiver from 'archiver'
 import Device from '#models/device'
 import DeviceDatabase from '#models/device_database'
@@ -21,6 +23,15 @@ export default class AgentService implements DeviceProtocolService {
     const projectRoot = path.resolve(__dirname, '..', '..')
     const agentDir = path.resolve(projectRoot, '..', 'monitoring-node-service')
 
+    // Run build before creating archive to ensure we pack the latest code
+    try {
+      logger.info('[AgentService] Running build for node agent...')
+      execSync('npm run build', { cwd: agentDir, stdio: 'ignore' })
+      logger.info('[AgentService] Node agent build completed.')
+    } catch (err: any) {
+      logger.error(`[AgentService] Failed to build node agent: ${err.message}`)
+    }
+
     const archive = archiver('zip', { zlib: { level: 6 } })
 
     archive.on('warning', (err) => {
@@ -36,9 +47,10 @@ export default class AgentService implements DeviceProtocolService {
     })
 
     archive.directory(path.join(agentDir, 'dist/'), 'dist')
-    // archive.directory(path.join(agentDir, 'node_modules/'), 'node_modules')
+    if (fs.existsSync(path.join(agentDir, 'src'))) {
+      archive.directory(path.join(agentDir, 'src/'), 'src')
+    }
     archive.file(path.join(agentDir, 'package.json'), { name: 'package.json' })
-    // archive.file(path.join(agentDir, 'package-lock.json'), { name: 'package-lock.json' })
     archive.file(path.join(agentDir, '.env.example'), { name: '.env.example' })
 
     archive.finalize()

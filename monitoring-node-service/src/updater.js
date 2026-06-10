@@ -37,6 +37,23 @@ export async function handleUpdate(req, res) {
       if (!resolvedEntryPath.startsWith(resolvedTargetDir)) {
         throw new Error(`Potential Zip Slip attack detected: ${entry.entryName}`);
       }
+
+      // On Windows, if the file exists and is locked, rename it to .bak first
+      if (process.platform === "win32" && fs.existsSync(resolvedEntryPath)) {
+        try {
+          const bakPath = resolvedEntryPath + ".bak";
+          if (fs.existsSync(bakPath)) {
+            try {
+              fs.unlinkSync(bakPath);
+            } catch {
+              // ignore if backup is also locked
+            }
+          }
+          fs.renameSync(resolvedEntryPath, bakPath);
+        } catch (err) {
+          console.warn(`[Updater] Could not rename ${entry.entryName}: ${err.message}`);
+        }
+      }
     }
 
     zip.extractAllTo(targetDir, /* overwrite */ true);
@@ -62,7 +79,9 @@ export async function handleUpdate(req, res) {
     // PM2 (Restart=always) or systemd will bring the service back up immediately.
     res.on("finish", () => {
       console.log("[Updater] Response sent. Exiting for restart...");
-      process.exit(0);
+      setTimeout(() => {
+        process.exit(0);
+      }, 1000);
     });
   } catch (error) {
     console.error("[Updater] Update failed:", error.message);
