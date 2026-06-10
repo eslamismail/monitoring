@@ -143,7 +143,14 @@ export default class AlertEngineService {
 
     if (parent) {
       // Always attach as a child under the existing parent
-      const child = await this.createIncident(alert, value, device, source, customMessage, parent.id)
+      const child = await this.createIncident(
+        alert,
+        value,
+        device,
+        source,
+        customMessage,
+        parent.id
+      )
 
       // Keep the parent status in sync: if it was resolved, re-open it
       if (parent.status === IncidentStatus.RESOLVED) {

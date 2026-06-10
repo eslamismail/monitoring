@@ -12,7 +12,7 @@
     "build": "node ace build && node scripts/obfuscate.js",
     "obfuscate": "node scripts/obfuscate.js",
     "predev": "rimraf build",
-    "dev": "node ace serve --watch",
+    "dev": "node scripts/dev.js",
     "test": "node ace test",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -113,5 +113,12 @@
       "./app/middleware/*.ts"
     ]
   },
-  "prettier": "@adonisjs/prettier-config"
+  "prettier": "@adonisjs/prettier-config",
+  "adonisjs": {
+    "assembler": {
+      "nodeArgs": [
+        "--import=ts-node-maintained/register/esm"
+      ]
+    }
+  }
 }

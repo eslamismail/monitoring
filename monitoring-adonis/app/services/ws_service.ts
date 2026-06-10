@@ -191,8 +191,12 @@ class WsService {
         const deviceMatch = /^room:device:(\d+)$/.exec(room)
         if (deviceMatch) {
           const deviceId = Number.parseInt(deviceMatch[1]!, 10)
-          this.startDockerPolling(deviceId).catch((err) => logger.error(`Error starting Docker polling: ${err.message}`))
-          this.startConnectionsPolling(deviceId).catch((err) => logger.error(`Error starting Connections polling: ${err.message}`))
+          this.startDockerPolling(deviceId).catch((err) =>
+            logger.error(`Error starting Docker polling: ${err.message}`)
+          )
+          this.startConnectionsPolling(deviceId).catch((err) =>
+            logger.error(`Error starting Connections polling: ${err.message}`)
+          )
         }
 
         if (room === 'admin:logs') {

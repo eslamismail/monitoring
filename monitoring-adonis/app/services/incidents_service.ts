@@ -183,13 +183,11 @@ export default class IncidentsService {
     if (notes) inc.notes = notes
     await inc.save()
 
-    await Incident.query()
-      .where('parent_id', inc.id)
-      .update({
-        status: IncidentStatus.ACKNOWLEDGED,
-        acknowledged_at: new Date(),
-        acknowledged_by: user.id,
-      })
+    await Incident.query().where('parent_id', inc.id).update({
+      status: IncidentStatus.ACKNOWLEDGED,
+      acknowledged_at: new Date(),
+      acknowledged_by: user.id,
+    })
 
     const stats = await this.getStats(user)
     if (inc.user_id != null) {
@@ -219,12 +217,10 @@ export default class IncidentsService {
     if (notes) inc.notes = notes
     await inc.save()
 
-    await Incident.query()
-      .where('parent_id', inc.id)
-      .update({
-        status: IncidentStatus.RESOLVED,
-        resolved_at: new Date(),
-      })
+    await Incident.query().where('parent_id', inc.id).update({
+      status: IncidentStatus.RESOLVED,
+      resolved_at: new Date(),
+    })
 
     const stats = await this.getStats(user)
     if (inc.user_id != null) {

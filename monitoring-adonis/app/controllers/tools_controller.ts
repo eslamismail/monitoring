@@ -50,8 +50,8 @@ export default class ToolsController extends BaseController {
    */
   async speedtestUpload(ctx: HttpContext) {
     const req = ctx.request.request
-    
-    // Manually consume the request body stream to ensure we wait 
+
+    // Manually consume the request body stream to ensure we wait
     // for the full upload before returning a response.
     return new Promise<void>((resolve, reject) => {
       req.on('data', () => {

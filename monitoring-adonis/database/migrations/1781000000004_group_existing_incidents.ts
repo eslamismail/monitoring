@@ -44,4 +44,3 @@ export default class extends BaseSchema {
     await this.db.rawQuery('UPDATE incidents SET parent_id = NULL')
   }
 }
-

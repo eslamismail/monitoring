@@ -49,8 +49,9 @@ export default class ActiveUsersCollector implements MetricCollector {
         if (!existingGeoCache.has(conn.ip)) {
           const existingGeo = await DeviceActiveUser.query()
             .where('ip_address', conn.ip)
-            .whereNotNull('city')
-            .orWhereNotNull('latitude')
+            .andWhere((q) => {
+              q.whereNotNull('city').orWhereNotNull('latitude')
+            })
             .first()
 
           if (existingGeo) {

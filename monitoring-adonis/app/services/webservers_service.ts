@@ -6,9 +6,7 @@ import WinrmService from './winrm_service.js'
 
 @inject()
 export default class WebserversService {
-  constructor(
-    private winrmService: WinrmService
-  ) {}
+  constructor(private winrmService: WinrmService) {}
 
   private getAgentBaseUrl(device: Device): string {
     const protocol = device.agent_use_https ? 'https' : 'http'
@@ -282,7 +280,9 @@ export default class WebserversService {
             await this.winrmService.executeForensicQuery(device, cmd)
             return true
           } catch (err) {
-            logger.error(`WinRM service ${action} failed for Apache (tried Apache2.4 and httpd): ${e.message}`)
+            logger.error(
+              `WinRM service ${action} failed for Apache (tried Apache2.4 and httpd): ${e.message}`
+            )
             return false
           }
         }
