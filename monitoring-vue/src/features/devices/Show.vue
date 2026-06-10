@@ -283,6 +283,24 @@ const fetchData = async () => {
           Object.assign(liveLatestMetrics.custom, latest.custom);
         if (latest.database)
           Object.assign(liveLatestMetrics.database, latest.database);
+
+        if (latest.network_in || latest.network_out) {
+          const newNetworkStats = {};
+          if (latest.network_in) {
+            Object.entries(latest.network_in).forEach(([iface, m]) => {
+              if (!newNetworkStats[iface]) newNetworkStats[iface] = {};
+              newNetworkStats[iface].in = m;
+            });
+          }
+          if (latest.network_out) {
+            Object.entries(latest.network_out).forEach(([iface, m]) => {
+              if (!newNetworkStats[iface]) newNetworkStats[iface] = {};
+              newNetworkStats[iface].out = m;
+            });
+          }
+          for (const key in liveNetworkStats) delete liveNetworkStats[key];
+          Object.assign(liveNetworkStats, newNetworkStats);
+        }
       }
     }
   } catch (err) {

@@ -47,6 +47,9 @@ export default class ActiveUsersCollector implements MetricCollector {
         if (!conn.ip || conn.ip === 'unknown' || this.ipService.isPrivate(conn.ip)) continue
 
         if (!existingGeoCache.has(conn.ip)) {
+          // Set to null first to prevent duplicate DB queries for the same IP in this loop
+          existingGeoCache.set(conn.ip, null)
+
           const existingGeo = await DeviceActiveUser.query()
             .where('ip_address', conn.ip)
             .andWhere((q) => {
@@ -95,8 +98,9 @@ export default class ActiveUsersCollector implements MetricCollector {
         })
         .map((conn) => {
           let geoData = {}
-          if (existingGeoCache.has(conn.ip)) {
-            geoData = existingGeoCache.get(conn.ip)
+          const cached = existingGeoCache.get(conn.ip)
+          if (cached) {
+            geoData = cached
           } else {
             const lookup = batchResults.get(conn.ip)
             if (lookup) {

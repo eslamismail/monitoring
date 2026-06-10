@@ -157,7 +157,7 @@ export default class AgentService implements DeviceProtocolService {
 
     return network.map((iface: any) => ({
       name: iface.name ?? null,
-      status: iface.operstate === 'up' ? 'up' : 'down',
+      status: iface.status === 'up' ? 'up' : 'down',
       in_octets: Number(iface.in_octets) || 0,
       out_octets: Number(iface.out_octets) || 0,
     }))

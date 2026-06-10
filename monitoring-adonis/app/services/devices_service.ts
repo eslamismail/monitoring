@@ -444,7 +444,7 @@ export default class DevicesService {
       }
 
       const type = m.metric_type
-      if ((type === 'disk' || type === 'custom' || type === 'database') && m.identifier) {
+      if ((type === 'disk' || type === 'custom' || type === 'database' || type.startsWith('network')) && m.identifier) {
         if (!result[m.device_id][type]) result[m.device_id][type] = {}
         result[m.device_id][type][m.identifier] = data
       } else {
