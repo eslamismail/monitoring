@@ -90,8 +90,8 @@ pipeline {
                     echo "Deploying Backend to ${backendPath}..."
                     sh "sudo mkdir -p ${backendPath}"
                     sh "sudo chown -R jenkins:jenkins ${backendPath}"
-                    // Stop service before sync — force kill if graceful stop takes too long
-                    sh 'sudo systemctl kill -s SIGKILL monitoring-backend'
+                    // Stop service before sync — force stop and ignore failure if already inactive
+                    sh 'sudo systemctl stop monitoring-backend || true'
                     sh "rsync -rlptD --delete --exclude '.env' monitoring-adonis/build/ ${backendPath}/"
                     sh "cp -f monitoring-adonis/pnpm-workspace.yaml ${backendPath}/pnpm-workspace.yaml"
                     // NOTE: .env is excluded from rsync --delete and NOT copied from workspace.
@@ -116,7 +116,7 @@ pipeline {
                     sh "sudo mkdir -p ${nodeServicePath}/temp"
                     sh "sudo chown -R jenkins:jenkins ${nodeServicePath}"
                     // Stop service before sync to avoid file locks
-                    sh "sudo systemctl kill -s SIGKILL monitoring-node-service || true"
+                    sh "sudo systemctl stop monitoring-node-service || true"
                     sh "rsync -rlptD --delete --exclude 'node_modules' --exclude 'src .env' --exclude 'build.js' monitoring-node-service/ ${nodeServicePath}/"
                     sh "cp -f monitoring-node-service/pnpm-workspace.yaml ${nodeServicePath}/pnpm-workspace.yaml"
                    
