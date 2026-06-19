@@ -56,8 +56,18 @@ export function useSocket() {
     socketStore.disconnect();
   };
 
+  const handleReconnect = () => {
+    for (const room of joinedRooms) {
+      socket.emit("join", room);
+      console.log(`[Socket] Re-joining room on reconnect: ${room}`);
+    }
+  };
+
+  socket.on("connect", handleReconnect);
+
   // Cleanup on unmount: remove all listeners and leave joined rooms
   onUnmounted(() => {
+    socket.off("connect", handleReconnect);
     for (const { event, handler } of listeners) {
       socket.off(event, handler);
     }

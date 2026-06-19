@@ -153,7 +153,8 @@ export default class AlertEngineService {
       )
 
       // Keep the parent status in sync: if it was resolved, re-open it
-      if (parent.status === IncidentStatus.RESOLVED) {
+      const wasResolved = parent.status === IncidentStatus.RESOLVED
+      if (wasResolved) {
         parent.status = IncidentStatus.OPEN
         parent.resolved_at = null as any
         parent.notes = null as any
@@ -165,7 +166,9 @@ export default class AlertEngineService {
       parent.message = child.message
       await parent.save()
 
-      if (device.user_id) {
+      if (wasResolved) {
+        await this.emitIncidentNotifications(parent, device, alert)
+      } else if (device.user_id) {
         const stats = await this.getIncidentStats(device.user_id)
         await this.broadcastService.emitToUser(device.user_id, 'incident.updated', {
           incident_id: parent.id,

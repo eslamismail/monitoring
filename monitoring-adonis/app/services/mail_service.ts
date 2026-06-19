@@ -103,19 +103,22 @@ export default class MailService {
     }
 
     const transport = await this.createTransport()
+    try {
+      const html = await this.edge.render('emails/test', {
+        time: new Date().toISOString(),
+      })
 
-    const html = await this.edge.render('emails/test', {
-      time: new Date().toISOString(),
-    })
+      await transport.sendMail({
+        from: fromAddress,
+        to: notificationEmail,
+        subject: 'MonitorApp – SMTP Test',
+        html,
+      })
 
-    await transport.sendMail({
-      from: fromAddress,
-      to: notificationEmail,
-      subject: 'MonitorApp – SMTP Test',
-      html,
-    })
-
-    logger.info(`Test email sent to ${notificationEmail}`)
+      logger.info(`Test email sent to ${notificationEmail}`)
+    } finally {
+      transport.close()
+    }
   }
 
   /**
@@ -198,24 +201,39 @@ export default class MailService {
     logger.info(`Sending alert email for incident ${incident.id} to: ${toAddresses}`)
     const transport = await this.createTransport()
 
-    const isCritical = incident.severity === AlertSeverity.CRITICAL
+    try {
+      const isCritical = incident.severity === AlertSeverity.CRITICAL
 
-    const html = await this.edge.render('emails/alert', {
-      severityColor: isCritical ? '#dc2626' : '#d97706',
-      deviceName: device.name,
-      deviceIp: device.ip_address,
-      severity: incident.severity.toUpperCase(),
-      message: incident.message,
-      time: incident.triggered_at.toISO(),
-    })
+      let timeStr: string = ''
+      if (incident.triggered_at) {
+        if (typeof incident.triggered_at.toISO === 'function') {
+          timeStr = incident.triggered_at.toISO() || ''
+        } else if (incident.triggered_at instanceof Date) {
+          timeStr = incident.triggered_at.toISOString()
+        } else {
+          timeStr = String(incident.triggered_at)
+        }
+      }
 
-    await transport.sendMail({
-      from: fromAddress,
-      to: toAddresses,
-      subject: `[${incident.severity.toUpperCase()}] Device Alert: ${device.name}`,
-      html,
-    })
+      const html = await this.edge.render('emails/alert', {
+        severityColor: isCritical ? '#dc2626' : '#d97706',
+        deviceName: device.name,
+        deviceIp: device.ip_address,
+        severity: incident.severity.toUpperCase(),
+        message: incident.message,
+        time: timeStr,
+      })
 
-    logger.info(`Alert email sent to ${toAddresses} for incident ${incident.id}`)
+      await transport.sendMail({
+        from: fromAddress,
+        to: toAddresses,
+        subject: `[${incident.severity.toUpperCase()}] Device Alert: ${device.name}`,
+        html,
+      })
+
+      logger.info(`Alert email sent to ${toAddresses} for incident ${incident.id}`)
+    } finally {
+      transport.close()
+    }
   }
 }

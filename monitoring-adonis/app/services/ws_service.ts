@@ -122,7 +122,7 @@ class WsService {
         maxDisconnectionDuration: 2 * 60 * 1000,
         skipMiddlewares: true,
       },
-    })
+    } as any)
 
     this.io.use(async (socket, next) => {
       try {
@@ -242,12 +242,12 @@ class WsService {
               const deviceId = Number.parseInt(deviceMatch[1]!, 10)
               // Use a short delay or process.nextTick to ensure the socket is counted as "gone" from the room
               process.nextTick(() => {
-                this.stopDockerPolling(deviceId).catch((err) => logger.error(err))
-                this.stopConnectionsPolling(deviceId).catch((err) => logger.error(err))
+                this.stopDockerPolling(deviceId, socket.id).catch((err) => logger.error(err))
+                this.stopConnectionsPolling(deviceId, socket.id).catch((err) => logger.error(err))
               })
             } else if (room === 'admin:logs') {
               process.nextTick(() => {
-                this.stopLogPolling().catch((err) => logger.error(err))
+                this.stopLogPolling(socket.id).catch((err) => logger.error(err))
               })
             }
           }
@@ -282,11 +282,12 @@ class WsService {
     this.dockerPollers.set(deviceId, timer)
   }
 
-  private async stopDockerPolling(deviceId: number) {
+  private async stopDockerPolling(deviceId: number, excludeSocketId?: string) {
     const room = `room:device:${deviceId}`
     // Check if ANY connected socket still has this device in their subscriptions
     const allSockets = await this.io?.fetchSockets()
     const stillInterested = allSockets?.some((s) => {
+      if (excludeSocketId && s.id === excludeSocketId) return false
       const subs = s.data?.subscriptions as Set<string> | undefined
       return subs?.has(room)
     })
@@ -414,10 +415,11 @@ class WsService {
     }, 1500)
   }
 
-  private async stopLogPolling() {
+  private async stopLogPolling(excludeSocketId?: string) {
     const room = 'admin:logs'
     const allSockets = await this.io?.fetchSockets()
     const stillInterested = allSockets?.some((s) => {
+      if (excludeSocketId && s.id === excludeSocketId) return false
       const subs = s.data?.subscriptions as Set<string> | undefined
       return subs?.has(room)
     })
@@ -444,10 +446,11 @@ class WsService {
     this.connectionsPollers.set(deviceId, timer)
   }
 
-  private async stopConnectionsPolling(deviceId: number) {
+  private async stopConnectionsPolling(deviceId: number, excludeSocketId?: string) {
     const room = `room:device:${deviceId}`
     const allSockets = await this.io?.fetchSockets()
     const stillInterested = allSockets?.some((s) => {
+      if (excludeSocketId && s.id === excludeSocketId) return false
       const subs = s.data?.subscriptions as Set<string> | undefined
       return subs?.has(room)
     })
