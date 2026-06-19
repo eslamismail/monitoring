@@ -125,23 +125,8 @@ def get_ts(m: Dict[str, Any]) -> float:
         return time.time()
 
 def get_device_path(device_id: int, device_name: str = None) -> str:
-    # If device_name is provided, construct the target folder name
-    if device_name:
-        # Sanitize device name: alphanumeric, spaces, dashes, underscores only
-        safe_name = "".join([c for c in device_name if c.isalnum() or c in (" ", "-", "_")]).strip()
-        folder_name = f"{safe_name} - {device_id}"
-    else:
-        # Fallback/Backward compatibility: 
-        # Search for any directory in STORAGE_PATH that ends with " - {device_id}"
-        folder_name = str(device_id)
-        if os.path.exists(STORAGE_PATH):
-            suffix = f" - {device_id}"
-            for item in os.listdir(STORAGE_PATH):
-                item_path = os.path.join(STORAGE_PATH, item)
-                if os.path.isdir(item_path) and item.endswith(suffix):
-                    folder_name = item
-                    break
-    
+    # Construct folder name by device_id only
+    folder_name = str(device_id)
     path = os.path.join(STORAGE_PATH, folder_name)
     try:
         if not os.path.exists(path):
