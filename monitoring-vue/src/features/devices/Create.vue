@@ -23,6 +23,7 @@ const {
   removeCustomMetric,
   addDatabase,
   removeDatabase,
+  jumpToErrorStep,
 } = useDeviceForm();
 
 const submit = async () => {
@@ -34,7 +35,9 @@ const submit = async () => {
   } catch (err) {
     if (err.response?.status === 422) {
       errors.value = err.response.data.errors;
+      jumpToErrorStep(Object.keys(errors.value));
     } else {
+      errors.value = { general: err.message || "An unexpected error occurred." };
     }
   } finally {
     processing.value = false;

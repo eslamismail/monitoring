@@ -246,6 +246,25 @@ export function useDeviceForm() {
     form.databases.splice(index, 1);
   };
 
+  const jumpToErrorStep = (errorKeys: string[]) => {
+    if (!errorKeys || errorKeys.length === 0) return;
+    const firstKey = errorKeys[0];
+    if (["name", "ip_address", "connection_type"].includes(firstKey)) {
+      step.value = 1;
+    } else if (
+      firstKey.startsWith("snmp_") ||
+      firstKey.startsWith("winrm_") ||
+      firstKey.startsWith("agent_")
+    ) {
+      step.value = 2;
+    } else if (firstKey.startsWith("databases") && form.db_monitor) {
+      step.value = 3;
+    } else {
+      // Final step fields
+      step.value = form.db_monitor ? 5 : 4;
+    }
+  };
+
   return {
     step,
     testing,
@@ -262,5 +281,6 @@ export function useDeviceForm() {
     addDatabase,
     removeDatabase,
     populateFromDevice,
+    jumpToErrorStep,
   };
 }

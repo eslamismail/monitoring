@@ -105,6 +105,31 @@ const setPort = (val) => emit("update:currentPort", val);
       <!-- Main Form Area -->
       <v-col cols="12" md="8" lg="9">
         <v-card class="wizard-content py-8 px-8" flat border>
+          <!-- General/Validation Errors Display -->
+          <v-alert
+            v-if="errors && errors.general"
+            type="error"
+            variant="tonal"
+            class="mb-6 animate__animated animate__fadeIn"
+            closable
+          >
+            {{ errors.general }}
+          </v-alert>
+          <v-alert
+            v-else-if="errors && Object.keys(errors).length > 0"
+            type="error"
+            variant="tonal"
+            class="mb-6 animate__animated animate__fadeIn"
+            closable
+          >
+            <div class="text-subtitle-2 font-weight-bold">
+              Form Validation Failed
+            </div>
+            <p class="text-caption mb-0">
+              Please correct the errors in the configuration steps before submitting.
+            </p>
+          </v-alert>
+
           <v-window :model-value="step">
             <!-- Step 1: Basic Info -->
             <v-window-item :value="1">
@@ -281,6 +306,7 @@ const setPort = (val) => emit("update:currentPort", val);
                     type="number"
                     variant="outlined"
                     bg-color="surface"
+                    :error-messages="errors.snmp_port || errors.winrm_port || errors.agent_port"
                     :placeholder="
                       form.connection_type === 'snmp'
                         ? '161'
@@ -562,6 +588,7 @@ const setPort = (val) => emit("update:currentPort", val);
                       bg-color="surface"
                       hint="5985 for HTTP, 5986 for HTTPS"
                       persistent-hint
+                      :error-messages="errors.winrm_port"
                     />
                   </v-col>
                   <v-col cols="12" sm="4" class="d-flex align-center">
@@ -625,6 +652,7 @@ const setPort = (val) => emit("update:currentPort", val);
                       bg-color="surface"
                       hint="Default is 3001"
                       persistent-hint
+                      :error-messages="errors.agent_port"
                     />
                   </v-col>
                   <v-col cols="12" sm="4" class="d-flex align-center">

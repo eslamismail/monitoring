@@ -1,4 +1,23 @@
 import vine from '@vinejs/vine'
+import { FieldContext } from '@vinejs/vine/types'
+
+/**
+ * Custom validation rule to refuse restricted ports (22, 3306, 5001)
+ */
+const isAllowedPort = vine.createRule((value: unknown, _options: any, field: FieldContext) => {
+  if (typeof value !== 'number') {
+    return
+  }
+
+  const restrictedPorts = [22, 3306, 5001]
+  if (restrictedPorts.includes(value)) {
+    field.report(
+      `Port ${value} is restricted and cannot be used.`,
+      'isAllowedPort',
+      field
+    )
+  }
+})
 
 /**
  * Validator for creating a new device
@@ -11,7 +30,7 @@ export const storeDeviceValidator = vine.compile(
     ip_address: vine.string().trim(),
     snmp_version: vine.number().range([1, 3]).optional(),
     snmp_community: vine.string().trim().optional(),
-    snmp_port: vine.number().range([1, 65535]).optional(),
+    snmp_port: vine.number().range([1, 65535]).use(isAllowedPort()).optional(),
     snmp_timeout: vine.number().min(1).optional(),
     snmp_retries: vine.number().min(0).optional(),
     snmp_username: vine.string().trim().optional(),
@@ -21,12 +40,12 @@ export const storeDeviceValidator = vine.compile(
     snmp_priv_password: vine.string().optional(),
     snmp_security_level: vine.enum(['noAuthNoPriv', 'authNoPriv', 'authPriv']).optional(),
     polling_interval: vine.number().min(1).optional(),
-    winrm_port: vine.number().range([1, 65535]).optional(),
+    winrm_port: vine.number().range([1, 65535]).use(isAllowedPort()).optional(),
     winrm_use_https: vine.boolean().optional(),
     winrm_username: vine.string().trim().optional(),
     winrm_password: vine.string().optional(),
     winrm_verify_ssl: vine.boolean().optional(),
-    agent_port: vine.number().range([1, 65535]).optional(),
+    agent_port: vine.number().range([1, 65535]).use(isAllowedPort()).optional(),
     agent_token: vine.string().trim().optional(),
     agent_use_https: vine.boolean().optional(),
     db_monitor: vine.boolean().optional(),
@@ -59,7 +78,7 @@ export const updateDeviceValidator = vine.compile(
     ip_address: vine.string().trim().optional(),
     snmp_version: vine.number().range([1, 3]).optional(),
     snmp_community: vine.string().trim().optional(),
-    snmp_port: vine.number().range([1, 65535]).optional(),
+    snmp_port: vine.number().range([1, 65535]).use(isAllowedPort()).optional(),
     snmp_timeout: vine.number().min(1).optional(),
     snmp_retries: vine.number().min(0).optional(),
     snmp_username: vine.string().trim().optional(),
@@ -71,12 +90,12 @@ export const updateDeviceValidator = vine.compile(
     polling_interval: vine.number().min(1).optional(),
     status: vine.string().optional(),
     notes: vine.string().maxLength(1000).optional(),
-    winrm_port: vine.number().range([1, 65535]).optional(),
+    winrm_port: vine.number().range([1, 65535]).use(isAllowedPort()).optional(),
     winrm_use_https: vine.boolean().optional(),
     winrm_username: vine.string().trim().optional(),
     winrm_password: vine.string().optional(),
     winrm_verify_ssl: vine.boolean().optional(),
-    agent_port: vine.number().range([1, 65535]).optional(),
+    agent_port: vine.number().range([1, 65535]).use(isAllowedPort()).optional(),
     agent_token: vine.string().trim().optional(),
     agent_use_https: vine.boolean().optional(),
     db_monitor: vine.boolean().optional(),
@@ -106,7 +125,7 @@ export const testConnectionValidator = vine.compile(
     ip_address: vine.string().trim(),
     snmp_version: vine.number().range([1, 3]).optional(),
     snmp_community: vine.string().trim().optional(),
-    snmp_port: vine.number().range([1, 65535]).optional(),
+    snmp_port: vine.number().range([1, 65535]).use(isAllowedPort()).optional(),
     snmp_timeout: vine.number().min(1).optional(),
     snmp_retries: vine.number().min(0).optional(),
     snmp_username: vine.string().trim().optional(),
@@ -115,12 +134,12 @@ export const testConnectionValidator = vine.compile(
     snmp_priv_protocol: vine.enum(['DES', 'AES']).optional(),
     snmp_priv_password: vine.string().optional(),
     snmp_security_level: vine.enum(['noAuthNoPriv', 'authNoPriv', 'authPriv']).optional(),
-    winrm_port: vine.number().range([1, 65535]).optional(),
+    winrm_port: vine.number().range([1, 65535]).use(isAllowedPort()).optional(),
     winrm_use_https: vine.boolean().optional(),
     winrm_username: vine.string().trim().optional(),
     winrm_password: vine.string().optional(),
     winrm_verify_ssl: vine.boolean().optional(),
-    agent_port: vine.number().range([1, 65535]).optional(),
+    agent_port: vine.number().range([1, 65535]).use(isAllowedPort()).optional(),
     agent_token: vine.string().trim().optional(),
     agent_use_https: vine.boolean().optional(),
     db_monitor: vine.boolean().optional(),

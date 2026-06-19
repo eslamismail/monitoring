@@ -27,6 +27,7 @@ const {
   addDatabase,
   removeDatabase,
   populateFromDevice,
+  jumpToErrorStep,
 } = useDeviceForm();
 
 // Eagerly load API requests immediately before the component is mounted
@@ -58,7 +59,9 @@ const submit = async () => {
   } catch (err) {
     if (err.response?.status === 422) {
       errors.value = err.response.data.errors;
+      jumpToErrorStep(Object.keys(errors.value));
     } else {
+      errors.value = { general: err.message || "An unexpected error occurred." };
     }
   } finally {
     processing.value = false;
