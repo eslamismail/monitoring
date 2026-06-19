@@ -649,6 +649,12 @@ export default class MetricCollectorService {
 
       // Simple cleanup for now. Recommendation: use node ace downsample:metrics via cron.
       await db.from('metrics').where('collected_at', '<', cutoff).delete()
+
+      // Cleanup old inactive active users connection history
+      await db.from('device_active_users')
+        .where('is_active', false)
+        .where('last_access', '<', cutoff)
+        .delete()
     } catch (e: any) {
       logger.error(`Data retention cleanup failed: ${e.message}`)
     }

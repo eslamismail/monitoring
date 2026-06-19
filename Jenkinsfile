@@ -86,6 +86,9 @@ pipeline {
                     def nodeServicePath = '/var/www/html/monitoring-node-service'
                     def mlServicePath = '/var/www/html/monitoring-ml'
 
+                    // Reload systemd daemon to prevent warnings about changed unit files on disk
+                    sh 'sudo systemctl daemon-reload'
+
                     // Deploy Backend (Adonis)
                     echo "Deploying Backend to ${backendPath}..."
                     sh "sudo mkdir -p ${backendPath}"
