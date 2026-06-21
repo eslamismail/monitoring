@@ -766,7 +766,7 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                   <div
                     class="d-flex flex-wrap align-center justify-space-between position-relative z-1 gap-4"
                   >
-                    <div class="flex-grow-1" style="min-width: 140px">
+                    <div class="flex-grow-1" style="min-width: 200px; flex: 1 1 200px;">
                       <div
                         class="text-[10px] font-black opacity-30 tracking-widest text-uppercase mb-2"
                       >
@@ -831,21 +831,25 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                       </div>
                     </div>
 
-                    <div class="d-flex align-center gap-4">
+                    <div
+                      class="d-flex align-center justify-center gap-4 pa-3 px-4 rounded-xl mt-4 mt-sm-0 flex-grow-1 flex-sm-grow-0"
+                      style="background: rgba(var(--v-theme-surface), 0.25); border: 1px solid rgba(var(--v-theme-on-surface), 0.08); backdrop-filter: blur(8px); min-width: 180px;"
+                    >
                       <!-- Model Accuracy Circular Progress -->
-                      <div class="text-center d-flex flex-column align-center">
+                      <div class="d-flex flex-column align-center" style="width: 76px;">
                         <div
-                          class="trust-meter-modern mb-2 position-relative neural-trust-gauge rounded-circle pa-1"
+                          class="trust-meter-modern mb-2 position-relative rounded-circle pa-1"
+                          style="background: radial-gradient(circle at center, rgba(var(--v-theme-info), 0.2) 0%, transparent 70%); border: 1px solid rgba(var(--v-theme-info), 0.1);"
                         >
                           <v-progress-circular
                             :model-value="server.prediction.accuracy !== undefined ? server.prediction.accuracy : 95"
                             color="info"
-                            size="72"
-                            width="6"
+                            size="48"
+                            width="4"
                           >
                             <div class="text-center">
                               <span
-                                class="text-[18px] font-black font-mono leading-none text-info"
+                                class="text-[11px] font-black font-mono leading-none text-info"
                                 >{{
                                   Math.round(
                                     server.prediction.accuracy !== undefined
@@ -858,25 +862,31 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                           </v-progress-circular>
                         </div>
                         <span
-                          class="text-[9px] font-black opacity-40 tracking-widest uppercase"
+                          class="text-[9px] font-black opacity-50 tracking-widest uppercase text-center"
+                          style="line-height: 1;"
                           >Accuracy</span
                         >
                       </div>
 
                       <!-- Neural Trust Circular Progress -->
-                      <div class="text-center d-flex flex-column align-center">
+                      <div class="d-flex flex-column align-center" style="width: 76px;">
                         <div
-                          class="trust-meter-modern mb-2 position-relative neural-trust-gauge rounded-circle pa-1"
+                          class="trust-meter-modern mb-2 position-relative rounded-circle pa-1"
+                          :style="{
+                            background: `radial-gradient(circle at center, rgba(var(--v-theme-${getStatusColor(server.prediction.status)}), 0.2) 0%, transparent 70%)`,
+                            border: `1px solid rgba(var(--v-theme-${getStatusColor(server.prediction.status)}), 0.1)`
+                          }"
                         >
                           <v-progress-circular
                             :model-value="server.prediction.confidence_score"
                             :color="getStatusColor(server.prediction.status)"
-                            size="72"
-                            width="6"
+                            size="48"
+                            width="4"
                           >
                             <div class="text-center">
                               <span
-                                class="text-[18px] font-black font-mono leading-none"
+                                class="text-[11px] font-black font-mono leading-none"
+                                :class="`text-${getStatusColor(server.prediction.status)}`"
                                 >{{
                                   Math.round(
                                     server.prediction.confidence_score || 0,
@@ -887,8 +897,9 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                           </v-progress-circular>
                         </div>
                         <span
-                          class="text-[9px] font-black opacity-40 tracking-widest uppercase"
-                          >Neural Trust</span
+                          class="text-[9px] font-black opacity-50 tracking-widest uppercase text-center"
+                          style="line-height: 1;"
+                          >Trust</span
                         >
                       </div>
                     </div>
@@ -1487,6 +1498,12 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
 
 .trust-meter-modern {
   filter: drop-shadow(0 0 10px rgba(var(--v-theme-primary), 0.3));
+  border-radius: 50%;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.trust-meter-modern:hover {
+  transform: scale(1.05);
 }
 
 .validation-badge {

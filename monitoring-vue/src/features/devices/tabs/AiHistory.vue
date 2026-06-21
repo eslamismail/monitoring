@@ -53,17 +53,33 @@ const tableHeaders = [
       <div class="aih-summary-card">
         <div class="aih-summary-card__inner">
           <div class="aih-summary-card__stat">
-            <v-icon size="20" color="primary">mdi-shield-check</v-icon>
-            <div class="ml-3">
+            <v-progress-circular
+              :model-value="latestPrediction.confidence_score"
+              color="primary"
+              size="38"
+              width="3"
+              class="mr-3"
+            >
+              <span class="text-[9px] font-bold font-mono">{{ Math.round(latestPrediction.confidence_score || 0) }}%</span>
+            </v-progress-circular>
+            <div>
               <div class="aih-summary-card__label">Neural Confidence</div>
-              <div class="aih-summary-card__val">
+              <div class="aih-summary-card__val text-primary">
                 {{ Number(latestPrediction.confidence_score).toFixed(1) }}%
               </div>
             </div>
           </div>
           <div class="aih-summary-card__stat">
-            <v-icon size="20" color="info">mdi-bullseye-arrow</v-icon>
-            <div class="ml-3">
+            <v-progress-circular
+              :model-value="latestPrediction.accuracy !== undefined ? latestPrediction.accuracy : 95"
+              color="info"
+              size="38"
+              width="3"
+              class="mr-3"
+            >
+              <span class="text-[9px] font-bold font-mono text-info">{{ Math.round(latestPrediction.accuracy !== undefined ? latestPrediction.accuracy : 95) }}%</span>
+            </v-progress-circular>
+            <div>
               <div class="aih-summary-card__label">Model Accuracy</div>
               <div class="aih-summary-card__val text-info">
                 {{ latestPrediction.accuracy !== undefined && latestPrediction.accuracy !== null ? Number(latestPrediction.accuracy).toFixed(1) + '%' : '95.0%' }}
