@@ -122,6 +122,7 @@ export interface Prediction {
   predicted_days: number;
   predicted_date?: string;
   predicted_users: number;
+  accuracy?: number;
   status: "critical" | "warning" | "healthy" | "insufficient_data" | "training";
   solutions?: { title: string; action: string; meta?: any }[];
   reasons?: string[];

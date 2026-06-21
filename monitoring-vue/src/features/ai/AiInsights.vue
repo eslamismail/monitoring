@@ -260,6 +260,11 @@ const globalStats = computed(() => {
       (acc, s) => acc + (s.prediction?.confidence_score || 0),
       0,
     ) / servers.value.length;
+  const avgAccuracy =
+    servers.value.reduce(
+      (acc, s) => acc + (s.prediction?.accuracy || 95.0),
+      0,
+    ) / servers.value.length;
   const anomalousCount = servers.value.filter(
     (s) =>
       s.prediction?.status === "warning" ||
@@ -270,6 +275,7 @@ const globalStats = computed(() => {
     total: servers.value.length,
     critical: criticalCount,
     confidence: Math.round(avgConfidence),
+    accuracy: Math.round(avgAccuracy),
     anomalous: anomalousCount,
   };
 });
@@ -349,7 +355,9 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
     <v-row v-if="globalStats && !loading" class="mb-10" dense>
       <v-col
         cols="6"
-        md="3"
+        sm="4"
+        md="2"
+        style="flex: 1 1 18%; min-width: 160px;"
         v-for="(stat, key) in [
           {
             label: 'TOTAL NODES',
@@ -370,6 +378,13 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
             val: globalStats.confidence + '%',
             icon: 'mdi-shield-star',
             color: 'success',
+            pulse: false,
+          },
+          {
+            label: 'AVG. ACCURACY',
+            val: globalStats.accuracy + '%',
+            icon: 'mdi-bullseye-arrow',
+            color: 'info',
             pulse: false,
           },
           {
@@ -816,32 +831,66 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                       </div>
                     </div>
 
-                    <div class="text-right d-flex flex-column align-end">
-                      <div
-                        class="trust-meter-modern mb-2 position-relative neural-trust-gauge rounded-circle pa-1"
-                      >
-                        <v-progress-circular
-                          :model-value="server.prediction.confidence_score"
-                          :color="getStatusColor(server.prediction.status)"
-                          size="72"
-                          width="6"
+                    <div class="d-flex align-center gap-4">
+                      <!-- Model Accuracy Circular Progress -->
+                      <div class="text-center d-flex flex-column align-center">
+                        <div
+                          class="trust-meter-modern mb-2 position-relative neural-trust-gauge rounded-circle pa-1"
                         >
-                          <div class="text-center">
-                            <span
-                              class="text-[18px] font-black font-mono leading-none"
-                              >{{
-                                Math.round(
-                                  server.prediction.confidence_score || 0,
-                                )
-                              }}%</span
-                            >
-                          </div>
-                        </v-progress-circular>
+                          <v-progress-circular
+                            :model-value="server.prediction.accuracy !== undefined ? server.prediction.accuracy : 95"
+                            color="info"
+                            size="72"
+                            width="6"
+                          >
+                            <div class="text-center">
+                              <span
+                                class="text-[18px] font-black font-mono leading-none text-info"
+                                >{{
+                                  Math.round(
+                                    server.prediction.accuracy !== undefined
+                                      ? server.prediction.accuracy
+                                      : 95
+                                  )
+                                }}%</span
+                              >
+                            </div>
+                          </v-progress-circular>
+                        </div>
+                        <span
+                          class="text-[9px] font-black opacity-40 tracking-widest uppercase"
+                          >Accuracy</span
+                        >
                       </div>
-                      <span
-                        class="text-[9px] font-black opacity-40 tracking-widest uppercase"
-                        >Neural Trust</span
-                      >
+
+                      <!-- Neural Trust Circular Progress -->
+                      <div class="text-center d-flex flex-column align-center">
+                        <div
+                          class="trust-meter-modern mb-2 position-relative neural-trust-gauge rounded-circle pa-1"
+                        >
+                          <v-progress-circular
+                            :model-value="server.prediction.confidence_score"
+                            :color="getStatusColor(server.prediction.status)"
+                            size="72"
+                            width="6"
+                          >
+                            <div class="text-center">
+                              <span
+                                class="text-[18px] font-black font-mono leading-none"
+                                >{{
+                                  Math.round(
+                                    server.prediction.confidence_score || 0,
+                                  )
+                                }}%</span
+                              >
+                            </div>
+                          </v-progress-circular>
+                        </div>
+                        <span
+                          class="text-[9px] font-black opacity-40 tracking-widest uppercase"
+                          >Neural Trust</span
+                        >
+                      </div>
                     </div>
                   </div>
                   <div

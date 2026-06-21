@@ -37,6 +37,9 @@ export default class PredictionHistory extends BaseModel {
   declare confidence_score: number | null
 
   @column()
+  declare accuracy: number | null
+
+  @column()
   declare reconstruction_error: number | null
 
   @column({
