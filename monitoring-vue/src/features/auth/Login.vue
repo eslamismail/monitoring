@@ -122,7 +122,7 @@ import BrandLogo from "@shared/components/BrandLogo.vue";
 const auth = useAuthStore();
 const router = useRouter();
 
-const form = reactive({ email: "", password: "" });
+const form = reactive({ email: "admin@admin.com", password: "password" });
 const showPassword = ref(false);
 
 const handleLogin = async () => {
