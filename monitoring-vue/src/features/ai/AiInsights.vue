@@ -153,14 +153,14 @@ onMounted(() => {
           highlightedServers.value[deviceId] = false;
         }, 5000);
 
-        if (!trainingStates.value[deviceId]) {
-          notificationStore.success(
-            `AI Model for ${
-              event.name || servers.value[index].name || "Device"
-            } freshly calibrated`,
-            5000,
-          );
-        }
+        // if (!trainingStates.value[deviceId]) {
+        //   // notificationStore.success(
+        //   //   `AI Model for ${
+        //   //     event.name || servers.value[index].name || "Device"
+        //   //   } freshly calibrated`,
+        //   //   5000,
+        //   // );
+        // }
         return;
       }
     }
@@ -357,7 +357,7 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
         cols="6"
         sm="4"
         md="2"
-        style="flex: 1 1 18%; min-width: 160px;"
+        style="flex: 1 1 18%; min-width: 160px"
         v-for="(stat, key) in [
           {
             label: 'TOTAL NODES',
@@ -766,7 +766,10 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                   <div
                     class="d-flex flex-wrap align-center justify-space-between position-relative z-1 gap-4"
                   >
-                    <div class="flex-grow-1" style="min-width: 200px; flex: 1 1 200px;">
+                    <div
+                      class="flex-grow-1"
+                      style="min-width: 200px; flex: 1 1 200px"
+                    >
                       <div
                         class="text-[10px] font-black opacity-30 tracking-widest text-uppercase mb-2"
                       >
@@ -833,16 +836,35 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
 
                     <div
                       class="d-flex align-center justify-center gap-4 pa-3 px-4 rounded-xl mt-4 mt-sm-0 flex-grow-1 flex-sm-grow-0"
-                      style="background: rgba(var(--v-theme-surface), 0.25); border: 1px solid rgba(var(--v-theme-on-surface), 0.08); backdrop-filter: blur(8px); min-width: 180px;"
+                      style="
+                        background: rgba(var(--v-theme-surface), 0.25);
+                        border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+                        backdrop-filter: blur(8px);
+                        min-width: 180px;
+                      "
                     >
                       <!-- Model Accuracy Circular Progress -->
-                      <div class="d-flex flex-column align-center" style="width: 76px;">
+                      <div
+                        class="d-flex flex-column align-center"
+                        style="width: 76px"
+                      >
                         <div
                           class="trust-meter-modern mb-2 position-relative rounded-circle pa-1"
-                          style="background: radial-gradient(circle at center, rgba(var(--v-theme-info), 0.2) 0%, transparent 70%); border: 1px solid rgba(var(--v-theme-info), 0.1);"
+                          style="
+                            background: radial-gradient(
+                              circle at center,
+                              rgba(var(--v-theme-info), 0.2) 0%,
+                              transparent 70%
+                            );
+                            border: 1px solid rgba(var(--v-theme-info), 0.1);
+                          "
                         >
                           <v-progress-circular
-                            :model-value="server.prediction.accuracy !== undefined ? server.prediction.accuracy : 95"
+                            :model-value="
+                              server.prediction.accuracy !== undefined
+                                ? server.prediction.accuracy
+                                : 95
+                            "
                             color="info"
                             size="48"
                             width="4"
@@ -854,7 +876,7 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                                   Math.round(
                                     server.prediction.accuracy !== undefined
                                       ? server.prediction.accuracy
-                                      : 95
+                                      : 95,
                                   )
                                 }}%</span
                               >
@@ -863,18 +885,21 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                         </div>
                         <span
                           class="text-[9px] font-black opacity-50 tracking-widest uppercase text-center"
-                          style="line-height: 1;"
+                          style="line-height: 1"
                           >Accuracy</span
                         >
                       </div>
 
                       <!-- Neural Trust Circular Progress -->
-                      <div class="d-flex flex-column align-center" style="width: 76px;">
+                      <div
+                        class="d-flex flex-column align-center"
+                        style="width: 76px"
+                      >
                         <div
                           class="trust-meter-modern mb-2 position-relative rounded-circle pa-1"
                           :style="{
                             background: `radial-gradient(circle at center, rgba(var(--v-theme-${getStatusColor(server.prediction.status)}), 0.2) 0%, transparent 70%)`,
-                            border: `1px solid rgba(var(--v-theme-${getStatusColor(server.prediction.status)}), 0.1)`
+                            border: `1px solid rgba(var(--v-theme-${getStatusColor(server.prediction.status)}), 0.1)`,
                           }"
                         >
                           <v-progress-circular
@@ -898,7 +923,7 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                         </div>
                         <span
                           class="text-[9px] font-black opacity-50 tracking-widest uppercase text-center"
-                          style="line-height: 1;"
+                          style="line-height: 1"
                           >Trust</span
                         >
                       </div>
