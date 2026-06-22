@@ -50,6 +50,66 @@ class AttentionLayer(layers.Layer):
     def get_config(self):
         return super(AttentionLayer, self).get_config()
 
+class GatedLinearUnit(layers.Layer):
+    """
+    Gated Linear Unit (GLU) for adaptive information flow control.
+    """
+    def __init__(self, units, **kwargs):
+        super(GatedLinearUnit, self).__init__(**kwargs)
+        self.units = units
+        self.dense = layers.Dense(units * 2)
+
+    def call(self, inputs):
+        x = self.dense(inputs)
+        value, gate = tf.split(x, num_or_size_splits=2, axis=-1)
+        return value * tf.sigmoid(gate)
+
+    def get_config(self):
+        config = super(GatedLinearUnit, self).get_config()
+        config.update({"units": self.units})
+        return config
+
+class GatedResidualNetwork(layers.Layer):
+    """
+    Gated Residual Network (GRN) to enable skip connections and adaptive filtering.
+    """
+    def __init__(self, units, dropout_rate=0.1, **kwargs):
+        super(GatedResidualNetwork, self).__init__(**kwargs)
+        self.units = units
+        self.dropout_rate = dropout_rate
+        self.dense1 = layers.Dense(units, activation='elu')
+        self.dense2 = layers.Dense(units)
+        self.glu = GatedLinearUnit(units)
+        self.dropout = layers.Dropout(dropout_rate)
+        self.layernorm = layers.LayerNormalization()
+        self.project = None
+
+    def build(self, input_shape):
+        input_dim = input_shape[-1]
+        if input_dim != self.units:
+            self.project = layers.Dense(self.units)
+        super(GatedResidualNetwork, self).build(input_shape)
+
+    def call(self, inputs, training=None):
+        x = self.dense1(inputs)
+        x = self.dense2(x)
+        x = self.dropout(x, training=training)
+        x = self.glu(x)
+        
+        residual = inputs
+        if self.project is not None:
+            residual = self.project(residual)
+            
+        return self.layernorm(x + residual)
+
+    def get_config(self):
+        config = super(GatedResidualNetwork, self).get_config()
+        config.update({
+            "units": self.units,
+            "dropout_rate": self.dropout_rate
+        })
+        return config
+
 def calculate_solutions(metrics: Dict[str, Any], anomaly_score: float) -> List[str]:
     solutions = []
     cpu = metrics.get('cpu', 0)
@@ -292,20 +352,38 @@ class MLEngine:
         y_train = train_targets / norm_factor
         y_val = val_targets / norm_factor
 
-        # 2. Train Modern Bidirectional LSTM Predictor
-        model = Sequential([
-            layers.Input(shape=(WINDOW_SIZE, FEATURE_COUNT)),
-            layers.Bidirectional(layers.LSTM(64, return_sequences=True)),
-            layers.LayerNormalization(),
-            layers.Dropout(0.2),
-            layers.Bidirectional(layers.LSTM(32, return_sequences=True)),
-            layers.LayerNormalization(),
-            AttentionLayer(),
-            layers.Dense(16, activation='relu'),
-            layers.LayerNormalization(),
-            layers.Dropout(0.1),
-            layers.Dense(1)
-        ])
+        # 2. Train Temporal Fusion Transformer (TFT) Predictor
+        inputs = layers.Input(shape=(WINDOW_SIZE, FEATURE_COUNT))
+        
+        # Gated Residual Processing over inputs
+        x = GatedResidualNetwork(64, dropout_rate=0.2)(inputs)
+        
+        # Recurrent temporal processing (Sequence-to-Sequence layer)
+        lstm_out = layers.LSTM(64, return_sequences=True)(x)
+        lstm_out = GatedResidualNetwork(64, dropout_rate=0.2)(lstm_out)
+        
+        # Temporal Multi-Head Self-Attention
+        attn_out = layers.MultiHeadAttention(num_heads=4, key_dim=16)(lstm_out, lstm_out)
+        attn_out = layers.Dropout(0.1)(attn_out)
+        
+        # Gated skip connection around attention
+        attn_gate = GatedLinearUnit(64)(attn_out)
+        attn_combined = layers.LayerNormalization()(lstm_out + attn_gate)
+        
+        # Feed-forward processing (GRN)
+        ff_out = GatedResidualNetwork(32, dropout_rate=0.1)(attn_combined)
+        
+        # Temporal attention pooling to compress time steps
+        pooled = AttentionLayer()(ff_out)
+        
+        # Dense context projection
+        dense1 = layers.Dense(16, activation='relu')(pooled)
+        dense1 = layers.LayerNormalization()(dense1)
+        dense1 = layers.Dropout(0.1)(dense1)
+        
+        outputs = layers.Dense(1)(dense1)
+        
+        model = Model(inputs=inputs, outputs=outputs, name="Temporal_Fusion_Transformer")
         
         model.compile(
             optimizer=tf.keras.optimizers.Adam(learning_rate=ml_config.training.get("learningRate", 0.001)), 
@@ -501,7 +579,11 @@ class MLEngine:
             pass
 
         # Load resources
-        custom_objects = {"AttentionLayer": AttentionLayer}
+        custom_objects = {
+            "AttentionLayer": AttentionLayer,
+            "GatedLinearUnit": GatedLinearUnit,
+            "GatedResidualNetwork": GatedResidualNetwork
+        }
         model = self._get_resource(model_path, self._model_cache, lambda p: tf.keras.models.load_model(p, custom_objects=custom_objects))
         ae_model = self._get_resource(ae_path, self._model_cache, tf.keras.models.load_model)
         
