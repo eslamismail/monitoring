@@ -80,4 +80,45 @@ class MlConfig(BaseModel):
 ml_config = MlConfig()
 
 WINDOW_SIZE = 24 # Increased for more temporal context (one full day)
-FEATURE_COUNT = 36 # 27 original + 2 rolling_std + 1 usage_intensity + 2 rate_of_change + 4 (http/https users)
+
+FEATURE_INDICES = {
+    "cpu": 0,
+    "memory": 1,
+    "disk": 2,
+    "procs": 3,
+    "max_cp": 4,
+    "max_mp": 5,
+    "net_in": 6,
+    "net_out": 7,
+    "forecast_cpu": 8,
+    "forecast_mem": 9,
+    "forecast_net_in": 10,
+    "forecast_net_out": 11,
+    "cpu_lag_1": 12,
+    "cpu_lag_2": 13,
+    "mem_lag_1": 14,
+    "mem_lag_2": 15,
+    "cpu_diff": 16,
+    "hour_sin": 17,
+    "hour_cos": 18,
+    "day_of_week_sin": 19,
+    "day_of_week_cos": 20,
+    "cpu_cores": 21,
+    "ram_total_gb": 22,
+    "swap": 23,
+    "disk_io": 24,
+    "active_users": 25,
+    "forecast_active_users": 26,
+    "http_users": 27,
+    "forecast_http_users": 28,
+    "https_users": 29,
+    "forecast_https_users": 30,
+    "cpu_std": 31,
+    "mem_std": 32,
+    "usage_intensity": 33,
+    "cpu_roc": 34,
+    "mem_roc": 35
+}
+
+FEATURE_COUNT = len(FEATURE_INDICES)
+

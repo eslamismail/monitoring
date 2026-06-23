@@ -10,7 +10,6 @@ os.environ['TF_CPP_MIN_LOG_LEVEL'] = '2'
 import tensorflow as tf
 from tensorflow.keras import layers, Sequential, callbacks, Model
 from tensorflow.keras.models import load_model
-from tensorflow.keras import backend as K
 
 # Further suppress TF retracing warnings
 tf.get_logger().setLevel('ERROR')
@@ -19,7 +18,7 @@ import onnxruntime as ort
 from datetime import datetime
 from typing import List, Dict, Any, Tuple
 from utils import process_metrics, create_sequences, DataScaler, DoubleExponentialSmoothing
-from config import ml_config, WINDOW_SIZE, FEATURE_COUNT
+from config import ml_config, WINDOW_SIZE, FEATURE_COUNT, FEATURE_INDICES
 
 STORAGE_PATH = "/app/storage/models"
 
@@ -39,10 +38,10 @@ class AttentionLayer(layers.Layer):
         super(AttentionLayer, self).build(input_shape)
 
     def call(self, x):
-        e = tf.keras.backend.tanh(tf.keras.backend.dot(x, self.W) + self.b)
-        a = tf.keras.backend.softmax(e, axis=1)
+        e = tf.math.tanh(tf.matmul(x, self.W) + self.b)
+        a = tf.nn.softmax(e, axis=1)
         output = x * a
-        return tf.keras.backend.sum(output, axis=1)
+        return tf.reduce_sum(output, axis=1)
 
     def compute_output_shape(self, input_shape):
         return (input_shape[0], input_shape[-1])
@@ -203,13 +202,14 @@ def get_ts(m: Dict[str, Any]) -> float:
     if isinstance(ca, str):
         try:
             return datetime.fromisoformat(ca.replace('Z', '+00:00')).timestamp()
-        except Exception:
-            # Fallback for weird formats
+        except Exception as e:
+            logger.debug(f"Failed parsing string timestamp '{ca}': {e}")
             return time.time()
     try:
         # Assume numeric (millis)
         return float(ca) / 1000.0
-    except (TypeError, ValueError):
+    except (TypeError, ValueError) as e:
+        logger.debug(f"Failed parsing numeric timestamp '{ca}': {e}")
         return time.time()
 
 def get_device_path(device_id: int, device_name: str = None) -> str:
@@ -267,31 +267,37 @@ class MLEngine:
         for path, data in self._scaler_cache.items():
             all_items.append((path, data['last_accessed'], self._scaler_cache))
             
+        if not all_items:
+            return
+
         # Sort by last_accessed ascending (oldest first)
         all_items.sort(key=lambda x: x[1])
         
-        # Evict until memory drops significantly or we've cleared half the cache
+        # Evict 25% of the cache or at least 1 item
+        target_evict = max(1, len(all_items) // 4)
         clear_count = 0
-        target_evict = max(1, len(all_items) // 4) # Clear at least 25% of cache
         
-        has_evicted_model = False
         for path, _, cache_dict in all_items:
             if clear_count >= target_evict:
                 break
-            
             logger.info(f"Evicting from cache: {path}")
             del cache_dict[path]
-            if cache_dict is self._model_cache:
-                has_evicted_model = True
             clear_count += 1
-            
-        if has_evicted_model:
-            logger.info("Cleared model cache and Keras backend session to free memory.")
-            self._model_cache.clear()
-            tf.keras.backend.clear_session()
             
         import gc
         gc.collect()
+        
+        # Check memory again after eviction
+        new_rss = self._process.memory_info().rss
+        logger.info(f"Memory after eviction: {new_rss / 1024**3:.2f}GB")
+        
+        # Only if memory is still exceeding the limit AND we still have cached models,
+        # we perform a full clear of model cache and session reset.
+        if new_rss >= self._max_cache_ram_bytes and self._model_cache:
+            logger.warning("Memory still high after eviction. Performing full cache clear and session reset.")
+            self._model_cache.clear()
+            tf.keras.backend.clear_session()
+            gc.collect()
 
     def _get_resource(self, path: str, cache: dict, loader_func):
         """Generic resource loader with caching, mtime check and LRU pruning"""
@@ -324,8 +330,16 @@ class MLEngine:
             resource = loader_func(path)
             
             # If it's a Keras model, pre-warm it to avoid retracing on first predict
-            if hasattr(resource, 'make_predict_function'):
-                resource.make_predict_function()
+            if hasattr(resource, 'predict'):
+                dummy_input = np.zeros((1, WINDOW_SIZE, FEATURE_COUNT), dtype=np.float32)
+                try:
+                    resource(dummy_input, training=False)
+                except Exception as warm_err:
+                    logger.debug(f"Warm up via direct call failed, trying .predict: {warm_err}")
+                    try:
+                        resource.predict(dummy_input, verbose=0)
+                    except Exception as pred_err:
+                        logger.warning(f"Could not warm up model: {pred_err}")
                 
             cache[path] = {
                 "resource": resource,
@@ -351,12 +365,15 @@ class MLEngine:
                 based_on_data_days = max(0, (last_ts - first_ts) / 86400.0)
                 data_start_date = datetime.fromtimestamp(first_ts).isoformat()
                 data_end_date = datetime.fromtimestamp(last_ts).isoformat()
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"Error calculating dates from raw metrics: {e}")
 
         grouped_data = process_metrics(raw_metrics, specs)
-        if len(grouped_data) < WINDOW_SIZE + 1:
-            return {"success": False, "error": f"Insufficient data (need {WINDOW_SIZE + 1} intervals, have {len(grouped_data)})"}
+        
+        # Enforce minimum training set size to combat overfitting
+        MIN_TRAIN_POINTS = 288 # 24 hours of 5-minute data
+        if len(grouped_data) < MIN_TRAIN_POINTS:
+            return {"success": False, "error": f"Insufficient data to train device model. Need at least {MIN_TRAIN_POINTS} points (24 hours), but have {len(grouped_data)}."}
 
         # 0. Calculate Initial Solutions
         latest = grouped_data[-1]
@@ -387,35 +404,56 @@ class MLEngine:
         y_train = train_targets / norm_factor
         y_val = val_targets / norm_factor
 
+        # Scale model complexity based on training data size
+        num_points = len(grouped_data)
+        if num_points < 1000:
+            lstm_units = 16
+            ae_units = 16
+            ae_mid_units = 8
+            attention_heads = 2
+            key_dim = 8
+            dense_units = 8
+            dropout_rate = 0.3
+            epochs = min(30, ml_config.training.get("epochs", 50))
+        else:
+            lstm_units = 64
+            ae_units = 32
+            ae_mid_units = 16
+            attention_heads = 4
+            key_dim = 16
+            dense_units = 16
+            dropout_rate = 0.2
+            epochs = ml_config.training.get("epochs", 50)
+
         # 2. Train Temporal Fusion Transformer (TFT) Predictor
         inputs = layers.Input(shape=(WINDOW_SIZE, FEATURE_COUNT))
         
         # Gated Residual Processing over inputs
-        x = GatedResidualNetwork(64, dropout_rate=0.2)(inputs)
+        x = GatedResidualNetwork(lstm_units, dropout_rate=dropout_rate)(inputs)
         
         # Recurrent temporal processing (Sequence-to-Sequence layer)
-        lstm_out = layers.LSTM(64, return_sequences=True)(x)
-        lstm_out = GatedResidualNetwork(64, dropout_rate=0.2)(lstm_out)
+        lstm_out = layers.LSTM(lstm_units, return_sequences=True)(x)
+        lstm_out = GatedResidualNetwork(lstm_units, dropout_rate=dropout_rate)(lstm_out)
         
         # Inject positional encoding before MultiHeadAttention
         lstm_out_pe = PositionalEncoding()(lstm_out)
         
         # Temporal Multi-Head Self-Attention
-        attn_out = layers.MultiHeadAttention(num_heads=4, key_dim=16)(lstm_out_pe, lstm_out_pe)
+        attn_out = layers.MultiHeadAttention(num_heads=attention_heads, key_dim=key_dim)(lstm_out_pe, lstm_out_pe)
         attn_out = layers.Dropout(0.1)(attn_out)
         
         # Gated skip connection around attention
-        attn_gate = GatedLinearUnit(64)(attn_out)
+        attn_gate = GatedLinearUnit(lstm_units)(attn_out)
         attn_combined = layers.LayerNormalization()(lstm_out + attn_gate)
         
         # Feed-forward processing (GRN)
-        ff_out = GatedResidualNetwork(32, dropout_rate=0.1)(attn_combined)
+        ff_out = GatedResidualNetwork(lstm_units // 2, dropout_rate=0.1)(attn_combined)
         
         # Temporal attention pooling to compress time steps
         pooled = AttentionLayer()(ff_out)
         
         # Dense context projection
-        dense1 = layers.Dense(16, activation='relu')(pooled)
+        dense1 = layers.Dense(dense_units, activation='relu')(pooled)
         dense1 = layers.LayerNormalization()(dense1)
         dense1 = layers.Dropout(0.1)(dense1)
         
@@ -446,7 +484,7 @@ class MLEngine:
         history = model.fit(
             X_train, 
             y_train, 
-            epochs=ml_config.training.get("epochs", 100), 
+            epochs=epochs, 
             batch_size=ml_config.training.get("batchSize", 64),
             verbose=2, 
             validation_data=(X_val, y_val),
@@ -510,13 +548,13 @@ class MLEngine:
         # 4. Train Symmetric Bottleneck Autoencoder
         ae_model = Sequential([
             layers.Input(shape=(WINDOW_SIZE, FEATURE_COUNT)),
-            layers.LSTM(64, return_sequences=True),
-            layers.LSTM(32, return_sequences=True),
-            layers.LSTM(16, return_sequences=False), # Bottleneck
+            layers.LSTM(lstm_units, return_sequences=True),
+            layers.LSTM(ae_units, return_sequences=True),
+            layers.LSTM(ae_mid_units, return_sequences=False), # Bottleneck
             layers.RepeatVector(WINDOW_SIZE),
-            layers.LSTM(16, return_sequences=True),
-            layers.LSTM(32, return_sequences=True),
-            layers.LSTM(64, return_sequences=True),
+            layers.LSTM(ae_mid_units, return_sequences=True),
+            layers.LSTM(ae_units, return_sequences=True),
+            layers.LSTM(lstm_units, return_sequences=True),
             layers.TimeDistributed(layers.Dense(FEATURE_COUNT))
         ])
         
@@ -524,7 +562,7 @@ class MLEngine:
         ae_model.fit(
             X_train, 
             X_train, 
-            epochs=ml_config.training.get("epochs", 100) // 2, 
+            epochs=max(5, epochs // 2), 
             batch_size=ml_config.training.get("batchSize", 64),
             verbose=2,
             validation_data=(X_val, X_val),
@@ -562,29 +600,38 @@ class MLEngine:
         try:
             ae_path = os.path.join(device_path, f"autoencoder_{version}.keras")
             model_path = os.path.join(device_path, f"model_{version}.keras")
+            scaler_path = os.path.join(device_path, f"scaler_{version}.json")
             
+            # 1. Save all versioned model files
             model.save(model_path)
             ae_model.save(ae_path)
+            with open(scaler_path, "w") as f:
+                json.dump(scaler.to_json(), f)
+                
+            # 2. Save metadata atomically to temp file, then rename it
+            meta_path = os.path.join(device_path, "metadata.json")
+            meta_tmp_path = os.path.join(device_path, "metadata.json.tmp")
+            with open(meta_tmp_path, "w") as f:
+                json.dump(metadata, f)
+            os.replace(meta_tmp_path, meta_path) # Atomic operation
             
-            # Clean up old versioned files in device path to save disk space
+            # 3. ONLY after metadata is atomically written, clean up old versions
             for filename in os.listdir(device_path):
                 if filename.startswith(("model_", "autoencoder_", "scaler_")) and str(version) not in filename:
                     try:
                         os.remove(os.path.join(device_path, filename))
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.debug(f"Failed to remove old file {filename}: {e}")
             
             # Cleanup legacy files if they exist to save space
             for ext in ['h5', 'hdf5']:
                 for m_name in ['model', 'autoencoder']:
                     old_path = os.path.join(device_path, f"{m_name}.{ext}")
-                    if os.path.exists(old_path): os.remove(old_path)
-                
-            with open(os.path.join(device_path, "metadata.json"), "w") as f:
-                json.dump(metadata, f)
-                
-            with open(os.path.join(device_path, f"scaler_{version}.json"), "w") as f:
-                json.dump(scaler.to_json(), f)
+                    if os.path.exists(old_path): 
+                        try:
+                            os.remove(old_path)
+                        except Exception as e:
+                            logger.debug(f"Failed to remove old legacy file {old_path}: {e}")
         except Exception as e:
             logger.error(f"Failed to save model files for device {device_id}: {e}")
             return {"success": False, "error": f"IO Error saving final models: {str(e)}"}
@@ -615,8 +662,8 @@ class MLEngine:
                 with open(meta_path, "r") as f:
                     meta_data = json.load(f)
                     active_version = meta_data.get("active_version")
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"Error reading metadata.json for device {device_id}: {e}")
 
         if active_version:
             model_path = os.path.join(device_path, f"model_{active_version}.keras")
@@ -639,8 +686,8 @@ class MLEngine:
             if age_hours > ml_config.training.get("retrainIntervalHours", 24):
                 logger.info(f"Model for device {device_id} is stale ({age_hours:.1f}h). Flagging for retraining.")
                 needs_retraining = True
-        except Exception:
-            pass
+        except Exception as e:
+            logger.debug(f"Failed to check model age for {model_path}: {e}")
 
         # Load resources
         custom_objects = {
@@ -683,8 +730,8 @@ class MLEngine:
                 based_on_data_days = max(0.01, (last_ts - first_ts) / 86400.0)
                 data_start_date = datetime.fromtimestamp(first_ts).isoformat()
                 data_end_date = datetime.fromtimestamp(last_ts).isoformat()
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"Failed to calculate dates from history metrics: {e}")
 
         processed_history = process_metrics(history_metrics, specs)
         
@@ -698,8 +745,10 @@ class MLEngine:
         
         scaled_sequence = scaler.transform(last_sequence)
         input_tensor = np.expand_dims(scaled_sequence.astype(np.float32), axis=0)
-        assert input_tensor.shape == (1, WINDOW_SIZE, FEATURE_COUNT), \
-            f"Input shape mismatch: expected (1, {WINDOW_SIZE}, {FEATURE_COUNT}), got {input_tensor.shape}"
+        
+        # Safe runtime shape verification replacing asserts for production compatibility
+        if input_tensor.shape != (1, WINDOW_SIZE, FEATURE_COUNT):
+            raise ValueError(f"Input shape mismatch: expected (1, {WINDOW_SIZE}, {FEATURE_COUNT}), got {input_tensor.shape}")
 
         sanity_predicted_hours = 0.0
         if processed_history:
@@ -749,7 +798,9 @@ class MLEngine:
 
         # Anomaly Score relative to dynamic threshold, blended with physical stress
         neural_anomaly_score = min(1.0, reconstruction_error / (anomaly_threshold or 1e-9))
-        anomaly_score = max(neural_anomaly_score, stress_anomaly_boost)
+        
+        # Soft-blending formula to preserve neural model variance under physical stress
+        anomaly_score = stress_anomaly_boost + (1.0 - stress_anomaly_boost) * neural_anomaly_score
 
         # 6. Calculate Dynamic Solutions
         solutions = calculate_solutions(processed_history[-1] if processed_history else latest_metrics, anomaly_score)
@@ -763,42 +814,57 @@ class MLEngine:
             system_insight = str(processed_history[-1].get('system_insight', 'Stable'))
 
         # Feature Importance from reconstruction error attribution + Physical Stress bias
+        neural_feature_importance = {"cpu": 25, "memory": 25, "disk": 25, "network": 25}
         feature_importance = {"cpu": 25, "memory": 25, "disk": 25, "network": 25}
         try:
             feat_errors = np.mean(np.square(scaled_sequence - decoded[0]), axis=0)
             
-            # Base weights from AI (Reconstruction Error)
-            raw_weights = {
-                "cpu": float(feat_errors[0]),
-                "memory": float(feat_errors[1]),
-                "disk": float(feat_errors[2]),
-                "network": float(feat_errors[6]) + float(feat_errors[7]),
+            # Base weights from AI (Reconstruction Error) using FEATURE_INDICES
+            cpu_idx = FEATURE_INDICES["cpu"]
+            mem_idx = FEATURE_INDICES["memory"]
+            disk_idx = FEATURE_INDICES["disk"]
+            net_in_idx = FEATURE_INDICES["net_in"]
+            net_out_idx = FEATURE_INDICES["net_out"]
+            
+            raw_weights_ai = {
+                "cpu": float(feat_errors[cpu_idx]),
+                "memory": float(feat_errors[mem_idx]),
+                "disk": float(feat_errors[disk_idx]),
+                "network": float(feat_errors[net_in_idx]) + float(feat_errors[net_out_idx]),
             }
             
-            # ─── Aggressive Physical Bias Overlay ───
-            # If a resource is objectively critical, it MUST dominate the impact profile.
-            # We use an exponential multiplier to ensure it overrides small AI-detected jitters.
+            total_ai = sum(raw_weights_ai.values()) or 1e-9
+            neural_feature_importance = {k: round(v / total_ai * 100, 1) for k, v in raw_weights_ai.items()}
+            if total_ai < 1e-6:
+                neural_feature_importance = {"cpu": 25, "memory": 25, "disk": 25, "network": 25}
+                
+            # Create a copy for blending physical bias
+            raw_weights_blended = dict(raw_weights_ai)
+            
+            # ─── Soft Physical Bias Overlay ───
+            # Instead of a completely overriding floor, we blend the physical bias softly
+            # to let the neural weights shine through.
             if cpu_val > 80:
-                raw_weights["cpu"] = (raw_weights["cpu"] + 0.5) * (1.5 ** ((cpu_val - 80) / 2.0))
+                raw_weights_blended["cpu"] = (raw_weights_blended["cpu"] + 0.5) * (1.3 ** ((cpu_val - 80) / 2.0))
             if mem_val > 85:
-                raw_weights["memory"] = (raw_weights["memory"] + 0.5) * (1.5 ** ((mem_val - 85) / 2.0))
+                raw_weights_blended["memory"] = (raw_weights_blended["memory"] + 0.5) * (1.3 ** ((mem_val - 85) / 2.0))
             if disk_val > 90:
-                raw_weights["disk"] = (raw_weights["disk"] + 0.5) * (1.5 ** ((disk_val - 90) / 2.0))
+                raw_weights_blended["disk"] = (raw_weights_blended["disk"] + 0.5) * (1.3 ** ((disk_val - 90) / 2.0))
             
-            # Floor logic: If RAM is > 95%, it should almost always be the primary driver (>70%)
+            # Soft floor: if critical, boost representation without completely wiping other scores
             if mem_val > 95:
-                total_others = sum(v for k, v in raw_weights.items() if k != "memory") or 1.0
-                raw_weights["memory"] = max(raw_weights["memory"], total_others * 3.0) 
+                total_others = sum(v for k, v in raw_weights_blended.items() if k != "memory") or 1.0
+                raw_weights_blended["memory"] = max(raw_weights_blended["memory"], total_others * 2.0)
             elif cpu_val > 90:
-                total_others = sum(v for k, v in raw_weights.items() if k != "cpu") or 1.0
-                raw_weights["cpu"] = max(raw_weights["cpu"], total_others * 2.5)
-            
-            total = sum(raw_weights.values()) or 1e-9
-            feature_importance = {k: round(v / total * 100, 1) for k, v in raw_weights.items()}
-            if total < 1e-6:
+                total_others = sum(v for k, v in raw_weights_blended.items() if k != "cpu") or 1.0
+                raw_weights_blended["cpu"] = max(raw_weights_blended["cpu"], total_others * 1.8)
+                
+            total_blended = sum(raw_weights_blended.values()) or 1e-9
+            feature_importance = {k: round(v / total_blended * 100, 1) for k, v in raw_weights_blended.items()}
+            if total_blended < 1e-6:
                 feature_importance = {"cpu": 25, "memory": 25, "disk": 25, "network": 25}
-        except Exception:
-            pass
+        except Exception as e:
+            logger.error(f"Error calculating feature importance: {e}", exc_info=True)
 
         # Capacity Prediction
         current_capacity = int(processed_history[-1].get('capacity', 1))
@@ -893,8 +959,10 @@ class MLEngine:
             "sanity_predicted_hours": sanity_predicted_hours,
             "reconstruction_error": reconstruction_error,
             "anomaly_score": anomaly_score,
+            "neural_anomaly_score": neural_anomaly_score,
             "system_insight": system_insight,
             "feature_importance": feature_importance,
+            "neural_feature_importance": neural_feature_importance,
             "predicted_capacity": final_predicted_capacity,
             "current_capacity": current_capacity,
             "is_validated": reconstruction_error < anomaly_threshold,
@@ -915,21 +983,15 @@ class MLEngine:
         device_path = get_device_path(device_id, device_name)
         
         # Also clean cache specifically for this device path
-        has_removed_model = False
         for k in list(self._model_cache.keys()):
             if device_path in k:
                 del self._model_cache[k]
-                has_removed_model = True
         for k in list(self._scaler_cache.keys()):
             if device_path in k:
                 del self._scaler_cache[k]
                 
-        if has_removed_model:
-            logger.info(f"Model for device {device_id} deleted; clearing Keras backend session and cache.")
-            self._model_cache.clear()
-            tf.keras.backend.clear_session()
-            import gc
-            gc.collect()
+        import gc
+        gc.collect()
 
         if os.path.exists(device_path):
             try:

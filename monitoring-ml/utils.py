@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 from datetime import datetime
 from typing import List, Dict, Any, Tuple
-from config import ml_config, WINDOW_SIZE, FEATURE_COUNT
+from config import ml_config, WINDOW_SIZE, FEATURE_COUNT, FEATURE_INDICES
 
 class DoubleExponentialSmoothing:
     def __init__(self, alpha=None, beta=None):
@@ -373,48 +373,22 @@ def create_sequences(data: List[Dict[str, Any]], window_size: int, specs: Dict[s
     cpu_cores = specs.get('cpu_cores', 4)
     ram_total_gb = specs.get('ram_total_gb', 8)
 
+    # Sort features according to their index in config
+    feature_order = sorted(FEATURE_INDICES.keys(), key=lambda k: FEATURE_INDICES[k])
+
     for i in range(len(data) - window_size + 1):
         window = data[i : i + window_size]
         seq = []
         for d in window:
-            seq.append([
-                d.get('cpu', 0),
-                d.get('memory', 0),
-                d.get('disk', 0),
-                d.get('procs', 0),
-                d.get('max_cp', 0),
-                d.get('max_mp', 0),
-                d.get('net_in', 0),
-                d.get('net_out', 0),
-                d.get('forecast_cpu', 0),
-                d.get('forecast_mem', 0),
-                d.get('forecast_net_in', 0),
-                d.get('forecast_net_out', 0),
-                d.get('cpu_lag_1', 0),
-                d.get('cpu_lag_2', 0),
-                d.get('mem_lag_1', 0),
-                d.get('mem_lag_2', 0),
-                d.get('cpu_diff', 0),
-                d.get('hour_sin', 0),
-                d.get('hour_cos', 0),
-                d.get('day_of_week_sin', 0),
-                d.get('day_of_week_cos', 0),
-                cpu_cores,
-                ram_total_gb,
-                d.get('swap', 0),
-                d.get('disk_io', 0),
-                d.get('active_users', 0),
-                d.get('forecast_active_users', 0),
-                d.get('http_users', 0),
-                d.get('forecast_http_users', 0),
-                d.get('https_users', 0),
-                d.get('forecast_https_users', 0),
-                d.get('cpu_std', 0),
-                d.get('mem_std', 0),
-                d.get('usage_intensity', 0),
-                d.get('cpu_roc', 0),
-                d.get('mem_roc', 0)
-            ])
+            row = []
+            for feat in feature_order:
+                if feat == 'cpu_cores':
+                    row.append(cpu_cores)
+                elif feat == 'ram_total_gb':
+                    row.append(ram_total_gb)
+                else:
+                    row.append(d.get(feat, 0))
+            seq.append(row)
         sequences.append(seq)
         targets.append([data[i + window_size - 1]['hours_to_failure']])
     
