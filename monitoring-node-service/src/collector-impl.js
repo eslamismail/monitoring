@@ -1979,5 +1979,170 @@ export class SystemCollector {
       }
     }
   }
+
+  async fetchSecurityLogs(limit = 50) {
+    try {
+      if (this.isWindows) {
+        const psScript = `
+          $events = @(Get-WinEvent -FilterHashtable @{LogName='Security'} -MaxEvents ${limit} -ErrorAction SilentlyContinue)
+          if ($events.Count -eq 0) {
+            "[]"
+          } else {
+            $events | Select-Object @{N='time_created';E={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')}}, @{N='id';E={$_.Id}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}} | ConvertTo-Json
+          }
+        `;
+        const result = await this.executeCommand([
+          "powershell",
+          "-Command",
+          psScript,
+        ]);
+        if (result) {
+          try {
+            let logs = JSON.parse(result);
+            if (logs && !Array.isArray(logs)) {
+              logs = [logs];
+            }
+            return logs || [];
+          } catch (e) {
+            console.error("Failed to parse Windows Security logs JSON:", e);
+            return [];
+          }
+        }
+      } else {
+        const result = await this.executeCommand([
+          "journalctl",
+          "SYSLOG_FACILITY=4",
+          "SYSLOG_FACILITY=10",
+          "-n",
+          String(limit),
+          "--no-pager",
+          "-o",
+          "json",
+        ]);
+        if (result) {
+          return result
+            .trim()
+            .split("\n")
+            .map((line) => {
+              try {
+                const log = JSON.parse(line);
+                return {
+                  time_created: new Date(
+                    parseInt(log.__REALTIME_TIMESTAMP) / 1000,
+                  ).toISOString(),
+                  id: log.SYSLOG_IDENTIFIER || "auth",
+                  level_display_name: log.PRIORITY === "3" ? "Error" : (log.PRIORITY === "4" ? "Warning" : "Info"),
+                  message: log.MESSAGE,
+                };
+              } catch {
+                return null;
+              }
+            })
+            .filter(Boolean);
+        } else {
+          const logFiles = ["/var/log/auth.log", "/var/log/secure"];
+          for (const file of logFiles) {
+            if (fs.existsSync(file)) {
+              try {
+                const content = fs.readFileSync(file, "utf8");
+                const lines = content.split("\n").map(l => l.trim()).filter(Boolean);
+                const lastLines = lines.slice(-limit);
+                const logs = [];
+                for (const line of lastLines) {
+                  logs.push({
+                    time_created: new Date().toISOString(),
+                    id: "auth",
+                    level_display_name: "Info",
+                    message: line,
+                  });
+                }
+                return logs;
+              } catch (e) {
+                // ignore
+              }
+            }
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Security logs collection failed:", error.message);
+    }
+    return [];
+  }
+
+  async fetchCommandHistory(limit = 50) {
+    try {
+      if (this.isWindows) {
+        const psScript = `
+          $history = @()
+          $users = Get-ChildItem C:\\Users -Directory -ErrorAction SilentlyContinue
+          foreach ($u in $users) {
+              $path = Join-Path $u.FullName "AppData\\Roaming\\Microsoft\\Windows\\PowerShell\\PSReadLine\\ConsoleHost_history.txt"
+              if (Test-Path $path) {
+                  $lines = Get-Content $path -Tail ${limit} -ErrorAction SilentlyContinue
+                  foreach ($line in $lines) {
+                      if ($line.trim()) {
+                          $history += [PSCustomObject]@{
+                              user = $u.Name
+                              command = $line.trim()
+                          }
+                      }
+                  }
+              }
+          }
+          if ($history.Count -eq 0) { "[]" } else { $history | ConvertTo-Json }
+        `;
+        const result = await this.executeCommand(["powershell", "-Command", psScript]);
+        if (result) {
+          try {
+            let historyList = JSON.parse(result);
+            if (historyList && !Array.isArray(historyList)) {
+              historyList = [historyList];
+            }
+            return historyList || [];
+          } catch (e) {
+            console.error("Failed to parse Windows command history JSON:", e);
+            return [];
+          }
+        }
+      } else {
+        const history = [];
+        const users = ["root"];
+        try {
+          const dirs = fs.readdirSync("/home");
+          users.push(...dirs);
+        } catch (e) {
+          // ignore
+        }
+
+        for (const user of users) {
+          const homeDir = user === "root" ? "/root" : `/home/${user}`;
+          const historyFiles = [".bash_history", ".zsh_history"];
+          for (const file of historyFiles) {
+            const filePath = path.join(homeDir, file);
+            if (fs.existsSync(filePath)) {
+              try {
+                const content = fs.readFileSync(filePath, "utf8");
+                const lines = content.split("\n").map(l => l.trim()).filter(Boolean);
+                const lastLines = lines.slice(-limit);
+                for (const line of lastLines) {
+                  history.push({
+                    user,
+                    command: line
+                  });
+                }
+              } catch (e) {
+                // ignore
+              }
+            }
+          }
+        }
+        return history;
+      }
+    } catch (error) {
+      console.error("Command history collection failed:", error.message);
+    }
+    return [];
+  }
 }
 

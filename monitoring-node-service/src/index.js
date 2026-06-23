@@ -219,6 +219,28 @@ app.get("/logs", async (req, res) => {
   }
 });
 
+app.get("/security-logs", async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 50;
+    const data = await collector.fetchSecurityLogs(limit);
+    res.json(data);
+  } catch (error) {
+    console.error("Security logs error:", error);
+    res.status(500).json({ error: "Failed to collect security logs" });
+  }
+});
+
+app.get("/command-history", async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 50;
+    const data = await collector.fetchCommandHistory(limit);
+    res.json(data);
+  } catch (error) {
+    console.error("Command history error:", error);
+    res.status(500).json({ error: "Failed to collect command history" });
+  }
+});
+
 app.post("/execute", async (req, res) => {
   try {
     const { command } = req.body;

@@ -144,6 +144,14 @@ export class SystemCollector {
     return this._callWorker("executeWebserverAction", [name, action]);
   }
 
+  async fetchSecurityLogs(limit) {
+    return this._callWorker("fetchSecurityLogs", [limit]);
+  }
+
+  async fetchCommandHistory(limit) {
+    return this._callWorker("fetchCommandHistory", [limit]);
+  }
+
   updateDbConfig(config) {
     this.worker.postMessage({ type: "updateDbConfig", config });
   }
