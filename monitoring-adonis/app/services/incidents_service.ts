@@ -246,22 +246,31 @@ export default class IncidentsService {
   async getForensicReport(id: number, user: User) {
     const incident = await this.show(id, user)
     const deviceId = incident.device_id
-    const triggeredAt = incident.triggered_at.toMillis()
+    const triggeredAt = incident.triggered_at.toMillis() - (new Date().getTimezoneOffset() * 60 * 1000)
 
     const dir = this.storage.getIncidentLogsPath()
     try {
       const files = await fs.readdir(dir)
-      const deviceFiles = files
-        .filter((f) => f.startsWith(`device_${deviceId}_`))
-        .map((f) => {
+      const deviceFiles = []
+
+      for (const f of files) {
+        if (f.startsWith(`device_${deviceId}_`)) {
           const parts = f.split('_')
           // filename: device_{id}_{timestamp}.json
           const timestampStr = parts[2].replace('.json', '')
           const timestamp = Number.parseInt(timestampStr)
-          return { filename: f, timestamp }
-        })
-        .filter((f) => !isNaN(f.timestamp))
-        .sort((a, b) => Math.abs(a.timestamp - triggeredAt) - Math.abs(b.timestamp - triggeredAt))
+          if (!isNaN(timestamp)) {
+            // Check file size to filter out empty/truncated captures
+            const filePath = path.join(dir, f)
+            const stat = await fs.stat(filePath)
+            if (stat.size > 1000) { // Only keep files larger than 1KB
+              deviceFiles.push({ filename: f, timestamp })
+            }
+          }
+        }
+      }
+
+      deviceFiles.sort((a, b) => Math.abs(a.timestamp - triggeredAt) - Math.abs(b.timestamp - triggeredAt))
 
       if (deviceFiles.length === 0) {
         return null

@@ -35,7 +35,7 @@ const stats = ref({ open: 0, acknowledged: 0, resolved: 0 });
 const devices = ref<any[]>([]);
 const loading = ref(false);
 
-const filterStatus = ref<string>((route.query.status as string) || "");
+const filterStatus = ref<string | null>((route.query.status as string) || null);
 const filterSeverity = ref<string | null>(
   (route.query.severity as string) || null,
 );
@@ -158,7 +158,7 @@ watch(
   () => route.query,
   () => {
     // Update refs from query if they differ (e.g. on browser back/forward or initial load)
-    filterStatus.value = (route.query.status as string) || "";
+    filterStatus.value = (route.query.status as string) || null;
     filterSeverity.value = (route.query.severity as string) || null;
     filterDevice.value = route.query.device_id
       ? parseInt(route.query.device_id as string)

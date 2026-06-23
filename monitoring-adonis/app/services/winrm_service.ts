@@ -1,4 +1,4 @@
-import { runPowershell } from 'winrm-client' // Adjusted path
+import { Command, Shell } from 'winrm-client' // Adjusted path
 import Device from '#models/device'
 import DeviceDatabase from '#models/device_database'
 import logger from '@adonisjs/core/services/logger'
@@ -58,9 +58,6 @@ export default class WinrmService implements DeviceProtocolService {
 
     // Create the next task in the chain
     const nextTask = currentQueue.then(async () => {
-      const { host, username, password, port, useHttps, rejectUnauthorized } =
-        this.getOptions(device)
-
       const sanitizedCommand = command
         .split('\n')
         .map((line) => {
@@ -74,24 +71,20 @@ export default class WinrmService implements DeviceProtocolService {
 
       try {
         const result = await this.withTimeout(
-          runPowershell(
-            sanitizedCommand,
-            host,
-            username,
-            password,
-            port,
-            useHttps,
-            rejectUnauthorized
-          )
+          this.executePsLoop(device, sanitizedCommand)
         )
 
         if (typeof result === 'string') {
           const jsonContent = this.tryExtractJson(result)
           if (jsonContent) {
+            let cleansed = ''
             try {
-              return this.normalizeKeys(JSON.parse(jsonContent))
-            } catch {
-              // Fallback if parse fails
+              cleansed = jsonContent
+                .replace(/\0/g, '')
+                .replace(/[\x00-\x08\x0B-\x0C\x0E-\x1F\x7F-\x9F]/g, '')
+              return this.normalizeKeys(JSON.parse(cleansed))
+            } catch (err: any) {
+              logger.debug(`[executePs] JSON parse failed for device ${device.id}: ${err.message}. Raw preview: ${cleansed.slice(0, 200)}`)
             }
           }
           return result.trim()
@@ -116,6 +109,68 @@ export default class WinrmService implements DeviceProtocolService {
     )
 
     return nextTask
+  }
+
+  /** Run powershell command in a loop fetching all chunks */
+  private async executePsLoop(device: Device, sanitizedCommand: string): Promise<string> {
+    const { host, username, password, port, useHttps, rejectUnauthorized } =
+      this.getOptions(device)
+
+    const authMethod = username.includes('\\') || username.includes('@') ? 'ntlm' : 'basic'
+    const params = {
+      host,
+      port,
+      path: '/wsman',
+      username,
+      password,
+      authMethod: authMethod as 'basic' | 'ntlm',
+      useHttps,
+      rejectUnauthorized,
+    }
+
+    let shellParams: any = null
+    try {
+      const shellId = await Shell.doCreateShell(params)
+      shellParams = { ...params, shellId }
+      const commandParams = { ...shellParams, command: sanitizedCommand }
+
+      const commandId = await Command.doExecutePowershell(commandParams)
+      const receiveParams = { ...commandParams, commandId }
+
+      let accumulatedOutput = ''
+      let accumulatedStderr = ''
+      let isComplete = false
+      const startTime = Date.now()
+      const timeout = WinrmService.WINRM_TIMEOUT_MS
+
+      while (!isComplete && (Date.now() - startTime < timeout)) {
+        const result = await Command.doReceiveOutputNonBlocking(receiveParams)
+        if (result.output) {
+          accumulatedOutput += result.output
+        }
+        if (result.stderr) {
+          accumulatedStderr += result.stderr
+        }
+        if (result.isComplete) {
+          isComplete = true
+          break
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+
+      if (!isComplete) {
+        throw new Error(`Command execution timed out after ${timeout}ms`)
+      }
+
+      if (accumulatedOutput) {
+        return accumulatedOutput.trim()
+      }
+      return accumulatedStderr.trim()
+    } finally {
+      if (shellParams) {
+        await Shell.doDeleteShell(shellParams).catch(() => {})
+      }
+    }
   }
 
   /** Try to find a JSON block in a string (between [ ] or { }) */
@@ -222,7 +277,7 @@ export default class WinrmService implements DeviceProtocolService {
           }
       };
       
-      if ($results) { $results | ConvertTo-Json } else { @() | ConvertTo-Json }
+      if ($results) { $results | ConvertTo-Json -Compress } else { @() | ConvertTo-Json -Compress }
     `.trim()
 
     try {
@@ -254,7 +309,7 @@ export default class WinrmService implements DeviceProtocolService {
         @{N='sysUpTime';E={[Math]::Round((New-TimeSpan -Start $_.LastBootUpTime -End (Get-Date)).TotalSeconds, 0)}},
         @{N='sysLocation';E={if($registeredOwner){$registeredOwner}else{''}}},
         @{N='sysContact';E={if($registeredOrg){$registeredOrg}else{''}}} |
-      ConvertTo-Json -Depth 3
+      ConvertTo-Json -Depth 3 -Compress
     `.trim()
 
     try {
@@ -275,10 +330,10 @@ export default class WinrmService implements DeviceProtocolService {
   public async getCpuLoad(device: Device, _force?: boolean): Promise<number | null> {
     const cmd = `
       try {
-        (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop).PercentProcessorTime;
+        (Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'" -ErrorAction Stop).PercentProcessorUtility;
       } catch {
         try {
-          (Get-Counter -Counter "\\Processor Information(_Total)\\% Processor Utility" -ErrorAction Stop).CounterSamples[0].CookedValue;
+          (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction Stop).PercentProcessorTime;
         } catch {
           (Get-CimInstance Win32_Processor -ErrorAction Stop | Measure-Object -Property LoadPercentage -Average).Average;
         }
@@ -519,7 +574,7 @@ export default class WinrmService implements DeviceProtocolService {
             memory_mb = [Math]::Round($_.WorkingSetPrivate / 1MB, 2);
             status = 'running'
           }
-        } | ConvertTo-Json
+        } | ConvertTo-Json -Compress
     `.trim()
 
     try {
@@ -560,22 +615,33 @@ export default class WinrmService implements DeviceProtocolService {
 
       # Top processes by resource usage
       $processes = Get-CimInstance Win32_Process | Sort-Object -Descending @{Expression={$_.WorkingSetSize + $_.KernelModeTime + $_.UserModeTime}} | 
-                   Select-Object -First 10 @{N='process_id';E={$_.ProcessId}}, @{N='name';E={$_.Name}}, @{N='command_line';E={$_.CommandLine}}, @{N='memory_mb';E={[Math]::Round($_.WorkingSetSize / 1MB, 2)}};
-
-      # Full system event log (all severity levels, 200 events)
-      $system_events = Get-WinEvent -FilterHashtable @{LogName='System'} -MaxEvents 200 | 
-              Select-Object @{N='time_created';E={$_.TimeCreated}}, @{N='id';E={$_.Id}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='provider_name';E={$_.ProviderName}}, @{N='message';E={if($_.Message.Length -gt 500){$_.Message.Substring(0,500)}else{$_.Message}}};
+                   Select-Object -First 10 @{N='process_id';E={[int]$_.ProcessId}}, @{N='name';E={[string]$_.Name}}, @{N='command_line';E={if($_.CommandLine){[string]$_.CommandLine}else{''}}}, @{N='memory_mb';E={[double][Math]::Round($_.WorkingSetSize / 1MB, 2)}};
+      
+      # Combined and deduplicated system event log (recent + critical log levels)
+      $events = @();
+      try { $events += Get-WinEvent -FilterHashtable @{LogName='System'} -MaxEvents 150 } catch {}
+      try { $events += Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -MaxEvents 100 } catch {}
+      $unique_events = @{};
+      $filtered_events = @();
+      foreach ($e in $events) {
+        if (-not $unique_events.ContainsKey($e.RecordId)) {
+          $unique_events[$e.RecordId] = $true;
+          $filtered_events += $e;
+        }
+      }
+      $system_events = $filtered_events | Sort-Object TimeCreated -Descending | Select-Object -First 200 |
+              Select-Object @{N='time_created';E={$_.TimeCreated.ToString('o')}}, @{N='id';E={[int]$_.Id}}, @{N='level';E={[int]$_.Level}}, @{N='level_display_name';E={[string]$_.LevelDisplayName}}, @{N='provider_name';E={[string]$_.ProviderName}}, @{N='message';E={if([string]::IsNullOrEmpty($_.Message)){''}elseif($_.Message.Length -gt 500){[string]$_.Message.Substring(0,500)}else{[string]$_.Message}}};
 
       # Security / Authentication log (logon, logoff, failed logon, explicit creds, special privs)
       $security = @();
       try {
         $security = Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4624,4625,4634,4648,4672} -MaxEvents 200 | 
-                Select-Object @{N='time_created';E={$_.TimeCreated}}, @{N='id';E={$_.Id}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={if($_.Message.Length -gt 500){$_.Message.Substring(0,500)}else{$_.Message}}};
+                Select-Object @{N='time_created';E={$_.TimeCreated.ToString('o')}}, @{N='id';E={[int]$_.Id}}, @{N='level';E={[int]$_.Level}}, @{N='level_display_name';E={[string]$_.LevelDisplayName}}, @{N='message';E={if([string]::IsNullOrEmpty($_.Message)){''}elseif($_.Message.Length -gt 500){[string]$_.Message.Substring(0,500)}else{[string]$_.Message}}};
       } catch {}
 
       # Network connections
       $network = Get-NetTCPConnection -State Established | 
-                 Select-Object @{N='local_address';E={$_.LocalAddress}}, @{N='local_port';E={$_.LocalPort}}, @{N='remote_address';E={$_.RemoteAddress}}, @{N='remote_port';E={$_.RemotePort}}, @{N='state';E={$_.State}} | 
+                 Select-Object @{N='local_address';E={[string]$_.LocalAddress}}, @{N='local_port';E={[int]$_.LocalPort}}, @{N='remote_address';E={[string]$_.RemoteAddress}}, @{N='remote_port';E={[int]$_.RemotePort}}, @{N='state';E={[string]$_.State}} | 
                  Select-Object -First 50;
 
       # PowerShell command history per user
@@ -587,7 +653,7 @@ export default class WinrmService implements DeviceProtocolService {
           $lines = Get-Content $f.FullName -Tail 50 -ErrorAction SilentlyContinue;
           if ($lines) {
             foreach ($l in $lines) {
-              $cmd_history += @{ user=$userName; command=$l }
+              $cmd_history += @{ user=[string]$userName; command=[string]$l }
             }
           }
         }
@@ -599,7 +665,7 @@ export default class WinrmService implements DeviceProtocolService {
         security = $security;
         network = $network;
         cmd_history = $cmd_history;
-      } | ConvertTo-Json -Depth 3
+      } | ConvertTo-Json -Depth 3 -Compress
     `.trim()
 
     try {
@@ -650,7 +716,7 @@ export default class WinrmService implements DeviceProtocolService {
         storageTotalGb = [math]::Round($storageBytes / 1GB, 2);
         osName = if ($os.Caption) { $os.Caption } else { 'Windows' };
         osVersion = if ($os.Version) { $os.Version } else { '' };
-      } | ConvertTo-Json;
+      } | ConvertTo-Json -Compress;
     `.trim()
 
     try {
@@ -1004,7 +1070,7 @@ export default class WinrmService implements DeviceProtocolService {
       } else {
         auth += ` --protocol=tcp`
         if (port) auth += ` -P${port}`
-        auth += ` '-h${dbHost}'`
+        auth += ` -h${dbHost}`
       }
 
       const escapedPass = pass.replace(/'/g, "''")
@@ -1342,7 +1408,7 @@ export default class WinrmService implements DeviceProtocolService {
       const batchSize = 500
       const dataScript = `
         Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -MaxEvents ${batchSize} -ErrorAction SilentlyContinue |
-        Select-Object @{N='time_created';E={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}} |
+        Select-Object @{N='time_created';E={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')}}, @{N='level';E={[int]$_.Level}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}} |
         ConvertTo-Json -Compress
       `
 
@@ -1365,11 +1431,22 @@ export default class WinrmService implements DeviceProtocolService {
       }
 
       // Normalize
-      logs = logs.map((log) => ({
-        message: log.message || '',
-        level_display_name: log.level_display_name || 'Info',
-        time_created: log.time_created || new Date().toISOString(),
-      }))
+      logs = logs.map((log) => {
+        let levelName = log.level_display_name || log.LevelDisplayName || ''
+        const numericLevel = log.level || log.Level
+        if (numericLevel !== undefined && numericLevel !== null) {
+          const lvlNum = Number(numericLevel)
+          if (lvlNum === 1) levelName = 'Critical'
+          else if (lvlNum === 2) levelName = 'Error'
+          else if (lvlNum === 3) levelName = 'Warning'
+          else if (lvlNum === 4 || lvlNum === 0) levelName = 'Information'
+        }
+        return {
+          message: log.message || '',
+          level_display_name: levelName || 'Info',
+          time_created: log.time_created || new Date().toISOString(),
+        }
+      })
 
       // Filter by search in the backend
       if (search) {

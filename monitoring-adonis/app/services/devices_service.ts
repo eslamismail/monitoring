@@ -444,7 +444,13 @@ export default class DevicesService {
       }
 
       const type = m.metric_type
-      if ((type === 'disk' || type === 'custom' || type === 'database' || type.startsWith('network')) && m.identifier) {
+      if (
+        (type === 'disk' ||
+          type === 'custom' ||
+          type === 'database' ||
+          type.startsWith('network')) &&
+        m.identifier
+      ) {
         if (!result[m.device_id][type]) result[m.device_id][type] = {}
         result[m.device_id][type][m.identifier] = data
       } else {
@@ -925,7 +931,7 @@ export default class DevicesService {
 
     if (query.ports) {
       const ports = Array.isArray(query.ports) ? query.ports : query.ports.split(',')
-      qb.whereIn('local_port', ports)
+      qb.whereIn('remote_port', ports)
     }
 
     if (limit === -1) {
@@ -963,21 +969,93 @@ export default class DevicesService {
       .clearSelect()
       .clearOrder()
       .whereNotNull('country')
-      .select('country', 'country_code', 'local_port')
-      .groupBy('country', 'country_code', 'local_port')
+      .select('country', 'country_code', 'remote_port')
+      .groupBy('country', 'country_code', 'remote_port')
       .count('* as count')
+
+    const rawCountryStats = countryStats.map((s) => ({
+      ...(typeof s.serialize === 'function' ? s.serialize() : s),
+      count: Number(s.$extras?.count || (s as any).count),
+    }))
+
+    const rawBubbles = bubbles.map((b) => ({
+      ...(typeof b.serialize === 'function' ? b.serialize() : b),
+      count: Number(b.$extras?.count || (b as any).count),
+    }))
+
+    // 1. remotePorts
+    const remotePorts = [...new Set(rawCountryStats.filter((s: any) => s.remote_port).map((s: any) => String(s.remote_port)))].sort((a: any, b: any) => Number(a) - Number(b))
+
+    // 2. bubbleData
+    const bubbleData = rawBubbles.map((b: any) => ({
+      lat: Number(b.latitude),
+      lon: Number(b.longitude),
+      z: Number(b.count || 1),
+      city: b.city || 'Unknown',
+      country: b.country || 'Unknown',
+      isp: b.isp || 'Unknown',
+    }))
+
+    // 3. countryData
+    const countryMap: Record<string, any> = {}
+    for (const s of rawCountryStats as any[]) {
+      const code = (s.country_code || '').toLowerCase()
+      if (!code) continue
+      if (!countryMap[code]) {
+        countryMap[code] = { code, country: s.country, count: 0 }
+      }
+      countryMap[code].count += s.count
+    }
+    const countryData = Object.values(countryMap)
+
+    // 4. countryPortData
+    const countryPortMap: Record<string, any> = {}
+    for (const s of rawCountryStats as any[]) {
+      const country = s.country
+      if (!country) continue
+      const port = s.remote_port || 'Unknown'
+      const countryCode = (s.country_code || '').toLowerCase()
+
+      if (!countryPortMap[country]) {
+        countryPortMap[country] = { country, countryCode, total: 0, ports: {} }
+      }
+      countryPortMap[country].total += s.count
+      if (!countryPortMap[country].ports[port]) {
+        countryPortMap[country].ports[port] = 0
+      }
+      countryPortMap[country].ports[port] += s.count
+    }
+
+    const countryPortData = Object.values(countryPortMap)
+      .map((item: any) => {
+        const allPorts = Object.entries(item.ports)
+          .map(([port, count]) => ({
+            port,
+            count: Number(count),
+            isCommon: [80, 443, 22, 21, 3389, 3306, 5432, 27017].includes(parseInt(port)),
+          }))
+          .sort((a, b) => {
+            if (a.isCommon && !b.isCommon) return -1
+            if (!a.isCommon && b.isCommon) return 1
+            return b.count - a.count
+          })
+
+        return {
+          ...item,
+          displayPorts: allPorts.slice(0, 5),
+          othersCount: allPorts.slice(5).reduce((sum, p) => sum + p.count, 0),
+          othersTotal: allPorts.length > 5 ? allPorts.length - 5 : 0,
+        }
+      })
+      .sort((a: any, b: any) => b.total - a.total)
 
     return {
       ...json,
       summary: {
-        bubbles: bubbles.map((b) => ({
-          ...(typeof b.serialize === 'function' ? b.serialize() : b),
-          count: b.$extras?.count || (b as any).count,
-        })),
-        countryStats: countryStats.map((s) => ({
-          ...(typeof s.serialize === 'function' ? s.serialize() : s),
-          count: s.$extras?.count || (s as any).count,
-        })),
+        remotePorts,
+        bubbleData,
+        countryData,
+        countryPortData,
       },
     }
   }
@@ -990,5 +1068,19 @@ export default class DevicesService {
 
     const service = this.protocol.resolve(device)
     return service.getLogs(device, page, limit, search)
+  }
+
+  /**
+   * Manually trigger a heavy log for a device
+   */
+  async triggerHeavyLog(id: number, user: User) {
+    const device = await this.show(id, user)
+
+    // bypass the 15-minute check for manual trigger
+    device.last_heavy_log_at = null
+    await device.save()
+
+    await this.heavyLogging.trigger(device, { reconstruction_error: 1200, anomaly_score: 0.9 })
+    return { success: true }
   }
 }

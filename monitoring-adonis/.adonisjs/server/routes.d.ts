@@ -24,6 +24,7 @@ export type ScannedRoutes = {
     'devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.toggle_status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.poll': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'devices.trigger_heavy_log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.run_speed_test': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.train': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.metrics': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -83,6 +84,7 @@ export type ScannedRoutes = {
     'devices.test_connection': { paramsTuple?: []; params?: {} }
     'devices.toggle_status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.poll': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'devices.trigger_heavy_log': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.run_speed_test': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'devices.train': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'agent.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }

@@ -100,18 +100,40 @@ const parsedProcesses = computed((): any[] => {
 });
 
 const parsedLogs = computed(() => {
-  const logs =
+  let logs =
     rawData.value?.system_diagnostics?.system_logs ||
     rawData.value?.system_diagnostics?.logs ||
     [];
+  
+  if (logs && typeof logs === "object" && !Array.isArray(logs) && logs.data) {
+    logs = logs.data;
+  }
+
+  if (logs && typeof logs === "object" && !Array.isArray(logs)) {
+    logs = [logs];
+  }
+
   if (Array.isArray(logs)) {
-    return logs.map((log) => ({
-      message: log.message || log.Message || "",
-      level_display_name:
-        log.level_display_name || log.LevelDisplayName || "Info",
-      time_created: log.time_created || log.TimeCreated || moment().toDate(),
-      id: log.id || log.Id || 0,
-    }));
+    return logs.map((log) => {
+      let levelName = log.level_display_name || log.LevelDisplayName || "";
+      const numericLevel = log.level || log.Level;
+      if (numericLevel !== undefined && numericLevel !== null) {
+        const lvlNum = Number(numericLevel);
+        if (lvlNum === 1) levelName = "Critical";
+        else if (lvlNum === 2) levelName = "Error";
+        else if (lvlNum === 3) levelName = "Warning";
+        else if (lvlNum === 4 || lvlNum === 0) levelName = "Information";
+      }
+      if (!levelName) {
+        levelName = "Info";
+      }
+      return {
+        message: log.message || log.Message || "",
+        level_display_name: levelName,
+        time_created: log.time_created || log.TimeCreated || moment().toDate(),
+        id: log.id || log.Id || 0,
+      };
+    });
   }
   if (typeof logs === "string") {
     return logs.split("\n").map((line) => ({
@@ -124,7 +146,10 @@ const parsedLogs = computed(() => {
 });
 
 const filteredLogs = computed(() => {
+  const criticalEventIds = rawData.value?.treatment?.os_diagnostics?.critical_event_ids || [];
   return parsedLogs.value.filter((log: any) => {
+    if (criticalEventIds.includes(Number(log.id))) return true;
+
     const level = (
       log.level_display_name ||
       log.LevelDisplayName ||
@@ -197,8 +222,11 @@ const topRemoteIPs = computed(() => {
 
 // --- Security Logs ---
 const parsedSecurityLogs = computed(() => {
-  const logs =
+  let logs =
     rawData.value?.system_diagnostics?.security_logs || [];
+  if (logs && typeof logs === "object" && !Array.isArray(logs)) {
+    logs = [logs];
+  }
   if (!Array.isArray(logs)) return [];
   return logs.map((log: any) => {
     const eventId = log.id || log.Id || 0;
@@ -242,8 +270,11 @@ const isBruteForceDetected = computed(() => failedLogonCount.value > 5);
 
 // --- Command History ---
 const parsedCommandHistory = computed(() => {
-  const history =
+  let history =
     rawData.value?.system_diagnostics?.command_history || [];
+  if (history && typeof history === "object" && !Array.isArray(history)) {
+    history = [history];
+  }
   if (!Array.isArray(history)) return [];
   return history.map((entry: any) => ({
     user: entry.user || entry.User || 'unknown',
@@ -265,18 +296,41 @@ const groupedCommandHistory = computed(() => {
 
 // --- Full System Events ---
 const parsedFullSystemEvents = computed(() => {
-  const logs =
+  let logs =
     rawData.value?.system_diagnostics?.system_logs ||
     rawData.value?.system_diagnostics?.logs ||
     [];
+  
+  if (logs && typeof logs === "object" && !Array.isArray(logs) && logs.data) {
+    logs = logs.data;
+  }
+
+  if (logs && typeof logs === "object" && !Array.isArray(logs)) {
+    logs = [logs];
+  }
+
   if (!Array.isArray(logs)) return [];
-  return logs.map((log: any) => ({
-    time_created: log.time_created || log.TimeCreated || '',
-    id: log.id || log.Id || 0,
-    level_display_name: log.level_display_name || log.LevelDisplayName || 'Info',
-    provider_name: log.provider_name || log.ProviderName || '',
-    message: log.message || log.Message || '',
-  }));
+  return logs.map((log: any) => {
+    let levelName = log.level_display_name || log.LevelDisplayName || "";
+    const numericLevel = log.level || log.Level;
+    if (numericLevel !== undefined && numericLevel !== null) {
+      const lvlNum = Number(numericLevel);
+      if (lvlNum === 1) levelName = "Critical";
+      else if (lvlNum === 2) levelName = "Error";
+      else if (lvlNum === 3) levelName = "Warning";
+      else if (lvlNum === 4 || lvlNum === 0) levelName = "Information";
+    }
+    if (!levelName) {
+      levelName = "Info";
+    }
+    return {
+      time_created: log.time_created || log.TimeCreated || '',
+      id: log.id || log.Id || 0,
+      level_display_name: levelName,
+      provider_name: log.provider_name || log.ProviderName || '',
+      message: log.message || log.Message || '',
+    };
+  });
 });
 
 const filteredSystemEvents = computed(() => {

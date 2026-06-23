@@ -119,8 +119,8 @@ export default class IncidentAnalyzerService {
 
     const criticalIds = [1000, 7031, 1129, 5719]
     result.os_diagnostics.critical_event_ids = logs
-      .filter((l: any) => criticalIds.includes(l.Id || l.id))
-      .map((l: any) => l.Id || l.id)
+      .filter((l: any) => criticalIds.includes(Number(l.Id || l.id)))
+      .map((l: any) => Number(l.Id || l.id))
 
     if (
       result.os_diagnostics.critical_event_ids.includes(1129) ||

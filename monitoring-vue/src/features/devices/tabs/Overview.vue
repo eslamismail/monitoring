@@ -1,10 +1,15 @@
 <script setup>
-import { inject } from "vue";
+import { inject, ref } from "vue";
 import { Line } from "vue-chartjs";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { formatValue, formatDiskSpace } from "@utils/format";
 import { useRouter } from "vue-router";
 import moment from "moment";
+import axios from "@utils/axios";
+import { useMonitoringStore } from "@stores/monitoring";
+
+const monitoringStore = useMonitoringStore();
+const isHeavyLogging = ref(false);
 
 const {
   liveLatestMetrics,
@@ -18,6 +23,24 @@ const {
   pollNow,
   device,
 } = inject("deviceContext");
+
+const triggerHeavyLog = async () => {
+  isHeavyLogging.value = true;
+  try {
+    const res = await axios.post(`/devices/${device.value.id}/trigger-heavy-log`);
+    monitoringStore.showSnackbar(
+      res.message || "Heavy log triggered successfully",
+      "success"
+    );
+  } catch (err) {
+    monitoringStore.showSnackbar(
+      err.response?.data?.message || "Failed to trigger heavy log",
+      "error"
+    );
+  } finally {
+    isHeavyLogging.value = false;
+  }
+};
 
 const router = useRouter();
 const { getMetricColor, getSeverityIcon } = useDeviceStatus();
@@ -34,17 +57,32 @@ const formatRelativeTime = (time) => moment(time).fromNow();
         Live Metrics
       </span>
 
-      <v-btn
-        variant="tonal"
-        size="small"
-        rounded="lg"
-        :loading="isPolling"
-        @click="pollNow"
-        class="ov-toolbar__btn"
-      >
-        <v-icon start size="13">mdi-refresh</v-icon>
-        Poll Now
-      </v-btn>
+      <div class="d-flex align-center" style="gap: 8px;">
+        <v-btn
+          variant="tonal"
+          color="warning"
+          size="small"
+          rounded="lg"
+          :loading="isHeavyLogging"
+          @click="triggerHeavyLog"
+          class="ov-toolbar__btn"
+        >
+          <v-icon start size="13">mdi-file-document-multiple-outline</v-icon>
+          Heavy Log
+        </v-btn>
+
+        <v-btn
+          variant="tonal"
+          size="small"
+          rounded="lg"
+          :loading="isPolling"
+          @click="pollNow"
+          class="ov-toolbar__btn"
+        >
+          <v-icon start size="13">mdi-refresh</v-icon>
+          Poll Now
+        </v-btn>
+      </div>
     </div>
 
     <!-- CPU -->

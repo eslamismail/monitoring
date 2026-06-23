@@ -221,4 +221,13 @@ export default class DevicesController extends BaseController {
     const data = await this.devicesService.getActiveUsers(ctx.params.id, user, query)
     return this.paginate(ctx, data)
   }
+
+  /**
+   * Manually trigger heavy log for a device.
+   */
+  async triggerHeavyLog(ctx: HttpContext) {
+    const user = ctx.auth.getUserOrFail() as User
+    const result = await this.devicesService.triggerHeavyLog(ctx.params.id, user)
+    return this.success(ctx, result, 'Heavy log triggered successfully')
+  }
 }

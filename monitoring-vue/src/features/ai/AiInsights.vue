@@ -511,7 +511,12 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                     icon
                     size="x-small"
                     variant="text"
-                    @click="router.push({ name: 'devices.show', params: { id: server.id } })"
+                    @click="
+                      router.push({
+                        name: 'devices.show',
+                        params: { id: server.id },
+                      })
+                    "
                     title="View Device"
                   >
                     <v-icon size="18">mdi-open-in-new</v-icon>
@@ -525,13 +530,18 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
               <div class="nc-ribbon__item">
                 <div
                   class="nc-ribbon__dot"
-                  :class="server.prediction.is_validated ? 'nc-ribbon__dot--ok' : 'nc-ribbon__dot--alert'"
+                  :class="
+                    server.prediction.is_validated
+                      ? 'nc-ribbon__dot--ok'
+                      : 'nc-ribbon__dot--alert'
+                  "
                 ></div>
                 <span class="nc-ribbon__label">QUAL</span>
                 <span
                   class="nc-ribbon__val"
                   :class="`text-${getDataQuality(server.prediction).color}`"
-                >{{ getDataQuality(server.prediction).label }}</span>
+                  >{{ getDataQuality(server.prediction).label }}</span
+                >
               </div>
               <div class="nc-ribbon__sep"></div>
               <div class="nc-ribbon__item">
@@ -548,11 +558,17 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                 v-if="getPrimaryDriver(server.prediction.feature_importance)"
                 class="nc-ribbon__item"
               >
-                <v-icon size="10" color="primary" class="mr-1">mdi-axis-z-arrow</v-icon>
+                <v-icon size="10" color="primary" class="mr-1"
+                  >mdi-axis-z-arrow</v-icon
+                >
                 <span class="nc-ribbon__label">DRIVER</span>
                 <span class="nc-ribbon__val text-primary">
-                  {{ getPrimaryDriver(server.prediction.feature_importance)?.key }}
-                  ({{ getPrimaryDriver(server.prediction.feature_importance)?.val }}%)
+                  {{
+                    getPrimaryDriver(server.prediction.feature_importance)?.key
+                  }}
+                  ({{
+                    getPrimaryDriver(server.prediction.feature_importance)?.val
+                  }}%)
                 </span>
               </div>
               <v-chip
@@ -571,9 +587,21 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
             <div v-if="server.spec" class="nc-specs">
               <div
                 v-for="hw in [
-                  { label: 'CPU', val: server.spec.cpu_cores, icon: 'mdi-cpu-64-bit' },
-                  { label: 'RAM', val: Math.round(server.spec.ram_total_gb || 0) + 'G', icon: 'mdi-memory' },
-                  { label: 'DSK', val: Math.round(server.spec.storage_total_gb || 0) + 'G', icon: 'mdi-harddisk' },
+                  {
+                    label: 'CPU',
+                    val: server.spec.cpu_cores,
+                    icon: 'mdi-cpu-64-bit',
+                  },
+                  {
+                    label: 'RAM',
+                    val: Math.round(server.spec.ram_total_gb || 0) + 'G',
+                    icon: 'mdi-memory',
+                  },
+                  {
+                    label: 'DSK',
+                    val: Math.round(server.spec.storage_total_gb || 0) + 'G',
+                    icon: 'mdi-harddisk',
+                  },
                 ]"
                 :key="hw.label"
                 class="nc-spec-badge"
@@ -584,9 +612,16 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
             </div>
 
             <!-- ═══ CALIBRATION COUNTDOWN ═══ -->
-            <div v-if="server.next_train_at || server.prediction?.status === 'training'" class="nc-calibration">
+            <div
+              v-if="
+                server.next_train_at || server.prediction?.status === 'training'
+              "
+              class="nc-calibration"
+            >
               <div class="nc-calibration__header">
-                <v-icon size="13" color="primary" class="pulse-opacity mr-2">mdi-brain-sync</v-icon>
+                <v-icon size="13" color="primary" class="pulse-opacity mr-2"
+                  >mdi-brain-sync</v-icon
+                >
                 <span class="nc-calibration__title">Neural Calibration</span>
                 <v-chip
                   size="x-small"
@@ -602,16 +637,23 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                   </template>
                 </v-chip>
               </div>
-              
+
               <template v-if="server.prediction?.status === 'training'">
                 <div class="py-4 px-2">
-                  <v-progress-linear indeterminate color="primary" height="2" rounded></v-progress-linear>
+                  <v-progress-linear
+                    indeterminate
+                    color="primary"
+                    height="2"
+                    rounded
+                  ></v-progress-linear>
                 </div>
               </template>
               <template v-else-if="server.next_train_at">
                 <div class="nc-countdown">
                   <div
-                    v-for="(unit, key) in getCountdownUnits(server.next_train_at)"
+                    v-for="(unit, key) in getCountdownUnits(
+                      server.next_train_at,
+                    )"
                     :key="key"
                     class="nc-countdown__unit"
                   >
@@ -632,35 +674,61 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
             <!-- ═══ FORECAST HERO ═══ -->
             <div class="nc-body">
               <div
-                v-if="server.prediction && server.prediction.status !== 'insufficient_data'"
+                v-if="
+                  server.prediction &&
+                  server.prediction.status !== 'insufficient_data'
+                "
               >
                 <div class="nc-hero">
                   <div class="nc-hero__left">
                     <div class="nc-hero__label">Longevity Forecast</div>
                     <div class="nc-hero__value">
                       <template
-                        v-if="server.prediction?.total_rows && server.prediction.total_rows > 0"
+                        v-if="
+                          server.prediction?.total_rows &&
+                          server.prediction.total_rows > 0
+                        "
                       >
-                        <template v-if="server.prediction.predicted_hours >= 9998">
+                        <template>
                           <span class="nc-hero__optimal">OPTIMAL</span>
-                          <span class="nc-hero__unit">1YR+</span>
-                        </template>
-                        <template v-else>
-                          {{ formatHoursHuman(server.prediction.predicted_hours).split(" ")[0] }}
                           <span class="nc-hero__unit">{{
-                            formatHoursHuman(server.prediction.predicted_hours).split(" ")[1]
+                            formatHoursHuman(
+                              server.prediction.predicted_hours,
+                            ).split(" ")[0]
                           }}</span>
+                          <span class="nc-hero__unit">{{
+                            formatHoursHuman(
+                              server.prediction.predicted_hours,
+                            ).split(" ")[1]
+                          }}</span>
+                          <!-- <span class="nc-hero__unit">1YR+</span> -->
+                          <!-- <span class="nc-hero__unit">
+                            {{
+                              formatHoursHuman(
+                                server.prediction.predicted_hours,
+                              )
+                            }}
+                          </span> -->
                         </template>
                       </template>
                       <template v-else>
                         <span class="nc-hero__collecting">COLLECTING...</span>
                       </template>
                     </div>
-                    <div v-if="server.prediction.predicted_date" class="nc-hero__date">
-                      UNTIL {{ formatDateTime(server.prediction.predicted_date) }}
+                    <div
+                      v-if="server.prediction.predicted_date"
+                      class="nc-hero__date"
+                    >
+                      UNTIL
+                      {{ formatDateTime(server.prediction.predicted_date) }}
                     </div>
-                    <div v-if="server.prediction.predicted_users" class="nc-hero__users">
-                      <v-icon size="12" class="mr-1">mdi-account-group-outline</v-icon>
+                    <div
+                      v-if="server.prediction.predicted_users"
+                      class="nc-hero__users"
+                    >
+                      <v-icon size="12" class="mr-1"
+                        >mdi-account-group-outline</v-icon
+                      >
                       ~{{ server.prediction.predicted_users }} users impacted
                     </div>
                   </div>
@@ -669,14 +737,24 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                   <div class="nc-gauges">
                     <div class="nc-gauge">
                       <v-progress-circular
-                        :model-value="server.prediction.accuracy !== undefined ? server.prediction.accuracy : 95"
+                        :model-value="
+                          server.prediction.accuracy !== undefined
+                            ? server.prediction.accuracy
+                            : 95
+                        "
                         color="info"
                         size="52"
                         width="4"
                       >
-                        <span class="nc-gauge__num text-info">{{
-                          Math.round(server.prediction.accuracy !== undefined ? server.prediction.accuracy : 95)
-                        }}%</span>
+                        <span class="nc-gauge__num text-info"
+                          >{{
+                            Math.round(
+                              server.prediction.accuracy !== undefined
+                                ? server.prediction.accuracy
+                                : 95,
+                            )
+                          }}%</span
+                        >
                       </v-progress-circular>
                       <span class="nc-gauge__label">Accuracy</span>
                     </div>
@@ -690,7 +768,10 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                         <span
                           class="nc-gauge__num"
                           :class="`text-${getStatusColor(server.prediction.status)}`"
-                        >{{ Math.round(server.prediction.confidence_score || 0) }}%</span>
+                          >{{
+                            Math.round(server.prediction.confidence_score || 0)
+                          }}%</span
+                        >
                       </v-progress-circular>
                       <span class="nc-gauge__label">Trust</span>
                     </div>
@@ -702,8 +783,15 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                 </div>
 
                 <!-- Trust footer -->
-                <div v-if="server.prediction.based_on_data_days" class="nc-trust-footer">
-                  Calibrated on <b>{{ formatDaysHuman(server.prediction.based_on_data_days) }}</b> of operational history
+                <div
+                  v-if="server.prediction.based_on_data_days"
+                  class="nc-trust-footer"
+                >
+                  Calibrated on
+                  <b>{{
+                    formatDaysHuman(server.prediction.based_on_data_days)
+                  }}</b>
+                  of operational history
                 </div>
 
                 <!-- ═══ SANITY COMPARISON ═══ -->
@@ -715,14 +803,24 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                   <div class="nc-sanity__bars">
                     <div class="nc-sanity__row">
                       <div class="nc-sanity__row-label">
-                        <v-icon size="10" color="primary" class="mr-1">mdi-brain</v-icon>
+                        <v-icon size="10" color="primary" class="mr-1"
+                          >mdi-brain</v-icon
+                        >
                         NEURAL
                       </div>
                       <div class="nc-sanity__bar-wrap">
                         <div
                           class="nc-sanity__bar bg-primary"
                           :style="{
-                            width: Math.min(100, (server.prediction.predicted_hours / (server.prediction.sanity_predicted_hours || server.prediction.predicted_hours || 1)) * 50) + '%'
+                            width:
+                              Math.min(
+                                100,
+                                (server.prediction.predicted_hours /
+                                  (server.prediction.sanity_predicted_hours ||
+                                    server.prediction.predicted_hours ||
+                                    1)) *
+                                  50,
+                              ) + '%',
                           }"
                         ></div>
                       </div>
@@ -732,19 +830,30 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                     </div>
                     <div class="nc-sanity__row">
                       <div class="nc-sanity__row-label">
-                        <v-icon size="10" color="secondary" class="mr-1">mdi-calculator</v-icon>
+                        <v-icon size="10" color="secondary" class="mr-1"
+                          >mdi-calculator</v-icon
+                        >
                         STRESS
                       </div>
                       <div class="nc-sanity__bar-wrap">
                         <div
                           class="nc-sanity__bar bg-secondary"
                           :style="{
-                            width: Math.min(100, ((server.prediction.sanity_predicted_hours || 0) / (server.prediction.predicted_hours || 1)) * 50) + '%'
+                            width:
+                              Math.min(
+                                100,
+                                ((server.prediction.sanity_predicted_hours ||
+                                  0) /
+                                  (server.prediction.predicted_hours || 1)) *
+                                  50,
+                              ) + '%',
                           }"
                         ></div>
                       </div>
                       <span class="nc-sanity__row-val text-secondary">{{
-                        formatHoursHuman(server.prediction.sanity_predicted_hours || 0)
+                        formatHoursHuman(
+                          server.prediction.sanity_predicted_hours || 0,
+                        )
                       }}</span>
                     </div>
                   </div>
@@ -762,23 +871,35 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                   <div class="nc-metric">
                     <div class="nc-metric__label">Intelligence Horizon</div>
                     <div class="nc-metric__val">
-                      {{ formatDaysHuman(server.prediction.based_on_data_days) }}
+                      {{
+                        formatDaysHuman(server.prediction.based_on_data_days)
+                      }}
                     </div>
                   </div>
                 </div>
 
                 <!-- ═══ IMPACT PROFILE ═══ -->
-                <div v-if="server.prediction.feature_importance" class="nc-impact">
+                <div
+                  v-if="server.prediction.feature_importance"
+                  class="nc-impact"
+                >
                   <div class="nc-section-label mb-3">Impact Profile</div>
                   <div class="nc-impact__grid">
                     <template
                       v-for="(val, key) in server.prediction.feature_importance"
                       :key="key"
                     >
-                      <div v-if="typeof val === 'number'" class="nc-impact__item">
+                      <div
+                        v-if="typeof val === 'number'"
+                        class="nc-impact__item"
+                      >
                         <div class="nc-impact__item-header">
-                          <span class="nc-impact__item-label">{{ key.toUpperCase() }}</span>
-                          <span class="nc-impact__item-val">{{ Math.round(val) }}%</span>
+                          <span class="nc-impact__item-label">{{
+                            key.toUpperCase()
+                          }}</span>
+                          <span class="nc-impact__item-val"
+                            >{{ Math.round(val) }}%</span
+                          >
                         </div>
                         <v-progress-linear
                           :model-value="val"
@@ -792,7 +913,10 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                 </div>
 
                 <!-- ═══ NEURAL GUIDANCE ═══ -->
-                <div v-if="server.prediction?.system_insight" class="nc-insight">
+                <div
+                  v-if="server.prediction?.system_insight"
+                  class="nc-insight"
+                >
                   <div class="nc-insight__header">
                     <v-icon size="12" class="mr-1">mdi-chat-processing</v-icon>
                     Neural Guidance
@@ -803,7 +927,10 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                 </div>
 
                 <!-- ═══ RECOMMENDATIONS ═══ -->
-                <div v-if="server.prediction.solutions?.length" class="nc-solutions">
+                <div
+                  v-if="server.prediction.solutions?.length"
+                  class="nc-solutions"
+                >
                   <div class="nc-section-label mb-2">Recommendations</div>
                   <div class="nc-solutions__list">
                     <div
@@ -811,7 +938,9 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                       :key="i"
                       class="nc-solution-tag"
                     >
-                      <v-icon size="8" class="mr-2" color="primary">mdi-circle-medium</v-icon>
+                      <v-icon size="8" class="mr-2" color="primary"
+                        >mdi-circle-medium</v-icon
+                      >
                       <span>{{ s }}</span>
                     </div>
                   </div>
@@ -819,10 +948,15 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
 
                 <!-- ═══ TEMPORAL SCOPE ═══ -->
                 <div
-                  v-if="server.prediction.data_start_date && server.prediction.data_end_date"
+                  v-if="
+                    server.prediction.data_start_date &&
+                    server.prediction.data_end_date
+                  "
                   class="nc-temporal"
                 >
-                  <v-icon size="11" class="mr-1 opacity-40">mdi-calendar-range</v-icon>
+                  <v-icon size="11" class="mr-1 opacity-40"
+                    >mdi-calendar-range</v-icon
+                  >
                   <span class="nc-temporal__label">Scope</span>
                   <span class="nc-temporal__range">
                     {{ formatDateTime(server.prediction.data_start_date) }}
@@ -833,11 +967,10 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
               </div>
 
               <!-- TRAINING OR INSUFFICIENT DATA -->
-              <div
-                v-else
-                class="nc-empty"
-              >
-                <v-icon size="36" color="primary" class="mb-3 opacity-20">mdi-loading mdi-spin</v-icon>
+              <div v-else class="nc-empty">
+                <v-icon size="36" color="primary" class="mb-3 opacity-20"
+                  >mdi-loading mdi-spin</v-icon
+                >
                 <div class="nc-empty__text">
                   {{
                     server.prediction?.status === "training"
@@ -1893,7 +2026,4 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
   font-family: "JetBrains Mono Variable", monospace;
   opacity: 0.4;
 }
-
 </style>
-
-
