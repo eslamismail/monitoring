@@ -7,6 +7,12 @@ import time
 import logging
 import os
 import multiprocessing
+
+try:
+    multiprocessing.set_start_method('spawn', force=True)
+except RuntimeError:
+    pass
+
 from concurrent.futures import ThreadPoolExecutor
 
 # Configure logging

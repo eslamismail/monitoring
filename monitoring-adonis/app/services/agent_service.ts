@@ -276,6 +276,53 @@ export default class AgentService implements DeviceProtocolService {
     }))
   }
 
+  /**
+   * Fetch security/authentication logs from the agent.
+   * Returns empty array if the agent doesn't support this endpoint yet.
+   */
+  async getSecurityLogs(device: Device): Promise<any[]> {
+    try {
+      const data = await this.request(device, '/security-logs')
+      if (Array.isArray(data)) {
+        return data.map((log: any) => ({
+          time_created: log.time_created || log.TimeCreated || new Date().toISOString(),
+          id: log.id || log.Id || 0,
+          level_display_name: log.level_display_name || log.LevelDisplayName || 'Info',
+          message: log.message || log.Message || '',
+        }))
+      }
+      // Agent may return { data: [...] } format
+      if (data?.data && Array.isArray(data.data)) {
+        return data.data
+      }
+      return []
+    } catch {
+      return []
+    }
+  }
+
+  /**
+   * Fetch command history (bash/powershell) from the agent.
+   * Returns empty array if the agent doesn't support this endpoint yet.
+   */
+  async getCommandHistory(device: Device): Promise<any[]> {
+    try {
+      const data = await this.request(device, '/command-history')
+      if (Array.isArray(data)) {
+        return data.map((entry: any) => ({
+          user: entry.user || 'unknown',
+          command: entry.command || entry.cmd || '',
+        }))
+      }
+      if (data?.data && Array.isArray(data.data)) {
+        return data.data
+      }
+      return []
+    } catch {
+      return []
+    }
+  }
+
   private identifyOs(
     distro: string | null,
     kernel: string | null

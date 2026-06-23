@@ -222,6 +222,7 @@ export default class MlPredictionService {
             logger.error(
               `[MlPredictionService] Background training failed for device ${deviceId}: ${statusData.error}`
             )
+            await this.notifyFrontend(device).catch(() => {})
             return false
           }
 
@@ -242,6 +243,14 @@ export default class MlPredictionService {
       }
     } catch (err: any) {
       logger.error(`[MlPredictionService] Training failed for device ${deviceId}: ${err.message}`)
+      
+      try {
+        const device = await Device.find(deviceId)
+        if (device) {
+          await this.notifyFrontend(device)
+        }
+      } catch (notifyErr) {}
+      
       return false
     } finally {
       MlPredictionService.trainingLocks.delete(deviceId)
@@ -303,6 +312,16 @@ export default class MlPredictionService {
         )
         this.trainForDevice(device.id).catch(() => {})
         // Fall back to cached prediction if available
+        return device.latest_prediction || { status: 'training' }
+      } else if (result.status === 'training_failed') {
+        logger.info(
+          `[MlPredictionService] ML service reports training failed recently for device ${device.id}. On cooldown.`
+        )
+        return device.latest_prediction || { status: 'training_failed' }
+      } else if (result.status === 'training') {
+        logger.info(
+          `[MlPredictionService] ML service reports training is currently in progress for device ${device.id}.`
+        )
         return device.latest_prediction || { status: 'training' }
       }
 
@@ -456,7 +475,7 @@ export default class MlPredictionService {
       logger.error(
         `[MlPredictionService] Prediction failed for device ${device.id}: ${err.message}`
       )
-      return null
+      return device.latest_prediction || null
     }
   }
 

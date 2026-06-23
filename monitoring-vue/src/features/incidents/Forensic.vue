@@ -18,6 +18,9 @@ const error = ref<string | null>(null);
 const rawData = ref<any>(null);
 const searchQuery = ref("");
 const showDeepDiscovery = ref(false);
+const systemEventsFilter = ref<string>("all");
+const securitySearchQuery = ref("");
+const systemEventsSearchQuery = ref("");
 
 const fetchData = async () => {
   if (!incidentId.value) return;
@@ -190,6 +193,123 @@ const topRemoteIPs = computed(() => {
   return Object.entries(counts)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 5);
+});
+
+// --- Security Logs ---
+const parsedSecurityLogs = computed(() => {
+  const logs =
+    rawData.value?.system_diagnostics?.security_logs || [];
+  if (!Array.isArray(logs)) return [];
+  return logs.map((log: any) => {
+    const eventId = log.id || log.Id || 0;
+    let eventType = 'Unknown';
+    let eventColor = '#94a3b8';
+    if (eventId === 4624) { eventType = 'Logon'; eventColor = '#34d399'; }
+    else if (eventId === 4625) { eventType = 'Failed Logon'; eventColor = '#f87171'; }
+    else if (eventId === 4634) { eventType = 'Logoff'; eventColor = '#60a5fa'; }
+    else if (eventId === 4648) { eventType = 'Explicit Creds'; eventColor = '#fbbf24'; }
+    else if (eventId === 4672) { eventType = 'Special Privileges'; eventColor = '#a78bfa'; }
+    return {
+      time_created: log.time_created || log.TimeCreated || '',
+      id: eventId,
+      event_type: eventType,
+      event_color: eventColor,
+      message: log.message || log.Message || '',
+    };
+  });
+});
+
+const filteredSecurityLogs = computed(() => {
+  let logs = parsedSecurityLogs.value;
+  if (securitySearchQuery.value) {
+    const q = securitySearchQuery.value.toLowerCase();
+    logs = logs.filter(
+      (l: any) =>
+        l.message.toLowerCase().includes(q) ||
+        l.event_type.toLowerCase().includes(q)
+    );
+  }
+  return logs;
+});
+
+const failedLogonCount = computed(() =>
+  parsedSecurityLogs.value.filter((l: any) => l.id === 4625).length
+);
+const successfulLogonCount = computed(() =>
+  parsedSecurityLogs.value.filter((l: any) => l.id === 4624).length
+);
+const isBruteForceDetected = computed(() => failedLogonCount.value > 5);
+
+// --- Command History ---
+const parsedCommandHistory = computed(() => {
+  const history =
+    rawData.value?.system_diagnostics?.command_history || [];
+  if (!Array.isArray(history)) return [];
+  return history.map((entry: any) => ({
+    user: entry.user || entry.User || 'unknown',
+    command: entry.command || entry.Command || entry.cmd || '',
+  }));
+});
+
+const groupedCommandHistory = computed(() => {
+  const groups: Record<string, string[]> = {};
+  parsedCommandHistory.value.forEach((entry: any) => {
+    if (!groups[entry.user]) groups[entry.user] = [];
+    groups[entry.user].push(entry.command);
+  });
+  return Object.entries(groups).map(([user, commands]) => ({
+    user,
+    commands,
+  }));
+});
+
+// --- Full System Events ---
+const parsedFullSystemEvents = computed(() => {
+  const logs =
+    rawData.value?.system_diagnostics?.system_logs ||
+    rawData.value?.system_diagnostics?.logs ||
+    [];
+  if (!Array.isArray(logs)) return [];
+  return logs.map((log: any) => ({
+    time_created: log.time_created || log.TimeCreated || '',
+    id: log.id || log.Id || 0,
+    level_display_name: log.level_display_name || log.LevelDisplayName || 'Info',
+    provider_name: log.provider_name || log.ProviderName || '',
+    message: log.message || log.Message || '',
+  }));
+});
+
+const filteredSystemEvents = computed(() => {
+  let events = parsedFullSystemEvents.value;
+  if (systemEventsFilter.value !== 'all') {
+    events = events.filter(
+      (e: any) =>
+        e.level_display_name.toLowerCase() ===
+        systemEventsFilter.value.toLowerCase()
+    );
+  }
+  if (systemEventsSearchQuery.value) {
+    const q = systemEventsSearchQuery.value.toLowerCase();
+    events = events.filter(
+      (e: any) =>
+        e.message.toLowerCase().includes(q) ||
+        e.provider_name.toLowerCase().includes(q) ||
+        String(e.id).includes(q)
+    );
+  }
+  return events;
+});
+
+const systemEventCounts = computed(() => {
+  const counts = { error: 0, warning: 0, info: 0, total: 0 };
+  parsedFullSystemEvents.value.forEach((e: any) => {
+    counts.total++;
+    const level = e.level_display_name?.toLowerCase() || '';
+    if (level.includes('error') || level.includes('critical')) counts.error++;
+    else if (level.includes('warning')) counts.warning++;
+    else counts.info++;
+  });
+  return counts;
 });
 
 const getLogColor = (level: string) => {
@@ -733,7 +853,210 @@ const deviceId = computed(
         </div>
       </div>
 
-      <!-- Section 4: Deep Discovery -->
+      <!-- Section 4: Full System Events -->
+      <div class="foren-card foren-card--mt">
+        <div class="foren-card__hdr">
+          <span class="mdi mdi-format-list-bulleted foren-card__ico"></span>
+          System Events
+          <span class="foren-card__count">{{ parsedFullSystemEvents.length }}</span>
+          <div class="foren-sysev-controls">
+            <div class="foren-sysev-tabs">
+              <button
+                class="foren-sysev-tab"
+                :class="{ 'foren-sysev-tab--active': systemEventsFilter === 'all' }"
+                @click="systemEventsFilter = 'all'"
+              >
+                All
+                <span class="foren-sysev-tab__count">{{ systemEventCounts.total }}</span>
+              </button>
+              <button
+                class="foren-sysev-tab foren-sysev-tab--err"
+                :class="{ 'foren-sysev-tab--active': systemEventsFilter === 'error' }"
+                @click="systemEventsFilter = 'error'"
+              >
+                Error
+                <span class="foren-sysev-tab__count">{{ systemEventCounts.error }}</span>
+              </button>
+              <button
+                class="foren-sysev-tab foren-sysev-tab--warn"
+                :class="{ 'foren-sysev-tab--active': systemEventsFilter === 'warning' }"
+                @click="systemEventsFilter = 'warning'"
+              >
+                Warning
+                <span class="foren-sysev-tab__count">{{ systemEventCounts.warning }}</span>
+              </button>
+              <button
+                class="foren-sysev-tab foren-sysev-tab--info"
+                :class="{ 'foren-sysev-tab--active': systemEventsFilter === 'information' }"
+                @click="systemEventsFilter = 'information'"
+              >
+                Info
+                <span class="foren-sysev-tab__count">{{ systemEventCounts.info }}</span>
+              </button>
+            </div>
+            <div class="foren-search">
+              <span class="mdi mdi-magnify foren-search__ico"></span>
+              <input
+                v-model="systemEventsSearchQuery"
+                type="text"
+                placeholder="Search events..."
+                class="foren-search__input"
+              />
+            </div>
+          </div>
+        </div>
+        <div class="foren-table-wrap foren-table-wrap--tall">
+          <table class="foren-table">
+            <thead>
+              <tr>
+                <th style="width: 140px">Time</th>
+                <th style="width: 70px">ID</th>
+                <th style="width: 90px">Level</th>
+                <th style="width: 160px">Provider</th>
+                <th>Message</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(evt, idx) in filteredSystemEvents"
+                :key="idx"
+                class="foren-table__row"
+              >
+                <td class="foren-table__meta">{{ formatTimeOnly(evt.time_created) }}</td>
+                <td class="foren-table__pid">{{ evt.id }}</td>
+                <td>
+                  <span
+                    class="foren-severity-pill"
+                    :style="{ color: getLogColor(evt.level_display_name), background: getLogColor(evt.level_display_name) + '18' }"
+                  >{{ evt.level_display_name }}</span>
+                </td>
+                <td class="foren-table__meta">{{ evt.provider_name }}</td>
+                <td class="foren-sysev-msg">{{ evt.message }}</td>
+              </tr>
+              <tr v-if="filteredSystemEvents.length === 0">
+                <td colspan="5" class="foren-table__empty">
+                  <span class="mdi mdi-format-list-bulleted-square"></span>
+                  No system events available
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 5: Authentication & Security Log -->
+      <div class="foren-card foren-card--mt">
+        <div class="foren-card__hdr">
+          <span class="mdi mdi-shield-lock foren-card__ico foren-card__ico--amber"></span>
+          Authentication & Security
+          <span class="foren-card__count">{{ parsedSecurityLogs.length }}</span>
+          <div class="foren-auth-stats">
+            <span class="foren-auth-stat foren-auth-stat--success">
+              <span class="mdi mdi-check-circle"></span>
+              {{ successfulLogonCount }}
+            </span>
+            <span class="foren-auth-stat foren-auth-stat--fail">
+              <span class="mdi mdi-close-circle"></span>
+              {{ failedLogonCount }}
+            </span>
+          </div>
+          <div class="foren-search">
+            <span class="mdi mdi-magnify foren-search__ico"></span>
+            <input
+              v-model="securitySearchQuery"
+              type="text"
+              placeholder="Search auth logs..."
+              class="foren-search__input"
+            />
+          </div>
+        </div>
+
+        <!-- Brute force alert -->
+        <div v-if="isBruteForceDetected" class="foren-brute-alert">
+          <span class="mdi mdi-alert-decagram foren-brute-alert__ico"></span>
+          <div class="foren-brute-alert__text">
+            <strong>Brute Force Warning:</strong>
+            {{ failedLogonCount }} failed logon attempts detected in this snapshot.
+            Immediate investigation recommended.
+          </div>
+        </div>
+
+        <div class="foren-table-wrap foren-table-wrap--tall">
+          <table class="foren-table">
+            <thead>
+              <tr>
+                <th style="width: 140px">Time</th>
+                <th style="width: 70px">ID</th>
+                <th style="width: 130px">Type</th>
+                <th>Message</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="(log, idx) in filteredSecurityLogs"
+                :key="idx"
+                class="foren-table__row"
+              >
+                <td class="foren-table__meta">{{ formatTimeOnly(log.time_created) }}</td>
+                <td class="foren-table__pid">{{ log.id }}</td>
+                <td>
+                  <span
+                    class="foren-severity-pill"
+                    :style="{ color: log.event_color, background: log.event_color + '18' }"
+                  >{{ log.event_type }}</span>
+                </td>
+                <td class="foren-sysev-msg">{{ log.message }}</td>
+              </tr>
+              <tr v-if="filteredSecurityLogs.length === 0">
+                <td colspan="4" class="foren-table__empty">
+                  <span class="mdi mdi-shield-check-outline"></span>
+                  No authentication events captured
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Section 6: Command History -->
+      <div class="foren-card foren-card--mt">
+        <div class="foren-card__hdr">
+          <span class="mdi mdi-console foren-card__ico"></span>
+          Command History
+          <span class="foren-card__count">{{ parsedCommandHistory.length }}</span>
+        </div>
+        <div v-if="groupedCommandHistory.length > 0" class="foren-cmdhist">
+          <details
+            v-for="group in groupedCommandHistory"
+            :key="group.user"
+            class="foren-cmdhist-group"
+            open
+          >
+            <summary class="foren-cmdhist-group__hdr">
+              <span class="mdi mdi-account-circle foren-cmdhist-group__ico"></span>
+              <span class="foren-cmdhist-group__user">{{ group.user }}</span>
+              <span class="foren-cmdhist-group__count">{{ group.commands.length }} commands</span>
+              <span class="mdi mdi-chevron-down foren-panel__chevron"></span>
+            </summary>
+            <div class="foren-cmdhist-group__body">
+              <div
+                v-for="(cmd, idx) in group.commands"
+                :key="idx"
+                class="foren-cmd-line"
+              >
+                <span class="foren-cmd-line__prompt">$</span>
+                <code class="foren-cmd-line__text">{{ cmd }}</code>
+              </div>
+            </div>
+          </details>
+        </div>
+        <div v-else class="foren-logs__empty">
+          <span class="mdi mdi-console-line"></span>
+          No command history available
+        </div>
+      </div>
+
+      <!-- Section 7: Deep Discovery -->
       <div class="foren-card foren-card--mt">
         <div class="foren-card__hdr">
           <span class="mdi mdi-magnify-expand foren-card__ico"></span>
@@ -1672,6 +1995,211 @@ details[open] .foren-panel__chevron {
 }
 .foren-btn--ghost:hover {
   background: rgba(var(--v-theme-on-surface), 0.09);
+}
+
+/* System Events */
+.foren-table-wrap--tall {
+  max-height: 480px;
+}
+.foren-sysev-controls {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.foren-sysev-tabs {
+  display: flex;
+  gap: 2px;
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  border-radius: 7px;
+  padding: 2px;
+}
+.foren-sysev-tab {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: rgba(var(--v-theme-on-surface), 0.4);
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.foren-sysev-tab:hover {
+  color: rgba(var(--v-theme-on-surface), 0.7);
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
+.foren-sysev-tab--active {
+  background: rgba(var(--v-theme-on-surface), 0.08);
+  color: rgba(var(--v-theme-on-surface), 0.85);
+}
+.foren-sysev-tab--err.foren-sysev-tab--active {
+  background: rgba(248, 113, 113, 0.12);
+  color: #f87171;
+}
+.foren-sysev-tab--warn.foren-sysev-tab--active {
+  background: rgba(251, 191, 36, 0.12);
+  color: #fbbf24;
+}
+.foren-sysev-tab--info.foren-sysev-tab--active {
+  background: rgba(52, 211, 153, 0.12);
+  color: #34d399;
+}
+.foren-sysev-tab__count {
+  font-size: 0.6rem;
+  opacity: 0.7;
+}
+.foren-severity-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.foren-sysev-msg {
+  font-size: 0.76rem;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+  line-height: 1.5;
+  max-width: 500px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Authentication & Security */
+.foren-card__ico--amber {
+  color: #fbbf24;
+}
+.foren-auth-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+}
+.foren-auth-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+.foren-auth-stat--success {
+  background: rgba(52, 211, 153, 0.1);
+  color: #34d399;
+}
+.foren-auth-stat--fail {
+  background: rgba(248, 113, 113, 0.1);
+  color: #f87171;
+}
+.foren-brute-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  background: linear-gradient(135deg, rgba(248, 113, 113, 0.08), rgba(251, 191, 36, 0.06));
+  border-bottom: 1px solid rgba(248, 113, 113, 0.12);
+}
+.foren-brute-alert__ico {
+  font-size: 22px;
+  color: #f87171;
+  flex-shrink: 0;
+  animation: foren-pulse 1.4s ease-in-out infinite;
+}
+.foren-brute-alert__text {
+  font-size: 0.82rem;
+  color: rgba(var(--v-theme-on-surface), 0.75);
+  line-height: 1.5;
+}
+.foren-brute-alert__text strong {
+  color: #f87171;
+}
+
+/* Command History */
+.foren-cmdhist {
+  max-height: 480px;
+  overflow-y: auto;
+}
+.foren-cmdhist-group {
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+}
+.foren-cmdhist-group:last-child {
+  border-bottom: none;
+}
+.foren-cmdhist-group__hdr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: rgba(var(--v-theme-on-surface), 0.65);
+  user-select: none;
+  transition: background 0.12s;
+}
+.foren-cmdhist-group__hdr:hover {
+  background: rgba(var(--v-theme-on-surface), 0.03);
+}
+.foren-cmdhist-group__hdr::-webkit-details-marker {
+  display: none;
+}
+.foren-cmdhist-group__ico {
+  font-size: 18px;
+  color: #7c6af7;
+}
+.foren-cmdhist-group__user {
+  font-weight: 700;
+  color: rgba(var(--v-theme-on-surface), 0.85);
+}
+.foren-cmdhist-group__count {
+  margin-left: auto;
+  font-size: 0.68rem;
+  color: rgba(var(--v-theme-on-surface), 0.35);
+}
+.foren-cmdhist-group__body {
+  padding: 0 18px 12px;
+  background: rgba(var(--v-theme-on-surface), 0.02);
+}
+.foren-cmd-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 5px 12px;
+  border-radius: 5px;
+  transition: background 0.1s;
+}
+.foren-cmd-line:hover {
+  background: rgba(var(--v-theme-on-surface), 0.04);
+}
+.foren-cmd-line__prompt {
+  color: #34d399;
+  font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  flex-shrink: 0;
+  line-height: 1.6;
+  user-select: none;
+}
+.foren-cmd-line__text {
+  font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+  font-size: 0.76rem;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+  line-height: 1.6;
+  word-break: break-all;
+  background: none;
+  padding: 0;
 }
 
 /* Responsive */

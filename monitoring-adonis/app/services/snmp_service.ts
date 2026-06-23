@@ -913,6 +913,8 @@ export default class SnmpService implements DeviceProtocolService {
         active_connections,
         network,
         system_logs: [], // SNMP doesn't natively provide event logs
+        security_logs: [], // SNMP doesn't support security event logs
+        command_history: [], // SNMP doesn't support command history
       }
     } catch (err: any) {
       logger.error(`SNMP forensic capture failed for device ${device.id}: ${err.message}`)
@@ -922,6 +924,8 @@ export default class SnmpService implements DeviceProtocolService {
         active_connections: [],
         network: [],
         system_logs: [],
+        security_logs: [],
+        command_history: [],
         error: err.message,
       }
     }

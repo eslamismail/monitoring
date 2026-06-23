@@ -649,9 +649,14 @@ class MLEngine:
         device_path = get_device_path(device_id, device_name)
         needs_retraining = False
         
-        # 1. Check if training is already in progress
+        # 1. Check if training is already in progress or recently failed
         current_status = self._training_statuses.get(device_id)
         is_training = current_status and current_status.get("status") in ["queued", "training"]
+        
+        recently_failed = False
+        if current_status and current_status.get("status") == "failed":
+            if (time.time() - current_status.get("last_updated", 0)) < 3600: # 1 hour cooldown
+                recently_failed = True
 
         # 2. Check if models exist
         # We first check if metadata.json exists to retrieve the version
@@ -677,6 +682,10 @@ class MLEngine:
         cap_path = os.path.join(device_path, "capacity_model.json")
         
         if not all(os.path.exists(p) for p in [model_path, ae_path, scaler_path, cap_path]):
+            if recently_failed:
+                return {"status": "training_failed"}
+            if is_training:
+                return {"status": "training"}
             return {"status": "training_required"}
 
         # 3. Check for model freshness
@@ -684,8 +693,11 @@ class MLEngine:
             model_mtime = os.path.getmtime(model_path)
             age_hours = (time.time() - model_mtime) / 3600
             if age_hours > ml_config.training.get("retrainIntervalHours", 24):
-                logger.info(f"Model for device {device_id} is stale ({age_hours:.1f}h). Flagging for retraining.")
-                needs_retraining = True
+                if not recently_failed:
+                    logger.info(f"Model for device {device_id} is stale ({age_hours:.1f}h). Flagging for retraining.")
+                    needs_retraining = True
+                else:
+                    logger.info(f"Model for device {device_id} is stale, but a recent training attempt failed. On cooldown.")
         except Exception as e:
             logger.debug(f"Failed to check model age for {model_path}: {e}")
 

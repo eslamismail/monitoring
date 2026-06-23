@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from "vue";
+import { useRouter } from "vue-router";
 import axios from "@utils/axios";
 import {
   formatHoursHuman,
@@ -21,6 +22,7 @@ const highlightedServers = ref<Record<number, boolean>>({});
 const now = ref(moment());
 
 const notificationStore = useNotificationStore();
+const router = useRouter();
 
 const { on, connect } = useSocket();
 
@@ -462,15 +464,16 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
           :style="{ animationDelay: `${index * 150}ms` }"
         >
           <v-card-text class="pa-0 relative z-1">
-            <!-- HOLOGRAPHIC HEADER -->
-            <div class="pa-4 pa-sm-6 pb-4 pb-sm-4 border-b white-5">
-              <div class="d-flex justify-space-between align-start mb-4">
-                <div class="flex-grow-1 pr-4" style="min-width: 0">
-                  <div class="d-flex align-center mb-2">
-                    <span
-                      class="text-[10px] font-black tracking-widest text-primary text-uppercase mr-3"
-                      >{{ server.name }}</span
-                    >
+            <!-- ═══ TOP BAR ═══ -->
+            <div class="nc-topbar">
+              <div
+                class="nc-status-stripe"
+                :class="`bg-${getStatusColor(server.status)}`"
+              ></div>
+              <div class="nc-topbar__content">
+                <div class="nc-topbar__left">
+                  <div class="nc-topbar__name-row">
+                    <span class="nc-topbar__name">{{ server.name }}</span>
                     <v-chip
                       v-if="server.spec?.os_name"
                       size="x-small"
@@ -480,704 +483,362 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                       {{ server.spec.os_name }}
                     </v-chip>
                   </div>
-                  <h2
-                    class="text-h5 font-weight-black mb-1 tracking-tight text-truncate d-flex align-center"
-                    :title="server.name"
-                  >
-                    {{ server.ip_address }}
+                  <div class="nc-topbar__ip-row">
+                    <span class="nc-topbar__ip">{{ server.ip_address }}</span>
                     <v-chip
                       size="x-small"
-                      class="ml-2 text-uppercase font-weight-black"
+                      class="text-uppercase font-weight-black nc-topbar__status-chip"
                       :color="getStatusColor(server.status)"
                       variant="flat"
-                      style="font-size: 0.65rem; height: 18px"
                     >
                       {{ server.status }}
                     </v-chip>
-                  </h2>
-                  <div
-                    class="text-caption font-mono opacity-40 d-flex align-center mt-1"
-                  >
-                    {{ formatDateTime(server.created_at) }}
-                  </div>
-
-                  <div
-                    v-if="server.last_trained_at"
-                    class="text-[9px] font-mono opacity-30 mt-1 d-flex align-center"
-                  >
-                    <v-icon size="10" class="mr-1">mdi-history</v-icon>
-                    LAST TRAINED:
-                    {{ formatDateTime(server.last_trained_at) }}
-                  </div>
-                  <div
-                    v-if="server.next_train_at"
-                    class="text-[9px] font-mono mt-1 d-flex align-center opacity-30"
-                  >
-                    <v-icon size="10" class="mr-1">mdi-timer-sand</v-icon>
-                    SCHEDULED CALIBRATION:
-                    <span class="ml-1">{{
-                      formatDateTime(server.next_train_at)
-                    }}</span>
-                  </div>
-
-                  <!-- NEURAL DIAGNOSTICS HUD -->
-                  <div
-                    v-if="server.prediction"
-                    class="mt-3 d-flex flex-wrap align-center gap-2"
-                  >
-                    <!-- Unified Metrics Pill -->
-                    <div
-                      class="diagnostics-hud d-flex align-center rounded-pill py-1 px-2 border"
-                      :class="[
-                        server.prediction.is_validated
-                          ? 'hud-validated'
-                          : 'hud-anomaly',
-                      ]"
-                    >
-                      <div class="d-flex align-center pe-2">
-                        <div
-                          class="status-indicator"
-                          :class="[
-                            server.prediction.is_validated
-                              ? 'status-online'
-                              : 'status-alert pulse-opacity',
-                          ]"
-                        ></div>
-                      </div>
-
-                      <v-divider vertical length="12" class="opacity-20 mx-1" />
-
-                      <div class="d-flex align-center gap-2 px-2">
-                        <span
-                          class="text-[8px] font-black opacity-50 uppercase tracking-widest"
-                          >QUAL</span
-                        >
-                        <span
-                          class="text-[10px] font-mono font-bold"
-                          :class="`text-${getDataQuality(server.prediction).color}`"
-                        >
-                          {{ getDataQuality(server.prediction).label }}
-                        </span>
-                        <v-tooltip
-                          activator="parent"
-                          location="top"
-                          v-if="server.prediction.quality_message"
-                        >
-                          {{ server.prediction.quality_message }}
-                        </v-tooltip>
-                      </div>
-
-                      <v-divider vertical length="12" class="opacity-20 mx-1" />
-
-                      <div class="d-flex align-center gap-2 pl-2 pr-1">
-                        <span
-                          class="text-[8px] font-black opacity-50 uppercase tracking-widest"
-                          >TRC</span
-                        >
-                        <span
-                          class="text-[10px] font-mono font-bold opacity-80"
-                        >
-                          {{
-                            server.prediction.reconstruction_error?.toFixed(
-                              4,
-                            ) || "0.0000"
-                          }}
-                        </span>
-                      </div>
-                    </div>
-
-                    <!-- Primary Driver (New) -->
-                    <div
-                      v-if="
-                        getPrimaryDriver(server.prediction.feature_importance)
-                      "
-                      class="diagnostics-hud d-flex align-center rounded-pill py-1 px-3 border border-primary-20 bg-primary-5"
-                    >
-                      <v-icon size="10" color="primary" class="mr-2"
-                        >mdi-axis-z-arrow</v-icon
-                      >
-                      <span
-                        class="text-[8px] font-black opacity-50 uppercase tracking-widest mr-2"
-                        >Driver</span
-                      >
-                      <span class="text-[10px] font-mono font-bold text-primary"
-                        >{{
-                          getPrimaryDriver(server.prediction.feature_importance)
-                            ?.key
-                        }}
-                        ({{
-                          getPrimaryDriver(server.prediction.feature_importance)
-                            ?.val
-                        }}%)</span
-                      >
-                    </div>
-
-                    <!-- Alerts (Compact) -->
-                    <div class="d-flex gap-2">
-                      <v-chip
-                        v-if="!server.prediction.is_validated"
-                        size="small"
-                        color="error"
-                        variant="tonal"
-                        class="text-[9px] font-black tracking-widest pulse-opacity alert-chip"
-                        style="height: 26px"
-                      >
-                        <v-icon start size="12" class="mr-1"
-                          >mdi-alert-outline</v-icon
-                        >
-                        ANOMALY
-                      </v-chip>
-                    </div>
-                  </div>
-
-                  <!-- System Insight (New) -->
-                  <div
-                    v-if="server.prediction?.system_insight"
-                    class="mt-3 ai-insight-box pa-3 rounded-lg border border-primary-10 bg-primary-5"
-                  >
-                    <div
-                      class="d-flex align-center text-[9px] font-black opacity-40 uppercase tracking-widest mb-1"
-                    >
-                      <v-icon size="12" class="mr-1"
-                        >mdi-chat-processing</v-icon
-                      >
-                      Neural Guidance
-                    </div>
-                    <div class="text-[11px] font-weight-medium opacity-80">
-                      {{ server.prediction.system_insight }}
-                    </div>
                   </div>
                 </div>
-
-                <v-btn
-                  icon
-                  size="small"
-                  variant="tonal"
-                  color="primary"
-                  :loading="trainingStates[server.id]"
-                  @click="trainModel(server)"
-                  class="neural-reset-btn"
-                >
-                  <v-icon size="18">mdi-atom</v-icon>
-                </v-btn>
-              </div>
-
-              <!-- HARDWARE SPECS (SLEEK) -->
-              <div v-if="server.spec" class="d-flex flex-wrap gap-2 mb-2">
-                <div
-                  v-for="hw in [
-                    {
-                      label: 'CPU',
-                      val: server.spec.cpu_cores,
-                      icon: 'mdi-cpu-64-bit',
-                    },
-                    {
-                      label: 'RAM',
-                      val: Math.round(server.spec.ram_total_gb || 0) + 'G',
-                      icon: 'mdi-memory',
-                    },
-                    {
-                      label: 'DSK',
-                      val: Math.round(server.spec.storage_total_gb || 0) + 'G',
-                      icon: 'mdi-harddisk',
-                    },
-                  ]"
-                  :key="hw.label"
-                  class="hw-badge d-flex align-center px-3 py-1 rounded-lg"
-                >
-                  <v-icon size="12" class="mr-2 opacity-60">{{
-                    hw.icon
-                  }}</v-icon>
-                  <span class="text-[10px] font-mono font-bold">{{
-                    hw.val
-                  }}</span>
+                <div class="nc-topbar__actions">
+                  <v-btn
+                    icon
+                    size="x-small"
+                    variant="text"
+                    color="primary"
+                    :loading="trainingStates[server.id]"
+                    @click="trainModel(server)"
+                    title="Train Model"
+                  >
+                    <v-icon size="18">mdi-atom</v-icon>
+                  </v-btn>
+                  <v-btn
+                    icon
+                    size="x-small"
+                    variant="text"
+                    @click="router.push({ name: 'devices.show', params: { id: server.id } })"
+                    title="View Device"
+                  >
+                    <v-icon size="18">mdi-open-in-new</v-icon>
+                  </v-btn>
                 </div>
               </div>
             </div>
 
-            <!-- NEURAL RECHARGE ZONE -->
-            <div v-if="server.next_train_at" class="px-4 px-sm-6 pb-6">
+            <!-- ═══ DIAGNOSTICS RIBBON ═══ -->
+            <div v-if="server.prediction" class="nc-ribbon">
+              <div class="nc-ribbon__item">
+                <div
+                  class="nc-ribbon__dot"
+                  :class="server.prediction.is_validated ? 'nc-ribbon__dot--ok' : 'nc-ribbon__dot--alert'"
+                ></div>
+                <span class="nc-ribbon__label">QUAL</span>
+                <span
+                  class="nc-ribbon__val"
+                  :class="`text-${getDataQuality(server.prediction).color}`"
+                >{{ getDataQuality(server.prediction).label }}</span>
+              </div>
+              <div class="nc-ribbon__sep"></div>
+              <div class="nc-ribbon__item">
+                <span class="nc-ribbon__label">TRC</span>
+                <span class="nc-ribbon__val">{{
+                  server.prediction.reconstruction_error?.toFixed(4) || "0.0000"
+                }}</span>
+              </div>
               <div
-                class="neural-recharge-zone pa-4 rounded-xl border border-primary-20 bg-primary-5"
+                v-if="getPrimaryDriver(server.prediction.feature_importance)"
+                class="nc-ribbon__sep"
+              ></div>
+              <div
+                v-if="getPrimaryDriver(server.prediction.feature_importance)"
+                class="nc-ribbon__item"
               >
-                <div class="d-flex justify-space-between align-center mb-3">
-                  <div class="d-flex align-center gap-2">
-                    <v-icon size="14" color="primary" class="pulse-opacity"
-                      >mdi-brain-sync</v-icon
-                    >
-                    <span
-                      class="text-[10px] font-black tracking-widest text-primary uppercase"
-                      >Neural Calibration</span
-                    >
-                  </div>
-                  <v-chip
-                    size="x-small"
-                    color="primary"
-                    variant="flat"
-                    class="text-[9px] font-bold"
-                  >
+                <v-icon size="10" color="primary" class="mr-1">mdi-axis-z-arrow</v-icon>
+                <span class="nc-ribbon__label">DRIVER</span>
+                <span class="nc-ribbon__val text-primary">
+                  {{ getPrimaryDriver(server.prediction.feature_importance)?.key }}
+                  ({{ getPrimaryDriver(server.prediction.feature_importance)?.val }}%)
+                </span>
+              </div>
+              <v-chip
+                v-if="!server.prediction.is_validated"
+                size="x-small"
+                color="error"
+                variant="tonal"
+                class="nc-ribbon__anomaly ml-auto"
+              >
+                <v-icon start size="10" class="mr-1">mdi-alert-outline</v-icon>
+                ANOMALY
+              </v-chip>
+            </div>
+
+            <!-- ═══ HARDWARE SPECS ═══ -->
+            <div v-if="server.spec" class="nc-specs">
+              <div
+                v-for="hw in [
+                  { label: 'CPU', val: server.spec.cpu_cores, icon: 'mdi-cpu-64-bit' },
+                  { label: 'RAM', val: Math.round(server.spec.ram_total_gb || 0) + 'G', icon: 'mdi-memory' },
+                  { label: 'DSK', val: Math.round(server.spec.storage_total_gb || 0) + 'G', icon: 'mdi-harddisk' },
+                ]"
+                :key="hw.label"
+                class="nc-spec-badge"
+              >
+                <v-icon size="11" class="opacity-50">{{ hw.icon }}</v-icon>
+                <span class="nc-spec-badge__val">{{ hw.val }}</span>
+              </div>
+            </div>
+
+            <!-- ═══ CALIBRATION COUNTDOWN ═══ -->
+            <div v-if="server.next_train_at || server.prediction?.status === 'training'" class="nc-calibration">
+              <div class="nc-calibration__header">
+                <v-icon size="13" color="primary" class="pulse-opacity mr-2">mdi-brain-sync</v-icon>
+                <span class="nc-calibration__title">Neural Calibration</span>
+                <v-chip
+                  size="x-small"
+                  color="primary"
+                  variant="flat"
+                  class="nc-calibration__chip ml-auto"
+                >
+                  <template v-if="server.prediction?.status === 'training'">
+                    TRAINING...
+                  </template>
+                  <template v-else>
                     {{ getSyncProgress(server) }}% READY
-                  </v-chip>
+                  </template>
+                </v-chip>
+              </div>
+              
+              <template v-if="server.prediction?.status === 'training'">
+                <div class="py-4 px-2">
+                  <v-progress-linear indeterminate color="primary" height="2" rounded></v-progress-linear>
                 </div>
-
-                <div class="countdown-grid d-flex gap-2">
+              </template>
+              <template v-else-if="server.next_train_at">
+                <div class="nc-countdown">
                   <div
-                    v-for="(unit, key) in getCountdownUnits(
-                      server.next_train_at,
-                    )"
+                    v-for="(unit, key) in getCountdownUnits(server.next_train_at)"
                     :key="key"
-                    class="countdown-unit flex-grow-1 text-center pa-2 rounded-lg border"
+                    class="nc-countdown__unit"
                   >
-                    <div
-                      class="text-h6 font-weight-black font-mono leading-none"
-                    >
-                      {{ unit.val }}
-                    </div>
-                    <div
-                      class="text-[8px] font-black opacity-40 uppercase tracking-tighter"
-                    >
-                      {{ unit.label }}
-                    </div>
+                    <div class="nc-countdown__val">{{ unit.val }}</div>
+                    <div class="nc-countdown__label">{{ unit.label }}</div>
                   </div>
                 </div>
-
                 <v-progress-linear
                   :model-value="getSyncProgress(server)"
-                  height="3"
+                  height="2"
                   color="primary"
                   rounded
-                  class="mt-4 recharge-progress-line"
+                  class="nc-calibration__bar"
                 ></v-progress-linear>
-              </div>
+              </template>
             </div>
 
-            <!-- FORECAST CONTENT -->
-            <div class="pa-4 pa-sm-6">
+            <!-- ═══ FORECAST HERO ═══ -->
+            <div class="nc-body">
               <div
-                v-if="
-                  server.prediction &&
-                  server.prediction.status !== 'insufficient_data'
-                "
+                v-if="server.prediction && server.prediction.status !== 'insufficient_data'"
               >
-                <!-- LONGEVITY HERO -->
-                <div
-                  class="hero-stats-panel rounded-xl pa-5 mb-6 position-relative overflow-hidden"
-                >
-                  <div
-                    class="d-flex flex-wrap align-center justify-space-between position-relative z-1 gap-4"
-                  >
-                    <div
-                      class="flex-grow-1"
-                      style="min-width: 200px; flex: 1 1 200px"
-                    >
-                      <div
-                        class="text-[10px] font-black opacity-30 tracking-widest text-uppercase mb-2"
+                <div class="nc-hero">
+                  <div class="nc-hero__left">
+                    <div class="nc-hero__label">Longevity Forecast</div>
+                    <div class="nc-hero__value">
+                      <template
+                        v-if="server.prediction?.total_rows && server.prediction.total_rows > 0"
                       >
-                        Longevity Forecast
-                      </div>
-                      <div
-                        class="text-h3 text-sm-h2 font-weight-black font-mono d-flex align-baseline leading-none mb-1"
-                      >
-                        <template
-                          v-if="
-                            server.prediction?.total_rows &&
-                            server.prediction.total_rows > 0
-                          "
-                        >
-                          <template
-                            v-if="server.prediction.predicted_hours >= 9998"
-                          >
-                            <span class="text-h4 text-sm-h3">OPTIMAL</span>
-                            <span
-                              class="text-h6 font-weight-light opacity-40 ml-2"
-                              >1YR+</span
-                            >
-                          </template>
-                          <template v-else>
-                            {{
-                              formatHoursHuman(
-                                server.prediction.predicted_hours,
-                              ).split(" ")[0]
-                            }}
-                            <span
-                              class="text-h6 text-sm-h4 font-weight-light opacity-40 ml-1 ml-sm-2"
-                              >{{
-                                formatHoursHuman(
-                                  server.prediction.predicted_hours,
-                                ).split(" ")[1]
-                              }}</span
-                            >
-                          </template>
+                        <template v-if="server.prediction.predicted_hours >= 9998">
+                          <span class="nc-hero__optimal">OPTIMAL</span>
+                          <span class="nc-hero__unit">1YR+</span>
                         </template>
                         <template v-else>
-                          <span class="text-h5 text-sm-h4 opacity-30"
-                            >COLLECTING...</span
-                          >
+                          {{ formatHoursHuman(server.prediction.predicted_hours).split(" ")[0] }}
+                          <span class="nc-hero__unit">{{
+                            formatHoursHuman(server.prediction.predicted_hours).split(" ")[1]
+                          }}</span>
                         </template>
-                      </div>
-                      <div
-                        v-if="server.prediction.predicted_date"
-                        class="text-[11px] font-mono opacity-40"
-                      >
-                        UNTIL
-                        {{ formatDateTime(server.prediction.predicted_date) }}
-                      </div>
-
-                      <div class="d-flex align-center mt-3 opacity-60">
-                        <v-icon size="14" class="mr-1"
-                          >mdi-account-group-outline</v-icon
-                        >
-                        <span class="text-[11px] font-mono font-bold">
-                          ~{{ server.prediction.predicted_users }} USERS
-                          IMPACTED
-                        </span>
-                      </div>
+                      </template>
+                      <template v-else>
+                        <span class="nc-hero__collecting">COLLECTING...</span>
+                      </template>
                     </div>
+                    <div v-if="server.prediction.predicted_date" class="nc-hero__date">
+                      UNTIL {{ formatDateTime(server.prediction.predicted_date) }}
+                    </div>
+                    <div v-if="server.prediction.predicted_users" class="nc-hero__users">
+                      <v-icon size="12" class="mr-1">mdi-account-group-outline</v-icon>
+                      ~{{ server.prediction.predicted_users }} users impacted
+                    </div>
+                  </div>
 
-                    <div
-                      class="d-flex align-center justify-center gap-4 pa-3 px-4 rounded-xl mt-4 mt-sm-0 flex-grow-1 flex-sm-grow-0"
-                      style="
-                        background: rgba(var(--v-theme-surface), 0.25);
-                        border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-                        backdrop-filter: blur(8px);
-                        min-width: 180px;
-                      "
-                    >
-                      <!-- Model Accuracy Circular Progress -->
-                      <div
-                        class="d-flex flex-column align-center"
-                        style="width: 76px"
+                  <!-- Gauges -->
+                  <div class="nc-gauges">
+                    <div class="nc-gauge">
+                      <v-progress-circular
+                        :model-value="server.prediction.accuracy !== undefined ? server.prediction.accuracy : 95"
+                        color="info"
+                        size="52"
+                        width="4"
                       >
-                        <div
-                          class="trust-meter-modern mb-2 position-relative rounded-circle pa-1"
-                          style="
-                            background: radial-gradient(
-                              circle at center,
-                              rgba(var(--v-theme-info), 0.2) 0%,
-                              transparent 70%
-                            );
-                            border: 1px solid rgba(var(--v-theme-info), 0.1);
-                          "
-                        >
-                          <v-progress-circular
-                            :model-value="
-                              server.prediction.accuracy !== undefined
-                                ? server.prediction.accuracy
-                                : 95
-                            "
-                            color="info"
-                            size="48"
-                            width="4"
-                          >
-                            <div class="text-center">
-                              <span
-                                class="text-[11px] font-black font-mono leading-none text-info"
-                                >{{
-                                  Math.round(
-                                    server.prediction.accuracy !== undefined
-                                      ? server.prediction.accuracy
-                                      : 95,
-                                  )
-                                }}%</span
-                              >
-                            </div>
-                          </v-progress-circular>
-                        </div>
-                        <span
-                          class="text-[9px] font-black opacity-50 tracking-widest uppercase text-center"
-                          style="line-height: 1"
-                          >Accuracy</span
-                        >
-                      </div>
-
-                      <!-- Neural Trust Circular Progress -->
-                      <div
-                        class="d-flex flex-column align-center"
-                        style="width: 76px"
+                        <span class="nc-gauge__num text-info">{{
+                          Math.round(server.prediction.accuracy !== undefined ? server.prediction.accuracy : 95)
+                        }}%</span>
+                      </v-progress-circular>
+                      <span class="nc-gauge__label">Accuracy</span>
+                    </div>
+                    <div class="nc-gauge">
+                      <v-progress-circular
+                        :model-value="server.prediction.confidence_score"
+                        :color="getStatusColor(server.prediction.status)"
+                        size="52"
+                        width="4"
                       >
-                        <div
-                          class="trust-meter-modern mb-2 position-relative rounded-circle pa-1"
-                          :style="{
-                            background: `radial-gradient(circle at center, rgba(var(--v-theme-${getStatusColor(server.prediction.status)}), 0.2) 0%, transparent 70%)`,
-                            border: `1px solid rgba(var(--v-theme-${getStatusColor(server.prediction.status)}), 0.1)`,
-                          }"
-                        >
-                          <v-progress-circular
-                            :model-value="server.prediction.confidence_score"
-                            :color="getStatusColor(server.prediction.status)"
-                            size="48"
-                            width="4"
-                          >
-                            <div class="text-center">
-                              <span
-                                class="text-[11px] font-black font-mono leading-none"
-                                :class="`text-${getStatusColor(server.prediction.status)}`"
-                                >{{
-                                  Math.round(
-                                    server.prediction.confidence_score || 0,
-                                  )
-                                }}%</span
-                              >
-                            </div>
-                          </v-progress-circular>
-                        </div>
                         <span
-                          class="text-[9px] font-black opacity-50 tracking-widest uppercase text-center"
-                          style="line-height: 1"
-                          >Trust</span
-                        >
-                      </div>
+                          class="nc-gauge__num"
+                          :class="`text-${getStatusColor(server.prediction.status)}`"
+                        >{{ Math.round(server.prediction.confidence_score || 0) }}%</span>
+                      </v-progress-circular>
+                      <span class="nc-gauge__label">Trust</span>
                     </div>
                   </div>
                   <div
-                    class="mt-2 text-[10px] opacity-40 font-italic text-right"
-                  >
-                    Trust calibrated on
-                    <b>{{
-                      formatDaysHuman(server.prediction.based_on_data_days)
-                    }}</b>
-                    of operational history
-                  </div>
-                  <div
-                    class="panel-accent"
+                    class="nc-hero__accent"
                     :class="`bg-${getStatusColor(server.prediction.status)}`"
                   ></div>
                 </div>
 
-                <!-- THE SANITY CHART (AI vs Manual) -->
-                <div class="mt-6 mb-4">
-                  <div class="d-flex justify-space-between align-end mb-2">
-                    <span
-                      class="text-[10px] font-black opacity-40 uppercase tracking-widest text-uppercase"
-                      >Sanity Comparison</span
-                    >
-                    <span class="text-[9px] font-mono opacity-30 italic"
-                      >AI vs Manual Stress</span
-                    >
-                  </div>
-                  <div class="sanity-comparison-box pa-3 rounded-lg">
-                    <!-- AI Forecast Bar -->
-                    <div class="mb-3">
-                      <div
-                        class="d-flex justify-space-between text-[10px] mb-1"
-                      >
-                        <span class="opacity-60 d-flex align-center">
-                          <v-icon size="10" color="primary" class="mr-1"
-                            >mdi-brain</v-icon
-                          >
-                          NEURAL FORECAST
-                        </span>
-                        <span class="font-black text-primary">{{
-                          formatHoursHuman(server.prediction.predicted_hours)
-                        }}</span>
-                      </div>
-                      <div class="sanity-bar-container">
-                        <div
-                          class="sanity-bar bg-primary"
-                          :style="{
-                            width:
-                              Math.min(
-                                100,
-                                (server.prediction.predicted_hours /
-                                  (server.prediction.sanity_predicted_hours ||
-                                    server.prediction.predicted_hours ||
-                                    1)) *
-                                  50,
-                              ) + '%',
-                          }"
-                        ></div>
-                      </div>
-                    </div>
+                <!-- Trust footer -->
+                <div v-if="server.prediction.based_on_data_days" class="nc-trust-footer">
+                  Calibrated on <b>{{ formatDaysHuman(server.prediction.based_on_data_days) }}</b> of operational history
+                </div>
 
-                    <!-- Manual/Sanity Bar -->
-                    <div>
-                      <div
-                        class="d-flex justify-space-between text-[10px] mb-1"
-                      >
-                        <span class="opacity-60 d-flex align-center">
-                          <v-icon size="10" color="secondary" class="mr-1"
-                            >mdi-calculator</v-icon
-                          >
-                          STRESS SANITY
-                        </span>
-                        <span class="font-black text-secondary">{{
-                          formatHoursHuman(
-                            server.prediction.sanity_predicted_hours || 0,
-                          )
-                        }}</span>
+                <!-- ═══ SANITY COMPARISON ═══ -->
+                <div class="nc-sanity">
+                  <div class="nc-sanity__header">
+                    <span class="nc-section-label">Sanity Comparison</span>
+                    <span class="nc-sanity__sub">AI vs Manual Stress</span>
+                  </div>
+                  <div class="nc-sanity__bars">
+                    <div class="nc-sanity__row">
+                      <div class="nc-sanity__row-label">
+                        <v-icon size="10" color="primary" class="mr-1">mdi-brain</v-icon>
+                        NEURAL
                       </div>
-                      <div class="sanity-bar-container">
+                      <div class="nc-sanity__bar-wrap">
                         <div
-                          class="sanity-bar bg-secondary"
+                          class="nc-sanity__bar bg-primary"
                           :style="{
-                            width:
-                              Math.min(
-                                100,
-                                ((server.prediction.sanity_predicted_hours ||
-                                  0) /
-                                  (server.prediction.predicted_hours || 1)) *
-                                  50,
-                              ) + '%',
+                            width: Math.min(100, (server.prediction.predicted_hours / (server.prediction.sanity_predicted_hours || server.prediction.predicted_hours || 1)) * 50) + '%'
                           }"
                         ></div>
                       </div>
+                      <span class="nc-sanity__row-val text-primary">{{
+                        formatHoursHuman(server.prediction.predicted_hours)
+                      }}</span>
+                    </div>
+                    <div class="nc-sanity__row">
+                      <div class="nc-sanity__row-label">
+                        <v-icon size="10" color="secondary" class="mr-1">mdi-calculator</v-icon>
+                        STRESS
+                      </div>
+                      <div class="nc-sanity__bar-wrap">
+                        <div
+                          class="nc-sanity__bar bg-secondary"
+                          :style="{
+                            width: Math.min(100, ((server.prediction.sanity_predicted_hours || 0) / (server.prediction.predicted_hours || 1)) * 50) + '%'
+                          }"
+                        ></div>
+                      </div>
+                      <span class="nc-sanity__row-val text-secondary">{{
+                        formatHoursHuman(server.prediction.sanity_predicted_hours || 0)
+                      }}</span>
                     </div>
                   </div>
                 </div>
 
-                <!-- Training Intelligence Metrics -->
-                <div
-                  class="mt-4 pa-3 volume-metric d-flex flex-wrap justify-space-between align-center gap-3 mb-6"
-                >
-                  <div class="flex-grow-1">
-                    <div
-                      class="text-[9px] opacity-40 font-black tracking-tighter"
-                    >
-                      TRAINING VOLUME
-                    </div>
-                    <div class="text-caption font-mono font-weight-black">
+                <!-- ═══ TRAINING METRICS ═══ -->
+                <div class="nc-metrics-row">
+                  <div class="nc-metric">
+                    <div class="nc-metric__label">Training Volume</div>
+                    <div class="nc-metric__val">
                       {{ formatNumber(server.prediction.total_rows) }}
-                      <span
-                        class="text-[9px] opacity-30 font-weight-regular ml-1"
-                        >datapoints</span
-                      >
+                      <span class="nc-metric__unit">rows</span>
                     </div>
                   </div>
-                  <v-divider
-                    vertical
-                    class="d-none d-sm-block mx-3 opacity-10"
-                  />
-                  <div class="text-left text-sm-right flex-grow-1">
-                    <div
-                      class="text-[9px] opacity-40 font-black tracking-tighter uppercase"
-                    >
-                      Intelligence Horizon
-                    </div>
-                    <div class="text-[10px] font-mono opacity-60">
-                      {{
-                        formatDaysHuman(server.prediction.based_on_data_days)
-                      }}
-                      History
+                  <div class="nc-metric">
+                    <div class="nc-metric__label">Intelligence Horizon</div>
+                    <div class="nc-metric__val">
+                      {{ formatDaysHuman(server.prediction.based_on_data_days) }}
                     </div>
                   </div>
                 </div>
 
-                <!-- IMPACT PROFILE (REFINED) -->
-                <div v-if="server.prediction.feature_importance" class="mb-6">
-                  <div class="d-flex justify-space-between align-center mb-4">
-                    <span
-                      class="text-[10px] font-black tracking-widest opacity-30 text-uppercase"
-                      >Impact Profile</span
-                    >
-                    <v-icon size="14" class="opacity-30"
-                      >mdi-chart-scatter-plot</v-icon
-                    >
-                  </div>
-                  <v-row dense>
+                <!-- ═══ IMPACT PROFILE ═══ -->
+                <div v-if="server.prediction.feature_importance" class="nc-impact">
+                  <div class="nc-section-label mb-3">Impact Profile</div>
+                  <div class="nc-impact__grid">
                     <template
                       v-for="(val, key) in server.prediction.feature_importance"
                       :key="key"
                     >
-                      <v-col v-if="typeof val === 'number'" cols="6" sm="3">
-                        <div
-                          class="neural-progress-container h-100 pa-2 rounded-lg text-center"
-                        >
-                          <div class="text-[8px] font-black opacity-40 mb-2">
-                            {{ key.toUpperCase() }}
-                          </div>
-                          <v-progress-linear
-                            :model-value="val"
-                            height="4"
-                            rounded
-                            :color="getStatusColor(server.prediction.status)"
-                            class="mb-2"
-                          ></v-progress-linear>
-                          <div class="text-[10px] font-mono font-bold">
-                            {{ Math.round(val) }}%
-                          </div>
+                      <div v-if="typeof val === 'number'" class="nc-impact__item">
+                        <div class="nc-impact__item-header">
+                          <span class="nc-impact__item-label">{{ key.toUpperCase() }}</span>
+                          <span class="nc-impact__item-val">{{ Math.round(val) }}%</span>
                         </div>
-                      </v-col>
+                        <v-progress-linear
+                          :model-value="val"
+                          height="3"
+                          rounded
+                          :color="getStatusColor(server.prediction.status)"
+                        ></v-progress-linear>
+                      </div>
                     </template>
-                  </v-row>
+                  </div>
                 </div>
 
-                <!-- RECOMMENDATIONS CHIP LIST -->
-                <div v-if="server.prediction.solutions?.length" class="mb-6">
-                  <div
-                    class="text-[10px] font-black opacity-30 tracking-widest text-uppercase mb-3"
-                  >
+                <!-- ═══ NEURAL GUIDANCE ═══ -->
+                <div v-if="server.prediction?.system_insight" class="nc-insight">
+                  <div class="nc-insight__header">
+                    <v-icon size="12" class="mr-1">mdi-chat-processing</v-icon>
                     Neural Guidance
                   </div>
-                  <div class="d-flex flex-wrap gap-2">
+                  <div class="nc-insight__text">
+                    {{ server.prediction.system_insight }}
+                  </div>
+                </div>
+
+                <!-- ═══ RECOMMENDATIONS ═══ -->
+                <div v-if="server.prediction.solutions?.length" class="nc-solutions">
+                  <div class="nc-section-label mb-2">Recommendations</div>
+                  <div class="nc-solutions__list">
                     <div
                       v-for="(s, i) in server.prediction.solutions.slice(0, 3)"
                       :key="i"
-                      class="solution-tag text-[10px] pa-2 rounded-lg d-flex align-center"
+                      class="nc-solution-tag"
                     >
-                      <v-icon size="10" class="mr-2" color="primary"
-                        >mdi-circle-medium</v-icon
-                      >
-                      <span class="opacity-80">{{ s }}</span>
+                      <v-icon size="8" class="mr-2" color="primary">mdi-circle-medium</v-icon>
+                      <span>{{ s }}</span>
                     </div>
                   </div>
                 </div>
 
-                <!-- TRAINING DATA STATS -->
-                <div class="border-t white-5 pt-4">
-                  <div class="d-flex justify-space-between align-center mb-2">
-                    <div class="d-flex align-center">
-                      <v-icon size="12" class="mr-1 opacity-40"
-                        >mdi-database-eye</v-icon
-                      >
-                      <span
-                        class="text-[9px] font-black opacity-30 tracking-widest text-uppercase"
-                        >Training Volume</span
-                      >
-                    </div>
-                    <span class="text-[11px] font-mono font-bold"
-                      >{{
-                        server.prediction.total_rows?.toLocaleString() || 0
-                      }}
-                      ROWS</span
-                    >
-                  </div>
-
-                  <div
-                    v-if="
-                      server.prediction.data_start_date &&
-                      server.prediction.data_end_date
-                    "
-                    class="d-flex justify-space-between align-center"
-                  >
-                    <div class="d-flex align-center">
-                      <v-icon size="12" class="mr-1 opacity-40"
-                        >mdi-calendar-range</v-icon
-                      >
-                      <span
-                        class="text-[9px] font-black opacity-30 tracking-widest text-uppercase"
-                        >Temporal Scope</span
-                      >
-                    </div>
-                    <span class="text-[10px] font-mono opacity-60">
-                      {{ formatDateTime(server.prediction.data_start_date) }}
-                      →
-                      {{ formatDateTime(server.prediction.data_end_date) }}
-                    </span>
-                  </div>
+                <!-- ═══ TEMPORAL SCOPE ═══ -->
+                <div
+                  v-if="server.prediction.data_start_date && server.prediction.data_end_date"
+                  class="nc-temporal"
+                >
+                  <v-icon size="11" class="mr-1 opacity-40">mdi-calendar-range</v-icon>
+                  <span class="nc-temporal__label">Scope</span>
+                  <span class="nc-temporal__range">
+                    {{ formatDateTime(server.prediction.data_start_date) }}
+                    →
+                    {{ formatDateTime(server.prediction.data_end_date) }}
+                  </span>
                 </div>
               </div>
 
               <!-- TRAINING OR INSUFFICIENT DATA -->
               <div
                 v-else
-                class="pa-10 text-center glass-inset rounded-xl border-dashed"
+                class="nc-empty"
               >
-                <v-icon size="40" color="primary" class="mb-4 opacity-20"
-                  >mdi-loading mdi-spin</v-icon
-                >
-                <div
-                  class="text-caption font-black opacity-40 tracking-widest uppercase"
-                >
+                <v-icon size="36" color="primary" class="mb-3 opacity-20">mdi-loading mdi-spin</v-icon>
+                <div class="nc-empty__text">
                   {{
                     server.prediction?.status === "training"
                       ? "CALIBRATING NEURAL MODELS"
@@ -1186,7 +847,20 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
                 </div>
               </div>
             </div>
+
+            <!-- ═══ FOOTER TIMESTAMPS ═══ -->
+            <div class="nc-footer">
+              <span class="nc-footer__item">
+                <v-icon size="10" class="mr-1">mdi-clock-outline</v-icon>
+                {{ formatDateTime(server.created_at) }}
+              </span>
+              <span v-if="server.last_trained_at" class="nc-footer__item">
+                <v-icon size="10" class="mr-1">mdi-history</v-icon>
+                Trained {{ formatDateTime(server.last_trained_at) }}
+              </span>
+            </div>
           </v-card-text>
+
           <div class="neural-card-glow"></div>
         </v-card>
       </v-col>
@@ -1710,4 +1384,516 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
   background: rgba(var(--v-theme-primary), 0.04);
   border: 1px solid rgba(var(--v-theme-primary), 0.1);
 }
+/* === NEW CARD REDESIGN === */
+
+/* Topbar */
+.nc-topbar {
+  position: relative;
+  background: rgba(var(--v-theme-surface), 0.4);
+  border-bottom: 1px solid rgba(var(--v-border-color), 0.05);
+}
+.nc-status-stripe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+}
+.nc-topbar__content {
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.nc-topbar__left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nc-topbar__name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.nc-topbar__name {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: rgb(var(--v-theme-primary));
+}
+.nc-topbar__ip-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.nc-topbar__ip {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+}
+.nc-topbar__status-chip {
+  height: 20px !important;
+  font-size: 9px !important;
+}
+.nc-topbar__actions {
+  display: flex;
+  gap: 4px;
+}
+
+/* Ribbon */
+.nc-ribbon {
+  display: flex;
+  align-items: center;
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  border-bottom: 1px solid rgba(var(--v-border-color), 0.05);
+  padding: 8px 20px;
+  gap: 12px;
+}
+.nc-ribbon__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nc-ribbon__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.nc-ribbon__dot--ok {
+  background-color: rgb(var(--v-theme-success));
+  box-shadow: 0 0 8px rgba(var(--v-theme-success), 0.4);
+}
+.nc-ribbon__dot--alert {
+  background-color: rgb(var(--v-theme-error));
+  box-shadow: 0 0 8px rgba(var(--v-theme-error), 0.4);
+  animation: pulse-opacity 2s infinite;
+}
+.nc-ribbon__label {
+  font-size: 8px;
+  font-weight: 900;
+  opacity: 0.4;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.nc-ribbon__val {
+  font-size: 10px;
+  font-family: "JetBrains Mono Variable", monospace;
+  font-weight: 800;
+}
+.nc-ribbon__sep {
+  width: 1px;
+  height: 12px;
+  background: rgba(var(--v-theme-on-surface), 0.1);
+}
+.nc-ribbon__anomaly {
+  height: 20px !important;
+  font-size: 8px !important;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+/* Specs */
+.nc-specs {
+  display: flex;
+  padding: 12px 20px;
+  gap: 8px;
+  border-bottom: 1px solid rgba(var(--v-border-color), 0.03);
+}
+.nc-spec-badge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: rgba(var(--v-theme-on-surface), 0.03);
+  border-radius: 6px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+}
+.nc-spec-badge__val {
+  font-size: 10px;
+  font-family: "JetBrains Mono Variable", monospace;
+  font-weight: 700;
+}
+
+/* Body Content */
+.nc-body {
+  padding: 20px;
+}
+.nc-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(var(--v-theme-primary), 0.03);
+  border: 1px solid rgba(var(--v-theme-primary), 0.08);
+  border-radius: 12px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+}
+.nc-hero__left {
+  position: relative;
+  z-index: 2;
+}
+.nc-hero__label {
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.4;
+  margin-bottom: 8px;
+}
+.nc-hero__value {
+  font-family: "JetBrains Mono Variable", monospace;
+  font-size: 32px;
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.nc-hero__optimal {
+  font-size: 28px;
+}
+.nc-hero__unit {
+  font-size: 16px;
+  font-weight: 400;
+  opacity: 0.5;
+}
+.nc-hero__collecting {
+  font-size: 20px;
+  opacity: 0.3;
+}
+.nc-hero__date {
+  font-size: 10px;
+  font-family: "JetBrains Mono Variable", monospace;
+  opacity: 0.5;
+  margin-top: 8px;
+}
+.nc-hero__users {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-family: "JetBrains Mono Variable", monospace;
+  font-weight: 700;
+  opacity: 0.7;
+  margin-top: 12px;
+}
+.nc-hero__accent {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 150px;
+  height: 150px;
+  filter: blur(60px);
+  opacity: 0.1;
+  pointer-events: none;
+}
+.nc-gauges {
+  display: flex;
+  gap: 16px;
+  position: relative;
+  z-index: 2;
+}
+.nc-gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.nc-gauge__num {
+  font-size: 12px;
+  font-weight: 900;
+  font-family: "JetBrains Mono Variable", monospace;
+}
+.nc-gauge__label {
+  font-size: 9px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.5;
+}
+.nc-trust-footer {
+  font-size: 10px;
+  opacity: 0.4;
+  font-style: italic;
+  text-align: right;
+  margin-top: 8px;
+  margin-bottom: 24px;
+}
+
+/* Sanity */
+.nc-sanity {
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 24px;
+}
+.nc-sanity__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.nc-section-label {
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.4;
+}
+.nc-sanity__sub {
+  font-size: 9px;
+  font-family: "JetBrains Mono Variable", monospace;
+  font-style: italic;
+  opacity: 0.4;
+}
+.nc-sanity__bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.nc-sanity__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.nc-sanity__row-label {
+  width: 70px;
+  font-size: 9px;
+  font-weight: 900;
+  opacity: 0.6;
+  display: flex;
+  align-items: center;
+}
+.nc-sanity__bar-wrap {
+  flex-grow: 1;
+  height: 6px;
+  background: rgba(var(--v-theme-on-surface), 0.05);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.nc-sanity__bar {
+  height: 100%;
+  border-radius: 3px;
+}
+.nc-sanity__row-val {
+  width: 50px;
+  text-align: right;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+/* Metrics Row */
+.nc-metrics-row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.nc-metric {
+  flex: 1;
+  padding: 12px;
+  background: rgba(var(--v-theme-surface), 0.5);
+  border-left: 2px solid rgba(var(--v-theme-primary), 0.3);
+  border-radius: 0 8px 8px 0;
+}
+.nc-metric__label {
+  font-size: 9px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.4;
+  margin-bottom: 4px;
+}
+.nc-metric__val {
+  font-size: 14px;
+  font-weight: 900;
+  font-family: "JetBrains Mono Variable", monospace;
+}
+.nc-metric__unit {
+  font-size: 10px;
+  font-weight: 400;
+  opacity: 0.5;
+  font-family: sans-serif;
+}
+
+/* Impact */
+.nc-impact {
+  margin-bottom: 24px;
+}
+.nc-impact__grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+.nc-impact__item {
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.nc-impact__item-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.nc-impact__item-label {
+  font-size: 9px;
+  font-weight: 900;
+  opacity: 0.5;
+}
+.nc-impact__item-val {
+  font-size: 10px;
+  font-family: "JetBrains Mono Variable", monospace;
+  font-weight: 700;
+}
+
+/* Insight */
+.nc-insight {
+  background: rgba(var(--v-theme-primary), 0.04);
+  border: 1px solid rgba(var(--v-theme-primary), 0.1);
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 24px;
+}
+.nc-insight__header {
+  font-size: 9px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.5;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+}
+.nc-insight__text {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+/* Solutions */
+.nc-solutions {
+  margin-bottom: 24px;
+}
+.nc-solutions__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nc-solution-tag {
+  font-size: 10px;
+  padding: 6px 10px;
+  background: rgba(var(--v-theme-primary), 0.05);
+  border: 1px solid rgba(var(--v-theme-primary), 0.1);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+}
+
+/* Temporal */
+.nc-temporal {
+  display: flex;
+  align-items: center;
+  padding-top: 16px;
+  border-top: 1px solid rgba(var(--v-border-color), 0.05);
+}
+.nc-temporal__label {
+  font-size: 9px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.4;
+  margin-right: 12px;
+}
+.nc-temporal__range {
+  font-size: 10px;
+  font-family: "JetBrains Mono Variable", monospace;
+  opacity: 0.6;
+}
+
+/* Empty */
+.nc-empty {
+  padding: 60px 20px;
+  text-align: center;
+  border: 1px dashed rgba(var(--v-theme-on-surface), 0.1);
+  border-radius: 12px;
+}
+.nc-empty__text {
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.4;
+  margin-top: 12px;
+}
+
+/* Calibration */
+.nc-calibration {
+  background: rgba(var(--v-theme-primary), 0.02);
+  border-top: 1px dashed rgba(var(--v-theme-primary), 0.2);
+  padding: 16px 20px;
+}
+.nc-calibration__header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.nc-calibration__title {
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: rgb(var(--v-theme-primary));
+}
+.nc-calibration__chip {
+  font-size: 9px !important;
+  font-weight: 700;
+}
+.nc-countdown {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.nc-countdown__unit {
+  flex: 1;
+  text-align: center;
+  padding: 8px;
+  background: rgba(var(--v-theme-surface), 0.8);
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
+  border-radius: 8px;
+}
+.nc-countdown__val {
+  font-size: 18px;
+  font-weight: 900;
+  font-family: "JetBrains Mono Variable", monospace;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.nc-countdown__label {
+  font-size: 8px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.4;
+}
+
+/* Footer */
+.nc-footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: rgba(var(--v-theme-on-surface), 0.02);
+  border-top: 1px solid rgba(var(--v-border-color), 0.05);
+}
+.nc-footer__item {
+  display: flex;
+  align-items: center;
+  font-size: 9px;
+  font-family: "JetBrains Mono Variable", monospace;
+  opacity: 0.4;
+}
+
 </style>
+
+

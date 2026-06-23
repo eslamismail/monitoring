@@ -16,6 +16,8 @@ interface ForensicData {
     processes?: string | any[]
     system_logs?: any[]
     active_connections?: any[]
+    security_logs?: any[]
+    command_history?: any[]
     error?: string
   }
 }
@@ -41,6 +43,14 @@ interface AnalysisResult {
   os_diagnostics: {
     agent_status: string
     critical_event_ids: number[]
+  }
+  security_analysis: {
+    total_auth_events: number
+    failed_logons: number
+    successful_logons: number
+    brute_force_detected: boolean
+    failed_accounts: string[]
+    failed_source_ips: string[]
   }
   root_cause_analysis: string
   final_recommendation: string
@@ -76,6 +86,14 @@ export default class IncidentAnalyzerService {
         agent_status: 'Healthy',
         critical_event_ids: [],
       },
+      security_analysis: {
+        total_auth_events: 0,
+        failed_logons: 0,
+        successful_logons: 0,
+        brute_force_detected: false,
+        failed_accounts: [],
+        failed_source_ips: [],
+      },
       root_cause_analysis: '',
       final_recommendation: '',
     }
@@ -109,6 +127,54 @@ export default class IncidentAnalyzerService {
       result.os_diagnostics.critical_event_ids.includes(5719)
     ) {
       result.critical_alerts.push('Server is isolated from the Domain Controller.')
+    }
+
+    // --- 1b. Security / Authentication Analysis ---
+    const securityLogs: any[] = Array.isArray(system_diagnostics?.security_logs)
+      ? system_diagnostics!.security_logs!
+      : []
+
+    if (securityLogs.length > 0) {
+      result.security_analysis.total_auth_events = securityLogs.length
+
+      const failedLogonAccounts = new Set<string>()
+      const failedSourceIps = new Set<string>()
+
+      for (const log of securityLogs) {
+        const eventId = log.id || log.Id || 0
+        const message = log.message || log.Message || ''
+
+        if (eventId === 4625) {
+          // Failed logon
+          result.security_analysis.failed_logons++
+
+          // Extract account name from message
+          const accountMatch = message.match(/Account Name:\s*(.+?)[\r\n]/i)
+          if (accountMatch) {
+            failedLogonAccounts.add(accountMatch[1].trim())
+          }
+
+          // Extract source IP from message
+          const ipMatch = message.match(/Source Network Address:\s*(.+?)[\r\n]/i)
+          if (ipMatch && ipMatch[1].trim() !== '-') {
+            failedSourceIps.add(ipMatch[1].trim())
+          }
+        } else if (eventId === 4624) {
+          // Successful logon
+          result.security_analysis.successful_logons++
+        }
+      }
+
+      result.security_analysis.failed_accounts = [...failedLogonAccounts]
+      result.security_analysis.failed_source_ips = [...failedSourceIps]
+
+      // Brute force detection: >5 failed logon attempts
+      if (result.security_analysis.failed_logons > 5) {
+        result.security_analysis.brute_force_detected = true
+        result.critical_alerts.push(
+          `Potential brute force attack detected: ${result.security_analysis.failed_logons} failed logon attempts from ${failedSourceIps.size} source(s).`
+        )
+      }
     }
 
     // --- 2. Memory & Process Layer ---
@@ -245,6 +311,9 @@ export default class IncidentAnalyzerService {
       result.root_cause_analysis +=
         'Windows is using aggressive memory compression, increasing CPU overhead and delaying response.'
     }
+    if (result.security_analysis.brute_force_detected) {
+      result.root_cause_analysis += ` Suspicious authentication activity detected with ${result.security_analysis.failed_logons} failed logon attempts.`
+    }
 
     result.final_recommendation = `1. Terminate repetitive or hanging processes (${maxMemProcName}). 
 2. Restart the Monitoring Agent to clear local cache.
@@ -252,6 +321,10 @@ export default class IncidentAnalyzerService {
       result.ai_validity.retrain_recommendation.startsWith('Yes')
         ? 'Retrain AI model to adapt to the new process baseline.'
         : 'Consult DevOps team to review available memory limits.'
+    }${
+      result.security_analysis.brute_force_detected
+        ? '\n4. Investigate failed logon attempts and consider blocking suspicious source IPs.'
+        : ''
     }`
 
     return result

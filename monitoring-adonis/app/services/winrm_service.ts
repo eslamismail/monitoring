@@ -551,23 +551,54 @@ export default class WinrmService implements DeviceProtocolService {
   }
 
   /**
-   * Captures deep Windows forensics via WinRM/PowerShell (Optimized Single Rountrip)
+   * Captures deep Windows forensics via WinRM/PowerShell (Optimized Single Roundtrip)
+   * Includes: Processes, System Events, Security/Auth Logs, Network, Command History
    */
   public async getForensicDiagnostics(device: Device) {
     const cmd = `
       $ErrorActionPreference = 'SilentlyContinue';
+
+      # Top processes by resource usage
       $processes = Get-CimInstance Win32_Process | Sort-Object -Descending @{Expression={$_.WorkingSetSize + $_.KernelModeTime + $_.UserModeTime}} | 
                    Select-Object -First 10 @{N='process_id';E={$_.ProcessId}}, @{N='name';E={$_.Name}}, @{N='command_line';E={$_.CommandLine}}, @{N='memory_mb';E={[Math]::Round($_.WorkingSetSize / 1MB, 2)}};
-      $logs = Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2,3} -MaxEvents 100 | 
-              Select-Object @{N='time_created';E={$_.TimeCreated}}, @{N='id';E={$_.Id}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}};
+
+      # Full system event log (all severity levels, 200 events)
+      $system_events = Get-WinEvent -FilterHashtable @{LogName='System'} -MaxEvents 200 | 
+              Select-Object @{N='time_created';E={$_.TimeCreated}}, @{N='id';E={$_.Id}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='provider_name';E={$_.ProviderName}}, @{N='message';E={if($_.Message.Length -gt 500){$_.Message.Substring(0,500)}else{$_.Message}}};
+
+      # Security / Authentication log (logon, logoff, failed logon, explicit creds, special privs)
+      $security = @();
+      try {
+        $security = Get-WinEvent -FilterHashtable @{LogName='Security'; Id=4624,4625,4634,4648,4672} -MaxEvents 200 | 
+                Select-Object @{N='time_created';E={$_.TimeCreated}}, @{N='id';E={$_.Id}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={if($_.Message.Length -gt 500){$_.Message.Substring(0,500)}else{$_.Message}}};
+      } catch {}
+
+      # Network connections
       $network = Get-NetTCPConnection -State Established | 
                  Select-Object @{N='local_address';E={$_.LocalAddress}}, @{N='local_port';E={$_.LocalPort}}, @{N='remote_address';E={$_.RemoteAddress}}, @{N='remote_port';E={$_.RemotePort}}, @{N='state';E={$_.State}} | 
                  Select-Object -First 50;
 
+      # PowerShell command history per user
+      $cmd_history = @();
+      try {
+        $histFiles = Get-ChildItem 'C:\\Users\\*\\AppData\\Roaming\\Microsoft\\Windows\\PowerShell\\PSReadLine\\ConsoleHost_history.txt' -ErrorAction SilentlyContinue;
+        foreach ($f in $histFiles) {
+          $userName = $f.FullName.Split('\\')[2];
+          $lines = Get-Content $f.FullName -Tail 50 -ErrorAction SilentlyContinue;
+          if ($lines) {
+            foreach ($l in $lines) {
+              $cmd_history += @{ user=$userName; command=$l }
+            }
+          }
+        }
+      } catch {}
+
       @{
         processes = $processes;
-        logs = $logs;
+        system_events = $system_events;
+        security = $security;
         network = $network;
+        cmd_history = $cmd_history;
       } | ConvertTo-Json -Depth 3
     `.trim()
 
@@ -578,8 +609,10 @@ export default class WinrmService implements DeviceProtocolService {
       return {
         source: 'Windows_WinRM',
         processes: data.processes || [],
-        system_logs: data.logs || [],
+        system_logs: data.system_events || data.logs || [],
         active_connections: data.network || [],
+        security_logs: data.security || [],
+        command_history: data.cmd_history || [],
       }
     } catch (err) {
       logger.error(`Forensic capture failed for device ${device.id}: ${err.message}`)
@@ -588,6 +621,8 @@ export default class WinrmService implements DeviceProtocolService {
         processes: [],
         system_logs: [],
         active_connections: [],
+        security_logs: [],
+        command_history: [],
         error: err.message,
       }
     }

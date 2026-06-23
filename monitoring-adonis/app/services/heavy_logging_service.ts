@@ -124,6 +124,8 @@ export default class HeavyLoggingService {
       system_logs: await this.agent.getLogs(device),
       network: await this.agent.getNetworkInterfaces(device),
       active_connections: await this.agent.getNetworkConnections(device),
+      security_logs: await this.agent.getSecurityLogs(device),
+      command_history: await this.agent.getCommandHistory(device),
     }
   }
 
