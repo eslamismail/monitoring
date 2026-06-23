@@ -1984,11 +1984,17 @@ export class SystemCollector {
     try {
       if (this.isWindows) {
         const psScript = `
-          $events = @(Get-WinEvent -FilterHashtable @{LogName='Security'} -MaxEvents ${limit} -ErrorAction SilentlyContinue)
+          $events = @()
+          $secEvents = Get-WinEvent -FilterHashtable @{LogName='Security'} -MaxEvents ${limit} -ErrorAction SilentlyContinue
+          if ($secEvents) { $events += $secEvents }
+          $tsEvents = Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-TerminalServices-LocalSessionManager/Operational'} -MaxEvents ${limit} -ErrorAction SilentlyContinue
+          if ($tsEvents) { $events += $tsEvents }
+          
           if ($events.Count -eq 0) {
             "[]"
           } else {
-            $events | Select-Object @{N='time_created';E={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')}}, @{N='id';E={$_.Id}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}} | ConvertTo-Json
+            $sorted = $events | Sort-Object TimeCreated -Descending | Select-Object -First ${limit}
+            $sorted | Select-Object @{N='time_created';E={$_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')}}, @{N='id';E={$_.Id}}, @{N='level_display_name';E={$_.LevelDisplayName}}, @{N='message';E={$_.Message}} | ConvertTo-Json
           }
         `;
         const result = await this.executeCommand([
