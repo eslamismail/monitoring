@@ -31,9 +31,10 @@ export default class MlPredictionService {
   ): Promise<{ rows: any[]; actualCount: number; firstMetricDate: DateTime | null }> {
     const cutoffDate = DateTime.now().minus({ days: historyDays })
     const cutoff = cutoffDate.toSQL()
+    const intervalSeconds = 300
+    const intervalMs = intervalSeconds * 1000
 
-    // Aggregate data into 5-minute intervals (300 seconds)
-    // Uses the optimized virtual column 'interval_start'
+    // 1. Aggregate data into 5-minute intervals
     const metrics = await Metric.query()
       .select('metric_type', 'interval_start')
       .select(db.raw('AVG(value) as value'))
@@ -51,7 +52,6 @@ export default class MlPredictionService {
       .groupBy('metric_type', 'interval_start')
       .orderBy('interval_start', 'asc')
 
-    // Gap-filling logic
     const metricTypes = [
       MetricType.CPU,
       MetricType.MEMORY,
@@ -62,8 +62,7 @@ export default class MlPredictionService {
       MetricType.ACTIVE_USERS,
     ]
 
-    const intervalSeconds = 300
-
+    // Initialize data map
     const dataMap: Record<string, Record<number, number>> = {}
     for (const type of metricTypes) {
       dataMap[type] = {}
@@ -71,12 +70,20 @@ export default class MlPredictionService {
 
     let firstMetricTs: number | null = null
     let actualCount = 0
+
+    // 2. Process query results
     for (const m of metrics) {
-      const start = m.$extras.interval_start
-      const ts =
+      // Fallback in case Lucid puts the virtual column in $extras or directly on the model
+      const start = m.interval_start || m.$extras.interval_start
+      if (!start) continue
+
+      const rawTs =
         start instanceof Date
           ? start.getTime()
           : new Date(String(start).replace(' ', 'T')).getTime()
+
+      // Crucial: Floor the incoming timestamp to the nearest 5-minute interval grid
+      const ts = Math.floor(rawTs / intervalMs) * intervalMs
 
       if (firstMetricTs === null || ts < firstMetricTs) {
         firstMetricTs = ts
@@ -86,16 +93,17 @@ export default class MlPredictionService {
       actualCount++
     }
 
-    // Optimization: Start gap-filling from the first actual metric to avoid
-    // false 30-day "Intelligence Horizon" for new devices.
-    const baseStartMs =
-      Math.floor(cutoffDate.toMillis() / (intervalSeconds * 1000)) * (intervalSeconds * 1000)
-    const startMs = firstMetricTs !== null ? Math.max(baseStartMs, firstMetricTs) : baseStartMs
-    const endMs = Math.floor(Date.now() / (intervalSeconds * 1000)) * (intervalSeconds * 1000)
+    // 3. Align loop boundaries to the 5-minute grid
+    const baseStartMs = Math.floor(cutoffDate.toMillis() / intervalMs) * intervalMs
 
+    // If we have data, we start from the first metric (floored), otherwise the cutoff
+    const startMs = firstMetricTs !== null ? Math.max(baseStartMs, firstMetricTs) : baseStartMs
+    const endMs = Math.floor(Date.now() / intervalMs) * intervalMs
+
+    // 4. Gap-filling loop
     const rows: any[] = []
     for (const type of metricTypes) {
-      for (let ts = startMs; ts <= endMs; ts += intervalSeconds * 1000) {
+      for (let ts = startMs; ts <= endMs; ts += intervalMs) {
         const value = dataMap[type][ts] !== undefined ? dataMap[type][ts] : 0
         rows.push({
           collected_at: new Date(ts).toISOString(),
@@ -106,7 +114,7 @@ export default class MlPredictionService {
       }
     }
 
-    if (rows.length > 0) {
+    if (rows.length > 0 && typeof logger !== 'undefined') {
       logger.debug(
         `[MlPredictionService] Fetched & gap-filled ${rows.length} aggregated points for device ${deviceId} (Actual count: ${actualCount})`
       )

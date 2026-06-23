@@ -98,6 +98,9 @@ export default class Metric extends BaseModel {
   @column.dateTime()
   declare collected_at: DateTime
 
+  @column()
+  declare interval_start: string | Date
+
   // @ts-ignore
   @belongsTo(() => Device, {
     foreignKey: 'device_id',

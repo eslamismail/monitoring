@@ -6,6 +6,7 @@ from ml_engine import engine
 import time
 import logging
 import os
+import multiprocessing
 from concurrent.futures import ThreadPoolExecutor
 
 # Configure logging
@@ -51,8 +52,30 @@ async def global_exception_handler(request: Request, exc: Exception):
 async def health():
     return {"status": "healthy", "timestamp": time.time()}
 
+def training_process_target(device_id: int, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int, device_name: str, conn):
+    """Execution target run within a separate multiprocessing Process"""
+    try:
+        # Import inside the process to avoid any potential CUDA/TF context inheritance issues
+        from ml_engine import MLEngine
+        # Create a fresh engine instance for this process's training
+        train_engine = MLEngine()
+        
+        result = train_engine.train(
+            device_id=device_id,
+            specs=specs,
+            raw_metrics=raw_metrics,
+            throttle_delay_ms=throttle_delay_ms,
+            device_name=device_name
+        )
+        conn.send(result)
+    except Exception as e:
+        logger.error(f"Error inside training process for device {device_id}: {e}", exc_info=True)
+        conn.send({"success": False, "error": str(e)})
+    finally:
+        conn.close()
+
 def run_training_task_sync(device_id: int, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int, status_store: Dict[int, Dict[str, Any]], device_name: str = None):
-    """Execution function that runs in a background thread (same process, shares TF)"""
+    """Execution function that runs in a background thread and spawns a separate worker process for TF training"""
     try:
         status_store[device_id] = {
             "status": "training",
@@ -60,14 +83,33 @@ def run_training_task_sync(device_id: int, specs: Dict[str, Any], raw_metrics: L
             "last_updated": time.time()
         }
         
-        # ThreadPoolExecutor shares the same process — reuse the global engine directly
-        result = engine.train(
-            device_id=device_id,
-            specs=specs,
-            raw_metrics=raw_metrics,
-            throttle_delay_ms=throttle_delay_ms,
-            device_name=device_name
+        # Create a pipe for IPC
+        parent_conn, child_conn = multiprocessing.Pipe()
+        
+        # Spawn the child process
+        p = multiprocessing.Process(
+            target=training_process_target,
+            args=(device_id, specs, raw_metrics, throttle_delay_ms, device_name, child_conn)
         )
+        p.start()
+        
+        # Wait for the process to finish or for the result
+        result = None
+        while p.is_alive():
+            if parent_conn.poll(1.0): # Poll every second to keep thread responsive
+                result = parent_conn.recv()
+                break
+        
+        # If the process finished but we didn't get a result, check one last time
+        if result is None and parent_conn.poll(0.1):
+            result = parent_conn.recv()
+            
+        p.join()
+        parent_conn.close()
+        
+        if result is None:
+            exit_code = p.exitcode
+            result = {"success": False, "error": f"Training process terminated unexpectedly with exit code {exit_code}"}
         
         if result.get("success"):
             status_store[device_id] = {

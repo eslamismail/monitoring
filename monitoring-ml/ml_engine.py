@@ -110,6 +110,34 @@ class GatedResidualNetwork(layers.Layer):
         })
         return config
 
+class PositionalEncoding(layers.Layer):
+    """
+    Injects positional information into the input sequence using sinusoidal values.
+    """
+    def __init__(self, **kwargs):
+        super(PositionalEncoding, self).__init__(**kwargs)
+
+    def call(self, inputs):
+        seq_len = tf.shape(inputs)[1]
+        d_model = tf.shape(inputs)[2]
+        
+        position = tf.cast(tf.range(seq_len)[:, tf.newaxis], tf.float32)
+        # Calculate division term based on d_model dimension
+        div_term = tf.exp(tf.range(0, d_model, 2, dtype=tf.float32) * -(tf.math.log(10000.0) / tf.cast(d_model, tf.float32)))
+        
+        pos_enc_sin = tf.sin(position * div_term)
+        pos_enc_cos = tf.cos(position * div_term)
+        
+        # Concatenate and trim if odd dimension
+        pos_enc = tf.concat([pos_enc_sin, pos_enc_cos], axis=-1)
+        pos_enc = pos_enc[:, :d_model]
+        
+        # Add to the input batch
+        return inputs + pos_enc[tf.newaxis, :, :]
+
+    def get_config(self):
+        return super(PositionalEncoding, self).get_config()
+
 def calculate_solutions(metrics: Dict[str, Any], anomaly_score: float) -> List[str]:
     solutions = []
     cpu = metrics.get('cpu', 0)
@@ -230,7 +258,7 @@ class MLEngine:
         if current_rss < self._max_cache_ram_bytes:
             return
 
-        logger.info(f"Memory limit reached ({current_rss / 1024**3:.2f}GB / 1GB). Pruning cache...")
+        logger.info(f"Memory limit reached ({current_rss / 1024**3:.2f}GB / {self._max_cache_ram_bytes / 1024**3:.2f}GB). Pruning cache...")
         
         # Combine all cacheable items for global LRU pruning
         all_items = []
@@ -246,17 +274,24 @@ class MLEngine:
         clear_count = 0
         target_evict = max(1, len(all_items) // 4) # Clear at least 25% of cache
         
+        has_evicted_model = False
         for path, _, cache_dict in all_items:
             if clear_count >= target_evict:
                 break
             
             logger.info(f"Evicting from cache: {path}")
             del cache_dict[path]
+            if cache_dict is self._model_cache:
+                has_evicted_model = True
             clear_count += 1
+            
+        if has_evicted_model:
+            logger.info("Cleared model cache and Keras backend session to free memory.")
+            self._model_cache.clear()
+            tf.keras.backend.clear_session()
             
         import gc
         gc.collect()
-        tf.keras.backend.clear_session()
 
     def _get_resource(self, path: str, cache: dict, loader_func):
         """Generic resource loader with caching, mtime check and LRU pruning"""
@@ -362,8 +397,11 @@ class MLEngine:
         lstm_out = layers.LSTM(64, return_sequences=True)(x)
         lstm_out = GatedResidualNetwork(64, dropout_rate=0.2)(lstm_out)
         
+        # Inject positional encoding before MultiHeadAttention
+        lstm_out_pe = PositionalEncoding()(lstm_out)
+        
         # Temporal Multi-Head Self-Attention
-        attn_out = layers.MultiHeadAttention(num_heads=4, key_dim=16)(lstm_out, lstm_out)
+        attn_out = layers.MultiHeadAttention(num_heads=4, key_dim=16)(lstm_out_pe, lstm_out_pe)
         attn_out = layers.Dropout(0.1)(attn_out)
         
         # Gated skip connection around attention
@@ -416,56 +454,52 @@ class MLEngine:
             callbacks=[stop_callback, lr_callback]
         )
         
-        # Calculate Model Accuracy based on val_mape (Mean Absolute Percentage Error)
-        # Because restore_best_weights=True is enabled, the best weights correspond to the epoch with lowest val_loss.
+        # Evaluate model performance on validation set
         try:
-            val_loss_hist = history.history.get('val_loss', [])
-            val_mape_hist = history.history.get('val_mape', [])
-            loss_hist = history.history.get('loss', [])
-            mape_hist = history.history.get('mape', [])
+            val_predictions = model.predict(X_val, verbose=0).flatten() * norm_factor
+            val_targets_actual = val_targets.flatten() # already in hours
             
-            if val_loss_hist and val_mape_hist:
-                best_epoch_idx = int(np.argmin(val_loss_hist))
-                best_val_mape = float(val_mape_hist[best_epoch_idx])
-                accuracy = max(0.0, 100.0 - best_val_mape)
-            elif loss_hist and mape_hist:
-                best_epoch_idx = int(np.argmin(loss_hist))
-                best_mape = float(mape_hist[best_epoch_idx])
-                accuracy = max(0.0, 100.0 - best_mape)
-            else:
-                accuracy = 95.0
+            mae = float(np.mean(np.abs(val_predictions - val_targets_actual)))
+            rmse = float(np.sqrt(np.mean(np.square(val_predictions - val_targets_actual))))
+            mape = float(np.mean(np.abs((val_predictions - val_targets_actual) / np.clip(val_targets_actual, 0.1, None))) * 100)
+            
+            # R2 Score
+            y_bar = np.mean(val_targets_actual)
+            ss_tot = np.sum((val_targets_actual - y_bar)**2)
+            ss_res = np.sum((val_targets_actual - val_predictions)**2)
+            r2 = float(1 - (ss_res / (ss_tot + 1e-9)))
+            
+            metrics = {
+                "mae": round(mae, 2),
+                "rmse": round(rmse, 2),
+                "mape": round(mape, 2),
+                "r2": round(r2, 4)
+            }
         except Exception as e:
-            logger.warning(f"Error calculating accuracy: {e}")
-            accuracy = 95.0
-        
-        # 3. Capacity Model (2nd Degree Polynomial)
-        timestamps = np.array([d['timestamp'] for d in grouped_data])
-        first_ts = timestamps[0]
-        x = timestamps - first_ts
-        y = np.array([d['capacity'] for d in grouped_data])
-        
-        # Fit polynomial
-        try:
-            poly_coeffs = np.polyfit(x, y, 2)
-            cap_model = {
-                "a": float(poly_coeffs[0]),
-                "b": float(poly_coeffs[1]),
-                "c": float(poly_coeffs[2]),
-                "firstTs": int(first_ts)
+            logger.warning(f"Error calculating regression metrics: {e}")
+            metrics = {
+                "mae": 0.0,
+                "rmse": 0.0,
+                "mape": 99.0,
+                "r2": 0.0
             }
-        except Exception:
-            # Fallback to linear if poly fails
-            poly_coeffs = np.polyfit(x, y, 1)
-            cap_model = {
-                "slope": float(poly_coeffs[0]),
-                "intercept": float(poly_coeffs[1]),
-                "firstTs": int(first_ts)
-            }
+        
+        # 3. Capacity Model using Double Exponential Smoothing
+        y_cap = np.array([d['capacity'] for d in grouped_data])
+        des = DoubleExponentialSmoothing()
+        des.fit(y_cap.tolist())
+        cap_model = {
+            "model_type": "double_exponential_smoothing",
+            "level": float(des.level),
+            "trend": float(des.trend),
+            "alpha": float(des.alpha),
+            "beta": float(des.beta),
+            "initialized": bool(des.initialized)
+        }
             
         # 3. Save Capacity Model
         # Ensure path still exists (might have been deleted during long training)
         device_path = get_device_path(device_id, device_name)
-        
         try:
             with open(os.path.join(device_path, "capacity_model.json"), "w") as f:
                 json.dump(cap_model, f)
@@ -495,7 +529,7 @@ class MLEngine:
             verbose=2,
             validation_data=(X_val, X_val),
             shuffle=False,
-            callbacks=[callbacks.EarlyStopping(patience=5)]
+            callbacks=[callbacks.EarlyStopping(patience=5, restore_best_weights=True)]
         )
         
         # 5. Calculate Dynamic Anomaly Threshold (Mean + 3*Std of Training Errors)
@@ -509,8 +543,10 @@ class MLEngine:
         # 5. Final Save and Cleanup
         # Final directory check before bulk saves
         device_path = get_device_path(device_id, device_name)
+        version = int(time.time())
         
         metadata = {
+            "active_version": version,
             "anomaly_threshold": anomaly_threshold,
             "error_stats": {"mean": err_mean, "std": err_std},
             "norm_factor": norm_factor,
@@ -518,16 +554,25 @@ class MLEngine:
             "data_start_date": data_start_date,
             "data_end_date": data_end_date,
             "solutions": solutions,
-            "accuracy": round(float(accuracy), 2),
+            "metrics": metrics,
+            "accuracy": round(max(0.0, 100.0 - metrics["mape"]), 2),
             "last_training": datetime.now().isoformat()
         }
         
         try:
-            ae_path = os.path.join(device_path, "autoencoder.keras")
-            model_path = os.path.join(device_path, "model.keras")
+            ae_path = os.path.join(device_path, f"autoencoder_{version}.keras")
+            model_path = os.path.join(device_path, f"model_{version}.keras")
             
             model.save(model_path)
             ae_model.save(ae_path)
+            
+            # Clean up old versioned files in device path to save disk space
+            for filename in os.listdir(device_path):
+                if filename.startswith(("model_", "autoencoder_", "scaler_")) and str(version) not in filename:
+                    try:
+                        os.remove(os.path.join(device_path, filename))
+                    except Exception:
+                        pass
             
             # Cleanup legacy files if they exist to save space
             for ext in ['h5', 'hdf5']:
@@ -538,13 +583,15 @@ class MLEngine:
             with open(os.path.join(device_path, "metadata.json"), "w") as f:
                 json.dump(metadata, f)
                 
-            with open(os.path.join(device_path, "scaler.json"), "w") as f:
+            with open(os.path.join(device_path, f"scaler_{version}.json"), "w") as f:
                 json.dump(scaler.to_json(), f)
         except Exception as e:
             logger.error(f"Failed to save model files for device {device_id}: {e}")
             return {"success": False, "error": f"IO Error saving final models: {str(e)}"}
 
-        # Clear memory after heavy training session
+        # Clear memory after heavy training session explicitly deleting references
+        del model
+        del ae_model
         import gc
         gc.collect()
         tf.keras.backend.clear_session()
@@ -560,9 +607,26 @@ class MLEngine:
         is_training = current_status and current_status.get("status") in ["queued", "training"]
 
         # 2. Check if models exist
-        model_path = os.path.join(device_path, "model.keras")
-        ae_path = os.path.join(device_path, "autoencoder.keras")
-        scaler_path = os.path.join(device_path, "scaler.json")
+        # We first check if metadata.json exists to retrieve the version
+        meta_path = os.path.join(device_path, "metadata.json")
+        active_version = None
+        if os.path.exists(meta_path):
+            try:
+                with open(meta_path, "r") as f:
+                    meta_data = json.load(f)
+                    active_version = meta_data.get("active_version")
+            except Exception:
+                pass
+
+        if active_version:
+            model_path = os.path.join(device_path, f"model_{active_version}.keras")
+            ae_path = os.path.join(device_path, f"autoencoder_{active_version}.keras")
+            scaler_path = os.path.join(device_path, f"scaler_{active_version}.json")
+        else:
+            model_path = os.path.join(device_path, "model.keras")
+            ae_path = os.path.join(device_path, "autoencoder.keras")
+            scaler_path = os.path.join(device_path, "scaler.json")
+            
         cap_path = os.path.join(device_path, "capacity_model.json")
         
         if not all(os.path.exists(p) for p in [model_path, ae_path, scaler_path, cap_path]):
@@ -582,7 +646,8 @@ class MLEngine:
         custom_objects = {
             "AttentionLayer": AttentionLayer,
             "GatedLinearUnit": GatedLinearUnit,
-            "GatedResidualNetwork": GatedResidualNetwork
+            "GatedResidualNetwork": GatedResidualNetwork,
+            "PositionalEncoding": PositionalEncoding
         }
         model = self._get_resource(model_path, self._model_cache, lambda p: tf.keras.models.load_model(p, custom_objects=custom_objects))
         ae_model = self._get_resource(ae_path, self._model_cache, tf.keras.models.load_model)
@@ -598,7 +663,6 @@ class MLEngine:
 
         # Load metadata for dynamic threshold
         metadata = {}
-        meta_path = os.path.join(device_path, "metadata.json")
         if os.path.exists(meta_path):
             with open(meta_path, "r") as f:
                 metadata = json.load(f)
@@ -738,17 +802,91 @@ class MLEngine:
 
         # Capacity Prediction
         current_capacity = int(processed_history[-1].get('capacity', 1))
-        
         predicted_capacity_future = 0
-        if "a" in cap_data:
-            x = (int(datetime.now().timestamp() * 1000) + 24 * 3600000) - cap_data["firstTs"]
-            predicted_capacity_future = int(cap_data["a"] * x * x + cap_data["b"] * x + cap_data["c"])
-        elif "slope" in cap_data:
-            x = (int(datetime.now().timestamp() * 1000) + 24 * 3600000) - cap_data["firstTs"]
-            predicted_capacity_future = int(cap_data["slope"] * x + cap_data["intercept"])
+        
+        if "model_type" in cap_data and cap_data["model_type"] == "double_exponential_smoothing":
+            des = DoubleExponentialSmoothing(alpha=cap_data["alpha"], beta=cap_data["beta"])
+            des.level = cap_data["level"]
+            des.trend = cap_data["trend"]
+            des.initialized = cap_data["initialized"]
+            # Predict 24 hours ahead (288 steps of 5m intervals)
+            predicted_capacity_future = int(des.predict(288))
+        else:
+            # Fallback for legacy models
+            first_ts = cap_data.get("firstTs", time.time())
+            if first_ts > 1e11:
+                # Backward compatibility: old models trained on milliseconds
+                x = (int(datetime.now().timestamp() * 1000) + 24 * 3600000) - first_ts
+            else:
+                # New models trained on seconds
+                x = (datetime.now().timestamp() + 24 * 3600) - first_ts
+                
+            if "a" in cap_data:
+                predicted_capacity_future = int(cap_data["a"] * x * x + cap_data["b"] * x + cap_data["c"])
+            elif "slope" in cap_data:
+                predicted_capacity_future = int(cap_data["slope"] * x + cap_data["intercept"])
             
         final_predicted_capacity = predicted_capacity_future
         final_predicted_capacity = min(ml_config.capacity.absoluteMaxUsers, max(final_predicted_capacity, 1))
+
+        # Dynamic confidence score percentage
+        training_mape = metadata.get("metrics", {}).get("mape")
+        if training_mape is None:
+            training_mape = 100.0 - metadata.get("accuracy", 95.0)
+        base_confidence = 1.0 - (training_mape / 100.0)
+        base_confidence = max(0.5, min(1.0, base_confidence))
+        anomaly_penalty = 1.0 - (anomaly_score * 0.3)
+        confidence_pct = round(max(10.0, min(99.0, base_confidence * anomaly_penalty * 100)), 1)
+
+        # Root Cause Analysis (RCA)
+        root_cause = None
+        if anomaly_score > 0.6:
+            primary_driver = max(feature_importance, key=feature_importance.get)
+            if primary_driver == "memory":
+                if mem_val > 90:
+                    root_cause = {
+                        "reason": "Severe Memory Depletion / Potential Leak",
+                        "affected_resource": "RAM",
+                        "details": f"Memory usage is critical at {mem_val:.1f}%. High risk of OOM daemon termination."
+                    }
+                else:
+                    root_cause = {
+                        "reason": "Anomalous Memory Allocation Pattern",
+                        "affected_resource": "RAM",
+                        "details": f"Memory usage deviated from baseline patterns (current: {mem_val:.1f}%)."
+                    }
+            elif primary_driver == "cpu":
+                if cpu_val > 80:
+                    root_cause = {
+                        "reason": "High CPU Saturation / Process Spike",
+                        "affected_resource": "CPU",
+                        "details": f"CPU workload is saturated at {cpu_val:.1f}%. Check for runaway processes."
+                    }
+                else:
+                    root_cause = {
+                        "reason": "Unusual CPU Activity Deviation",
+                        "affected_resource": "CPU",
+                        "details": f"CPU processing patterns diverged from standard workload baseline (current: {cpu_val:.1f}%)."
+                    }
+            elif primary_driver == "disk":
+                if disk_val > 90:
+                    root_cause = {
+                        "reason": "Disk Storage Exhaustion Alert",
+                        "affected_resource": "Disk",
+                        "details": f"Storage volume utilization is critical at {disk_val:.1f}%."
+                    }
+                else:
+                    root_cause = {
+                        "reason": "Anomalous Disk I/O or Storage Growth",
+                        "affected_resource": "Disk",
+                        "details": f"Disk occupancy patterns deviated from baseline (current: {disk_val:.1f}%)."
+                    }
+            elif primary_driver == "network":
+                root_cause = {
+                    "reason": "Network Traffic Saturation / Spike",
+                    "affected_resource": "Network",
+                    "details": "High network payload volume or request throughput anomaly detected."
+                }
 
         return {
             "predicted_hours": neural_predicted_hours,
@@ -766,7 +904,10 @@ class MLEngine:
             "solutions": solutions,
             "needs_retraining": needs_retraining,
             "is_training": is_training or False,
-            "accuracy": accuracy
+            "accuracy": accuracy,
+            "confidence": confidence_pct,
+            "metrics": metadata.get("metrics", {"mae": 0.0, "rmse": 0.0, "mape": round(100.0 - accuracy, 2), "r2": 0.0}),
+            "root_cause": root_cause
         }
 
     def delete_models(self, device_id: int, device_name: str = None):
@@ -774,10 +915,22 @@ class MLEngine:
         device_path = get_device_path(device_id, device_name)
         
         # Also clean cache specifically for this device path
-        for cache in [self._model_cache, self._scaler_cache]:
-            keys_to_remove = [k for k in cache.keys() if device_path in k]
-            for k in keys_to_remove:
-                del cache[k]
+        has_removed_model = False
+        for k in list(self._model_cache.keys()):
+            if device_path in k:
+                del self._model_cache[k]
+                has_removed_model = True
+        for k in list(self._scaler_cache.keys()):
+            if device_path in k:
+                del self._scaler_cache[k]
+                
+        if has_removed_model:
+            logger.info(f"Model for device {device_id} deleted; clearing Keras backend session and cache.")
+            self._model_cache.clear()
+            tf.keras.backend.clear_session()
+            import gc
+            gc.collect()
+
         if os.path.exists(device_path):
             try:
                 shutil.rmtree(device_path)
