@@ -3,11 +3,14 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "main": "electron-main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
-    "format": "prettier --write \"src/**/*.{js,jsx,ts,tsx,vue,css,scss}\""
+    "format": "prettier --write \"src/**/*.{js,jsx,ts,tsx,vue,css,scss}\"",
+    "electron:start": "electron .",
+    "build:win": "pnpm run build && electron-builder --win"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.8",
@@ -32,9 +35,48 @@
   "devDependencies": {
     "@types/node": "^22.13.9",
     "@vitejs/plugin-vue": "^6.0.6",
+    "electron": "^31.1.0",
+    "electron-builder": "^24.13.3",
     "prettier": "^3.5.3",
     "typescript": "~5.8.2",
     "vite": "^8.0.8",
     "vue-tsc": "^3.2.6"
+  },
+  "build": {
+    "appId": "com.monitorapp.desktop",
+    "productName": "Monitor App",
+    "publish": null,
+    "directories": {
+      "output": "dist-desktop"
+    },
+    "files": [
+      "electron-main.cjs",
+      "preload.js",
+      "dist"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.utilities"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "electron-builder"
+    ]
   }
 }

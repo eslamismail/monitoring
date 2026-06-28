@@ -11,8 +11,15 @@ declare module "axios" {
   }
 }
 
+const getApiUrl = () => {
+  if (typeof window !== "undefined" && (window as any).ENV?.VITE_API_URL) {
+    return (window as any).ENV.VITE_API_URL;
+  }
+  return import.meta.env.VITE_API_URL || "http://localhost:3001/api";
+};
+
 const instance = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || "http://localhost:3001/api",
+  baseURL: getApiUrl(),
   headers: {
     "Content-Type": "application/json",
   },
@@ -64,8 +71,20 @@ instance.interceptors.response.use(
     // 401 → redirect to login
     if (status === 401) {
       localStorage.removeItem("token");
-      if (!window.location.pathname.includes("/login")) {
-        window.location.href = "/";
+      const isElectron =
+        typeof window !== "undefined" &&
+        (window.location.protocol === "file:" ||
+          window.navigator.userAgent.toLowerCase().includes("electron"));
+
+      const onLoginScreen =
+        window.location.pathname.includes("/login") ||
+        window.location.hash.includes("/login");
+      if (!onLoginScreen) {
+        if (isElectron) {
+          window.location.hash = "#/";
+        } else {
+          window.location.href = "/";
+        }
       }
     }
 

@@ -1,6 +1,13 @@
 import { io, type Socket } from "socket.io-client";
 
-const url = import.meta.env.VITE_SOCKET_URL || "http://localhost:3333";
+const getSocketUrl = () => {
+  if (typeof window !== "undefined" && (window as any).ENV?.VITE_SOCKET_URL) {
+    return (window as any).ENV.VITE_SOCKET_URL;
+  }
+  return import.meta.env.VITE_SOCKET_URL || "http://localhost:3333";
+};
+
+const url = getSocketUrl();
 
 export function readToken(): string | undefined {
   const t = localStorage.getItem("token");

@@ -7,6 +7,7 @@ const shared = fileURLToPath(new URL("./src/shared", import.meta.url));
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: "./",
   plugins: [vue()],
   resolve: {
     alias: {

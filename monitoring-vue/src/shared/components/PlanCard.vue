@@ -1,9 +1,9 @@
 <template>
   <v-card
-    :variant="isPopular || isCurrent ? 'elevated' : 'flat'"
-    :color="isPopular || isCurrent ? 'primary' : 'white'"
+    :variant="cardVariant"
+    :color="cardColor"
     class="rounded-xl pa-0 d-flex flex-column h-100 transition-all plan-card overflow-visible"
-    :elevation="isPopular || isCurrent ? 12 : 1"
+    :elevation="cardElevation"
     border
   >
     <!-- Popular Badge -->
@@ -15,7 +15,7 @@
     </div>
 
     <!-- Admin Actions -->
-    <div v-if="disabled && !isCurrent" class="admin-actions-wrap">
+    <div v-if="showAdminActions" class="admin-actions-wrap">
       <v-btn
         icon="mdi-pencil"
         variant="tonal"
@@ -38,7 +38,7 @@
       <div class="mb-6">
         <h3
           class="text-h4 font-weight-bold mb-2"
-          :class="isPopular || isCurrent ? 'text-white' : 'text-primary'"
+          :class="cardTitleClass"
         >
           {{ plan.name }}
           <v-chip
@@ -54,47 +54,37 @@
         </h3>
         <p
           class="text-body-2 mb-0"
-          :class="
-            isPopular || isCurrent
-              ? 'text-white opacity-80'
-              : 'text-medium-emphasis'
-          "
+          :class="cardDescriptionClass"
         >
-          {{
-            plan.description || "Enterprise-grade monitoring for growing teams"
-          }}
+          {{ planDescription }}
         </p>
       </div>
 
       <div class="d-flex align-baseline mb-6">
         <span
           class="text-h3 font-weight-black"
-          :class="{ 'text-white': isPopular || isCurrent }"
+          :class="{ 'text-white': isHighlighted }"
         >
-          ${{ Math.floor(plan.price) }}
+          ${{ priceWhole }}
         </span>
         <span
           class="text-h6 font-weight-medium opacity-70 ml-1"
-          :class="{ 'text-white': isPopular || isCurrent }"
+          :class="{ 'text-white': isHighlighted }"
         >
-          .{{ (plan.price % 1).toFixed(2).split(".")[1] }}
+          .{{ priceFraction }}
         </span>
         <span
           class="text-subtitle-1 ml-2"
-          :class="
-            isPopular || isCurrent
-              ? 'text-white opacity-70'
-              : 'text-medium-emphasis'
-          "
+          :class="billingCycleClass"
         >
-          / {{ plan.billing_cycle === "monthly" ? "month" : "year" }}
+          / {{ billingCycleLabel }}
         </span>
       </div>
 
       <v-divider
         class="mb-8"
         :thickness="1"
-        :color="isPopular || isCurrent ? 'white' : 'primary'"
+        :color="dividerColor"
         style="opacity: 0.15"
       ></v-divider>
 
@@ -110,7 +100,7 @@
           <template v-slot:prepend>
             <div class="feature-icon-wrap mr-3">
               <v-icon
-                :color="isPopular || isCurrent ? 'white' : 'success'"
+                :color="featureIconColor"
                 size="20"
               >
                 mdi-check-circle
@@ -119,9 +109,7 @@
           </template>
           <v-list-item-title
             class="text-body-1 font-weight-medium"
-            :class="
-              isPopular || isCurrent ? 'text-white' : 'text-high-emphasis'
-            "
+            :class="featureTitleClass"
           >
             {{ feature }}
           </v-list-item-title>
@@ -131,21 +119,18 @@
       <div class="mt-auto">
         <v-btn
           block
-          :color="isPopular || isCurrent ? 'white' : 'primary'"
+          :color="btnColor"
           variant="elevated"
           size="x-large"
           rounded="lg"
           class="font-weight-black text-uppercase tracking-wider action-btn"
-          :class="{
-            'text-primary': isPopular || isCurrent,
-            'text-white': !isPopular && !isCurrent,
-          }"
+          :class="btnClass"
           @click="$emit('select', plan)"
           :disabled="isCurrent"
           height="60"
           elevation="2"
         >
-          {{ isCurrent ? "Active Plan" : "Select Plan" }}
+          {{ actionBtnLabel }}
         </v-btn>
       </div>
     </div>
@@ -174,6 +159,31 @@ const parsedFeatures = computed(() => {
   }
   return props.plan.features || [];
 });
+
+// Computed properties to keep the HTML template clean and free of inline logic
+const isHighlighted = computed(() => props.isPopular || props.isCurrent);
+const showAdminActions = computed(() => props.disabled && !props.isCurrent);
+
+const cardVariant = computed(() => isHighlighted.value ? "elevated" : "flat");
+const cardColor = computed(() => isHighlighted.value ? "primary" : "white");
+const cardElevation = computed(() => isHighlighted.value ? 12 : 1);
+
+const cardTitleClass = computed(() => isHighlighted.value ? "text-white" : "text-primary");
+const cardDescriptionClass = computed(() => isHighlighted.value ? "text-white opacity-80" : "text-medium-emphasis");
+const planDescription = computed(() => props.plan.description || "Enterprise-grade monitoring for growing teams");
+
+const priceWhole = computed(() => Math.floor(props.plan.price));
+const priceFraction = computed(() => (props.plan.price % 1).toFixed(2).split(".")[1]);
+const billingCycleLabel = computed(() => props.plan.billing_cycle === "monthly" ? "month" : "year");
+const billingCycleClass = computed(() => isHighlighted.value ? "text-white opacity-70" : "text-medium-emphasis");
+
+const dividerColor = computed(() => isHighlighted.value ? "white" : "primary");
+const featureIconColor = computed(() => isHighlighted.value ? "white" : "success");
+const featureTitleClass = computed(() => isHighlighted.value ? "text-white" : "text-high-emphasis");
+
+const btnColor = computed(() => isHighlighted.value ? "white" : "primary");
+const btnClass = computed(() => isHighlighted.value ? "text-primary" : "text-white");
+const actionBtnLabel = computed(() => props.isCurrent ? "Active Plan" : "Select Plan");
 </script>
 
 <style scoped>

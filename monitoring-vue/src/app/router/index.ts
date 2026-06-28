@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory, RouteRecordRaw } from "vue-router";
+import { createRouter, createWebHistory, createWebHashHistory, RouteRecordRaw } from "vue-router";
 import { useAuthStore } from "@stores/auth";
 
 const routes: Array<RouteRecordRaw> = [
@@ -231,8 +231,11 @@ const routes: Array<RouteRecordRaw> = [
   },
 ];
 
+const isElectron = typeof window !== "undefined" &&
+  (window.location.protocol === "file:" || window.navigator.userAgent.toLowerCase().includes("electron"));
+
 const router = createRouter({
-  history: createWebHistory(),
+  history: isElectron ? createWebHashHistory() : createWebHistory(),
   routes,
 });
 

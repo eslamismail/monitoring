@@ -20,7 +20,13 @@ export const formatUptime = (seconds: number): string => {
   if (days > 0) parts.push(`${days}d`);
   if (hours > 0) parts.push(`${hours}h`);
   if (minutes > 0) parts.push(`${minutes}m`);
-  if (secs > 0 || parts.length === 0) parts.push(`${secs}s`);
+
+  // Omit seconds if the duration is 1 day or more (i.e. has years, months, or days)
+  const hasDayOrMore =
+    years > 0 || months > 0 || days > 0 || hours > 0 || minutes > 0;
+  if (!hasDayOrMore) {
+    if (secs > 0 || parts.length === 0) parts.push(`${secs}s`);
+  }
 
   return parts.join(" ");
 };
