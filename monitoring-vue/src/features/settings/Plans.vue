@@ -106,14 +106,14 @@ const comparisonFeatures = computed(() => {
 
 const planHeaders = computed(() => {
   const headers: any[] = [
-    { title: 'Feature Breakdown', key: 'name', sortable: false }
+    { title: "Feature Breakdown", key: "name", sortable: false },
   ];
-  plans.value.forEach(plan => {
+  plans.value.forEach((plan) => {
     headers.push({
       title: plan.name,
       key: String(plan.id),
-      align: 'center',
-      sortable: false
+      align: "center",
+      sortable: false,
     });
   });
   return headers;
@@ -300,8 +300,9 @@ const confirmUpgrade = async () => {
                   :key="plan.id"
                   class="text-center"
                   :class="{
-                    'text-primary bg-primary-lighten-5 font-weight-bold': plan.slug === 'gold',
-                    'text-medium-emphasis': plan.slug !== 'gold'
+                    'text-primary bg-primary-lighten-5 font-weight-bold':
+                      plan.slug === 'gold',
+                    'text-medium-emphasis': plan.slug !== 'gold',
                   }"
                 >
                   {{ item[plan.id] }}

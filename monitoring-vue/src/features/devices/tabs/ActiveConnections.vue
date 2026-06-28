@@ -27,7 +27,12 @@ const { on, join } = useSocket();
 
 const loading = ref(true);
 const connections = ref([]); // Paginated results for table
-const summary = ref({ bubbleData: [], countryData: [], countryPortData: [], remotePorts: [] }); // Aggregated results for map/cards
+const summary = ref({
+  bubbleData: [],
+  countryData: [],
+  countryPortData: [],
+  remotePorts: [],
+}); // Aggregated results for map/cards
 const search = ref("");
 const selectedPorts = ref([]);
 
@@ -219,7 +224,12 @@ onMounted(() => {
     // Only update if we are on the first page and no filters are applied
     // This ensures consistency between the table, the map, and the stats cards
     if (!isFiltered && isFirstPage) {
-      summary.value = data.summary || { bubbleData: [], countryData: [], countryPortData: [], remotePorts: [] };
+      summary.value = data.summary || {
+        bubbleData: [],
+        countryData: [],
+        countryPortData: [],
+        remotePorts: [],
+      };
       const newConnections = Array.isArray(data) ? data : data.data || [];
       connections.value = newConnections;
 
@@ -286,7 +296,12 @@ const fetchConnections = async () => {
     // In this project, axios is configured to return the response body (the envelope)
     // which already contains { status, data, meta }
     connections.value = res.data || [];
-    summary.value = res.summary || { bubbleData: [], countryData: [], countryPortData: [], remotePorts: [] };
+    summary.value = res.summary || {
+      bubbleData: [],
+      countryData: [],
+      countryPortData: [],
+      remotePorts: [],
+    };
     totalItems.value = res.meta?.total || connections.value.length;
     // Render map after data loads and DOM updates
     nextTick(() => {
@@ -550,7 +565,9 @@ const getStateColor = (state) => {
     <div v-if="showMap" class="connections-card mt-6">
       <div class="map-toolbar">
         <v-icon size="16" class="mr-2" color="secondary">mdi-chart-pie</v-icon>
-        <span class="map-toolbar__title">Connections by Country & Remote Port</span>
+        <span class="map-toolbar__title"
+          >Connections by Country & Remote Port</span
+        >
       </div>
       <div class="pa-4 stats-container">
         <v-row>

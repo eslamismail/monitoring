@@ -102,16 +102,31 @@ const troubleshootingSteps = [
 ];
 
 const apiHeaders = [
-  { title: 'Method', key: 'method' },
-  { title: 'Endpoint', key: 'path' },
-  { title: 'Description', key: 'desc' },
-  { title: 'Auth Required', key: 'auth' }
+  { title: "Method", key: "method" },
+  { title: "Endpoint", key: "path" },
+  { title: "Description", key: "desc" },
+  { title: "Auth Required", key: "auth" },
 ];
 
 const apiEndpoints = [
-  { method: 'GET', path: '/metrics', desc: 'Returns full snapshot: CPU, RAM, Disk, Network, Processes, OS info', auth: true },
-  { method: 'GET', path: '/health', desc: 'Lightweight liveness check — returns { status: ok }', auth: false },
-  { method: 'POST', path: '/update', desc: 'Accepts a multipart ZIP file to trigger a remote agent update', auth: true }
+  {
+    method: "GET",
+    path: "/metrics",
+    desc: "Returns full snapshot: CPU, RAM, Disk, Network, Processes, OS info",
+    auth: true,
+  },
+  {
+    method: "GET",
+    path: "/health",
+    desc: "Lightweight liveness check — returns { status: ok }",
+    auth: false,
+  },
+  {
+    method: "POST",
+    path: "/update",
+    desc: "Accepts a multipart ZIP file to trigger a remote agent update",
+    auth: true,
+  },
 ];
 </script>
 
@@ -692,13 +707,16 @@ nssm start monitorapp-collector</pre
                   size="x-small"
                   :color="item.method === 'GET' ? 'success' : 'warning'"
                   variant="tonal"
-                >{{ item.method }}</v-chip>
+                  >{{ item.method }}</v-chip
+                >
               </template>
               <template #item.path="{ item }">
                 <code>{{ item.path }}</code>
               </template>
               <template #item.desc="{ item }">
-                <span class="text-caption text-medium-emphasis">{{ item.desc }}</span>
+                <span class="text-caption text-medium-emphasis">{{
+                  item.desc
+                }}</span>
               </template>
               <template #item.auth="{ item }">
                 <v-icon :color="item.auth ? 'warning' : 'success'" size="16">

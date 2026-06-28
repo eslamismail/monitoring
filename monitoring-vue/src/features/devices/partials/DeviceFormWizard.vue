@@ -126,7 +126,8 @@ const setPort = (val) => emit("update:currentPort", val);
               Form Validation Failed
             </div>
             <p class="text-caption mb-0">
-              Please correct the errors in the configuration steps before submitting.
+              Please correct the errors in the configuration steps before
+              submitting.
             </p>
           </v-alert>
 
@@ -306,7 +307,9 @@ const setPort = (val) => emit("update:currentPort", val);
                     type="number"
                     variant="outlined"
                     bg-color="surface"
-                    :error-messages="errors.snmp_port || errors.winrm_port || errors.agent_port"
+                    :error-messages="
+                      errors.snmp_port || errors.winrm_port || errors.agent_port
+                    "
                     :placeholder="
                       form.connection_type === 'snmp'
                         ? '161'

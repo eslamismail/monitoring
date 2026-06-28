@@ -30,13 +30,13 @@ const getQualityColor = (label) => {
 };
 
 const tableHeaders = [
-  { title: 'Time', key: 'created_at', sortable: false },
-  { title: 'Failure Forecast', key: 'predicted_hours', sortable: false },
-  { title: 'User Impact', key: 'predicted_users', sortable: false },
-  { title: 'Drift Error', key: 'reconstruction_error', sortable: false },
-  { title: 'Accuracy', key: 'accuracy', sortable: false },
-  { title: 'Anomaly', key: 'anomaly_score', sortable: false },
-  { title: 'Status', key: 'status', sortable: false },
+  { title: "Time", key: "created_at", sortable: false },
+  { title: "Failure Forecast", key: "predicted_hours", sortable: false },
+  { title: "User Impact", key: "predicted_users", sortable: false },
+  { title: "Drift Error", key: "reconstruction_error", sortable: false },
+  { title: "Accuracy", key: "accuracy", sortable: false },
+  { title: "Anomaly", key: "anomaly_score", sortable: false },
+  { title: "Status", key: "status", sortable: false },
 ];
 </script>
 
@@ -60,7 +60,9 @@ const tableHeaders = [
               width="3"
               class="mr-3"
             >
-              <span class="text-[9px] font-bold font-mono">{{ Math.round(latestPrediction.confidence_score || 0) }}%</span>
+              <span class="text-[9px] font-bold font-mono"
+                >{{ Math.round(latestPrediction.confidence_score || 0) }}%</span
+              >
             </v-progress-circular>
             <div>
               <div class="aih-summary-card__label">Neural Confidence</div>
@@ -71,18 +73,35 @@ const tableHeaders = [
           </div>
           <div class="aih-summary-card__stat">
             <v-progress-circular
-              :model-value="latestPrediction.accuracy !== undefined ? latestPrediction.accuracy : 95"
+              :model-value="
+                latestPrediction.accuracy !== undefined
+                  ? latestPrediction.accuracy
+                  : 95
+              "
               color="info"
               size="38"
               width="3"
               class="mr-3"
             >
-              <span class="text-[9px] font-bold font-mono text-info">{{ Math.round(latestPrediction.accuracy !== undefined ? latestPrediction.accuracy : 95) }}%</span>
+              <span class="text-[9px] font-bold font-mono text-info"
+                >{{
+                  Math.round(
+                    latestPrediction.accuracy !== undefined
+                      ? latestPrediction.accuracy
+                      : 95,
+                  )
+                }}%</span
+              >
             </v-progress-circular>
             <div>
               <div class="aih-summary-card__label">Model Accuracy</div>
               <div class="aih-summary-card__val text-info">
-                {{ latestPrediction.accuracy !== undefined && latestPrediction.accuracy !== null ? Number(latestPrediction.accuracy).toFixed(1) + '%' : '95.0%' }}
+                {{
+                  latestPrediction.accuracy !== undefined &&
+                  latestPrediction.accuracy !== null
+                    ? Number(latestPrediction.accuracy).toFixed(1) + "%"
+                    : "95.0%"
+                }}
               </div>
             </div>
           </div>
@@ -289,7 +308,11 @@ const tableHeaders = [
 
         <template v-slot:item.accuracy="{ item }">
           <span class="aih-cell-mono font-weight-bold text-info">
-            {{ item.accuracy !== undefined && item.accuracy !== null ? Number(item.accuracy).toFixed(1) + '%' : '95.0%' }}
+            {{
+              item.accuracy !== undefined && item.accuracy !== null
+                ? Number(item.accuracy).toFixed(1) + "%"
+                : "95.0%"
+            }}
           </span>
         </template>
 

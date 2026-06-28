@@ -9,119 +9,159 @@ const settingsStore = useSettingsStore();
 const manualContent = {
   overview: {
     title: "MonitorApp",
-    subtitle: "Real-time infrastructure monitoring with AI-driven anomaly detection",
-    introText: "MonitorApp is an enterprise-grade infrastructure monitoring platform that combines multi-protocol device monitoring, real-time WebSocket streaming, and a hybrid machine learning engine to give operations teams complete visibility into their infrastructure health — before issues escalate into outages.",
+    subtitle:
+      "Real-time infrastructure monitoring with AI-driven anomaly detection",
+    introText:
+      "MonitorApp is an enterprise-grade infrastructure monitoring platform that combines multi-protocol device monitoring, real-time WebSocket streaming, and a hybrid machine learning engine to give operations teams complete visibility into their infrastructure health — before issues escalate into outages.",
     quickStartTitle: "Quick Start Checklist",
     architectureTitle: "Architecture:",
-    architectureText: "Backend is an AdonisJS v6 API server. Frontend is a Vue 3 SPA served statically. They communicate over REST + Socket.IO. The database is MySQL 8."
+    architectureText:
+      "Backend is an AdonisJS v6 API server. Frontend is a Vue 3 SPA served statically. They communicate over REST + Socket.IO. The database is MySQL 8.",
   },
   dashboard: {
     title: "Dashboard",
-    introText: "The main control center. All critical health indicators are visible at a glance without navigating away from this page.",
+    introText:
+      "The main control center. All critical health indicators are visible at a glance without navigating away from this page.",
     globalStatsTitle: "Global Stats Bar",
-    globalStatsText: "The top row shows four counters that update in real-time via WebSocket:",
+    globalStatsText:
+      "The top row shows four counters that update in real-time via WebSocket:",
     deviceHealthTitle: "Device Health Cards",
-    deviceHealthText: "Each device card shows its current status badge (Online / Offline / Warning / Critical), live CPU, RAM, and Disk gauges, latest polling timestamp, and a sparkline of the last 60 minutes. Clicking the card opens the full Device Detail view.",
+    deviceHealthText:
+      "Each device card shows its current status badge (Online / Offline / Warning / Critical), live CPU, RAM, and Disk gauges, latest polling timestamp, and a sparkline of the last 60 minutes. Clicking the card opens the full Device Detail view.",
     sidebarBadgeTitle: "Sidebar Incident Badge",
-    sidebarBadgeText: "The red counter next to Incidents in the sidebar reflects the number of currently open incidents. It increments immediately on a new alert.triggered WebSocket event and resets to the authoritative backend count on each incident.updated event. Navigating to the Incidents page automatically clears the badge.",
+    sidebarBadgeText:
+      "The red counter next to Incidents in the sidebar reflects the number of currently open incidents. It increments immediately on a new alert.triggered WebSocket event and resets to the authoritative backend count on each incident.updated event. Navigating to the Incidents page automatically clears the badge.",
     realtimeTitle: "Real-time updates:",
-    realtimeText: "No manual refresh is needed. The dashboard listens on a persistent Socket.IO connection. If the connection drops and reconnects, it automatically re-fetches the current incident count from the server."
+    realtimeText:
+      "No manual refresh is needed. The dashboard listens on a persistent Socket.IO connection. If the connection drops and reconnects, it automatically re-fetches the current incident count from the server.",
   },
   devices: {
     title: "Managing Devices",
-    introText: "Devices are the core monitored objects. Each device represents a physical or virtual machine, network appliance, or any host reachable by the server.",
+    introText:
+      "Devices are the core monitored objects. Each device represents a physical or virtual machine, network appliance, or any host reachable by the server.",
     addDeviceTitle: "Adding a Device",
-    addDeviceText: "Navigate to <strong>Devices → Add Device</strong>. The wizard guides you through three steps: Basic Info → Protocol Config → Connection Test.",
+    addDeviceText:
+      "Navigate to <strong>Devices → Add Device</strong>. The wizard guides you through three steps: Basic Info → Protocol Config → Connection Test.",
     deviceGroupsTitle: "Device Groups",
-    deviceGroupsText: "Devices can be assigned to logical groups (e.g., <em>Production</em>, <em>Staging</em>, <em>DMZ</em>). Groups are used to filter the device list and to apply alert rules to all members at once. Groups are managed from <strong>Devices → Manage Groups</strong>.",
+    deviceGroupsText:
+      "Devices can be assigned to logical groups (e.g., <em>Production</em>, <em>Staging</em>, <em>DMZ</em>). Groups are used to filter the device list and to apply alert rules to all members at once. Groups are managed from <strong>Devices → Manage Groups</strong>.",
     customOidsTitle: "Custom SNMP OIDs",
-    customOidsText: "For SNMP devices you can register additional OIDs beyond the built-in metrics. Each custom OID requires a <strong>Name</strong> (display label), the <strong>OID string</strong> (e.g., <code>1.3.6.1.4.1.9.9.48.1.1.1.5</code>), and an optional <strong>Unit</strong> (e.g., <code>%</code>, <code>ms</code>). Collected values appear in the device's Metrics History table under the custom label.",
-    deviceDetailTabsTitle: "Device Detail Tabs"
+    customOidsText:
+      "For SNMP devices you can register additional OIDs beyond the built-in metrics. Each custom OID requires a <strong>Name</strong> (display label), the <strong>OID string</strong> (e.g., <code>1.3.6.1.4.1.9.9.48.1.1.1.5</code>), and an optional <strong>Unit</strong> (e.g., <code>%</code>, <code>ms</code>). Collected values appear in the device's Metrics History table under the custom label.",
+    deviceDetailTabsTitle: "Device Detail Tabs",
   },
   metrics: {
     title: "Metrics & History",
-    introText: "Every polling cycle produces a metric record stored in the database. The Metrics History page provides filtered access to the full dataset across all devices.",
+    introText:
+      "Every polling cycle produces a metric record stored in the database. The Metrics History page provides filtered access to the full dataset across all devices.",
     availableMetricsTitle: "Available Metric Types",
     filteringTitle: "Filtering & Pagination",
     retentionTitle: "Data Retention:",
-    retentionText: "Raw metrics are stored for the number of days configured in <strong>Settings → Data Retention</strong> (default: 30 days). Records older than the retention period are automatically purged during the nightly cleanup job."
+    retentionText:
+      "Raw metrics are stored for the number of days configured in <strong>Settings → Data Retention</strong> (default: 30 days). Records older than the retention period are automatically purged during the nightly cleanup job.",
   },
   network: {
     title: "Network Monitoring",
-    introText: "The Network tab inside each Device Detail view shows per-interface traffic metrics collected on every polling cycle.",
+    introText:
+      "The Network tab inside each Device Detail view shows per-interface traffic metrics collected on every polling cycle.",
     collectedTitle: "Collected Interface Metrics",
     bandwidthTitle: "Bandwidth Charts",
-    bandwidthText: "A dual-axis area chart plots RX (green) and TX (blue) over the selected time window. The chart is synchronized with the Metrics History filter — changing the time range updates both the table and the chart simultaneously.",
+    bandwidthText:
+      "A dual-axis area chart plots RX (green) and TX (blue) over the selected time window. The chart is synchronized with the Metrics History filter — changing the time range updates both the table and the chart simultaneously.",
     snmpNoteTitle: "SNMP Note:",
-    snmpNoteText: "Counter-based OIDs (ifInOctets, ifOutOctets) can wrap at 2³² on 32-bit counters. MonitorApp detects and corrects counter rollovers automatically using the delta calculation engine."
+    snmpNoteText:
+      "Counter-based OIDs (ifInOctets, ifOutOctets) can wrap at 2³² on 32-bit counters. MonitorApp detects and corrects counter rollovers automatically using the delta calculation engine.",
   },
   database: {
     title: "Database Monitoring",
-    introText: "Deep inspection for relational database management systems. This feature enables performance tracking at the query and transaction level, providing insights into potential bottlenecks before they affect application uptime.",
+    introText:
+      "Deep inspection for relational database management systems. This feature enables performance tracking at the query and transaction level, providing insights into potential bottlenecks before they affect application uptime.",
     keyMetricsTitle: "Key Metrics Captured:",
     configTitle: "Configuration:",
-    configText: "Database monitoring is enabled per device. Ensure the configured database user has sufficient privileges (e.g., <code>VIEW SERVER STATE</code> on MSSQL or <code>pg_monitor</code> on Postgres) to read performance counters."
+    configText:
+      "Database monitoring is enabled per device. Ensure the configured database user has sufficient privileges (e.g., <code>VIEW SERVER STATE</code> on MSSQL or <code>pg_monitor</code> on Postgres) to read performance counters.",
   },
   ai: {
     title: "AI Insights",
-    introText: "The AI engine runs per device and produces four outputs: a health risk score, a time-to-exhaustion forecast, a capacity ceiling, and an anomaly explanation. All results are persisted so trends can be tracked longitudinally.",
+    introText:
+      "The AI engine runs per device and produces four outputs: a health risk score, a time-to-exhaustion forecast, a capacity ceiling, and an anomaly explanation. All results are persisted so trends can be tracked longitudinally.",
     neuralTitle: "Neural Baseline (TensorFlow.js)",
-    neuralText1: "A Deep Neural Network trained on <strong>24 engineered features</strong> including raw CPU/RAM/Disk values, network I/O rates, process spike counts, hardware spec ratios, and 3-lag historical deltas. Training runs in a dedicated <strong>Node.js Worker Thread</strong> to avoid blocking the main event loop.",
-    neuralText2: "Outputs a continuous <strong>risk score</strong> (0–1) mapped to a health label. Minimum 5 data points to activate; optimal accuracy after 30 days of context.",
+    neuralText1:
+      "A Deep Neural Network trained on <strong>24 engineered features</strong> including raw CPU/RAM/Disk values, network I/O rates, process spike counts, hardware spec ratios, and 3-lag historical deltas. Training runs in a dedicated <strong>Node.js Worker Thread</strong> to avoid blocking the main event loop.",
+    neuralText2:
+      "Outputs a continuous <strong>risk score</strong> (0–1) mapped to a health label. Minimum 5 data points to activate; optimal accuracy after 30 days of context.",
     xaiTitle: "XAI Anomaly Engine (ONNX)",
-    xaiText1: "Uses an <strong>ONNX Runtime</strong> model for fast, synchronous inference. Detects anomalies that haven't yet crossed static thresholds. Provides <strong>Explainable AI (XAI)</strong> output identifying which of the 24 features contributed most to the anomaly score via the <em>Anomaly Cause Widget</em>.",
-    xaiText2: "Automatically creates an <strong>\"AI Anomaly\"</strong> incident when the anomaly score exceeds the configured sensitivity threshold.",
+    xaiText1:
+      "Uses an <strong>ONNX Runtime</strong> model for fast, synchronous inference. Detects anomalies that haven't yet crossed static thresholds. Provides <strong>Explainable AI (XAI)</strong> output identifying which of the 24 features contributed most to the anomaly score via the <em>Anomaly Cause Widget</em>.",
+    xaiText2:
+      'Automatically creates an <strong>"AI Anomaly"</strong> incident when the anomaly score exceeds the configured sensitivity threshold.',
     capacityTitle: "Capacity Planning",
-    capacityText: "A <strong>Polynomial Regression (degree 2)</strong> model fits historical load data to project the number of concurrent users (or workload units) the device can sustain before hitting its hardware ceiling. The dual-constraint model accounts for both <strong>CPU core count</strong> and <strong>physical RAM</strong>, producing a minimum of the two projections as the authoritative capacity limit.",
+    capacityText:
+      "A <strong>Polynomial Regression (degree 2)</strong> model fits historical load data to project the number of concurrent users (or workload units) the device can sustain before hitting its hardware ceiling. The dual-constraint model accounts for both <strong>CPU core count</strong> and <strong>physical RAM</strong>, producing a minimum of the two projections as the authoritative capacity limit.",
     riskLevelsTitle: "Risk Level Definitions",
     neuralResetTitle: "Neural Reset:",
-    neuralResetText: "If you significantly change hardware (e.g., add RAM or upgrade CPUs) or drastically change workload type, trigger a manual <strong>Neural Reset</strong> from the device's AI tab. This discards the stale model and starts fresh training from the current data window."
+    neuralResetText:
+      "If you significantly change hardware (e.g., add RAM or upgrade CPUs) or drastically change workload type, trigger a manual <strong>Neural Reset</strong> from the device's AI tab. This discards the stale model and starts fresh training from the current data window.",
   },
   alerts: {
     title: "Alerts & Incidents",
-    introText: "Alerts define the conditions under which an incident should be created. Incidents track the full lifecycle from detection through resolution.",
+    introText:
+      "Alerts define the conditions under which an incident should be created. Incidents track the full lifecycle from detection through resolution.",
     configTitle: "Configuring an Alert Rule",
-    configText: "Each rule is scoped to a <strong>Device</strong> (or all devices in a group), a <strong>Metric</strong>, a <strong>Threshold Operator</strong>, a <strong>Value</strong>, and a <strong>Duration</strong>.",
+    configText:
+      "Each rule is scoped to a <strong>Device</strong> (or all devices in a group), a <strong>Metric</strong>, a <strong>Threshold Operator</strong>, a <strong>Value</strong>, and a <strong>Duration</strong>.",
     exampleRuleTitle: "EXAMPLE RULE",
-    exampleRuleText: "This rule opens a Critical incident only after CPU has remained above 90% for 5 continuous minutes — preventing false positives from momentary spikes.",
+    exampleRuleText:
+      "This rule opens a Critical incident only after CPU has remained above 90% for 5 continuous minutes — preventing false positives from momentary spikes.",
     lifecycleTitle: "Incident Lifecycle",
     lifecycleOpenTitle: "Open",
-    lifecycleOpenText: "System detects a threshold breach or AI anomaly. Incident created automatically. Real-time notification pushed to all connected browser sessions via WebSocket.",
+    lifecycleOpenText:
+      "System detects a threshold breach or AI anomaly. Incident created automatically. Real-time notification pushed to all connected browser sessions via WebSocket.",
     lifecycleAckTitle: "Acknowledged",
-    lifecycleAckText: "An operator accepts the incident. Suppresses duplicate alert notifications for the same device + metric combination. Timestamp and operator name are recorded.",
+    lifecycleAckText:
+      "An operator accepts the incident. Suppresses duplicate alert notifications for the same device + metric combination. Timestamp and operator name are recorded.",
     lifecycleResolvedTitle: "Resolved",
-    lifecycleResolvedText: "Operator marks the incident as resolved with an optional resolution note. The incident is closed and counted toward MTTR (Mean Time to Resolve) analytics.",
+    lifecycleResolvedText:
+      "Operator marks the incident as resolved with an optional resolution note. The incident is closed and counted toward MTTR (Mean Time to Resolve) analytics.",
     forensicTitle: "Forensic Snapshot",
-    forensicText: "At the moment an incident is triggered, the platform captures a full system snapshot and attaches it to the incident record. The Forensic Report is accessible from the incident detail page."
+    forensicText:
+      "At the moment an incident is triggered, the platform captures a full system snapshot and attaches it to the incident record. The Forensic Report is accessible from the incident detail page.",
   },
   agent: {
     title: "Node Agent",
-    introText: "The Node Agent is a lightweight zero-dependency daemon deployed directly on a monitored host. It exposes a secured HTTP API that the backend polls on each cycle to collect deep OS-level metrics unavailable via SNMP.",
-    guideAlertText: "For the full download, installation commands, and token setup, visit the <strong>Agent Guide</strong> page in the sidebar.",
+    introText:
+      "The Node Agent is a lightweight zero-dependency daemon deployed directly on a monitored host. It exposes a secured HTTP API that the backend polls on each cycle to collect deep OS-level metrics unavailable via SNMP.",
+    guideAlertText:
+      "For the full download, installation commands, and token setup, visit the <strong>Agent Guide</strong> page in the sidebar.",
     collectedTitle: "Metrics Collected by the Agent",
     authTitle: "Security & Authentication",
-    authText: "The agent requires a shared <strong>AUTH_TOKEN</strong> set in its <code>.env</code> file. The backend must send the same token in the <code>Authorization: Bearer &lt;token&gt;</code> header. Requests without a valid token are rejected with <code>401 Unauthorized</code>.",
+    authText:
+      "The agent requires a shared <strong>AUTH_TOKEN</strong> set in its <code>.env</code> file. The backend must send the same token in the <code>Authorization: Bearer &lt;token&gt;</code> header. Requests without a valid token are rejected with <code>401 Unauthorized</code>.",
     runTitle: "Running as a Background Service",
     pm2Title: "PM2 (Recommended)",
     pm2Install: "# Install PM2 globally",
     pm2Start: "# Start agent with auto-restart",
     pm2Persist: "# Persist across reboots",
-    systemdTitle: "systemd (Linux)"
+    systemdTitle: "systemd (Linux)",
   },
   notifications: {
     title: "Email Notifications",
-    introText: "The platform can send email alerts whenever an incident is opened. Email delivery is powered by a configurable SMTP connection managed from the Settings page.",
+    introText:
+      "The platform can send email alerts whenever an incident is opened. Email delivery is powered by a configurable SMTP connection managed from the Settings page.",
     smtpTitle: "SMTP Configuration",
     profileTitle: "Profile Settings",
-    profileText: "Each user can update their own <strong>display name</strong>, <strong>email address</strong>, and <strong>password</strong> from the user menu in the top-right corner → <em>Profile Settings</em>. Password changes require confirming the current password. All changes are saved per-user and do not affect other accounts."
+    profileText:
+      "Each user can update their own <strong>display name</strong>, <strong>email address</strong>, and <strong>password</strong> from the user menu in the top-right corner → <em>Profile Settings</em>. Password changes require confirming the current password. All changes are saved per-user and do not affect other accounts.",
   },
   requirements: {
     title: "Server Requirements",
-    introText: "The following specifications apply to the host running the <strong>MonitorApp backend</strong>. The frontend is served as a static SPA and has no dedicated server requirements beyond a web server (Nginx / Apache / Caddy).",
+    introText:
+      "The following specifications apply to the host running the <strong>MonitorApp backend</strong>. The frontend is served as a static SPA and has no dedicated server requirements beyond a web server (Nginx / Apache / Caddy).",
     cpuTitle: "CPU",
     cpuMin: "4-core × 2.5 GHz",
     cpuRec: "6-core × 3.0 GHz+",
-    cpuNote: "AVX/SIMD instructions required for TensorFlow.js & ONNX operations.",
+    cpuNote:
+      "AVX/SIMD instructions required for TensorFlow.js & ONNX operations.",
     ramTitle: "RAM",
     ramMin: "8 GB",
     ramRec: "16 GB",
@@ -129,18 +169,21 @@ const manualContent = {
     storageTitle: "Storage",
     storageMin: "50 GB SSD",
     storageRec: "100 GB NVMe SSD",
-    storageNote: "High random I/O needed for metric writes and model persistence.",
+    storageNote:
+      "High random I/O needed for metric writes and model persistence.",
     minLabel: "Minimum",
     recLabel: "Recommended",
     softwareTitle: "Software Stack",
-    portsTitle: "Required Network Ports"
+    portsTitle: "Required Network Ports",
   },
   deployment: {
     title: "Deployment & Setup",
-    introText: "Step-by-step instructions to deploy the platform in a production environment.",
+    introText:
+      "Step-by-step instructions to deploy the platform in a production environment.",
     backendTitle: "Backend — AdonisJS API Server",
     backendSub: "Port 3333 · Node.js · MySQL",
-    backendAlert: "Copy <code>.env.example</code> to <code>.env</code> and configure <code>DB_HOST</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code>, and <code>APP_KEY</code> before running migrations.",
+    backendAlert:
+      "Copy <code>.env.example</code> to <code>.env</code> and configure <code>DB_HOST</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code>, and <code>APP_KEY</code> before running migrations.",
     backendStep1: "# 1. Install dependencies",
     backendStep2: "# 2. Run database migrations",
     backendStep3: "# 3. Seed default admin account (first run only)",
@@ -148,47 +191,62 @@ const manualContent = {
     backendStep5: "# 5. Start with PM2",
     frontendTitle: "Frontend — Vue 3 SPA (Vite)",
     frontendSub: "Static files served via Nginx / Apache",
-    frontendAlert: "Set <code>VITE_API_URL=https://your-domain.com/api</code> in <code>.env.production</code> before building.",
+    frontendAlert:
+      "Set <code>VITE_API_URL=https://your-domain.com/api</code> in <code>.env.production</code> before building.",
     frontendStep1: "# Install dependencies",
     frontendStep2: "# Build production bundle",
-    frontendText: "The <code>dist/</code> folder contains the compiled SPA. Point your web server root at this directory. All routes must fall back to <code>index.html</code>:",
+    frontendText:
+      "The <code>dist/</code> folder contains the compiled SPA. Point your web server root at this directory. All routes must fall back to <code>index.html</code>:",
     nginxTitle: "# Nginx location block",
-    envTitle: "Key Environment Variables"
+    envTitle: "Key Environment Variables",
   },
   docker: {
     title: "Docker Monitoring",
-    introText: "Manage and observe containers on monitored hosts — no separate Docker UI required.",
-    mainText: "MonitorApp integrates directly with the Docker daemon on each monitored device to provide container visibility. The Docker tab is available on any device where container data is detected during a polling cycle.",
+    introText:
+      "Manage and observe containers on monitored hosts — no separate Docker UI required.",
+    mainText:
+      "MonitorApp integrates directly with the Docker daemon on each monitored device to provide container visibility. The Docker tab is available on any device where container data is detected during a polling cycle.",
     protocolTitle: "Protocol Support",
     metricsTitle: "Container Metrics",
     operationsTitle: "Container Operations",
-    permissionsAlert: "<strong>Permissions required:</strong> The user account running the backend process (or the WinRM/Agent user on the remote host) must have access to the Docker socket (<code>/var/run/docker.sock</code> on Linux) or be a member of the <code>docker</code> group. Operations will fail silently if permissions are missing.",
-    snmpAlert: "<strong>SNMP limitation:</strong> Devices monitored exclusively via SNMP can view container metrics but cannot perform start / stop / restart / log operations. Install the Node Agent on the host for full container management."
+    permissionsAlert:
+      "<strong>Permissions required:</strong> The user account running the backend process (or the WinRM/Agent user on the remote host) must have access to the Docker socket (<code>/var/run/docker.sock</code> on Linux) or be a member of the <code>docker</code> group. Operations will fail silently if permissions are missing.",
+    snmpAlert:
+      "<strong>SNMP limitation:</strong> Devices monitored exclusively via SNMP can view container metrics but cannot perform start / stop / restart / log operations. Install the Node Agent on the host for full container management.",
   },
   subscriptions: {
     title: "Plans & Billing",
-    introText: "Manage your platform capabilities and device limits through integrated subscription management.",
+    introText:
+      "Manage your platform capabilities and device limits through integrated subscription management.",
     emptyTitle: "No active plans configured.",
-    emptyText: "Subscription details will appear here once plans are added to the system.",
-    quotaAlert: "<strong>Quota Management:</strong> When a device limit is reached, additional devices cannot be added until the plan is upgraded or existing devices are removed."
+    emptyText:
+      "Subscription details will appear here once plans are added to the system.",
+    quotaAlert:
+      "<strong>Quota Management:</strong> When a device limit is reached, additional devices cannot be added until the plan is upgraded or existing devices are removed.",
   },
   logs: {
     title: "System Logs",
-    introText: "Structured server-side event log for auditing and diagnostics. Admin only.",
-    mainText: "The System Logs page surfaces internal backend log entries written by the AdonisJS application. Every significant system event — metric collection errors, alert engine evaluations, AI training runs, authentication events — is recorded with a level, timestamp, message, and structured context payload.",
+    introText:
+      "Structured server-side event log for auditing and diagnostics. Admin only.",
+    mainText:
+      "The System Logs page surfaces internal backend log entries written by the AdonisJS application. Every significant system event — metric collection errors, alert engine evaluations, AI training runs, authentication events — is recorded with a level, timestamp, message, and structured context payload.",
     levelsTitle: "Log Levels",
     filtersTitle: "Filtering & Search",
     contextTitle: "Context Column",
-    contextText: "Each log entry carries a structured <strong>Context</strong> JSON payload attached by the originating service. Common context keys include:",
+    contextText:
+      "Each log entry carries a structured <strong>Context</strong> JSON payload attached by the originating service. Common context keys include:",
     clearTitle: "Clearing Logs",
-    clearText: "Administrators can clear all stored log entries using the <strong>Clear Logs</strong> button at the top of the page. This action is permanent and cannot be undone. A confirmation dialog is shown before the operation proceeds.",
-    accessAlert: "<strong>Access control:</strong> The System Logs page is restricted to users with the <strong>Administrator</strong> role. Operators do not see this page in the sidebar. Attempting to access the route directly will return a <code>403 Forbidden</code> response."
+    clearText:
+      "Administrators can clear all stored log entries using the <strong>Clear Logs</strong> button at the top of the page. This action is permanent and cannot be undone. A confirmation dialog is shown before the operation proceeds.",
+    accessAlert:
+      "<strong>Access control:</strong> The System Logs page is restricted to users with the <strong>Administrator</strong> role. Operators do not see this page in the sidebar. Attempting to access the route directly will return a <code>403 Forbidden</code> response.",
   },
   troubleshooting: {
     title: "Troubleshooting",
     introText: "Common issues and their resolutions.",
-    stuckAlert: "<strong>Still stuck?</strong> Open the browser DevTools console and the Network tab while reproducing the issue. Check System Logs for server-side context. Most problems surface as <code>ERROR</code>-level entries with a clear message and a <code>deviceId</code> or <code>protocol</code> context key that points to the root cause."
-  }
+    stuckAlert:
+      "<strong>Still stuck?</strong> Open the browser DevTools console and the Network tab while reproducing the issue. Check System Logs for server-side context. Most problems surface as <code>ERROR</code>-level entries with a clear message and a <code>deviceId</code> or <code>protocol</code> context key that points to the root cause.",
+  },
 };
 
 const activeTab = ref("overview");
@@ -208,71 +266,110 @@ onMounted(() => {
   fetchPlans();
 });
 
-
 const headersAddingDevice = [
-  { title: 'Protocol', key: 'protocol' },
-  { title: 'Target', key: 'target' },
-  { title: 'Required Configuration', key: 'config' }
+  { title: "Protocol", key: "protocol" },
+  { title: "Target", key: "target" },
+  { title: "Required Configuration", key: "config" },
 ];
 
 const itemsAddingDevice = [
-  { protocol: 'SNMP v1/v2c', color: 'primary', target: 'Linux, routers, switches, NAS', config: 'Community string (default: <code>public</code>), UDP port 161' },
-  { protocol: 'SNMP v3', color: 'primary', target: 'Secure network devices', config: 'Username, auth protocol (SHA), priv protocol (AES), security level' },
-  { protocol: 'WinRM', color: 'secondary', target: 'Windows Server 2012+', config: 'Domain/local username, password, port 5985 (HTTP) or 5986 (HTTPS)' },
-  { protocol: 'Node Agent', color: 'success', target: 'Any OS with Node.js ≥ 18', config: 'Agent port (default 3001), auth token matching the agent\'s <code>.env</code>' }
+  {
+    protocol: "SNMP v1/v2c",
+    color: "primary",
+    target: "Linux, routers, switches, NAS",
+    config: "Community string (default: <code>public</code>), UDP port 161",
+  },
+  {
+    protocol: "SNMP v3",
+    color: "primary",
+    target: "Secure network devices",
+    config:
+      "Username, auth protocol (SHA), priv protocol (AES), security level",
+  },
+  {
+    protocol: "WinRM",
+    color: "secondary",
+    target: "Windows Server 2012+",
+    config: "Domain/local username, password, port 5985 (HTTP) or 5986 (HTTPS)",
+  },
+  {
+    protocol: "Node Agent",
+    color: "success",
+    target: "Any OS with Node.js ≥ 18",
+    config:
+      "Agent port (default 3001), auth token matching the agent's <code>.env</code>",
+  },
 ];
 
 const headersManual7 = [
-  { title: 'Field', key: 'field' },
-  { title: 'Source', key: 'source' },
-  { title: 'Description', key: 'desc' }
+  { title: "Field", key: "field" },
+  { title: "Source", key: "source" },
+  { title: "Description", key: "desc" },
 ];
 
 const headersRiskLevel = [
-  { title: 'Level', key: 'level' },
-  { title: 'Condition', key: 'condition' },
-  { title: 'Recommended Action', key: 'action' }
+  { title: "Level", key: "level" },
+  { title: "Condition", key: "condition" },
+  { title: "Recommended Action", key: "action" },
 ];
 
 const itemsRiskLevel = [
-  { level: 'Stable', color: 'success', condition: 'Time-to-exhaustion &gt; 168 h (1 week)', action: 'No action required. Continue monitoring.' },
-  { level: 'Warning', color: 'warning', condition: 'Exhaustion predicted within 3 – 7 days', action: 'Schedule capacity review and plan for scaling.' },
-  { level: 'Critical', color: 'error', condition: 'Exhaustion predicted within 72 hours', action: 'Immediate intervention — scale resources or reduce load.' },
-  { level: 'Insufficient Data', color: 'grey', condition: 'Fewer than 5 historical data points', action: 'Wait for more polling cycles to accumulate.' }
+  {
+    level: "Stable",
+    color: "success",
+    condition: "Time-to-exhaustion &gt; 168 h (1 week)",
+    action: "No action required. Continue monitoring.",
+  },
+  {
+    level: "Warning",
+    color: "warning",
+    condition: "Exhaustion predicted within 3 – 7 days",
+    action: "Schedule capacity review and plan for scaling.",
+  },
+  {
+    level: "Critical",
+    color: "error",
+    condition: "Exhaustion predicted within 72 hours",
+    action: "Immediate intervention — scale resources or reduce load.",
+  },
+  {
+    level: "Insufficient Data",
+    color: "grey",
+    condition: "Fewer than 5 historical data points",
+    action: "Wait for more polling cycles to accumulate.",
+  },
 ];
 
 const headersManual10 = [
-  { title: 'Field', key: 'field' },
-  { title: 'Example', key: 'example' },
-  { title: 'Notes', key: 'notes' }
+  { title: "Field", key: "field" },
+  { title: "Example", key: "example" },
+  { title: "Notes", key: "notes" },
 ];
 
-
-
 const headersManual17 = [
-  { title: 'Component', key: 'component' },
-  { title: 'Port', key: 'port' },
-  { title: 'Protocol', key: 'protocol' },
-  { title: 'Direction', key: 'direction' },
-  { title: 'Purpose', key: 'purpose' }
+  { title: "Component", key: "component" },
+  { title: "Port", key: "port" },
+  { title: "Protocol", key: "protocol" },
+  { title: "Direction", key: "direction" },
+  { title: "Purpose", key: "purpose" },
 ];
 
 const headersManual18 = [
-  { title: 'Variable', key: 'variable' },
-  { title: 'Used In', key: 'used_in' },
-  { title: 'Description', key: 'desc' }
+  { title: "Variable", key: "variable" },
+  { title: "Used In", key: "used_in" },
+  { title: "Description", key: "desc" },
 ];
 
 const headersManual19 = [
-  { title: 'Protocol', key: 'protocol' },
-  { title: 'Collection Method', key: 'method' },
-  { title: 'Supported Operations', key: 'operations' }
+  { title: "Protocol", key: "protocol" },
+  { title: "Collection Method", key: "method" },
+  { title: "Supported Operations", key: "operations" },
 ];
 
 const headersManual22 = [
-  { title: 'Level', key: 'level' },
-  { title: 'Color', key: 'color_col' },
-  { title: 'When it appears', key: 'appears' }
+  { title: "Level", key: "level" },
+  { title: "Color", key: "color_col" },
+  { title: "When it appears", key: "appears" },
 ];
 
 const troubleshootingItems = [
@@ -574,10 +671,6 @@ const manualData10 = [
   ["Recipient", "ops@company.com", "Address that receives incident emails"],
   ["TLS", "STARTTLS", "Enabled by default on port 587"],
 ];
-
-
-
-
 
 const manualData16 = [
   {
@@ -1077,7 +1170,9 @@ const filteredSections = computed(() => {
                     <v-icon color="primary" size="28">mdi-brain</v-icon>
                   </div>
                   <div>
-                    <h2 class="text-h5 font-weight-bold">{{ manualContent.overview.title }}</h2>
+                    <h2 class="text-h5 font-weight-bold">
+                      {{ manualContent.overview.title }}
+                    </h2>
                     <p class="text-body-2 text-medium-emphasis mb-0">
                       {{ manualContent.overview.subtitle }}
                     </p>
@@ -1141,7 +1236,10 @@ const filteredSections = computed(() => {
                 </v-list>
 
                 <v-alert type="info" variant="tonal" class="mt-6" rounded="lg">
-                  <strong>{{ manualContent.overview.architectureTitle }}</strong> {{ manualContent.overview.architectureText }}
+                  <strong>{{
+                    manualContent.overview.architectureTitle
+                  }}</strong>
+                  {{ manualContent.overview.architectureText }}
                 </v-alert>
               </div>
             </v-window-item>
@@ -1151,7 +1249,9 @@ const filteredSections = computed(() => {
             <!-- ══════════════════════════════════════════════════ -->
             <v-window-item value="dashboard">
               <div class="pa-7">
-                <h2 class="text-h5 font-weight-bold mb-2">{{ manualContent.dashboard.title }}</h2>
+                <h2 class="text-h5 font-weight-bold mb-2">
+                  {{ manualContent.dashboard.title }}
+                </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
                   {{ manualContent.dashboard.introText }}
                 </p>
@@ -1196,11 +1296,25 @@ const filteredSections = computed(() => {
                   {{ manualContent.dashboard.sidebarBadgeTitle }}
                 </div>
                 <p class="text-body-2 mb-4">
-                  <span v-html="manualContent.dashboard.sidebarBadgeText.replace('Incidents', '<strong>Incidents</strong>').replace('alert.triggered', '<code>alert.triggered</code>').replace('incident.updated', '<code>incident.updated</code>')"></span>
+                  <span
+                    v-html="
+                      manualContent.dashboard.sidebarBadgeText
+                        .replace('Incidents', '<strong>Incidents</strong>')
+                        .replace(
+                          'alert.triggered',
+                          '<code>alert.triggered</code>',
+                        )
+                        .replace(
+                          'incident.updated',
+                          '<code>incident.updated</code>',
+                        )
+                    "
+                  ></span>
                 </p>
 
                 <v-alert type="success" variant="tonal" rounded="lg">
-                  <strong>{{ manualContent.dashboard.realtimeTitle }}</strong> {{ manualContent.dashboard.realtimeText }}
+                  <strong>{{ manualContent.dashboard.realtimeTitle }}</strong>
+                  {{ manualContent.dashboard.realtimeText }}
                 </v-alert>
               </div>
             </v-window-item>
@@ -1210,7 +1324,9 @@ const filteredSections = computed(() => {
             <!-- ══════════════════════════════════════════════════ -->
             <v-window-item value="devices">
               <div class="pa-7">
-                <h2 class="text-h5 font-weight-bold mb-2">{{ manualContent.devices.title }}</h2>
+                <h2 class="text-h5 font-weight-bold mb-2">
+                  {{ manualContent.devices.title }}
+                </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
                   {{ manualContent.devices.introText }}
                 </p>
@@ -1232,7 +1348,12 @@ const filteredSections = computed(() => {
                   class="border rounded-lg mb-6"
                 >
                   <template #item.protocol="{ item }">
-                    <v-chip size="x-small" :color="item.color" variant="tonal">{{ item.protocol }}</v-chip>
+                    <v-chip
+                      size="x-small"
+                      :color="item.color"
+                      variant="tonal"
+                      >{{ item.protocol }}</v-chip
+                    >
                   </template>
                   <template #item.config="{ item }">
                     <span v-html="item.config"></span>
@@ -1349,7 +1470,8 @@ const filteredSections = computed(() => {
                 </v-list>
 
                 <v-alert type="info" variant="tonal" rounded="lg">
-                  <strong>{{ manualContent.metrics.retentionTitle }}</strong> <span v-html="manualContent.metrics.retentionText"></span>
+                  <strong>{{ manualContent.metrics.retentionTitle }}</strong>
+                  <span v-html="manualContent.metrics.retentionText"></span>
                 </v-alert>
               </div>
             </v-window-item>
@@ -1371,7 +1493,13 @@ const filteredSections = computed(() => {
                 </div>
                 <v-data-table
                   :headers="headersManual7"
-                  :items="manualData7.map(r => ({ field: r[0], source: r[1], desc: r[2] }))"
+                  :items="
+                    manualData7.map((r) => ({
+                      field: r[0],
+                      source: r[1],
+                      desc: r[2],
+                    }))
+                  "
                   hide-default-footer
                   disable-sort
                   density="compact"
@@ -1381,7 +1509,9 @@ const filteredSections = computed(() => {
                     <strong>{{ item.field }}</strong>
                   </template>
                   <template #item.source="{ item }">
-                    <v-chip size="x-small" variant="outlined">{{ item.source }}</v-chip>
+                    <v-chip size="x-small" variant="outlined">{{
+                      item.source
+                    }}</v-chip>
                   </template>
                   <template #item.desc="{ item }">
                     <span class="text-caption">{{ item.desc }}</span>
@@ -1396,7 +1526,8 @@ const filteredSections = computed(() => {
                 </p>
 
                 <v-alert type="warning" variant="tonal" rounded="lg">
-                  <strong>{{ manualContent.network.snmpNoteTitle }}</strong> {{ manualContent.network.snmpNoteText }}
+                  <strong>{{ manualContent.network.snmpNoteTitle }}</strong>
+                  {{ manualContent.network.snmpNoteText }}
                 </v-alert>
               </div>
             </v-window-item>
@@ -1448,7 +1579,8 @@ const filteredSections = computed(() => {
                 </v-row>
 
                 <v-alert type="info" variant="tonal" rounded="lg">
-                  <strong>{{ manualContent.database.configTitle }}</strong> <span v-html="manualContent.database.configText"></span>
+                  <strong>{{ manualContent.database.configTitle }}</strong>
+                  <span v-html="manualContent.database.configText"></span>
                 </v-alert>
               </div>
             </v-window-item>
@@ -1458,7 +1590,9 @@ const filteredSections = computed(() => {
             <!-- ══════════════════════════════════════════════════ -->
             <v-window-item value="ai">
               <div class="pa-7">
-                <h2 class="text-h5 font-weight-bold mb-2">{{ manualContent.ai.title }}</h2>
+                <h2 class="text-h5 font-weight-bold mb-2">
+                  {{ manualContent.ai.title }}
+                </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
                   {{ manualContent.ai.introText }}
                 </p>
@@ -1528,7 +1662,9 @@ const filteredSections = computed(() => {
                   class="border rounded-lg mb-6"
                 >
                   <template #item.level="{ item }">
-                    <v-chip size="x-small" :color="item.color" variant="flat">{{ item.level }}</v-chip>
+                    <v-chip size="x-small" :color="item.color" variant="flat">{{
+                      item.level
+                    }}</v-chip>
                   </template>
                   <template #item.condition="{ item }">
                     <span v-html="item.condition"></span>
@@ -1536,7 +1672,8 @@ const filteredSections = computed(() => {
                 </v-data-table>
 
                 <v-alert type="info" variant="tonal" rounded="lg">
-                  <strong>{{ manualContent.ai.neuralResetTitle }}</strong> <span v-html="manualContent.ai.neuralResetText"></span>
+                  <strong>{{ manualContent.ai.neuralResetTitle }}</strong>
+                  <span v-html="manualContent.ai.neuralResetText"></span>
                 </v-alert>
               </div>
             </v-window-item>
@@ -1619,19 +1756,25 @@ const filteredSections = computed(() => {
                   truncate-line="start"
                 >
                   <v-timeline-item dot-color="error" size="small">
-                    <div class="text-body-2 font-weight-bold">{{ manualContent.alerts.lifecycleOpenTitle }}</div>
+                    <div class="text-body-2 font-weight-bold">
+                      {{ manualContent.alerts.lifecycleOpenTitle }}
+                    </div>
                     <div class="text-caption text-medium-emphasis">
                       {{ manualContent.alerts.lifecycleOpenText }}
                     </div>
                   </v-timeline-item>
                   <v-timeline-item dot-color="warning" size="small">
-                    <div class="text-body-2 font-weight-bold">{{ manualContent.alerts.lifecycleAckTitle }}</div>
+                    <div class="text-body-2 font-weight-bold">
+                      {{ manualContent.alerts.lifecycleAckTitle }}
+                    </div>
                     <div class="text-caption text-medium-emphasis">
                       {{ manualContent.alerts.lifecycleAckText }}
                     </div>
                   </v-timeline-item>
                   <v-timeline-item dot-color="success" size="small">
-                    <div class="text-body-2 font-weight-bold">{{ manualContent.alerts.lifecycleResolvedTitle }}</div>
+                    <div class="text-body-2 font-weight-bold">
+                      {{ manualContent.alerts.lifecycleResolvedTitle }}
+                    </div>
                     <div class="text-caption text-medium-emphasis">
                       {{ manualContent.alerts.lifecycleResolvedText }}
                     </div>
@@ -1673,7 +1816,9 @@ const filteredSections = computed(() => {
             <!-- ══════════════════════════════════════════════════ -->
             <v-window-item value="agent">
               <div class="pa-7">
-                <h2 class="text-h5 font-weight-bold mb-2">{{ manualContent.agent.title }}</h2>
+                <h2 class="text-h5 font-weight-bold mb-2">
+                  {{ manualContent.agent.title }}
+                </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
                   {{ manualContent.agent.introText }}
                 </p>
@@ -1779,7 +1924,13 @@ const filteredSections = computed(() => {
                 </div>
                 <v-data-table
                   :headers="headersManual10"
-                  :items="manualData10.map(r => ({ field: r[0], example: r[1], notes: r[2] }))"
+                  :items="
+                    manualData10.map((r) => ({
+                      field: r[0],
+                      example: r[1],
+                      notes: r[2],
+                    }))
+                  "
                   hide-default-footer
                   disable-sort
                   density="compact"
@@ -1792,7 +1943,9 @@ const filteredSections = computed(() => {
                     <code>{{ item.example }}</code>
                   </template>
                   <template #item.notes="{ item }">
-                    <span class="text-caption text-medium-emphasis">{{ item.notes }}</span>
+                    <span class="text-caption text-medium-emphasis">{{
+                      item.notes
+                    }}</span>
                   </template>
                 </v-data-table>
 
@@ -1826,7 +1979,9 @@ const filteredSections = computed(() => {
                       {{ manualContent.requirements.cpuTitle }}
                     </div>
                     <div class="border rounded-lg pa-3">
-                      <div class="text-body-2 font-weight-medium">{{ manualContent.requirements.minLabel }}</div>
+                      <div class="text-body-2 font-weight-medium">
+                        {{ manualContent.requirements.minLabel }}
+                      </div>
                       <div class="text-caption text-medium-emphasis mb-2">
                         {{ manualContent.requirements.cpuMin }}
                       </div>
@@ -1849,7 +2004,9 @@ const filteredSections = computed(() => {
                       {{ manualContent.requirements.ramTitle }}
                     </div>
                     <div class="border rounded-lg pa-3">
-                      <div class="text-body-2 font-weight-medium">{{ manualContent.requirements.minLabel }}</div>
+                      <div class="text-body-2 font-weight-medium">
+                        {{ manualContent.requirements.minLabel }}
+                      </div>
                       <div class="text-caption text-medium-emphasis mb-2">
                         {{ manualContent.requirements.ramMin }}
                       </div>
@@ -1872,7 +2029,9 @@ const filteredSections = computed(() => {
                       {{ manualContent.requirements.storageTitle }}
                     </div>
                     <div class="border rounded-lg pa-3">
-                      <div class="text-body-2 font-weight-medium">{{ manualContent.requirements.minLabel }}</div>
+                      <div class="text-body-2 font-weight-medium">
+                        {{ manualContent.requirements.minLabel }}
+                      </div>
                       <div class="text-caption text-medium-emphasis mb-2">
                         {{ manualContent.requirements.storageMin }}
                       </div>
@@ -1925,7 +2084,15 @@ const filteredSections = computed(() => {
                 </div>
                 <v-data-table
                   :headers="headersManual17"
-                  :items="manualData17.map(r => ({ component: r[0], port: r[1], protocol: r[2], direction: r[3], purpose: r[4] }))"
+                  :items="
+                    manualData17.map((r) => ({
+                      component: r[0],
+                      port: r[1],
+                      protocol: r[2],
+                      direction: r[3],
+                      purpose: r[4],
+                    }))
+                  "
                   hide-default-footer
                   disable-sort
                   density="compact"
@@ -1938,10 +2105,14 @@ const filteredSections = computed(() => {
                     <code>{{ item.port }}</code>
                   </template>
                   <template #item.protocol="{ item }">
-                    <v-chip size="x-small" variant="outlined">{{ item.protocol }}</v-chip>
+                    <v-chip size="x-small" variant="outlined">{{
+                      item.protocol
+                    }}</v-chip>
                   </template>
                   <template #item.purpose="{ item }">
-                    <span class="text-caption text-medium-emphasis">{{ item.purpose }}</span>
+                    <span class="text-caption text-medium-emphasis">{{
+                      item.purpose
+                    }}</span>
                   </template>
                 </v-data-table>
               </div>
@@ -1989,7 +2160,9 @@ const filteredSections = computed(() => {
                       class="mb-4"
                       rounded="lg"
                     >
-                      <span v-html="manualContent.deployment.backendAlert"></span>
+                      <span
+                        v-html="manualContent.deployment.backendAlert"
+                      ></span>
                     </v-alert>
                     <div
                       class="rounded-lg pa-4 font-monospace text-caption"
@@ -2054,7 +2227,9 @@ const filteredSections = computed(() => {
                       class="mb-4"
                       rounded="lg"
                     >
-                      <span v-html="manualContent.deployment.frontendAlert"></span>
+                      <span
+                        v-html="manualContent.deployment.frontendAlert"
+                      ></span>
                     </v-alert>
                     <div
                       class="rounded-lg pa-4 font-monospace text-caption mb-4"
@@ -2073,7 +2248,9 @@ const filteredSections = computed(() => {
                       <div>npm run build</div>
                     </div>
                     <p class="text-body-2 text-medium-emphasis mb-3">
-                      <span v-html="manualContent.deployment.frontendText"></span>
+                      <span
+                        v-html="manualContent.deployment.frontendText"
+                      ></span>
                     </p>
                     <div
                       class="rounded-lg pa-4 font-monospace text-caption"
@@ -2099,7 +2276,13 @@ const filteredSections = computed(() => {
                 </div>
                 <v-data-table
                   :headers="headersManual18"
-                  :items="manualData18.map(r => ({ variable: r[0], used_in: r[1], desc: r[2] }))"
+                  :items="
+                    manualData18.map((r) => ({
+                      variable: r[0],
+                      used_in: r[1],
+                      desc: r[2],
+                    }))
+                  "
                   hide-default-footer
                   disable-sort
                   density="compact"
@@ -2109,10 +2292,14 @@ const filteredSections = computed(() => {
                     <code>{{ item.variable }}</code>
                   </template>
                   <template #item.used_in="{ item }">
-                    <v-chip size="x-small" variant="outlined">{{ item.used_in }}</v-chip>
+                    <v-chip size="x-small" variant="outlined">{{
+                      item.used_in
+                    }}</v-chip>
                   </template>
                   <template #item.desc="{ item }">
-                    <span class="text-caption text-medium-emphasis">{{ item.desc }}</span>
+                    <span class="text-caption text-medium-emphasis">{{
+                      item.desc
+                    }}</span>
                   </template>
                 </v-data-table>
               </div>
@@ -2131,7 +2318,9 @@ const filteredSections = computed(() => {
                     <v-icon color="primary" size="28">mdi-docker</v-icon>
                   </div>
                   <div>
-                    <h2 class="text-h5 font-weight-bold">{{ manualContent.docker.title }}</h2>
+                    <h2 class="text-h5 font-weight-bold">
+                      {{ manualContent.docker.title }}
+                    </h2>
                     <p class="text-body-2 text-medium-emphasis mb-0">
                       {{ manualContent.docker.introText }}
                     </p>
@@ -2148,7 +2337,13 @@ const filteredSections = computed(() => {
                 </div>
                 <v-data-table
                   :headers="headersManual19"
-                  :items="manualData19.map(r => ({ protocol: r[0], method: r[1], operations: r[2] }))"
+                  :items="
+                    manualData19.map((r) => ({
+                      protocol: r[0],
+                      method: r[1],
+                      operations: r[2],
+                    }))
+                  "
                   hide-default-footer
                   disable-sort
                   density="compact"
@@ -2157,15 +2352,24 @@ const filteredSections = computed(() => {
                   <template #item.protocol="{ item }">
                     <v-chip
                       size="x-small"
-                      :color="item.protocol === 'SNMP' ? 'primary' : item.protocol === 'WinRM' ? 'secondary' : 'success'"
+                      :color="
+                        item.protocol === 'SNMP'
+                          ? 'primary'
+                          : item.protocol === 'WinRM'
+                            ? 'secondary'
+                            : 'success'
+                      "
                       variant="tonal"
-                    >{{ item.protocol }}</v-chip>
+                      >{{ item.protocol }}</v-chip
+                    >
                   </template>
                   <template #item.method="{ item }">
                     <span class="text-caption">{{ item.method }}</span>
                   </template>
                   <template #item.operations="{ item }">
-                    <span class="text-caption text-medium-emphasis">{{ item.operations }}</span>
+                    <span class="text-caption text-medium-emphasis">{{
+                      item.operations
+                    }}</span>
                   </template>
                 </v-data-table>
 
@@ -2242,7 +2446,9 @@ const filteredSections = computed(() => {
             <!-- ══════════════════════════════════════════════════ -->
             <v-window-item value="subscriptions">
               <div class="pa-7">
-                <h2 class="text-h5 font-weight-bold mb-2">{{ manualContent.subscriptions.title }}</h2>
+                <h2 class="text-h5 font-weight-bold mb-2">
+                  {{ manualContent.subscriptions.title }}
+                </h2>
                 <p class="text-body-1 text-medium-emphasis mb-6">
                   {{ manualContent.subscriptions.introText }}
                 </p>
@@ -2330,7 +2536,9 @@ const filteredSections = computed(() => {
                     <v-icon size="28">mdi-text-box-outline</v-icon>
                   </div>
                   <div>
-                    <h2 class="text-h5 font-weight-bold">{{ manualContent.logs.title }}</h2>
+                    <h2 class="text-h5 font-weight-bold">
+                      {{ manualContent.logs.title }}
+                    </h2>
                     <p class="text-body-2 text-medium-emphasis mb-0">
                       {{ manualContent.logs.introText }}
                     </p>
@@ -2347,20 +2555,33 @@ const filteredSections = computed(() => {
                 </div>
                 <v-data-table
                   :headers="headersManual22"
-                  :items="manualData22.map(r => ({ level: r[0], color_val: r[1], appears: r[2] }))"
+                  :items="
+                    manualData22.map((r) => ({
+                      level: r[0],
+                      color_val: r[1],
+                      appears: r[2],
+                    }))
+                  "
                   hide-default-footer
                   disable-sort
                   density="compact"
                   class="border rounded-lg mb-6"
                 >
                   <template #item.level="{ item }">
-                    <v-chip :color="item.color_val" size="x-small" variant="flat">{{ item.level }}</v-chip>
+                    <v-chip
+                      :color="item.color_val"
+                      size="x-small"
+                      variant="flat"
+                      >{{ item.level }}</v-chip
+                    >
                   </template>
                   <template #item.color_col="{ item }">
                     <span class="text-caption">{{ item.color_val }}</span>
                   </template>
                   <template #item.appears="{ item }">
-                    <span class="text-caption text-medium-emphasis">{{ item.appears }}</span>
+                    <span class="text-caption text-medium-emphasis">{{
+                      item.appears
+                    }}</span>
                   </template>
                 </v-data-table>
 
@@ -2444,7 +2665,9 @@ const filteredSections = computed(() => {
                     >
                   </div>
                   <div>
-                    <h2 class="text-h5 font-weight-bold">{{ manualContent.troubleshooting.title }}</h2>
+                    <h2 class="text-h5 font-weight-bold">
+                      {{ manualContent.troubleshooting.title }}
+                    </h2>
                     <p class="text-body-2 text-medium-emphasis mb-0">
                       {{ manualContent.troubleshooting.introText }}
                     </p>
@@ -2501,7 +2724,9 @@ const filteredSections = computed(() => {
                 </v-expansion-panels>
 
                 <v-alert type="info" variant="tonal" rounded="lg">
-                  <span v-html="manualContent.troubleshooting.stuckAlert"></span>
+                  <span
+                    v-html="manualContent.troubleshooting.stuckAlert"
+                  ></span>
                 </v-alert>
               </div>
             </v-window-item>

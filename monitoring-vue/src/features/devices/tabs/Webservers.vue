@@ -63,7 +63,7 @@ const filteredWebservers = computed(() => {
     result = result.filter(
       (w) =>
         w.displayName.toLowerCase().includes(q) ||
-        w.name.toLowerCase().includes(q)
+        w.name.toLowerCase().includes(q),
     );
   }
   return result;
@@ -73,12 +73,14 @@ const stats = computed(() => {
   const total = webservers.value.length;
   const running = webservers.value.filter((w) => w.status === "running").length;
   const stopped = webservers.value.filter((w) => w.status === "stopped").length;
-  const notInstalled = webservers.value.filter((w) => w.status === "not_installed").length;
+  const notInstalled = webservers.value.filter(
+    (w) => w.status === "not_installed",
+  ).length;
   return {
     total,
     running,
     stopped,
-    notInstalled
+    notInstalled,
   };
 });
 
@@ -108,17 +110,18 @@ const triggerAction = (server, action) => {
 const executeAction = async () => {
   const { action, server } = confirmData.value;
   if (!server) return;
-  
+
   confirmData.value.loading = true;
   actionLoading.value = server.name;
   const previousStatus = server.status;
-  
+
   // Optimistic UI update
-  server.status = action === "start" ? "running" : action === "stop" ? "stopped" : "running";
+  server.status =
+    action === "start" ? "running" : action === "stop" ? "stopped" : "running";
 
   try {
     await axios.post(
-      `/devices/${device.value.id}/webservers/${server.name}/${action}`
+      `/devices/${device.value.id}/webservers/${server.name}/${action}`,
     );
     confirmData.value.show = false;
     // Delay slightly then fetch fresh stats
@@ -184,7 +187,9 @@ onUnmounted(() => {
         </div>
         <div class="custom-tile">
           <div class="custom-tile__label">Not Installed</div>
-          <div class="custom-tile__value text-medium-emphasis">{{ stats.notInstalled }}</div>
+          <div class="custom-tile__value text-medium-emphasis">
+            {{ stats.notInstalled }}
+          </div>
         </div>
       </div>
     </div>
@@ -215,8 +220,15 @@ onUnmounted(() => {
     </v-alert>
 
     <!-- Loading State -->
-    <div v-if="loading && webservers.length === 0" class="d-flex justify-center my-12">
-      <v-progress-circular indeterminate color="primary" size="48"></v-progress-circular>
+    <div
+      v-if="loading && webservers.length === 0"
+      class="d-flex justify-center my-12"
+    >
+      <v-progress-circular
+        indeterminate
+        color="primary"
+        size="48"
+      ></v-progress-circular>
     </div>
 
     <!-- Empty State -->
@@ -225,9 +237,12 @@ onUnmounted(() => {
       class="metric-card__empty py-16"
     >
       <v-icon size="48" class="mb-4 opacity-20">mdi-server-network-off</v-icon>
-      <div class="text-h6 font-weight-bold opacity-60">No Web Servers Monitored</div>
+      <div class="text-h6 font-weight-bold opacity-60">
+        No Web Servers Monitored
+      </div>
       <p class="text-caption opacity-40 max-w-xs mx-auto">
-        We couldn't detect any compatible web servers (IIS, Apache, Nginx, Caddy) running on this server.
+        We couldn't detect any compatible web servers (IIS, Apache, Nginx,
+        Caddy) running on this server.
       </p>
     </div>
 
@@ -240,7 +255,10 @@ onUnmounted(() => {
         md="6"
         lg="4"
       >
-        <div class="metric-card h-100 webserver-item relative" :class="{'webserver-item--inactive': w.status === 'not_installed'}">
+        <div
+          class="metric-card h-100 webserver-item relative"
+          :class="{ 'webserver-item--inactive': w.status === 'not_installed' }"
+        >
           <!-- Card Header -->
           <div class="metric-card__header d-flex align-center">
             <div
@@ -261,7 +279,7 @@ onUnmounted(() => {
               class="inc-row__badge ml-2"
               :class="`inc-row__badge--${getStatusColorClass(w.status)}`"
             >
-              {{ w.status.replace('_', ' ') }}
+              {{ w.status.replace("_", " ") }}
             </span>
           </div>
 
@@ -270,7 +288,9 @@ onUnmounted(() => {
             class="px-5 py-2 border-bottom d-flex align-center gap-2"
             style="background: rgba(var(--v-theme-on-surface), 0.015)"
           >
-            <v-icon size="12" class="opacity-50">mdi-information-outline</v-icon>
+            <v-icon size="12" class="opacity-50"
+              >mdi-information-outline</v-icon
+            >
             <span
               style="
                 font-size: 0.65rem;
@@ -287,7 +307,7 @@ onUnmounted(() => {
                 font-weight: 600;
                 color: rgba(var(--v-theme-on-surface), 0.7);
               "
-              >{{ w.version || '—' }}</span
+              >{{ w.version || "—" }}</span
             >
           </div>
 
@@ -321,7 +341,10 @@ onUnmounted(() => {
               </div>
             </div>
           </div>
-          <div class="px-5 py-8 border-bottom text-center text-caption opacity-40 font-italic" v-else>
+          <div
+            class="px-5 py-8 border-bottom text-center text-caption opacity-40 font-italic"
+            v-else
+          >
             Server is not running. No resource metrics available.
           </div>
 
@@ -356,7 +379,12 @@ onUnmounted(() => {
                 class="text-xs font-mono font-weight-bold opacity-70 d-flex align-center gap-1 truncate max-w-xs"
                 :title="w.pids?.join(', ')"
               >
-                {{ w.pids && w.pids.length > 0 ? w.pids.slice(0, 3).join(', ') + (w.pids.length > 3 ? '...' : '') : '—' }}
+                {{
+                  w.pids && w.pids.length > 0
+                    ? w.pids.slice(0, 3).join(", ") +
+                      (w.pids.length > 3 ? "..." : "")
+                    : "—"
+                }}
               </span>
             </div>
           </div>
@@ -365,7 +393,13 @@ onUnmounted(() => {
           <div class="border-bottom">
             <button
               class="d-flex justify-space-between align-center px-5 py-3 w-100 text-left domain-toggle-btn"
-              style="width: 100%; background: none; border: none; cursor: pointer; transition: background 0.2s;"
+              style="
+                width: 100%;
+                background: none;
+                border: none;
+                cursor: pointer;
+                transition: background 0.2s;
+              "
               @click="toggleDomains(w.name)"
             >
               <div class="d-flex align-center gap-2">
@@ -374,12 +408,19 @@ onUnmounted(() => {
                   Configured Domains ({{ w.domains ? w.domains.length : 0 }})
                 </span>
               </div>
-              <v-icon size="16" class="transition-transform" :class="{ 'rotate-180': expandedDomains[w.name] }">
+              <v-icon
+                size="16"
+                class="transition-transform"
+                :class="{ 'rotate-180': expandedDomains[w.name] }"
+              >
                 mdi-chevron-down
               </v-icon>
             </button>
 
-            <div v-show="expandedDomains[w.name]" class="px-5 pb-4 pt-1 domain-expanded-panel">
+            <div
+              v-show="expandedDomains[w.name]"
+              class="px-5 pb-4 pt-1 domain-expanded-panel"
+            >
               <div v-if="w.domains && w.domains.length > 0" class="domain-list">
                 <v-chip
                   v-for="domain in w.domains"
@@ -391,11 +432,16 @@ onUnmounted(() => {
                 >
                   <span class="truncate-domain">{{ domain }}</span>
                   <v-icon size="10" class="ml-1 opacity-60">
-                    {{ copiedDomain === domain ? 'mdi-check' : 'mdi-content-copy' }}
+                    {{
+                      copiedDomain === domain ? "mdi-check" : "mdi-content-copy"
+                    }}
                   </v-icon>
                 </v-chip>
               </div>
-              <div v-else class="text-caption opacity-40 font-italic text-center py-1">
+              <div
+                v-else
+                class="text-caption opacity-40 font-italic text-center py-1"
+              >
                 No configured domains detected.
               </div>
             </div>
@@ -405,7 +451,9 @@ onUnmounted(() => {
           <div
             class="pa-4 pt-4 d-flex justify-space-between align-center border-top"
           >
-            <span class="text-[10px] opacity-40 uppercase font-weight-black">Controls</span>
+            <span class="text-[10px] opacity-40 uppercase font-weight-black"
+              >Controls</span
+            >
             <div class="d-flex gap-1" v-if="w.status !== 'not_installed'">
               <v-btn
                 size="x-small"
@@ -441,7 +489,12 @@ onUnmounted(() => {
                 <v-icon size="14">mdi-restart</v-icon>
               </v-btn>
             </div>
-            <span v-else style="font-size: 0.6rem" class="opacity-30 uppercase font-weight-bold">Unavailable</span>
+            <span
+              v-else
+              style="font-size: 0.6rem"
+              class="opacity-30 uppercase font-weight-bold"
+              >Unavailable</span
+            >
           </div>
 
           <!-- Action Loader Overlay -->
@@ -465,7 +518,13 @@ onUnmounted(() => {
       :title="`${confirmData.action?.toUpperCase()} Server?`"
       :message="`Are you sure you want to ${confirmData.action} ${confirmData.server?.displayName}?`"
       :confirm-text="confirmData.action"
-      :confirm-color="confirmData.action === 'stop' ? 'error' : confirmData.action === 'start' ? 'success' : 'warning'"
+      :confirm-color="
+        confirmData.action === 'stop'
+          ? 'error'
+          : confirmData.action === 'start'
+            ? 'success'
+            : 'warning'
+      "
       :loading="confirmData.loading"
       @confirm="executeAction"
     />

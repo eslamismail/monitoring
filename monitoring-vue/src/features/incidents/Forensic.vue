@@ -104,7 +104,7 @@ const parsedLogs = computed(() => {
     rawData.value?.system_diagnostics?.system_logs ||
     rawData.value?.system_diagnostics?.logs ||
     [];
-  
+
   if (logs && typeof logs === "object" && !Array.isArray(logs) && logs.data) {
     logs = logs.data;
   }
@@ -146,7 +146,8 @@ const parsedLogs = computed(() => {
 });
 
 const filteredLogs = computed(() => {
-  const criticalEventIds = rawData.value?.treatment?.os_diagnostics?.critical_event_ids || [];
+  const criticalEventIds =
+    rawData.value?.treatment?.os_diagnostics?.critical_event_ids || [];
   return parsedLogs.value.filter((log: any) => {
     if (criticalEventIds.includes(Number(log.id))) return true;
 
@@ -222,27 +223,37 @@ const topRemoteIPs = computed(() => {
 
 // --- Security Logs ---
 const parsedSecurityLogs = computed(() => {
-  let logs =
-    rawData.value?.system_diagnostics?.security_logs || [];
+  let logs = rawData.value?.system_diagnostics?.security_logs || [];
   if (logs && typeof logs === "object" && !Array.isArray(logs)) {
     logs = [logs];
   }
   if (!Array.isArray(logs)) return [];
   return logs.map((log: any) => {
     const eventId = log.id || log.Id || 0;
-    let eventType = 'Unknown';
-    let eventColor = '#94a3b8';
-    if (eventId === 4624) { eventType = 'Logon'; eventColor = '#34d399'; }
-    else if (eventId === 4625) { eventType = 'Failed Logon'; eventColor = '#f87171'; }
-    else if (eventId === 4634) { eventType = 'Logoff'; eventColor = '#60a5fa'; }
-    else if (eventId === 4648) { eventType = 'Explicit Creds'; eventColor = '#fbbf24'; }
-    else if (eventId === 4672) { eventType = 'Special Privileges'; eventColor = '#a78bfa'; }
+    let eventType = "Unknown";
+    let eventColor = "#94a3b8";
+    if (eventId === 4624) {
+      eventType = "Logon";
+      eventColor = "#34d399";
+    } else if (eventId === 4625) {
+      eventType = "Failed Logon";
+      eventColor = "#f87171";
+    } else if (eventId === 4634) {
+      eventType = "Logoff";
+      eventColor = "#60a5fa";
+    } else if (eventId === 4648) {
+      eventType = "Explicit Creds";
+      eventColor = "#fbbf24";
+    } else if (eventId === 4672) {
+      eventType = "Special Privileges";
+      eventColor = "#a78bfa";
+    }
     return {
-      time_created: log.time_created || log.TimeCreated || '',
+      time_created: log.time_created || log.TimeCreated || "",
       id: eventId,
       event_type: eventType,
       event_color: eventColor,
-      message: log.message || log.Message || '',
+      message: log.message || log.Message || "",
     };
   });
 });
@@ -254,31 +265,30 @@ const filteredSecurityLogs = computed(() => {
     logs = logs.filter(
       (l: any) =>
         l.message.toLowerCase().includes(q) ||
-        l.event_type.toLowerCase().includes(q)
+        l.event_type.toLowerCase().includes(q),
     );
   }
   return logs;
 });
 
-const failedLogonCount = computed(() =>
-  parsedSecurityLogs.value.filter((l: any) => l.id === 4625).length
+const failedLogonCount = computed(
+  () => parsedSecurityLogs.value.filter((l: any) => l.id === 4625).length,
 );
-const successfulLogonCount = computed(() =>
-  parsedSecurityLogs.value.filter((l: any) => l.id === 4624).length
+const successfulLogonCount = computed(
+  () => parsedSecurityLogs.value.filter((l: any) => l.id === 4624).length,
 );
 const isBruteForceDetected = computed(() => failedLogonCount.value > 5);
 
 // --- Command History ---
 const parsedCommandHistory = computed(() => {
-  let history =
-    rawData.value?.system_diagnostics?.command_history || [];
+  let history = rawData.value?.system_diagnostics?.command_history || [];
   if (history && typeof history === "object" && !Array.isArray(history)) {
     history = [history];
   }
   if (!Array.isArray(history)) return [];
   return history.map((entry: any) => ({
-    user: entry.user || entry.User || 'unknown',
-    command: entry.command || entry.Command || entry.cmd || '',
+    user: entry.user || entry.User || "unknown",
+    command: entry.command || entry.Command || entry.cmd || "",
   }));
 });
 
@@ -300,7 +310,7 @@ const parsedFullSystemEvents = computed(() => {
     rawData.value?.system_diagnostics?.system_logs ||
     rawData.value?.system_diagnostics?.logs ||
     [];
-  
+
   if (logs && typeof logs === "object" && !Array.isArray(logs) && logs.data) {
     logs = logs.data;
   }
@@ -324,22 +334,22 @@ const parsedFullSystemEvents = computed(() => {
       levelName = "Info";
     }
     return {
-      time_created: log.time_created || log.TimeCreated || '',
+      time_created: log.time_created || log.TimeCreated || "",
       id: log.id || log.Id || 0,
       level_display_name: levelName,
-      provider_name: log.provider_name || log.ProviderName || '',
-      message: log.message || log.Message || '',
+      provider_name: log.provider_name || log.ProviderName || "",
+      message: log.message || log.Message || "",
     };
   });
 });
 
 const filteredSystemEvents = computed(() => {
   let events = parsedFullSystemEvents.value;
-  if (systemEventsFilter.value !== 'all') {
+  if (systemEventsFilter.value !== "all") {
     events = events.filter(
       (e: any) =>
         e.level_display_name.toLowerCase() ===
-        systemEventsFilter.value.toLowerCase()
+        systemEventsFilter.value.toLowerCase(),
     );
   }
   if (systemEventsSearchQuery.value) {
@@ -348,7 +358,7 @@ const filteredSystemEvents = computed(() => {
       (e: any) =>
         e.message.toLowerCase().includes(q) ||
         e.provider_name.toLowerCase().includes(q) ||
-        String(e.id).includes(q)
+        String(e.id).includes(q),
     );
   }
   return events;
@@ -358,9 +368,9 @@ const systemEventCounts = computed(() => {
   const counts = { error: 0, warning: 0, info: 0, total: 0 };
   parsedFullSystemEvents.value.forEach((e: any) => {
     counts.total++;
-    const level = e.level_display_name?.toLowerCase() || '';
-    if (level.includes('error') || level.includes('critical')) counts.error++;
-    else if (level.includes('warning')) counts.warning++;
+    const level = e.level_display_name?.toLowerCase() || "";
+    if (level.includes("error") || level.includes("critical")) counts.error++;
+    else if (level.includes("warning")) counts.warning++;
     else counts.info++;
   });
   return counts;
@@ -491,6 +501,101 @@ const groupedDiscoveredData = computed(() => {
 const deviceId = computed(
   () => rawData.value?.device_id || rawData.value?.device?.id,
 );
+
+// --- Table headers ---
+const processHeaders = [
+  { title: "PID", key: "process_id", sortable: true, width: "80px" },
+  { title: "Process", key: "name", sortable: true },
+  { title: "Memory", key: "memory_mb", sortable: true, width: "180px" },
+  { title: "Info", key: "command_line", sortable: false },
+];
+
+const systemEventHeaders = [
+  { title: "Time", key: "time_created", sortable: true, width: "140px" },
+  { title: "ID", key: "id", sortable: true, width: "70px" },
+  { title: "Level", key: "level_display_name", sortable: true, width: "110px" },
+  { title: "Provider", key: "provider_name", sortable: true, width: "160px" },
+  { title: "Message", key: "message", sortable: false },
+];
+
+const securityHeaders = [
+  { title: "Time", key: "time_created", sortable: true, width: "140px" },
+  { title: "ID", key: "id", sortable: true, width: "70px" },
+  { title: "Type", key: "event_type", sortable: true, width: "140px" },
+  { title: "Message", key: "message", sortable: false },
+];
+
+const discoveryHeaders = [
+  { title: "Property", key: "key", sortable: true, width: "35%" },
+  { title: "Value", key: "value", sortable: false },
+  {
+    title: "Tags",
+    key: "tags",
+    sortable: false,
+    align: "end" as const,
+    width: "110px",
+  },
+];
+
+// --- Computed display values ---
+const anomalyScorePercent = computed(
+  () => `${(anomalyScore.value * 100).toFixed(2)}%`,
+);
+const anomalyBarWidth = computed(() => `${anomalyScore.value * 100}%`);
+const reconstructionErrorRounded = computed(() =>
+  Math.round(reconstructionError.value),
+);
+
+const gaugeDashArray = computed(
+  () => `${gaugePercent.value * 3.14159} 314.159`,
+);
+
+const gaugeStatusClass = computed(() =>
+  isCritical.value ? "foren-gauge-status--crit" : "foren-gauge-status--ok",
+);
+const gaugeStatusIcon = computed(() =>
+  isCritical.value ? "mdi-alert-decagram" : "mdi-shield-check",
+);
+const gaugeStatusText = computed(() =>
+  isCritical.value ? "Critical Risk" : "Stable",
+);
+
+const loadingIconClass = computed(() =>
+  loading.value ? "mdi-loading foren-spin" : "mdi-refresh",
+);
+
+const memoryCompressionWarnClass = computed(() => {
+  const mb = rawData.value?.treatment?.resource_summary?.memory_compression_mb;
+  return mb > 1024 ? "foren-res-row__val--warn" : "";
+});
+
+const retrainChipClass = computed(() => {
+  const rec = rawData.value?.treatment?.ai_validity?.retrain_recommendation;
+  return rec?.startsWith("Yes")
+    ? "foren-validity__chip--warn"
+    : "foren-validity__chip--ok";
+});
+const retrainIconClass = computed(() => {
+  const rec = rawData.value?.treatment?.ai_validity?.retrain_recommendation;
+  return rec?.startsWith("Yes") ? "mdi-refresh" : "mdi-check";
+});
+
+const deepDiscoveryToggleLabel = computed(() =>
+  showDeepDiscovery.value ? "Collapse" : "Expand All",
+);
+
+// --- Navigation ---
+const goToDevice = () => {
+  if (deviceId.value) {
+    router.push({ name: "devices.show", params: { id: deviceId.value } });
+  }
+};
+const toggleDeepDiscovery = () => {
+  showDeepDiscovery.value = !showDeepDiscovery.value;
+};
+const setEventsFilter = (filter: string) => {
+  systemEventsFilter.value = filter;
+};
 </script>
 
 <template>
@@ -511,9 +616,7 @@ const deviceId = computed(
         <button
           v-if="deviceId"
           class="foren-nav__device-btn"
-          @click="
-            router.push({ name: 'devices.show', params: { id: deviceId } })
-          "
+          @click="goToDevice"
           title="View Device Details"
         >
           <span class="mdi mdi-arrow-top-right"></span>
@@ -526,10 +629,7 @@ const deviceId = computed(
           :disabled="loading"
           title="Refresh"
         >
-          <span
-            class="mdi"
-            :class="loading ? 'mdi-loading foren-spin' : 'mdi-refresh'"
-          ></span>
+          <span class="mdi" :class="loadingIconClass"></span>
         </button>
         <button
           class="foren-nav__btn"
@@ -595,29 +695,21 @@ const deviceId = computed(
                 :stroke="gaugeColor"
                 stroke-width="10"
                 stroke-linecap="round"
-                :stroke-dasharray="`${gaugePercent * 3.14159} 314.159`"
+                :stroke-dasharray="gaugeDashArray"
                 stroke-dashoffset="78.54"
                 style="transition: stroke-dasharray 0.5s ease"
               />
             </svg>
             <div class="foren-gauge-val">
               <div class="foren-gauge-val__num" :style="{ color: gaugeColor }">
-                {{ Math.round(reconstructionError) }}
+                {{ reconstructionErrorRounded }}
               </div>
               <div class="foren-gauge-val__lbl">REC ERR</div>
             </div>
           </div>
-          <div
-            class="foren-gauge-status"
-            :class="
-              isCritical ? 'foren-gauge-status--crit' : 'foren-gauge-status--ok'
-            "
-          >
-            <span
-              class="mdi"
-              :class="isCritical ? 'mdi-alert-decagram' : 'mdi-shield-check'"
-            ></span>
-            {{ isCritical ? "Critical Risk" : "Stable" }}
+          <div class="foren-gauge-status" :class="gaugeStatusClass">
+            <span class="mdi" :class="gaugeStatusIcon"></span>
+            {{ gaugeStatusText }}
           </div>
         </div>
 
@@ -626,15 +718,12 @@ const deviceId = computed(
           <div class="foren-card foren-stat-card">
             <div class="foren-stat-card__label">Anomaly Factor</div>
             <div class="foren-stat-card__val foren-stat-card__val--purple">
-              {{ (anomalyScore * 100).toFixed(2) }}%
+              {{ anomalyScorePercent }}
             </div>
             <div class="foren-bar">
               <div
                 class="foren-bar__fill"
-                :style="{
-                  width: `${anomalyScore * 100}%`,
-                  background: '#7c6af7',
-                }"
+                :style="{ width: anomalyBarWidth, background: '#7c6af7' }"
               ></div>
             </div>
           </div>
@@ -748,12 +837,7 @@ const deviceId = computed(
                 >
                 <span
                   class="foren-res-row__val"
-                  :class="
-                    rawData.treatment.resource_summary?.memory_compression_mb >
-                    1024
-                      ? 'foren-res-row__val--warn'
-                      : ''
-                  "
+                  :class="memoryCompressionWarnClass"
                   >{{
                     rawData.treatment.resource_summary?.memory_compression_mb
                   }}
@@ -780,26 +864,8 @@ const deviceId = computed(
               <div class="foren-validity__box">
                 {{ rawData.treatment.ai_validity?.analysis_linkage }}
               </div>
-              <div
-                class="foren-validity__chip"
-                :class="
-                  rawData.treatment.ai_validity?.retrain_recommendation?.startsWith(
-                    'Yes',
-                  )
-                    ? 'foren-validity__chip--warn'
-                    : 'foren-validity__chip--ok'
-                "
-              >
-                <span
-                  class="mdi"
-                  :class="
-                    rawData.treatment.ai_validity?.retrain_recommendation?.startsWith(
-                      'Yes',
-                    )
-                      ? 'mdi-refresh'
-                      : 'mdi-check'
-                  "
-                ></span>
+              <div class="foren-validity__chip" :class="retrainChipClass">
+                <span class="mdi" :class="retrainIconClass"></span>
                 Retrain:
                 {{ rawData.treatment.ai_validity?.retrain_recommendation }}
               </div>
@@ -817,59 +883,50 @@ const deviceId = computed(
             Process Consumption
             <span class="foren-card__count">{{ parsedProcesses.length }}</span>
           </div>
-          <div class="foren-table-wrap">
-            <table class="foren-table">
-              <thead>
-                <tr>
-                  <th>PID</th>
-                  <th>Process</th>
-                  <th>Memory</th>
-                  <th>Info</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="proc in parsedProcesses"
-                  :key="proc.process_id"
-                  class="foren-table__row"
+          <v-data-table
+            :headers="processHeaders"
+            :items="parsedProcesses"
+            :items-per-page="15"
+            class="foren-v-table"
+            hover
+          >
+            <template #item.process_id="{ item }">
+              <span class="foren-table__pid">{{ item.process_id }}</span>
+            </template>
+            <template #item.name="{ item }">
+              <span class="foren-table__name">{{ item.name }}</span>
+            </template>
+            <template #item.memory_mb="{ item }">
+              <div class="foren-proc-mem">
+                <span
+                  :class="
+                    item.memory_mb > 500
+                      ? 'foren-proc-mem__val--high'
+                      : 'foren-proc-mem__val'
+                  "
                 >
-                  <td class="foren-table__pid">{{ proc.process_id }}</td>
-                  <td class="foren-table__name">{{ proc.name }}</td>
-                  <td>
-                    <div class="foren-proc-mem">
-                      <span
-                        :class="
-                          proc.memory_mb > 500
-                            ? 'foren-proc-mem__val--high'
-                            : 'foren-proc-mem__val'
-                        "
-                      >
-                        {{ proc.memory_mb }}MB
-                      </span>
-                      <div class="foren-bar foren-bar--sm">
-                        <div
-                          class="foren-bar__fill"
-                          :style="{
-                            width: `${Math.min(100, (proc.memory_mb / 2000) * 100)}%`,
-                            background:
-                              proc.memory_mb > 500 ? '#f87171' : '#7c6af7',
-                          }"
-                        ></div>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="foren-table__meta">
-                    {{ proc.command_line || proc.status || "—" }}
-                  </td>
-                </tr>
-                <tr v-if="parsedProcesses.length === 0">
-                  <td colspan="4" class="foren-table__empty">
-                    No process data available
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                  {{ item.memory_mb }}MB
+                </span>
+                <div class="foren-bar foren-bar--sm">
+                  <div
+                    class="foren-bar__fill"
+                    :style="{
+                      width: `${Math.min(100, (item.memory_mb / 2000) * 100)}%`,
+                      background: item.memory_mb > 500 ? '#f87171' : '#7c6af7',
+                    }"
+                  ></div>
+                </div>
+              </div>
+            </template>
+            <template #item.command_line="{ item }">
+              <span class="foren-table__meta">{{
+                item.command_line || item.status || "—"
+              }}</span>
+            </template>
+            <template #no-data>
+              <span class="foren-table__empty">No process data available</span>
+            </template>
+          </v-data-table>
         </div>
 
         <!-- System logs -->
@@ -912,40 +969,59 @@ const deviceId = computed(
         <div class="foren-card__hdr">
           <span class="mdi mdi-format-list-bulleted foren-card__ico"></span>
           System Events
-          <span class="foren-card__count">{{ parsedFullSystemEvents.length }}</span>
+          <span class="foren-card__count">{{
+            parsedFullSystemEvents.length
+          }}</span>
           <div class="foren-sysev-controls">
             <div class="foren-sysev-tabs">
               <button
                 class="foren-sysev-tab"
-                :class="{ 'foren-sysev-tab--active': systemEventsFilter === 'all' }"
-                @click="systemEventsFilter = 'all'"
+                :class="{
+                  'foren-sysev-tab--active': systemEventsFilter === 'all',
+                }"
+                @click="setEventsFilter('all')"
               >
                 All
-                <span class="foren-sysev-tab__count">{{ systemEventCounts.total }}</span>
+                <span class="foren-sysev-tab__count">{{
+                  systemEventCounts.total
+                }}</span>
               </button>
               <button
                 class="foren-sysev-tab foren-sysev-tab--err"
-                :class="{ 'foren-sysev-tab--active': systemEventsFilter === 'error' }"
-                @click="systemEventsFilter = 'error'"
+                :class="{
+                  'foren-sysev-tab--active': systemEventsFilter === 'error',
+                }"
+                @click="setEventsFilter('error')"
               >
                 Error
-                <span class="foren-sysev-tab__count">{{ systemEventCounts.error }}</span>
+                <span class="foren-sysev-tab__count">{{
+                  systemEventCounts.error
+                }}</span>
               </button>
               <button
                 class="foren-sysev-tab foren-sysev-tab--warn"
-                :class="{ 'foren-sysev-tab--active': systemEventsFilter === 'warning' }"
-                @click="systemEventsFilter = 'warning'"
+                :class="{
+                  'foren-sysev-tab--active': systemEventsFilter === 'warning',
+                }"
+                @click="setEventsFilter('warning')"
               >
                 Warning
-                <span class="foren-sysev-tab__count">{{ systemEventCounts.warning }}</span>
+                <span class="foren-sysev-tab__count">{{
+                  systemEventCounts.warning
+                }}</span>
               </button>
               <button
                 class="foren-sysev-tab foren-sysev-tab--info"
-                :class="{ 'foren-sysev-tab--active': systemEventsFilter === 'information' }"
-                @click="systemEventsFilter = 'information'"
+                :class="{
+                  'foren-sysev-tab--active':
+                    systemEventsFilter === 'information',
+                }"
+                @click="setEventsFilter('information')"
               >
                 Info
-                <span class="foren-sysev-tab__count">{{ systemEventCounts.info }}</span>
+                <span class="foren-sysev-tab__count">{{
+                  systemEventCounts.info
+                }}</span>
               </button>
             </div>
             <div class="foren-search">
@@ -959,49 +1035,52 @@ const deviceId = computed(
             </div>
           </div>
         </div>
-        <div class="foren-table-wrap foren-table-wrap--tall">
-          <table class="foren-table">
-            <thead>
-              <tr>
-                <th style="width: 140px">Time</th>
-                <th style="width: 70px">ID</th>
-                <th style="width: 90px">Level</th>
-                <th style="width: 160px">Provider</th>
-                <th>Message</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="(evt, idx) in filteredSystemEvents"
-                :key="idx"
-                class="foren-table__row"
-              >
-                <td class="foren-table__meta">{{ formatTimeOnly(evt.time_created) }}</td>
-                <td class="foren-table__pid">{{ evt.id }}</td>
-                <td>
-                  <span
-                    class="foren-severity-pill"
-                    :style="{ color: getLogColor(evt.level_display_name), background: getLogColor(evt.level_display_name) + '18' }"
-                  >{{ evt.level_display_name }}</span>
-                </td>
-                <td class="foren-table__meta">{{ evt.provider_name }}</td>
-                <td class="foren-sysev-msg">{{ evt.message }}</td>
-              </tr>
-              <tr v-if="filteredSystemEvents.length === 0">
-                <td colspan="5" class="foren-table__empty">
-                  <span class="mdi mdi-format-list-bulleted-square"></span>
-                  No system events available
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <v-data-table
+          :headers="systemEventHeaders"
+          :items="filteredSystemEvents"
+          :items-per-page="20"
+          class="foren-v-table"
+          hover
+        >
+          <template #item.time_created="{ item }">
+            <span class="foren-table__meta">{{
+              formatTimeOnly(item.time_created)
+            }}</span>
+          </template>
+          <template #item.id="{ item }">
+            <span class="foren-table__pid">{{ item.id }}</span>
+          </template>
+          <template #item.level_display_name="{ item }">
+            <span
+              class="foren-severity-pill"
+              :style="{
+                color: getLogColor(item.level_display_name),
+                background: getLogColor(item.level_display_name) + '18',
+              }"
+              >{{ item.level_display_name }}</span
+            >
+          </template>
+          <template #item.provider_name="{ item }">
+            <span class="foren-table__meta">{{ item.provider_name }}</span>
+          </template>
+          <template #item.message="{ item }">
+            <span class="foren-sysev-msg">{{ item.message }}</span>
+          </template>
+          <template #no-data>
+            <div class="foren-table__empty">
+              <span class="mdi mdi-format-list-bulleted-square"></span>
+              No system events available
+            </div>
+          </template>
+        </v-data-table>
       </div>
 
       <!-- Section 5: Authentication & Security Log -->
       <div class="foren-card foren-card--mt">
         <div class="foren-card__hdr">
-          <span class="mdi mdi-shield-lock foren-card__ico foren-card__ico--amber"></span>
+          <span
+            class="mdi mdi-shield-lock foren-card__ico foren-card__ico--amber"
+          ></span>
           Authentication & Security
           <span class="foren-card__count">{{ parsedSecurityLogs.length }}</span>
           <div class="foren-auth-stats">
@@ -1030,46 +1109,46 @@ const deviceId = computed(
           <span class="mdi mdi-alert-decagram foren-brute-alert__ico"></span>
           <div class="foren-brute-alert__text">
             <strong>Brute Force Warning:</strong>
-            {{ failedLogonCount }} failed logon attempts detected in this snapshot.
-            Immediate investigation recommended.
+            {{ failedLogonCount }} failed logon attempts detected in this
+            snapshot. Immediate investigation recommended.
           </div>
         </div>
 
-        <div class="foren-table-wrap foren-table-wrap--tall">
-          <table class="foren-table">
-            <thead>
-              <tr>
-                <th style="width: 140px">Time</th>
-                <th style="width: 70px">ID</th>
-                <th style="width: 130px">Type</th>
-                <th>Message</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="(log, idx) in filteredSecurityLogs"
-                :key="idx"
-                class="foren-table__row"
-              >
-                <td class="foren-table__meta">{{ formatTimeOnly(log.time_created) }}</td>
-                <td class="foren-table__pid">{{ log.id }}</td>
-                <td>
-                  <span
-                    class="foren-severity-pill"
-                    :style="{ color: log.event_color, background: log.event_color + '18' }"
-                  >{{ log.event_type }}</span>
-                </td>
-                <td class="foren-sysev-msg">{{ log.message }}</td>
-              </tr>
-              <tr v-if="filteredSecurityLogs.length === 0">
-                <td colspan="4" class="foren-table__empty">
-                  <span class="mdi mdi-shield-check-outline"></span>
-                  No authentication events captured
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <v-data-table
+          :headers="securityHeaders"
+          :items="filteredSecurityLogs"
+          :items-per-page="20"
+          class="foren-v-table"
+          hover
+        >
+          <template #item.time_created="{ item }">
+            <span class="foren-table__meta">{{
+              formatTimeOnly(item.time_created)
+            }}</span>
+          </template>
+          <template #item.id="{ item }">
+            <span class="foren-table__pid">{{ item.id }}</span>
+          </template>
+          <template #item.event_type="{ item }">
+            <span
+              class="foren-severity-pill"
+              :style="{
+                color: item.event_color,
+                background: item.event_color + '18',
+              }"
+              >{{ item.event_type }}</span
+            >
+          </template>
+          <template #item.message="{ item }">
+            <span class="foren-sysev-msg">{{ item.message }}</span>
+          </template>
+          <template #no-data>
+            <div class="foren-table__empty">
+              <span class="mdi mdi-shield-check-outline"></span>
+              No authentication events captured
+            </div>
+          </template>
+        </v-data-table>
       </div>
 
       <!-- Section 6: Command History -->
@@ -1077,7 +1156,9 @@ const deviceId = computed(
         <div class="foren-card__hdr">
           <span class="mdi mdi-console foren-card__ico"></span>
           Command History
-          <span class="foren-card__count">{{ parsedCommandHistory.length }}</span>
+          <span class="foren-card__count">{{
+            parsedCommandHistory.length
+          }}</span>
         </div>
         <div v-if="groupedCommandHistory.length > 0" class="foren-cmdhist">
           <details
@@ -1087,9 +1168,13 @@ const deviceId = computed(
             open
           >
             <summary class="foren-cmdhist-group__hdr">
-              <span class="mdi mdi-account-circle foren-cmdhist-group__ico"></span>
+              <span
+                class="mdi mdi-account-circle foren-cmdhist-group__ico"
+              ></span>
               <span class="foren-cmdhist-group__user">{{ group.user }}</span>
-              <span class="foren-cmdhist-group__count">{{ group.commands.length }} commands</span>
+              <span class="foren-cmdhist-group__count"
+                >{{ group.commands.length }} commands</span
+              >
               <span class="mdi mdi-chevron-down foren-panel__chevron"></span>
             </summary>
             <div class="foren-cmdhist-group__body">
@@ -1127,9 +1212,9 @@ const deviceId = computed(
             </div>
             <button
               class="foren-btn foren-btn--ghost foren-btn--sm"
-              @click="showDeepDiscovery = !showDeepDiscovery"
+              @click="toggleDeepDiscovery"
             >
-              {{ showDeepDiscovery ? "Collapse" : "Expand All" }}
+              {{ deepDiscoveryToggleLabel }}
             </button>
           </div>
         </div>
@@ -1155,52 +1240,46 @@ const deviceId = computed(
             <span class="mdi mdi-chevron-down foren-panel__chevron"></span>
           </summary>
           <div class="foren-panel__body">
-            <table class="foren-table foren-table--compact">
-              <thead>
-                <tr>
-                  <th style="width: 35%">Property</th>
-                  <th>Value</th>
-                  <th style="width: 100px; text-align: right">Tags</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="item in group.items"
-                  :key="item.key"
-                  class="foren-table__row"
-                >
-                  <td class="foren-table__key">
-                    <div class="foren-key-row">
-                      <span
-                        class="mdi foren-key-ico"
-                        :class="getIconForKey(item.key)"
-                      ></span>
-                      {{ getFriendlyLabel(item.key) }}
-                    </div>
-                    <div class="foren-key-path">{{ item.key }}</div>
-                  </td>
-                  <td>
+            <v-data-table
+              :headers="discoveryHeaders"
+              :items="group.items"
+              :items-per-page="-1"
+              hide-default-footer
+              density="compact"
+              class="foren-v-table foren-v-table--compact"
+            >
+              <template #item.key="{ item }">
+                <div class="foren-table__key">
+                  <div class="foren-key-row">
                     <span
-                      class="foren-val"
-                      :class="getValueColor(item.value)"
-                      >{{ formatValue(item.value) }}</span
-                    >
-                  </td>
-                  <td style="text-align: right">
-                    <span
-                      v-if="!isStandardKey(item.key)"
-                      class="foren-tag foren-tag--discovery"
-                      >discovery</span
-                    >
-                    <span
-                      v-if="typeof item.value === 'number' && item.value > 1000"
-                      class="foren-tag foren-tag--stress"
-                      >stress</span
-                    >
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                      class="mdi foren-key-ico"
+                      :class="getIconForKey(item.key)"
+                    ></span>
+                    {{ getFriendlyLabel(item.key) }}
+                  </div>
+                  <div class="foren-key-path">{{ item.key }}</div>
+                </div>
+              </template>
+              <template #item.value="{ item }">
+                <span class="foren-val" :class="getValueColor(item.value)">{{
+                  formatValue(item.value)
+                }}</span>
+              </template>
+              <template #item.tags="{ item }">
+                <div style="text-align: right">
+                  <span
+                    v-if="!isStandardKey(item.key)"
+                    class="foren-tag foren-tag--discovery"
+                    >discovery</span
+                  >
+                  <span
+                    v-if="typeof item.value === 'number' && item.value > 1000"
+                    class="foren-tag foren-tag--stress"
+                    >stress</span
+                  >
+                </div>
+              </template>
+            </v-data-table>
           </div>
         </details>
       </div>
@@ -2161,7 +2240,11 @@ details[open] .foren-panel__chevron {
   align-items: center;
   gap: 12px;
   padding: 12px 18px;
-  background: linear-gradient(135deg, rgba(248, 113, 113, 0.08), rgba(251, 191, 36, 0.06));
+  background: linear-gradient(
+    135deg,
+    rgba(248, 113, 113, 0.08),
+    rgba(251, 191, 36, 0.06)
+  );
   border-bottom: 1px solid rgba(248, 113, 113, 0.12);
 }
 .foren-brute-alert__ico {
@@ -2239,7 +2322,7 @@ details[open] .foren-panel__chevron {
 }
 .foren-cmd-line__prompt {
   color: #34d399;
-  font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+  font-family: "Fira Code", "Cascadia Code", "Consolas", monospace;
   font-size: 0.78rem;
   font-weight: 700;
   flex-shrink: 0;
@@ -2247,7 +2330,7 @@ details[open] .foren-panel__chevron {
   user-select: none;
 }
 .foren-cmd-line__text {
-  font-family: 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+  font-family: "Fira Code", "Cascadia Code", "Consolas", monospace;
   font-size: 0.76rem;
   color: rgba(var(--v-theme-on-surface), 0.7);
   line-height: 1.6;

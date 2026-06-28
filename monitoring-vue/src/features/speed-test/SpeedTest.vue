@@ -10,35 +10,43 @@
     </div>
 
     <!-- Frontend <-> Backend -->
-    <h3 class="text-subtitle-1 font-weight-bold mt-6 mb-2 text-grey-darken-1">1. Browser ⇄ Backend Server</h3>
+    <h3 class="text-subtitle-1 font-weight-bold mt-6 mb-2 text-grey-darken-1">
+      1. Browser ⇄ Backend Server
+    </h3>
     <v-card variant="outlined" class="mb-6">
       <v-card-text>
         <div class="d-flex align-center justify-space-between flex-wrap gap-4">
           <div class="stat-box">
-            <v-icon size="32" color="info" class="mb-2">mdi-network-ping</v-icon>
+            <v-icon size="32" color="info" class="mb-2"
+              >mdi-network-ping</v-icon
+            >
             <div class="text-subtitle-2 text-grey">Latency</div>
             <div class="text-h4 font-weight-bold">
-              {{ latencyUser !== null ? latencyUser + ' ms' : '--' }}
+              {{ latencyUser !== null ? latencyUser + " ms" : "--" }}
             </div>
           </div>
 
           <v-divider vertical class="mx-4 hidden-sm-and-down"></v-divider>
 
           <div class="stat-box">
-            <v-icon size="32" color="success" class="mb-2">mdi-download-network-outline</v-icon>
+            <v-icon size="32" color="success" class="mb-2"
+              >mdi-download-network-outline</v-icon
+            >
             <div class="text-subtitle-2 text-grey">Download</div>
             <div class="text-h4 font-weight-bold">
-              {{ downloadUser !== null ? downloadUser + ' Mbps' : '--' }}
+              {{ downloadUser !== null ? downloadUser + " Mbps" : "--" }}
             </div>
           </div>
 
           <v-divider vertical class="mx-4 hidden-sm-and-down"></v-divider>
 
           <div class="stat-box">
-            <v-icon size="32" color="warning" class="mb-2">mdi-upload-network-outline</v-icon>
+            <v-icon size="32" color="warning" class="mb-2"
+              >mdi-upload-network-outline</v-icon
+            >
             <div class="text-subtitle-2 text-grey">Upload</div>
             <div class="text-h4 font-weight-bold">
-              {{ uploadUser !== null ? uploadUser + ' Mbps' : '--' }}
+              {{ uploadUser !== null ? uploadUser + " Mbps" : "--" }}
             </div>
           </div>
         </div>
@@ -46,7 +54,9 @@
     </v-card>
 
     <!-- Backend <-> Agent -->
-    <h3 class="text-subtitle-1 font-weight-bold mt-6 mb-2 text-grey-darken-1">2. Backend Server ⇄ Node Agent</h3>
+    <h3 class="text-subtitle-1 font-weight-bold mt-6 mb-2 text-grey-darken-1">
+      2. Backend Server ⇄ Node Agent
+    </h3>
     <v-card variant="outlined">
       <v-card-text>
         <div class="mb-6">
@@ -65,32 +75,41 @@
           ></v-select>
         </div>
 
-        <div class="d-flex align-center justify-space-between flex-wrap gap-4" :class="{ 'opacity-50': !selectedDevice }">
+        <div
+          class="d-flex align-center justify-space-between flex-wrap gap-4"
+          :class="{ 'opacity-50': !selectedDevice }"
+        >
           <div class="stat-box">
-            <v-icon size="32" color="info" class="mb-2">mdi-network-ping</v-icon>
+            <v-icon size="32" color="info" class="mb-2"
+              >mdi-network-ping</v-icon
+            >
             <div class="text-subtitle-2 text-grey">Latency</div>
             <div class="text-h4 font-weight-bold">
-              {{ latencyAgent !== null ? latencyAgent + ' ms' : '--' }}
+              {{ latencyAgent !== null ? latencyAgent + " ms" : "--" }}
             </div>
           </div>
 
           <v-divider vertical class="mx-4 hidden-sm-and-down"></v-divider>
 
           <div class="stat-box">
-            <v-icon size="32" color="success" class="mb-2">mdi-download-network-outline</v-icon>
+            <v-icon size="32" color="success" class="mb-2"
+              >mdi-download-network-outline</v-icon
+            >
             <div class="text-subtitle-2 text-grey">Download</div>
             <div class="text-h4 font-weight-bold">
-              {{ downloadAgent !== null ? downloadAgent + ' Mbps' : '--' }}
+              {{ downloadAgent !== null ? downloadAgent + " Mbps" : "--" }}
             </div>
           </div>
 
           <v-divider vertical class="mx-4 hidden-sm-and-down"></v-divider>
 
           <div class="stat-box">
-            <v-icon size="32" color="warning" class="mb-2">mdi-upload-network-outline</v-icon>
+            <v-icon size="32" color="warning" class="mb-2"
+              >mdi-upload-network-outline</v-icon
+            >
             <div class="text-subtitle-2 text-grey">Upload</div>
             <div class="text-h4 font-weight-bold">
-              {{ uploadAgent !== null ? uploadAgent + ' Mbps' : '--' }}
+              {{ uploadAgent !== null ? uploadAgent + " Mbps" : "--" }}
             </div>
           </div>
         </div>
@@ -113,9 +132,9 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue';
-import axios from '@utils/axios';
-import { useMonitoringStore } from '@stores/monitoring';
+import { ref, onMounted } from "vue";
+import axios from "@utils/axios";
+import { useMonitoringStore } from "@stores/monitoring";
 
 const monitoringStore = useMonitoringStore();
 
@@ -136,11 +155,13 @@ const uploadAgent = ref(null);
 onMounted(async () => {
   isLoadingDevices.value = true;
   try {
-    const res = await axios.get('/devices?limit=-1');
+    const res = await axios.get("/devices?limit=-1");
     const allDevices = res.data?.data || res.data || [];
-    agentDevices.value = allDevices.filter(d => d.connection_type === 'local_agent');
+    agentDevices.value = allDevices.filter(
+      (d) => d.connection_type === "local_agent",
+    );
   } catch (err) {
-    console.error('Failed to load devices:', err);
+    console.error("Failed to load devices:", err);
   } finally {
     isLoadingDevices.value = false;
   }
@@ -151,23 +172,27 @@ const testUserToBackend = async () => {
     const pings = [];
     for (let i = 0; i < 3; i++) {
       const start = performance.now();
-      await axios.get('/tools/speedtest/ping');
+      await axios.get("/tools/speedtest/ping");
       pings.push(performance.now() - start);
     }
-    latencyUser.value = Math.round(pings.reduce((a, b) => a + b, 0) / pings.length);
+    latencyUser.value = Math.round(
+      pings.reduce((a, b) => a + b, 0) / pings.length,
+    );
   } catch (err) {
-    latencyUser.value = 'Err';
+    latencyUser.value = "Err";
   }
 
   try {
     const size = 10485760;
     const start = performance.now();
-    await axios.get(`/tools/speedtest/download?size=${size}`, { responseType: 'arraybuffer' });
+    await axios.get(`/tools/speedtest/download?size=${size}`, {
+      responseType: "arraybuffer",
+    });
     const durationSec = (performance.now() - start) / 1000;
     const bits = size * 8;
     downloadUser.value = (bits / durationSec / 1000000).toFixed(2);
   } catch (err) {
-    downloadUser.value = 'Err';
+    downloadUser.value = "Err";
   }
 
   try {
@@ -177,60 +202,63 @@ const testUserToBackend = async () => {
     for (let i = 0; i < data.length; i++) data[i] = i % 256;
 
     const start = performance.now();
-    await axios.post('/tools/speedtest/upload', buffer, {
-      headers: { 'Content-Type': 'application/octet-stream' }
+    await axios.post("/tools/speedtest/upload", buffer, {
+      headers: { "Content-Type": "application/octet-stream" },
     });
     const durationSec = (performance.now() - start) / 1000;
     const bits = size * 8;
     uploadUser.value = (bits / durationSec / 1000000).toFixed(2);
   } catch (err) {
-    uploadUser.value = 'Err';
+    uploadUser.value = "Err";
   }
 };
 
 const testBackendToAgent = async () => {
   if (!selectedDevice.value) {
-    latencyAgent.value = '--';
-    downloadAgent.value = '--';
-    uploadAgent.value = '--';
+    latencyAgent.value = "--";
+    downloadAgent.value = "--";
+    uploadAgent.value = "--";
     return;
   }
 
   try {
     const res = await axios.post(`/devices/${selectedDevice.value}/speedtest`);
     const data = res.data?.data || res.data || res;
-    
+
     latencyAgent.value = data.latency;
     downloadAgent.value = data.downloadMbps;
     uploadAgent.value = data.uploadMbps;
   } catch (error) {
-    latencyAgent.value = 'Err';
-    downloadAgent.value = 'Err';
-    uploadAgent.value = 'Err';
+    latencyAgent.value = "Err";
+    downloadAgent.value = "Err";
+    uploadAgent.value = "Err";
     throw error;
   }
 };
 
 const runFullSpeedTest = async () => {
   isTesting.value = true;
-  
+
   latencyUser.value = null;
   downloadUser.value = null;
   uploadUser.value = null;
   latencyAgent.value = null;
   downloadAgent.value = null;
   uploadAgent.value = null;
-  
+
   try {
     await testUserToBackend();
-    
+
     if (selectedDevice.value) {
       await testBackendToAgent();
     }
-    
-    monitoringStore.showSnackbar('Speed test completed successfully', 'success');
+
+    monitoringStore.showSnackbar(
+      "Speed test completed successfully",
+      "success",
+    );
   } catch (error) {
-    monitoringStore.showSnackbar('Failed to run full speed test', 'error');
+    monitoringStore.showSnackbar("Failed to run full speed test", "error");
   } finally {
     isTesting.value = false;
   }

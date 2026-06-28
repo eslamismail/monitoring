@@ -61,7 +61,9 @@ const submit = async () => {
       errors.value = err.response.data.errors;
       jumpToErrorStep(Object.keys(errors.value));
     } else {
-      errors.value = { general: err.message || "An unexpected error occurred." };
+      errors.value = {
+        general: err.message || "An unexpected error occurred.",
+      };
     }
   } finally {
     processing.value = false;

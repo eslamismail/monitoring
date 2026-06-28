@@ -53,19 +53,70 @@ const isForensicAvailable = (msg: string) => {
 
 // Children array ordered by triggered_at desc
 const logRows = computed(() => {
-  if (!incident.value) return []
-  const children = (incident.value.children ?? []).map((c: any) => ({ ...c, isParent: false }))
+  if (!incident.value) return [];
+  const children = (incident.value.children ?? []).map((c: any) => ({
+    ...c,
+    isParent: false,
+  }));
   return children.sort(
-    (a, b) => new Date(b.triggered_at).getTime() - new Date(a.triggered_at).getTime()
-  )
-})
+    (a, b) =>
+      new Date(b.triggered_at).getTime() - new Date(a.triggered_at).getTime(),
+  );
+});
 
 const logHeaders = [
-  { title: '#', key: 'id', width: '70px', sortable: false },
-  { title: 'Date', key: 'triggered_at', sortable: true },
-  { title: 'Value', key: 'triggered_value', width: '110px', sortable: true },
-  { title: 'Message', key: 'message', sortable: false },
-]
+  { title: "#", key: "id", width: "70px", sortable: false },
+  { title: "Date", key: "triggered_at", sortable: true },
+  { title: "Value", key: "triggered_value", width: "110px", sortable: true },
+  { title: "Message", key: "message", sortable: false },
+];
+
+const historyHeaders = [
+  { title: "Status", key: "status", sortable: true },
+  { title: "Severity", key: "severity", sortable: true },
+  { title: "Date", key: "triggered_at", sortable: true },
+  { title: "Message", key: "message", sortable: false },
+];
+
+const statusIconClass = computed(() => {
+  if (!incident.value) return "";
+  const s = incident.value.status;
+  if (s === "open") return "mdi-alert-circle";
+  if (s === "acknowledged") return "mdi-eye-check";
+  return "mdi-check-circle";
+});
+
+const severityIconClass = computed(() => {
+  if (!incident.value) return "";
+  const s = incident.value.severity;
+  if (s === "critical") return "mdi-alert-decagram";
+  if (s === "warning") return "mdi-alert";
+  return "mdi-information";
+});
+
+const goToIncidents = () => router.push({ name: "incidents.index" });
+
+const goToDevice = () => {
+  if (incident.value?.device?.id) {
+    router.push({
+      name: "devices.show",
+      params: { id: incident.value.device.id },
+    });
+  }
+};
+
+const goToForensic = () => {
+  if (incident.value?.id) {
+    router.push({
+      name: "incidents.forensic",
+      params: { id: incident.value.id },
+    });
+  }
+};
+
+const goToHistoryTicket = (item: Incident) => {
+  router.push({ name: "incidents.show", params: { id: item.id } });
+};
 </script>
 
 <template>
@@ -84,10 +135,7 @@ const logHeaders = [
     <div v-else-if="incident" class="inc-content">
       <!-- Page header -->
       <div class="inc-header">
-        <button
-          class="inc-back"
-          @click="router.push({ name: 'incidents.index' })"
-        >
+        <button class="inc-back" @click="goToIncidents">
           <span class="mdi mdi-arrow-left"></span>
         </button>
         <div class="inc-header__body">
@@ -96,32 +144,14 @@ const logHeaders = [
               Incident <span class="inc-title__num">#{{ incident.id }}</span>
             </h1>
             <span class="inc-badge" :class="`inc-badge--${incident.status}`">
-              <span
-                class="mdi"
-                :class="
-                  incident.status === 'open'
-                    ? 'mdi-alert-circle'
-                    : incident.status === 'acknowledged'
-                      ? 'mdi-eye-check'
-                      : 'mdi-check-circle'
-                "
-              ></span>
+              <span class="mdi" :class="statusIconClass"></span>
               {{ incident.status }}
             </span>
             <span
               class="inc-badge inc-badge--sev"
               :class="`inc-badge--${incident.severity}`"
             >
-              <span
-                class="mdi"
-                :class="
-                  incident.severity === 'critical'
-                    ? 'mdi-alert-decagram'
-                    : incident.severity === 'warning'
-                      ? 'mdi-alert'
-                      : 'mdi-information'
-                "
-              ></span>
+              <span class="mdi" :class="severityIconClass"></span>
               {{ incident.severity }}
             </span>
           </div>
@@ -180,7 +210,9 @@ const logHeaders = [
           <!-- Incident Logs -->
           <div class="inc-card inc-card--gap">
             <div class="inc-card__hdr">
-              <span class="mdi mdi-text-box-search-outline inc-card__ico"></span>
+              <span
+                class="mdi mdi-text-box-search-outline inc-card__ico"
+              ></span>
               Incident Occurrence Logs
               <span class="inc-card__count">{{ logRows.length }}</span>
             </div>
@@ -201,7 +233,9 @@ const logHeaders = [
 
               <!-- Date column -->
               <template #item.triggered_at="{ item }">
-                <span class="log-date">{{ formatDateTime(item.triggered_at) }}</span>
+                <span class="log-date">{{
+                  formatDateTime(item.triggered_at)
+                }}</span>
               </template>
 
               <!-- Value column -->
@@ -223,48 +257,39 @@ const logHeaders = [
               Device Ticket History
               <span class="inc-card__count">{{ history.length }}</span>
             </div>
-            <table class="inc-table">
-              <thead>
-                <tr>
-                  <th>Status</th>
-                  <th>Severity</th>
-                  <th>Date</th>
-                  <th>Message</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="ticket in history"
-                  :key="ticket.id"
-                  class="inc-table__row"
-                  @click="
-                    router.push({
-                      name: 'incidents.show',
-                      params: { id: ticket.id },
-                    })
-                  "
+            <v-data-table
+              :headers="historyHeaders"
+              :items="history"
+              :items-per-page="10"
+              class="inc-v-table"
+              hover
+              @click:row="(_: any, { item }: any) => goToHistoryTicket(item)"
+            >
+              <template #item.status="{ item }">
+                <span
+                  class="inc-badge inc-badge--sm"
+                  :class="`inc-badge--${item.status}`"
                 >
-                  <td>
-                    <span
-                      class="inc-badge inc-badge--sm"
-                      :class="`inc-badge--${ticket.status}`"
-                      >{{ ticket.status }}</span
-                    >
-                  </td>
-                  <td>
-                    <span
-                      class="inc-badge inc-badge--sm"
-                      :class="`inc-badge--${ticket.severity}`"
-                      >{{ ticket.severity }}</span
-                    >
-                  </td>
-                  <td class="inc-table__date">
-                    {{ formatRelativeTime(ticket.triggered_at) }}
-                  </td>
-                  <td class="inc-table__msg">{{ ticket.message }}</td>
-                </tr>
-              </tbody>
-            </table>
+                  {{ item.status }}
+                </span>
+              </template>
+              <template #item.severity="{ item }">
+                <span
+                  class="inc-badge inc-badge--sm"
+                  :class="`inc-badge--${item.severity}`"
+                >
+                  {{ item.severity }}
+                </span>
+              </template>
+              <template #item.triggered_at="{ item }">
+                <span class="inc-table__date">{{
+                  formatRelativeTime(item.triggered_at)
+                }}</span>
+              </template>
+              <template #item.message="{ item }">
+                <span class="inc-table__msg">{{ item.message }}</span>
+              </template>
+            </v-data-table>
           </div>
         </div>
 
@@ -289,12 +314,7 @@ const logHeaders = [
             </div>
             <button
               class="inc-btn inc-btn--ghost inc-btn--block"
-              @click="
-                router.push({
-                  name: 'devices.show',
-                  params: { id: incident.device.id },
-                })
-              "
+              @click="goToDevice"
             >
               <span class="mdi mdi-arrow-top-right"></span>
               View Device
@@ -347,12 +367,7 @@ const logHeaders = [
             </p>
             <button
               class="inc-btn inc-btn--danger inc-btn--block"
-              @click="
-                router.push({
-                  name: 'incidents.forensic',
-                  params: { id: incident.id },
-                })
-              "
+              @click="goToForensic"
             >
               <span class="mdi mdi-magnify-scan"></span>
               Open Analysis
@@ -366,10 +381,7 @@ const logHeaders = [
     <div v-else class="inc-empty">
       <span class="mdi mdi-alert-circle-outline inc-empty__ico"></span>
       <p>Incident not found.</p>
-      <button
-        class="inc-btn inc-btn--ghost"
-        @click="router.push({ name: 'incidents.index' })"
-      >
+      <button class="inc-btn inc-btn--ghost" @click="goToIncidents">
         Back to Incidents
       </button>
     </div>

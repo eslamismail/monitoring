@@ -27,15 +27,17 @@ const {
 const triggerHeavyLog = async () => {
   isHeavyLogging.value = true;
   try {
-    const res = await axios.post(`/devices/${device.value.id}/trigger-heavy-log`);
+    const res = await axios.post(
+      `/devices/${device.value.id}/trigger-heavy-log`,
+    );
     monitoringStore.showSnackbar(
       res.message || "Heavy log triggered successfully",
-      "success"
+      "success",
     );
   } catch (err) {
     monitoringStore.showSnackbar(
       err.response?.data?.message || "Failed to trigger heavy log",
-      "error"
+      "error",
     );
   } finally {
     isHeavyLogging.value = false;
@@ -57,7 +59,7 @@ const formatRelativeTime = (time) => moment(time).fromNow();
         Live Metrics
       </span>
 
-      <div class="d-flex align-center" style="gap: 8px;">
+      <div class="d-flex align-center" style="gap: 8px">
         <v-btn
           variant="tonal"
           color="warning"

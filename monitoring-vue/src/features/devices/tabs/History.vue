@@ -245,10 +245,10 @@ const refresh = () => {
 
 onMounted(() => fetchChartData());
 const tableHeaders = [
-  { title: 'Timestamp', key: 'collected_at', sortable: true },
-  { title: 'Metric', key: 'metric_type', sortable: true },
-  { title: 'Value', key: 'value', sortable: true },
-  { title: 'Identifier', key: 'identifier', sortable: true },
+  { title: "Timestamp", key: "collected_at", sortable: true },
+  { title: "Metric", key: "metric_type", sortable: true },
+  { title: "Value", key: "value", sortable: true },
+  { title: "Identifier", key: "identifier", sortable: true },
 ];
 </script>
 

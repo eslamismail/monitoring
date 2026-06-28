@@ -897,7 +897,8 @@ provide("deviceContext", {
                 }"
                 class="device-tab"
                 :class="{
-                  'device-tab--active': route.name === 'devices.show.webservers',
+                  'device-tab--active':
+                    route.name === 'devices.show.webservers',
                 }"
               >
                 <v-icon size="14">mdi-server-network</v-icon>

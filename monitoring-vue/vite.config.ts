@@ -41,4 +41,10 @@ export default defineConfig({
   build: {
     assetsInlineLimit: 0,
   },
+  server: {
+    watch: {
+      usePolling: true,
+      interval: 300,
+    },
+  },
 });

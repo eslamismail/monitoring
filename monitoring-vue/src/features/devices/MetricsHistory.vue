@@ -278,10 +278,10 @@ onMounted(() => {
   // table data will be fetched automatically by v-data-table-server on mount
 });
 const tableHeaders = [
-  { title: 'Timestamp', key: 'collected_at' },
-  { title: 'Metric', key: 'metric_type' },
-  { title: 'Value', key: 'value', sortable: false },
-  { title: 'Identifier', key: 'identifier', sortable: false },
+  { title: "Timestamp", key: "collected_at" },
+  { title: "Metric", key: "metric_type" },
+  { title: "Value", key: "value", sortable: false },
+  { title: "Identifier", key: "identifier", sortable: false },
 ];
 </script>
 
