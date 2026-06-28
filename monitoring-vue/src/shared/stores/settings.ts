@@ -1,7 +1,6 @@
 import { defineStore } from "pinia";
-import { authService, settingsService } from "@api";
+import { settingsService } from "@api";
 import { vuetify } from "@plugins/vuetify";
-import { useAuthStore } from "./auth";
 
 export const useSettingsStore = defineStore("settings", {
   state: () => ({
@@ -18,6 +17,12 @@ export const useSettingsStore = defineStore("settings", {
       secondary_color: "#424242",
       app_name: "MonitorApp",
       display_density: "comfortable",
+      light_background_color: "#f8fafc",
+      light_surface_color: "#ffffff",
+      dark_background_color: "#0f172a",
+      dark_surface_color: "#1e293b",
+      font_family: "Inter",
+      border_radius: "8px",
     } as Record<string, any>,
     loaded: false,
   }),
@@ -36,7 +41,7 @@ export const useSettingsStore = defineStore("settings", {
       state.settings.display_density ?? "comfortable",
   },
   actions: {
-    async fetchSettings(userSettings?: Record<string, any>) {
+    async fetchSettings(_userSettings?: Record<string, any>) {
       try {
         const res = await settingsService.getAll();
         const data = (res as any)?.data ?? res;
@@ -47,21 +52,6 @@ export const useSettingsStore = defineStore("settings", {
             this.settings[key] = data[key];
           }
         });
-
-        // Merge user-specific settings if provided or from authStore (takes precedence)
-        let uiSettings = userSettings;
-        if (!uiSettings) {
-          const authStore = useAuthStore();
-          uiSettings = authStore.user?.ui_settings;
-        }
-
-        if (uiSettings) {
-          Object.keys(uiSettings).forEach((key) => {
-            if (uiSettings[key] !== undefined && uiSettings[key] !== null) {
-              this.settings[key] = uiSettings[key];
-            }
-          });
-        }
 
         this.loaded = true;
         this.applyTheme();
@@ -95,9 +85,7 @@ export const useSettingsStore = defineStore("settings", {
       if (key === "theme") this.applyTheme();
 
       try {
-        await authService.updateProfile({
-          ui_settings: { [key]: value },
-        });
+        await settingsService.update({ [key]: value });
       } catch (err) {
         console.error("Failed to persist user setting:", err);
       }
@@ -113,14 +101,35 @@ export const useSettingsStore = defineStore("settings", {
         vuetify.theme.global.name.value = themeName;
       }
 
-      // Apply custom primary/secondary colors to both themes
-      const primary = this.settings.primary_color || "#2196F3";
-      const secondary = this.settings.secondary_color || "#424242";
+      // 1. Apply primary/secondary colors
+      const primary = this.settings.primary_color || (themeName === "light" ? "#4f46e5" : "#6366f1");
+      const secondary = this.settings.secondary_color || (themeName === "light" ? "#6366f1" : "#818cf8");
 
       vuetify.theme.themes.value.light.colors.primary = primary;
       vuetify.theme.themes.value.light.colors.secondary = secondary;
       vuetify.theme.themes.value.dark.colors.primary = primary;
       vuetify.theme.themes.value.dark.colors.secondary = secondary;
+
+      // 2. Apply background/surface colors
+      const lightBg = this.settings.light_background_color || "#f8fafc";
+      const lightSurf = this.settings.light_surface_color || "#ffffff";
+      const darkBg = this.settings.dark_background_color || "#0f172a";
+      const darkSurf = this.settings.dark_surface_color || "#1e293b";
+
+      vuetify.theme.themes.value.light.colors.background = lightBg;
+      vuetify.theme.themes.value.light.colors.surface = lightSurf;
+      vuetify.theme.themes.value.dark.colors.background = darkBg;
+      vuetify.theme.themes.value.dark.colors.surface = darkSurf;
+
+      // 3. Apply font family (set css variable on :root)
+      const fontFamily = this.settings.font_family || "Inter";
+      document.documentElement.style.setProperty("--app-font-family", `"${fontFamily}", system-ui, sans-serif`);
+
+      // 4. Apply border radius (set css variable on :root)
+      const borderRadius = this.settings.border_radius || "8px";
+      document.documentElement.style.setProperty("--app-card-border-radius", borderRadius);
+      document.documentElement.style.setProperty("--app-btn-border-radius", borderRadius);
+      document.documentElement.style.setProperty("--app-input-border-radius", borderRadius);
     },
   },
 });

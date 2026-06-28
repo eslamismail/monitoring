@@ -74,8 +74,6 @@ export default class AuthService {
     }
     if (data.name) user.name = data.name
     if (data.email) user.email = data.email
-    if (data.ui_settings) user.ui_settings = { ...(user.ui_settings || {}), ...data.ui_settings }
-
     await user.save()
     return user
   }

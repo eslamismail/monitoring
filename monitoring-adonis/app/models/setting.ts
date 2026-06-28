@@ -11,6 +11,9 @@ export default class Setting extends BaseModel {
   @column()
   declare value: string | null
 
+  @column()
+  declare userId: number | null
+
   @column.dateTime({ autoCreate: true })
   declare created_at: DateTime
 

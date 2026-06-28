@@ -16,6 +16,7 @@ import { hasPermissions } from '@holoyan/adonisjs-permissions'
 import Alert from '#models/alert'
 import Role from '#models/role'
 import Subscription from '#models/subscription'
+import Setting from '#models/setting'
 
 export default class User extends compose(BaseModel, AuthFinder, hasPermissions()) {
   static namingStrategy = new CustomNamingStrategy()
@@ -56,18 +57,7 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
   @column()
   declare avatarUrl: string | null
 
-  @column({
-    prepare: (value: any) => (value ? JSON.stringify(value) : null),
-    consume: (value: any) => {
-      if (!value) return null
-      try {
-        return typeof value === 'string' ? JSON.parse(value) : value
-      } catch {
-        return value
-      }
-    },
-  })
-  declare ui_settings: Record<string, any> | null
+
 
   @column.dateTime({ autoCreate: true })
   declare created_at: DateTime
@@ -83,6 +73,11 @@ export default class User extends compose(BaseModel, AuthFinder, hasPermissions(
     foreignKey: 'user_id',
   })
   declare alerts: HasMany<typeof Alert>
+
+  @hasMany(() => Setting, {
+    foreignKey: 'user_id',
+  })
+  declare settings: HasMany<typeof Setting>
 
   @manyToMany(() => Role, {
     pivotTable: 'model_roles',

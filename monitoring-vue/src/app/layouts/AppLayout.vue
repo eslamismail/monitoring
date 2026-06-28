@@ -132,7 +132,7 @@ watch(
   () => auth.user,
   async (user) => {
     if (user) {
-      await settingsStore.fetchSettings(user.ui_settings);
+      await settingsStore.fetchSettings();
       soundEnabled.value = settingsStore.soundEnabled;
     }
   },
@@ -141,7 +141,7 @@ watch(
 onMounted(async () => {
   // Initial fetch if user already exists
   if (auth.user) {
-    await settingsStore.fetchSettings(auth.user?.ui_settings);
+    await settingsStore.fetchSettings();
     soundEnabled.value = settingsStore.soundEnabled;
   }
 

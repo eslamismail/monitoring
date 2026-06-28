@@ -16,20 +16,53 @@ export default class CleanupHistory extends BaseCommand {
     this.logger.info('Starting AI history cleanup...')
 
     try {
-      // Get retention from settings or default to 30 days
-      const retentionSetting = await Setting.findBy('key', 'data_retention_days')
-      const retentionDays = retentionSetting ? Number(retentionSetting.value || '30') : 30
+      // 1. Fetch all users
+      const users = await db.from('users').select('id')
+      const customUserIds: number[] = []
+      let totalDeleted = 0
 
-      const cutoff = DateTime.now().minus({ days: retentionDays }).toSQL()
+      // 2. Loop through users and delete their old histories if they have a custom setting
+      for (const user of users) {
+        const retentionSetting = await Setting.query()
+          .where('key', 'data_retention_days')
+          .where('userId', user.id)
+          .first()
+        
+        if (retentionSetting) {
+          customUserIds.push(user.id)
+          const days = Number(retentionSetting.value || '30')
+          const cutoff = DateTime.now().minus({ days }).toSQL()
+          
+          const count = await db
+            .from('prediction_histories')
+            .whereIn('device_id', db.from('devices').select('id').where('user_id', user.id))
+            .where('created_at', '<', cutoff!)
+            .delete()
 
-      this.logger.info(`Cleaning up AI history older than ${retentionDays} days (${cutoff})...`)
+          totalDeleted += count as any
+        }
+      }
 
-      const deleteCount = await db
-        .from('prediction_histories')
-        .where('created_at', '<', cutoff!)
-        .delete()
+      // 3. For any other user / device, clean up using global setting
+      const globalRetentionSetting = await Setting.query()
+        .where('key', 'data_retention_days')
+        .whereNull('userId')
+        .first()
+      const globalDays = globalRetentionSetting ? Number(globalRetentionSetting.value || '30') : 30
+      const globalCutoff = DateTime.now().minus({ days: globalDays }).toSQL()
 
-      this.logger.success(`Successfully removed ${deleteCount} old AI history records.`)
+      let query = db.from('prediction_histories').where('created_at', '<', globalCutoff!)
+      if (customUserIds.length > 0) {
+        // Exclude devices belonging to custom users
+        query = query.whereNotIn(
+          'device_id',
+          db.from('devices').select('id').whereIn('user_id', customUserIds)
+        )
+      }
+      const globalDeleteCount = await query.delete()
+      totalDeleted += globalDeleteCount as any
+
+      this.logger.success(`Successfully removed ${totalDeleted} old AI history records.`)
     } catch (error: any) {
       this.logger.error(`AI history cleanup failed: ${error.message}`)
     }

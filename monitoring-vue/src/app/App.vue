@@ -45,17 +45,25 @@ onMounted(async () => {
 
 /* Vuetify overrides */
 .v-application {
-  font-family: "Inter", system-ui, sans-serif !important;
+  font-family: var(--app-font-family, "Inter", system-ui, sans-serif) !important;
 }
 
 .v-card {
   border: 1px solid rgba(var(--v-theme-on-surface), 0.07) !important;
+  border-radius: var(--app-card-border-radius, 8px) !important;
 }
 
 .v-btn {
   letter-spacing: 0 !important;
   text-transform: none !important;
   font-weight: 600 !important;
+  border-radius: var(--app-btn-border-radius, 8px) !important;
+}
+
+.v-text-field .v-field,
+.v-select .v-field,
+.v-textarea .v-field {
+  border-radius: var(--app-input-border-radius, 8px) !important;
 }
 
 .v-chip {

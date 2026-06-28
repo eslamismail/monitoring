@@ -19,7 +19,8 @@ export default class SettingsController extends BaseController {
    * Get all settings as a flat key-value map.
    */
   async index(ctx: HttpContext) {
-    const data = await this.settingsService.getAll()
+    const userId = ctx.auth.user?.id
+    const data = await this.settingsService.getAll(userId)
     return this.success(ctx, data)
   }
 
@@ -41,7 +42,8 @@ export default class SettingsController extends BaseController {
    */
   async update(ctx: HttpContext) {
     const { settings } = await ctx.request.validateUsing(updateSettingsValidator)
-    const data = await this.settingsService.update(settings)
+    const userId = ctx.auth.user?.id
+    const data = await this.settingsService.update(settings, userId)
     return this.success(ctx, data, 'Settings updated successfully')
   }
 
@@ -50,7 +52,7 @@ export default class SettingsController extends BaseController {
    */
   async testSmtp(ctx: HttpContext) {
     try {
-      await this.mailService.sendTestEmail()
+      await this.mailService.sendTestEmail(ctx.auth.user)
       return this.success(ctx, null, 'Test email sent successfully!')
     } catch (err: any) {
       return this.error(ctx, `Failed to send test email: ${err.message}`, 500)

@@ -9,10 +9,10 @@ import MlPredictionService from '#services/ml_prediction_service'
 import db from '@adonisjs/lucid/services/db'
 import Metric from '#models/metric'
 import Incident from '#models/incident'
-import Setting from '#models/setting'
 import PredictionHistory from '#models/prediction_history'
 import HeavyLoggingService from '#services/heavy_logging_service'
 import DockerService from '#services/docker_service'
+import SettingsService from '#services/settings_service'
 import DeviceActiveUser from '#models/device_active_user'
 import logger from '@adonisjs/core/services/logger'
 import BroadcastService from '#services/broadcast_service'
@@ -28,7 +28,8 @@ export default class DevicesService {
     private collectorService: MetricCollectorService,
     private mlPredictionService: MlPredictionService,
     private heavyLogging: HeavyLoggingService,
-    private dockerService: DockerService
+    private dockerService: DockerService,
+    private settingsService: SettingsService
   ) {}
 
   /**
@@ -219,8 +220,11 @@ export default class DevicesService {
     const devices = await qb.preload('spec')
 
     // Retrieve AI training interval once
-    const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
-    const aiTrainInterval = aiIntervalSetting ? Number(aiIntervalSetting.value || '24') : 24
+    const aiTrainInterval = await this.settingsService.get<number>(
+      'ai_train_interval',
+      24,
+      user.id
+    )
 
     // Batch fetch latest metrics for all devices to avoid N+1 queries
     const deviceIds = devices.map((d) => d.id)

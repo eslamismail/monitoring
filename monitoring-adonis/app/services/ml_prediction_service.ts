@@ -10,7 +10,6 @@ import HeavyLoggingService from '#services/heavy_logging_service'
 import Metric from '#models/metric'
 import db from '@adonisjs/lucid/services/db'
 import BroadcastService from '#services/broadcast_service'
-import Setting from '#models/setting'
 import PredictionHistory from '#models/prediction_history'
 import SettingsService from '#services/settings_service'
 
@@ -538,8 +537,11 @@ export default class MlPredictionService {
 
       const prediction = await this.predictForDevice(device, latestMetrics)
 
-      const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
-      const aiTrainInterval = aiIntervalSetting ? Number(aiIntervalSetting.value || '24') : 24
+      const aiTrainInterval = await this.settingsService.get<number>(
+        'ai_train_interval',
+        24,
+        device.user_id || undefined
+      )
       const nextTrainAt = device.last_trained_at
         ? device.last_trained_at.plus({ hours: aiTrainInterval })
         : DateTime.now()

@@ -35,6 +35,5 @@ export const updateProfileValidator = vine.compile(
       })
       .optional(),
     password: vine.string().minLength(4).confirmed().optional(),
-    ui_settings: vine.object({}).allowUnknownProperties().optional(),
   })
 )

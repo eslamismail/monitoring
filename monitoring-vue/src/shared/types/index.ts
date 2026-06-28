@@ -72,7 +72,6 @@ export interface User {
   name: string;
   email: string;
   avatar_url?: string;
-  ui_settings?: any;
   created_at: string;
   roles?: UserRole[];
   subscription?: {

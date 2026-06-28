@@ -19,6 +19,7 @@ const form = reactive({
   sound_notifications: true,
   dashboard_refresh_rate: 5,
   chart_time_window: 60,
+  theme: "dark",
   primary_color: "#2196F3",
   secondary_color: "#424242",
   app_name: "MonitorApp",
@@ -30,24 +31,48 @@ const form = reactive({
   smtp_password: "",
   smtp_from_address: "",
   smtp_secure: false,
+  light_background_color: "#f8fafc",
+  light_surface_color: "#ffffff",
+  dark_background_color: "#0f172a",
+  dark_surface_color: "#1e293b",
+  font_family: "Inter",
+  border_radius: "8px",
 });
 
 const defaults = { ...form };
 
 const primaryMenu = ref(false);
 const secondaryMenu = ref(false);
+const lightBgMenu = ref(false);
+const lightSurfMenu = ref(false);
+const darkBgMenu = ref(false);
+const darkSurfMenu = ref(false);
 
-// Live-preview color/name changes as user edits the form
+// Live-preview design/typography changes as user edits the form
 watch(
   () => [
+    form.theme,
     form.primary_color,
     form.secondary_color,
+    form.light_background_color,
+    form.light_surface_color,
+    form.dark_background_color,
+    form.dark_surface_color,
+    form.font_family,
+    form.border_radius,
     form.app_name,
     form.display_density,
   ],
   () => {
+    settingsStore.settings.theme = form.theme;
     settingsStore.settings.primary_color = form.primary_color;
     settingsStore.settings.secondary_color = form.secondary_color;
+    settingsStore.settings.light_background_color = form.light_background_color;
+    settingsStore.settings.light_surface_color = form.light_surface_color;
+    settingsStore.settings.dark_background_color = form.dark_background_color;
+    settingsStore.settings.dark_surface_color = form.dark_surface_color;
+    settingsStore.settings.font_family = form.font_family;
+    settingsStore.settings.border_radius = form.border_radius;
     settingsStore.settings.app_name = form.app_name;
     settingsStore.settings.display_density = form.display_density;
     settingsStore.applyTheme();
@@ -99,8 +124,15 @@ const testSmtpConnection = async () => {
 
 const resetDefaults = () => {
   Object.assign(form, defaults);
+  settingsStore.settings.theme = defaults.theme;
   settingsStore.settings.primary_color = defaults.primary_color;
   settingsStore.settings.secondary_color = defaults.secondary_color;
+  settingsStore.settings.light_background_color = defaults.light_background_color;
+  settingsStore.settings.light_surface_color = defaults.light_surface_color;
+  settingsStore.settings.dark_background_color = defaults.dark_background_color;
+  settingsStore.settings.dark_surface_color = defaults.dark_surface_color;
+  settingsStore.settings.font_family = defaults.font_family;
+  settingsStore.settings.border_radius = defaults.border_radius;
   settingsStore.settings.display_density = defaults.display_density;
   settingsStore.applyTheme();
 };
@@ -483,7 +515,7 @@ const resetDefaults = () => {
                   <v-card-text class="pa-6">
                     <div class="text-h6 mb-1">Appearance & Branding</div>
                     <div class="text-body-2 text-medium-emphasis mb-5">
-                      Customize theme, colors, and app name
+                      Customize theme, colors, typography, and card borders
                     </div>
 
                     <v-row>
@@ -499,6 +531,65 @@ const resetDefaults = () => {
                           prepend-inner-icon="mdi-rename-outline"
                           maxlength="40"
                           counter
+                        />
+                      </v-col>
+
+                      <!-- Active Theme -->
+                      <v-col cols="12" md="6">
+                        <div class="text-body-1 font-weight-medium mb-1">
+                          Default Theme
+                        </div>
+                        <div class="text-caption text-medium-emphasis mb-3">
+                          Default dark or light mode preference
+                        </div>
+                        <v-btn-toggle
+                          v-model="form.theme"
+                          mandatory
+                          color="primary"
+                          variant="outlined"
+                          density="comfortable"
+                          rounded="lg"
+                        >
+                          <v-btn value="dark" prepend-icon="mdi-weather-night">
+                            Dark Mode
+                          </v-btn>
+                          <v-btn value="light" prepend-icon="mdi-weather-sunny">
+                            Light Mode
+                          </v-btn>
+                        </v-btn-toggle>
+                      </v-col>
+
+                      <!-- Font Family -->
+                      <v-col cols="12" md="6">
+                        <v-select
+                          v-model="form.font_family"
+                          :items="['Inter', 'Outfit', 'Roboto', 'JetBrains Mono']"
+                          label="Font Family"
+                          hint="Dashboard typography styling"
+                          persistent-hint
+                          variant="outlined"
+                          density="comfortable"
+                          prepend-inner-icon="mdi-format-font"
+                        />
+                      </v-col>
+
+                      <!-- Border Radius -->
+                      <v-col cols="12" md="6">
+                        <v-select
+                          v-model="form.border_radius"
+                          :items="[
+                            { title: 'Sharp (0px)', value: '0px' },
+                            { title: 'Compact (4px)', value: '4px' },
+                            { title: 'Standard (8px)', value: '8px' },
+                            { title: 'Rounded (12px)', value: '12px' },
+                            { title: 'Extra Rounded (16px)', value: '16px' }
+                          ]"
+                          label="Card & Button Rounding"
+                          hint="Controls visual softness of UI panels"
+                          persistent-hint
+                          variant="outlined"
+                          density="comfortable"
+                          prepend-inner-icon="mdi-rounded-corner"
                         />
                       </v-col>
 
@@ -585,6 +676,192 @@ const resetDefaults = () => {
                           </v-menu>
                           <v-text-field
                             v-model="form.secondary_color"
+                            variant="outlined"
+                            density="compact"
+                            hide-details
+                            style="max-width: 140px"
+                            prepend-inner-icon="mdi-pound"
+                          />
+                        </div>
+                      </v-col>
+
+                      <v-col cols="12"><v-divider /></v-col>
+
+                      <!-- Light Background Color -->
+                      <v-col cols="12" md="6">
+                        <div class="text-body-1 font-weight-medium mb-1">
+                          Light Background Color
+                        </div>
+                        <div class="text-caption text-medium-emphasis mb-3">
+                          Main background in Light Mode
+                        </div>
+                        <div class="d-flex align-center ga-3">
+                          <v-menu
+                            v-model="lightBgMenu"
+                            :close-on-content-click="false"
+                            location="bottom start"
+                          >
+                            <template v-slot:activator="{ props }">
+                              <v-btn
+                                v-bind="props"
+                                :color="form.light_background_color"
+                                variant="flat"
+                                size="40"
+                                rounded="lg"
+                                class="color-swatch elevation-2"
+                              >
+                                <v-icon color="white" size="20"
+                                  >mdi-eyedropper</v-icon
+                                >
+                              </v-btn>
+                            </template>
+                            <v-color-picker
+                              v-model="form.light_background_color"
+                              mode="hexa"
+                              show-swatches
+                              elevation="4"
+                            />
+                          </v-menu>
+                          <v-text-field
+                            v-model="form.light_background_color"
+                            variant="outlined"
+                            density="compact"
+                            hide-details
+                            style="max-width: 140px"
+                            prepend-inner-icon="mdi-pound"
+                          />
+                        </div>
+                      </v-col>
+
+                      <!-- Light Surface Color -->
+                      <v-col cols="12" md="6">
+                        <div class="text-body-1 font-weight-medium mb-1">
+                          Light Surface Color
+                        </div>
+                        <div class="text-caption text-medium-emphasis mb-3">
+                          Card and panel surface in Light Mode
+                        </div>
+                        <div class="d-flex align-center ga-3">
+                          <v-menu
+                            v-model="lightSurfMenu"
+                            :close-on-content-click="false"
+                            location="bottom start"
+                          >
+                            <template v-slot:activator="{ props }">
+                              <v-btn
+                                v-bind="props"
+                                :color="form.light_surface_color"
+                                variant="flat"
+                                size="40"
+                                rounded="lg"
+                                class="color-swatch elevation-2"
+                              >
+                                <v-icon color="white" size="20"
+                                  >mdi-eyedropper</v-icon
+                                >
+                              </v-btn>
+                            </template>
+                            <v-color-picker
+                              v-model="form.light_surface_color"
+                              mode="hexa"
+                              show-swatches
+                              elevation="4"
+                            />
+                          </v-menu>
+                          <v-text-field
+                            v-model="form.light_surface_color"
+                            variant="outlined"
+                            density="compact"
+                            hide-details
+                            style="max-width: 140px"
+                            prepend-inner-icon="mdi-pound"
+                          />
+                        </div>
+                      </v-col>
+
+                      <!-- Dark Background Color -->
+                      <v-col cols="12" md="6">
+                        <div class="text-body-1 font-weight-medium mb-1">
+                          Dark Background Color
+                        </div>
+                        <div class="text-caption text-medium-emphasis mb-3">
+                          Main background in Dark Mode
+                        </div>
+                        <div class="d-flex align-center ga-3">
+                          <v-menu
+                            v-model="darkBgMenu"
+                            :close-on-content-click="false"
+                            location="bottom start"
+                          >
+                            <template v-slot:activator="{ props }">
+                              <v-btn
+                                v-bind="props"
+                                :color="form.dark_background_color"
+                                variant="flat"
+                                size="40"
+                                rounded="lg"
+                                class="color-swatch elevation-2"
+                              >
+                                <v-icon color="white" size="20"
+                                  >mdi-eyedropper</v-icon
+                                >
+                              </v-btn>
+                            </template>
+                            <v-color-picker
+                              v-model="form.dark_background_color"
+                              mode="hexa"
+                              show-swatches
+                              elevation="4"
+                            />
+                          </v-menu>
+                          <v-text-field
+                            v-model="form.dark_background_color"
+                            variant="outlined"
+                            density="compact"
+                            hide-details
+                            style="max-width: 140px"
+                            prepend-inner-icon="mdi-pound"
+                          />
+                        </div>
+                      </v-col>
+
+                      <!-- Dark Surface Color -->
+                      <v-col cols="12" md="6">
+                        <div class="text-body-1 font-weight-medium mb-1">
+                          Dark Surface Color
+                        </div>
+                        <div class="text-caption text-medium-emphasis mb-3">
+                          Card and panel surface in Dark Mode
+                        </div>
+                        <div class="d-flex align-center ga-3">
+                          <v-menu
+                            v-model="darkSurfMenu"
+                            :close-on-content-click="false"
+                            location="bottom start"
+                          >
+                            <template v-slot:activator="{ props }">
+                              <v-btn
+                                v-bind="props"
+                                :color="form.dark_surface_color"
+                                variant="flat"
+                                size="40"
+                                rounded="lg"
+                                class="color-swatch elevation-2"
+                              >
+                                <v-icon color="white" size="20"
+                                  >mdi-eyedropper</v-icon
+                                >
+                              </v-btn>
+                            </template>
+                            <v-color-picker
+                              v-model="form.dark_surface_color"
+                              mode="hexa"
+                              show-swatches
+                              elevation="4"
+                            />
+                          </v-menu>
+                          <v-text-field
+                            v-model="form.dark_surface_color"
                             variant="outlined"
                             density="compact"
                             hide-details

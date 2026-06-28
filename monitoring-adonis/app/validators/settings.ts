@@ -30,6 +30,24 @@ export const updateSettingsValidator = vine.compile(
       smtp_from_address: vine.string().optional(),
       smtp_secure: vine.boolean().optional(),
       ai_train_interval: vine.number().min(0.25).max(168).optional(),
+      light_background_color: vine
+        .string()
+        .regex(/^#([0-9A-F]{3}|[0-9A-F]{6})$/i)
+        .optional(),
+      light_surface_color: vine
+        .string()
+        .regex(/^#([0-9A-F]{3}|[0-9A-F]{6})$/i)
+        .optional(),
+      dark_background_color: vine
+        .string()
+        .regex(/^#([0-9A-F]{3}|[0-9A-F]{6})$/i)
+        .optional(),
+      dark_surface_color: vine
+        .string()
+        .regex(/^#([0-9A-F]{3}|[0-9A-F]{6})$/i)
+        .optional(),
+      font_family: vine.string().optional(),
+      border_radius: vine.string().optional(),
     }),
   })
 )

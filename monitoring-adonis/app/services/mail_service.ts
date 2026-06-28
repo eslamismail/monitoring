@@ -28,23 +28,27 @@ export default class MailService {
   /**
    * Build a nodemailer transport from the DB-stored SMTP settings.
    */
-  private async createTransport() {
-    const smtpHost = await this.settingsService.get<string>('smtp_host', env.get('SMTP_HOST', ''))
+  private async createTransport(userId?: number) {
+    const smtpHost = await this.settingsService.get<string>('smtp_host', env.get('SMTP_HOST', ''), userId)
     const smtpPort = await this.settingsService.get<number>(
       'smtp_port',
-      Number(env.get('SMTP_PORT', '587'))
+      Number(env.get('SMTP_PORT', '587')),
+      userId
     )
     const smtpUsername = await this.settingsService.get<string>(
       'smtp_username',
-      env.get('SMTP_USERNAME', '')
+      env.get('SMTP_USERNAME', ''),
+      userId
     )
     const smtpPassword = await this.settingsService.get<string>(
       'smtp_password',
-      env.get('SMTP_PASSWORD', '')
+      env.get('SMTP_PASSWORD', ''),
+      userId
     )
     const smtpSecure = await this.settingsService.get<boolean>(
       'smtp_secure',
-      env.get('SMTP_SECURE', false)
+      env.get('SMTP_SECURE', false),
+      userId
     )
 
     if (!smtpHost) {
@@ -82,18 +86,18 @@ export default class MailService {
   /**
    * Send a test email to verify SMTP configuration.
    */
-  async sendTestEmail(): Promise<void> {
+  async sendTestEmail(user?: User): Promise<void> {
+    const userId = user?.id
     const fromAddress = await this.settingsService.get<string>(
       'smtp_from_address',
-      'monitoring@localhost'
+      'monitoring@localhost',
+      userId
     )
 
-    const admin = await User.query()
-      .whereHas('userRoles', (q) => q.where('slug', 'admin'))
-      .first()
     const notificationEmail = await this.settingsService.get<string>(
       'notification_email',
-      admin?.email || ''
+      user?.email || '',
+      userId
     )
 
     logger.info(`Notification email: ${notificationEmail}`)
@@ -102,7 +106,7 @@ export default class MailService {
       throw new Error('Notification email is required. Set it in the Notifications tab.')
     }
 
-    const transport = await this.createTransport()
+    const transport = await this.createTransport(userId)
     try {
       const html = await this.edge.render('emails/test', {
         time: new Date().toISOString(),
@@ -125,9 +129,11 @@ export default class MailService {
    * Send an alert notification email for a triggered incident.
    */
   async sendAlertNotification(incident: Incident, device: Device): Promise<void> {
+    const userId = device.user_id || undefined
     const emailEnabled = await this.settingsService.get<boolean>(
       'email_notifications',
-      env.get('EMAIL_NOTIFICATIONS', !!env.get('SMTP_HOST'))
+      env.get('EMAIL_NOTIFICATIONS', !!env.get('SMTP_HOST')),
+      userId
     )
 
     const admin = await User.query()
@@ -155,7 +161,7 @@ export default class MailService {
       return
     }
 
-    const smtpHost = await this.settingsService.get<string>('smtp_host', env.get('SMTP_HOST', ''))
+    const smtpHost = await this.settingsService.get<string>('smtp_host', env.get('SMTP_HOST', ''), userId)
     if (!smtpHost) {
       logger.warn(
         `SMTP host not configured in settings or .env, skipping email notification for incident ${incident.id}.`
@@ -165,20 +171,21 @@ export default class MailService {
 
     const fromAddress = await this.settingsService.get<string>(
       'smtp_from_address',
-      env.get('SMTP_FROM_ADDRESS', 'monitoring@localhost')
+      env.get('SMTP_FROM_ADDRESS', 'monitoring@localhost'),
+      userId
     )
 
     // Collect all recipients
     const recipients = new Set<string>()
 
     // 1. Global notification email (mentioned admin)
-    const globalNotifyEmail = await this.settingsService.get<string>('notification_email', '')
+    const globalNotifyEmail = await this.settingsService.get<string>('notification_email', '', userId)
     if (globalNotifyEmail) {
       recipients.add(globalNotifyEmail)
     }
 
     // 1b. Admin email from settings
-    const adminEmailSetting = await this.settingsService.get<string>('admin_email', '')
+    const adminEmailSetting = await this.settingsService.get<string>('admin_email', '', userId)
     if (adminEmailSetting) {
       recipients.add(adminEmailSetting)
     }
@@ -199,7 +206,7 @@ export default class MailService {
 
     const toAddresses = Array.from(recipients).join(', ')
     logger.info(`Sending alert email for incident ${incident.id} to: ${toAddresses}`)
-    const transport = await this.createTransport()
+    const transport = await this.createTransport(userId)
 
     try {
       const isCritical = incident.severity === AlertSeverity.CRITICAL

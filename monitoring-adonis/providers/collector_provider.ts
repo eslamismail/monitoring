@@ -3,10 +3,10 @@ import { DateTime } from 'luxon'
 import cron from 'node-cron'
 
 // Static Imports
-import Setting from '#models/setting'
 import Device from '#models/device'
 import MetricCollectorService from '#services/metric_collector_service'
 import MlPredictionService from '#services/ml_prediction_service'
+import SettingsService from '#services/settings_service'
 import { DeviceStatus } from '../app/enums/device_status.js'
 
 /**
@@ -25,9 +25,7 @@ export default class CollectorProvider {
   private isCollecting = false
   private isPredicting = false
 
-  // Settings cache to reduce database load
-  private cachedAiTrainInterval = 60
-  private lastSettingsFetch = 0
+
 
   private sleep(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms))
@@ -106,26 +104,7 @@ export default class CollectorProvider {
     })
   }
 
-  /**
-   * Fetches the AI training interval from settings with 1-minute caching.
-   */
-  private async getAiTrainInterval() {
-    const now = Date.now()
-    if (now - this.lastSettingsFetch < 60 * 1000) {
-      return this.cachedAiTrainInterval
-    }
 
-    try {
-      const aiIntervalSetting = await Setting.findBy('key', 'ai_train_interval')
-      this.cachedAiTrainInterval = aiIntervalSetting
-        ? Number.parseInt(aiIntervalSetting.value || '60')
-        : 60
-      this.lastSettingsFetch = now
-    } catch (err) {
-      // Keep using cached value if DB fetch fails
-    }
-    return this.cachedAiTrainInterval
-  }
 
   /**
    * Logic for processing the AI training queue.
@@ -133,23 +112,34 @@ export default class CollectorProvider {
    */
   private async runAiTrainingCycle(logger: any, mlService: MlPredictionService) {
     try {
-      const aiTrainInterval = await this.getAiTrainInterval()
-      const threshold = DateTime.now().minus({ hours: aiTrainInterval }).toSQL()
-
-      // Find devices that have never been trained or have stale models, and are not disabled
-      const devices = await Device.query()
-        .whereNot('status', DeviceStatus.DISABLED)
-        .andWhere((q) => {
-          q.whereNull('last_trained_at').orWhere('last_trained_at', '<=', threshold!)
-        })
-
+      // Fetch all active devices
+      const devices = await Device.query().whereNot('status', DeviceStatus.DISABLED)
       if (devices.length === 0) {
+        return
+      }
+
+      const settingsService = await this.app.container.make(SettingsService)
+      const devicesToTrain: Device[] = []
+
+      for (const device of devices) {
+        const aiTrainInterval = await settingsService.get<number>(
+          'ai_train_interval',
+          24,
+          device.user_id || undefined
+        )
+        const threshold = DateTime.now().minus({ hours: aiTrainInterval })
+        if (!device.last_trained_at || device.last_trained_at <= threshold) {
+          devicesToTrain.push(device)
+        }
+      }
+
+      if (devicesToTrain.length === 0) {
         return
       }
 
       let anyDeviceTrained = false
 
-      for (const device of devices) {
+      for (const device of devicesToTrain) {
         try {
           logger.info(
             `[CollectorProvider] Training AI for device ${device.id} (Name: ${device.name})`
@@ -158,7 +148,7 @@ export default class CollectorProvider {
           anyDeviceTrained = true
 
           // Stagger training requests (1-5 min) to protect the server's compute resources.
-          if (devices.indexOf(device) < devices.length - 1) {
+          if (devicesToTrain.indexOf(device) < devicesToTrain.length - 1) {
             const offsetMinutes = Math.floor(Math.random() * 5) + 1
             logger.info(
               `[CollectorProvider] Staggering next training by ${offsetMinutes} minutes...`
