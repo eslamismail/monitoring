@@ -97,7 +97,7 @@ const selectTicket = async (ticket: Ticket) => {
     // Emit seen state immediately
     emit("ticket.seen", { ticketId: Number(ticket.id) });
 
-    scrollToBottom();
+    scrollToBottom("auto");
   } catch (err) {
     console.error("Failed to load ticket chat details", err);
   } finally {
@@ -106,14 +106,20 @@ const selectTicket = async (ticket: Ticket) => {
 };
 
 // Scroll chat list to the bottom
-const scrollToBottom = () => {
+const scrollToBottom = (behavior: ScrollBehavior = "smooth") => {
   nextTick(() => {
     if (messageListRef.value) {
-      messageListRef.value.scrollTop = messageListRef.value.scrollHeight;
+      messageListRef.value.scrollTo({
+        top: messageListRef.value.scrollHeight,
+        behavior,
+      });
     }
     setTimeout(() => {
       if (messageListRef.value) {
-        messageListRef.value.scrollTop = messageListRef.value.scrollHeight;
+        messageListRef.value.scrollTo({
+          top: messageListRef.value.scrollHeight,
+          behavior,
+        });
       }
     }, 50);
   });
