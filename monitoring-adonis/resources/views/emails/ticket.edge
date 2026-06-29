@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        padding: 20px;
+        color: #1e293b;
+        background-color: #f8fafc;
+      }
+      .container {
+        max-width: 600px;
+        margin: 0 auto;
+        background-color: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 24px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+      }
+      .header {
+        border-bottom: 1px solid #e2e8f0;
+        padding-bottom: 16px;
+        margin-bottom: 20px;
+      }
+      .header h2 {
+        margin: 0;
+        color: #0f172a;
+        font-size: 20px;
+        font-weight: 700;
+      }
+      .meta-grid {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 8px 16px;
+        margin-bottom: 20px;
+        font-size: 14px;
+      }
+      .meta-label {
+        font-weight: 600;
+        color: #64748b;
+      }
+      .meta-value {
+        color: #334155;
+      }
+      .status-badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+      .status-open {
+        background-color: #dbeafe;
+        color: #1e40af;
+      }
+      .status-in_progress {
+        background-color: #fef3c7;
+        color: #92400e;
+      }
+      .status-resolved {
+        background-color: #dcfce7;
+        color: #15803d;
+      }
+      .status-closed {
+        background-color: #f1f5f9;
+        color: #475569;
+      }
+      .message-section {
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 16px;
+        margin-bottom: 20px;
+        white-space: pre-wrap;
+        font-size: 14px;
+        line-height: 1.5;
+        color: #334155;
+      }
+      .footer {
+        border-top: 1px solid #e2e8f0;
+        padding-top: 16px;
+        font-size: 12px;
+        color: #94a3b8;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h2>
+          @if(isNew)
+            Support Ticket Opened - #{{ ticketId }}
+          @elseif(isReply)
+            New Reply on Ticket - #{{ ticketId }}
+          @else
+            Ticket Status Updated - #{{ ticketId }}
+          @endif
+        </h2>
+      </div>
+
+      <div class="meta-grid">
+        <span class="meta-label">Subject:</span>
+        <span class="meta-value" style="font-weight: 600;">{{ subject }}</span>
+
+        <span class="meta-label">Status:</span>
+        <span class="meta-value">
+          <span class="status-badge status-{{ status.toLowerCase() }}">
+            {{ status }}
+          </span>
+        </span>
+
+        @if(userName)
+          <span class="meta-label">User:</span>
+          <span class="meta-value">{{ userName }} ({{ userEmail }})</span>
+        @endif
+
+        <span class="meta-label">Time:</span>
+        <span class="meta-value">{{ time }}</span>
+      </div>
+
+      @if(message)
+        <div class="message-section">
+          @if(isReply)
+            <strong>Message details:</strong><br />
+          @endif
+          {{ message }}
+        </div>
+      @endif
+
+      <div class="footer">
+        <p>This is an automated notification from the MonitorApp Helpdesk.</p>
+      </div>
+    </div>
+  </body>
+</html>

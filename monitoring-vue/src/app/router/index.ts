@@ -212,6 +212,13 @@ const routes: Array<RouteRecordRaw> = [
     meta: { requiresAuth: true, title: "Subscription Plans — MonitorApp" },
   },
   {
+    path: "/tickets",
+    name: "tickets",
+    component: () => import("@features/tickets/Index.vue"),
+    meta: { requiresAuth: true, title: "Support Tickets — MonitorApp" },
+  },
+
+  {
     path: "/manual",
     name: "manual",
     component: () => import("@features/manual/Index.vue"),

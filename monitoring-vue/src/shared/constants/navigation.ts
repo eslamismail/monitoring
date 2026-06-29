@@ -71,6 +71,13 @@ export const MANAGEMENT_NAV_ITEMS: NavItem[] = [
     route: "plans",
   },
   {
+    title: "Support Tickets",
+    icon: "mdi-chat-question-outline",
+    activeIcon: "mdi-chat-question",
+    route: "tickets",
+  },
+
+  {
     title: "Users",
     icon: "mdi-account-group-outline",
     activeIcon: "mdi-account-group",

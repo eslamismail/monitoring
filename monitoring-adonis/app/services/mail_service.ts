@@ -243,4 +243,206 @@ export default class MailService {
       transport.close()
     }
   }
+
+  /**
+   * Send notification email when a ticket is opened.
+   */
+  async sendTicketEmail(ticket: any, user: User, isNew: boolean): Promise<void> {
+    const userId = user.id
+    const fromAddress = await this.settingsService.get<string>(
+      'smtp_from_address',
+      'monitoring@localhost',
+      userId
+    )
+
+    const adminEmailSetting = await this.settingsService.get<string>('admin_email', '', userId)
+    const globalNotifyEmail = await this.settingsService.get<string>('notification_email', '', userId)
+
+    const recipients = new Set<string>()
+    if (adminEmailSetting) recipients.add(adminEmailSetting)
+    if (globalNotifyEmail) recipients.add(globalNotifyEmail)
+    recipients.add(user.email)
+
+    if (recipients.size === 0) {
+      const admin = await User.query()
+        .whereHas('userRoles', (q) => q.whereIn('slug', ['admin', 'super_admin', 'superadmin']))
+        .first()
+      if (admin?.email) {
+        recipients.add(admin.email)
+      } else {
+        recipients.add(env.get('ADMIN_EMAIL', 'admin@localhost'))
+      }
+    }
+
+    const toAddresses = Array.from(recipients).join(', ')
+    const smtpHost = await this.settingsService.get<string>('smtp_host', env.get('SMTP_HOST', ''), userId)
+    if (!smtpHost) {
+      logger.warn(`SMTP host not configured, skipping ticket email for Ticket ${ticket.id}`)
+      return
+    }
+
+    const transport = await this.createTransport(userId)
+    try {
+      const firstMessage = ticket.messages && ticket.messages.length > 0 ? ticket.messages[0].message : ''
+      const html = await this.edge.render('emails/ticket', {
+        ticketId: ticket.id,
+        subject: ticket.subject,
+        status: ticket.status.toUpperCase(),
+        userName: user.name || 'User',
+        userEmail: user.email,
+        isNew,
+        isReply: false,
+        message: firstMessage,
+        time: ticket.createdAt ? (typeof ticket.createdAt.toISO === 'function' ? ticket.createdAt.toISO() : String(ticket.createdAt)) : new Date().toISOString(),
+      })
+
+      const emailSubject = `[Ticket #${ticket.id}] Support Ticket Opened: ${ticket.subject}`
+
+      await transport.sendMail({
+        from: fromAddress,
+        to: toAddresses,
+        subject: emailSubject,
+        html,
+      })
+
+      logger.info(`Ticket email sent to ${toAddresses} for ticket ${ticket.id}`)
+    } finally {
+      transport.close()
+    }
+  }
+
+  /**
+   * Send notification email when a new message/reply is posted.
+   */
+  async sendTicketReplyEmail(ticket: any, replier: User, messageText: string): Promise<void> {
+    const userId = ticket.userId
+    const fromAddress = await this.settingsService.get<string>(
+      'smtp_from_address',
+      'monitoring@localhost',
+      userId
+    )
+
+    const recipients = new Set<string>()
+    const isOwner = replier.id === ticket.userId
+
+    if (isOwner) {
+      const adminEmailSetting = await this.settingsService.get<string>('admin_email', '', userId)
+      const globalNotifyEmail = await this.settingsService.get<string>('notification_email', '', userId)
+      if (adminEmailSetting) recipients.add(adminEmailSetting)
+      if (globalNotifyEmail) recipients.add(globalNotifyEmail)
+
+      if (recipients.size === 0) {
+        const admin = await User.query()
+          .whereHas('userRoles', (q) => q.whereIn('slug', ['admin', 'super_admin', 'superadmin']))
+          .first()
+        if (admin?.email) {
+          recipients.add(admin.email)
+        } else {
+          recipients.add(env.get('ADMIN_EMAIL', 'admin@localhost'))
+        }
+      }
+    } else {
+      const owner = await User.find(ticket.userId)
+      if (owner?.email) {
+        recipients.add(owner.email)
+      }
+    }
+
+    if (recipients.size === 0) return
+
+    const toAddresses = Array.from(recipients).join(', ')
+    const smtpHost = await this.settingsService.get<string>('smtp_host', env.get('SMTP_HOST', ''), userId)
+    if (!smtpHost) {
+      logger.warn(`SMTP host not configured, skipping ticket reply email for Ticket ${ticket.id}`)
+      return
+    }
+
+    const transport = await this.createTransport(userId)
+    try {
+      const html = await this.edge.render('emails/ticket', {
+        ticketId: ticket.id,
+        subject: ticket.subject,
+        status: ticket.status.toUpperCase(),
+        userName: replier.name || 'User',
+        userEmail: replier.email,
+        isNew: false,
+        isReply: true,
+        message: messageText,
+        time: new Date().toISOString(),
+      })
+
+      const emailSubject = `[Ticket #${ticket.id}] New Reply from ${replier.name || replier.email}`
+
+      await transport.sendMail({
+        from: fromAddress,
+        to: toAddresses,
+        subject: emailSubject,
+        html,
+      })
+
+      logger.info(`Ticket reply email sent to ${toAddresses} for ticket ${ticket.id}`)
+    } finally {
+      transport.close()
+    }
+  }
+
+  /**
+   * Send notification email when a ticket status is changed.
+   */
+  async sendTicketStatusEmail(ticket: any, status: string): Promise<void> {
+    const userId = ticket.userId
+    const fromAddress = await this.settingsService.get<string>(
+      'smtp_from_address',
+      'monitoring@localhost',
+      userId
+    )
+
+    const recipients = new Set<string>()
+    const owner = await User.find(ticket.userId)
+    if (owner?.email) {
+      recipients.add(owner.email)
+    }
+
+    const adminEmailSetting = await this.settingsService.get<string>('admin_email', '', userId)
+    const globalNotifyEmail = await this.settingsService.get<string>('notification_email', '', userId)
+    if (adminEmailSetting) recipients.add(adminEmailSetting)
+    if (globalNotifyEmail) recipients.add(globalNotifyEmail)
+
+    if (recipients.size === 0) return
+
+    const toAddresses = Array.from(recipients).join(', ')
+    const smtpHost = await this.settingsService.get<string>('smtp_host', env.get('SMTP_HOST', ''), userId)
+    if (!smtpHost) {
+      logger.warn(`SMTP host not configured, skipping ticket status email for Ticket ${ticket.id}`)
+      return
+    }
+
+    const transport = await this.createTransport(userId)
+    try {
+      const html = await this.edge.render('emails/ticket', {
+        ticketId: ticket.id,
+        subject: ticket.subject,
+        status: status.toUpperCase(),
+        userName: '',
+        userEmail: '',
+        isNew: false,
+        isReply: false,
+        message: `The status of this ticket has been updated to ${status.toUpperCase()}.`,
+        time: new Date().toISOString(),
+      })
+
+      const emailSubject = `[Ticket #${ticket.id}] Status Updated: ${status.toUpperCase()}`
+
+      await transport.sendMail({
+        from: fromAddress,
+        to: toAddresses,
+        subject: emailSubject,
+        html,
+      })
+
+      logger.info(`Ticket status email sent to ${toAddresses} for ticket ${ticket.id}`)
+    } finally {
+      transport.close()
+    }
+  }
 }

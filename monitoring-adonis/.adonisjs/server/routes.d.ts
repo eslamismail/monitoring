@@ -75,6 +75,12 @@ export type ScannedRoutes = {
     'subscriptions.store': { paramsTuple?: []; params?: {} }
     'subscriptions.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'subscriptions.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tickets.index': { paramsTuple?: []; params?: {} }
+    'tickets.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tickets.store': { paramsTuple?: []; params?: {} }
+    'tickets.store_reply': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tickets.update_status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tickets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   POST: {
     'auth.register': { paramsTuple?: []; params?: {} }
@@ -99,6 +105,8 @@ export type ScannedRoutes = {
     'tools.speedtest_upload': { paramsTuple?: []; params?: {} }
     'subscriptions.subscribe': { paramsTuple?: []; params?: {} }
     'subscriptions.store': { paramsTuple?: []; params?: {} }
+    'tickets.store': { paramsTuple?: []; params?: {} }
+    'tickets.store_reply': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   GET: {
     'social_auth.redirect': { paramsTuple?: []; params?: {} }
@@ -137,6 +145,8 @@ export type ScannedRoutes = {
     'tools.speedtest_download': { paramsTuple?: []; params?: {} }
     'subscriptions.plans': { paramsTuple?: []; params?: {} }
     'subscriptions.current': { paramsTuple?: []; params?: {} }
+    'tickets.index': { paramsTuple?: []; params?: {} }
+    'tickets.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   HEAD: {
     'social_auth.redirect': { paramsTuple?: []; params?: {} }
@@ -175,6 +185,8 @@ export type ScannedRoutes = {
     'tools.speedtest_download': { paramsTuple?: []; params?: {} }
     'subscriptions.plans': { paramsTuple?: []; params?: {} }
     'subscriptions.current': { paramsTuple?: []; params?: {} }
+    'tickets.index': { paramsTuple?: []; params?: {} }
+    'tickets.show': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   PUT: {
     'auth.update_profile': { paramsTuple?: []; params?: {} }
@@ -185,6 +197,7 @@ export type ScannedRoutes = {
     'users.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'users.update_subscription': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'subscriptions.update': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tickets.update_status': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
   DELETE: {
     'devices.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
@@ -192,6 +205,7 @@ export type ScannedRoutes = {
     'users.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'users.cancel_subscription': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
     'subscriptions.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
+    'tickets.destroy': { paramsTuple: [ParamValue]; params: {'id': ParamValue} }
   }
 }
 declare module '@adonisjs/core/types/http' {

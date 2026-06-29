@@ -49,6 +49,23 @@ async function isRoomJoinAllowed(user: User, room: string): Promise<boolean> {
     return !!owned
   }
 
+  const ticketMatch = /^room:ticket:(\d+)$/.exec(room)
+  if (ticketMatch) {
+    const ticketId = Number.parseInt(ticketMatch[1]!, 10)
+    const isAdmin =
+      (await user.hasRole('admin')) ||
+      (await user.hasRole('super_admin')) ||
+      (await user.hasRole('superadmin'))
+
+    if (isAdmin) {
+      return true
+    }
+
+    const { default: Ticket } = await import('#models/ticket')
+    const ticket = await Ticket.query().where('id', ticketId).where('user_id', user.id).first()
+    return !!ticket
+  }
+
   return false
 }
 
@@ -229,6 +246,49 @@ class WsService {
 
         if (room === 'admin:logs') {
           await this.stopLogPolling()
+        }
+      })
+
+      socket.on('ticket.typing', async (payload: any) => {
+        if (!payload || !payload.ticketId) return
+        const ticketId = Number(payload.ticketId)
+        if (Number.isNaN(ticketId)) return
+        const allowed = await isRoomJoinAllowed(user, `room:ticket:${ticketId}`)
+        if (!allowed) return
+
+        const target = await this.to(`room:ticket:${ticketId}`)
+        target?.emit('ticket.typing.updated', {
+          ticketId: ticketId,
+          userId: user.id,
+          userName: user.name || user.email,
+          isTyping: !!payload.isTyping,
+        })
+      })
+
+      socket.on('ticket.seen', async (payload: any) => {
+        if (!payload || !payload.ticketId) return
+        const ticketId = Number(payload.ticketId)
+        if (Number.isNaN(ticketId)) return
+        const allowed = await isRoomJoinAllowed(user, `room:ticket:${ticketId}`)
+        if (!allowed) return
+
+        try {
+          const { default: TicketMessage } = await import('#models/ticket_message')
+          const now = new Date()
+          await TicketMessage.query()
+            .where('ticket_id', ticketId)
+            .whereNot('user_id', user.id)
+            .whereNull('seen_at')
+            .update({ seen_at: now })
+
+          const target = await this.to(`room:ticket:${ticketId}`)
+          target?.emit('ticket.seen', {
+            ticketId: ticketId,
+            userId: user.id,
+            seenAt: now,
+          })
+        } catch (err: any) {
+          logger.error(`Error handling socket ticket.seen: ${err.message}`)
         }
       })
 

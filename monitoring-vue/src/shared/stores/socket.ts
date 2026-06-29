@@ -22,6 +22,12 @@ export const useSocketStore = defineStore("socket", () => {
       isConnected.value = false;
       connectionError.value = err.message;
       console.error("[Socket] Connection Error:", err.message);
+
+      // Prevent infinite reconnection loop on auth failure
+      if (err.message && err.message.toLowerCase().includes("auth")) {
+        console.warn("[Socket] Authentication failed. Disabling reconnection.");
+        socket.disconnect();
+      }
     });
   }
 

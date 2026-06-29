@@ -7,17 +7,6 @@
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
-export class AddUiSettingsToUserSchema extends BaseModel {
-  static $columns = ['createdAt', 'id', 'updatedAt'] as const
-  $columns = AddUiSettingsToUserSchema.$columns
-  @column.dateTime({ autoCreate: true })
-  declare createdAt: DateTime | null
-  @column({ isPrimary: true })
-  declare id: number
-  @column.dateTime({ autoCreate: true, autoUpdate: true })
-  declare updatedAt: DateTime | null
-}
-
 export class AlertSchema extends BaseModel {
   static $columns = ['createdAt', 'duration', 'id', 'identifier', 'isActive', 'metricType', 'name', 'operator', 'severity', 'threshold', 'updatedAt', 'userId'] as const
   $columns = AlertSchema.$columns
@@ -593,6 +582,42 @@ export class SubscriptionSchema extends BaseModel {
   declare updatedAt: DateTime | null
   @column()
   declare userId: number | null
+}
+
+export class TicketMessageSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'message', 'seenAt', 'ticketId', 'updatedAt', 'userId'] as const
+  $columns = TicketMessageSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare message: string
+  @column.dateTime()
+  declare seenAt: DateTime | null
+  @column()
+  declare ticketId: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare userId: number
+}
+
+export class TicketSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'status', 'subject', 'updatedAt', 'userId'] as const
+  $columns = TicketSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare status: string
+  @column()
+  declare subject: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare userId: number
 }
 
 export class UserSchema extends BaseModel {

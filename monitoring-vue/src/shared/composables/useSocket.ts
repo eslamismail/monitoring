@@ -35,6 +35,15 @@ export function useSocket() {
     return chainable;
   };
 
+  /** Leave a room */
+  const leave = (room: string) => {
+    socket.emit("leave", room);
+    const idx = joinedRooms.indexOf(room);
+    if (idx !== -1) {
+      joinedRooms.splice(idx, 1);
+    }
+  };
+
   /** Register a global socket event listener — auto-cleaned on unmount */
   const on = (event: string, handler: EventHandler) => {
     socket.on(event, handler);
@@ -81,6 +90,7 @@ export function useSocket() {
 
   return {
     join,
+    leave,
     on,
     emit,
     isConnected,
