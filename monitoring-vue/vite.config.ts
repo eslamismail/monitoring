@@ -5,9 +5,12 @@ import vue from "@vitejs/plugin-vue";
 const src = fileURLToPath(new URL("./src", import.meta.url));
 const shared = fileURLToPath(new URL("./src/shared", import.meta.url));
 
+// Determine if this is a production build for Electron
+const isElectronBuild = process.env.npm_lifecycle_event === "build:win";
+
 // https://vite.dev/config/
 export default defineConfig({
-  base: "./",
+  base: isElectronBuild ? "./" : "/",
   plugins: [vue()],
   resolve: {
     alias: {
