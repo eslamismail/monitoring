@@ -246,17 +246,6 @@ onMounted(() => {
     const tId = msg.ticket_id || msg.ticketId;
     const uId = msg.user_id || msg.userId;
 
-    console.log("[Ticket WS] ticket.message.created received:", {
-      msgId: msg.id,
-      ticketIdFromMsg: tId,
-      typeOfTId: typeof tId,
-      selectedTicketId: selectedTicket.value?.id,
-      typeOfSelectedId: typeof selectedTicket.value?.id,
-      match: selectedTicket.value ? Number(selectedTicket.value.id) === Number(tId) : false,
-      alreadyExists: ticketMessages.value.some((m) => m.id === msg.id),
-      msgPayload: msg,
-    });
-
     // Move or insert the ticket at the top of the list in real-time
     const ticketIdx = tickets.value.findIndex((t) => Number(t.id) === Number(tId));
     const msgDate = msg.created_at || msg.createdAt;
@@ -311,7 +300,6 @@ onMounted(() => {
 
   // Listen for ticket seen updates
   on("ticket.seen", (payload: { ticketId: number; userId: number; seenAt: string }) => {
-    console.log("[Ticket WS] ticket.seen event received:", payload);
     // Clear unseen count locally if we marked it as seen (helps with multi-tab synchronization)
     if (Number(payload.userId) === Number(authStore.user?.id)) {
       const idx = tickets.value.findIndex((t) => Number(t.id) === Number(payload.ticketId));
@@ -321,7 +309,6 @@ onMounted(() => {
     }
     if (selectedTicket.value && Number(selectedTicket.value.id) === Number(payload.ticketId)) {
       if (Number(payload.userId) !== Number(authStore.user?.id)) {
-        console.log("[Ticket WS] Other user marked ticket as seen. Updating local messages.");
         ticketMessages.value.forEach((m) => {
           const mUserId = m.user_id || m.userId;
           if (Number(mUserId) === Number(authStore.user?.id) && !(m.seen_at || m.seenAt)) {
@@ -348,7 +335,6 @@ onMounted(() => {
 
   // Listen for ticket deletion (real-time from other admins or broadcast)
   on("ticket.deleted", (payload: any) => {
-    console.log("[Ticket WS] ticket.deleted event received:", payload);
     const deletedId = payload?.ticketId || payload?.ticket_id;
     if (!deletedId) return;
 
