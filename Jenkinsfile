@@ -76,15 +76,16 @@ pipeline {
             }
         }
 
-        stage('Deploy to /var/www/html') {
+        stage('Deploy to /home/eslam/html/monitoring') {
             steps {
                 script {
                     echo 'Starting Deployment...'
 
-                    def backendPath = '/var/www/html/backend'
-                    def frontendPath = '/var/www/html/frontend'
-                    def nodeServicePath = '/var/www/html/monitoring-node-service'
-                    def mlServicePath = '/var/www/html/monitoring-ml'
+                    def webRootPath = '/home/eslam/html/monitoring'
+                    def backendPath = "${webRootPath}/backend"
+                    def frontendPath = "${webRootPath}/frontend"
+                    def nodeServicePath = "${webRootPath}/monitoring-node-service"
+                    def mlServicePath = "${webRootPath}/monitoring-ml"
 
                     // Reload systemd daemon to prevent warnings about changed unit files on disk
                     sh 'sudo systemctl daemon-reload'
@@ -130,7 +131,6 @@ pipeline {
 
                     sh "sudo chown -R eslam:eslam ${nodeServicePath}"
                     // Deploy ML Service (Docker)
-                    def webRootPath = '/var/www/html'
                     echo "Deploying ML Service to ${mlServicePath}..."
                     sh "sudo mkdir -p ${mlServicePath}"
                     sh "sudo chown -R jenkins:jenkins ${mlServicePath}"

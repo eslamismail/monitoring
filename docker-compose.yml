@@ -15,14 +15,9 @@ services:
     #     reservations:
     #       memory: 1536M
     networks:
-      ml-network:
-        ipv4_address: 172.19.0.2
+      - ml-network
 
 networks:
   ml-network:
-    driver: bridge
-    ipam:
-      driver: default
-      config:
-        - subnet: 172.19.0.0/16
+    external: true
 
