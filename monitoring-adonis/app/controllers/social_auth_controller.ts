@@ -45,25 +45,31 @@ export default class SocialAuthController extends BaseController {
       return response.redirect().toPath('/login?error=google_error')
     }
 
-    /**
-     * Fetch user details
-     */
-    const googleUser = await google.user()
+    try {
+      /**
+       * Fetch user details
+       */
+      const googleUser = await google.user()
 
-    /**
-     * Find or create the user in our database
-     */
-    const user = await this.authService.findOrCreateSocialUser(googleUser)
+      /**
+       * Find or create the user in our database
+       */
+      const user = await this.authService.findOrCreateSocialUser(googleUser)
 
-    /**
-     * Create access token
-     */
-    const session = await this.authService.createSession(user)
+      /**
+       * Create access token
+       */
+      const session = await this.authService.createSession(user)
 
-    /**
-     * Redirect back to frontend with the token
-     */
-    const frontendUrl = env.get('FRONTEND_URL') || 'http://localhost:5173'
-    return response.redirect().toPath(`${frontendUrl}/auth/google/callback?token=${session.token}`)
+      /**
+       * Redirect back to frontend with the token
+       */
+      const frontendUrl = env.get('FRONTEND_URL') || 'http://localhost:5173'
+      return response
+        .redirect()
+        .toPath(`${frontendUrl}/auth/google/callback?token=${session.token}`)
+    } catch (error) {
+      return response.redirect().toPath('/login?error=failed to fetch data')
+    }
   }
 }
