@@ -87,6 +87,10 @@ pipeline {
                     def nodeServicePath = "${webRootPath}/monitoring-node-service"
                     def mlServicePath = "${webRootPath}/monitoring-ml"
 
+                    // Ensure target web root directory exists and is accessible by Jenkins
+                    sh "sudo mkdir -p ${webRootPath}"
+                    sh "sudo chown -R jenkins:jenkins ${webRootPath}"
+
                     // Reload systemd daemon to prevent warnings about changed unit files on disk
                     sh 'sudo systemctl daemon-reload'
 
@@ -165,17 +169,24 @@ pipeline {
     post {
         success {
             echo 'Build completed successfully!'
-            mail to: 'eslam.ismail93@gmail.com',
-                 subject: "Success: Job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}]",
-                 body: "The build completed successfully for job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}].\n\nView details: ${env.BUILD_URL}"
+            try {
+                mail to: 'eslam.ismail93@gmail.com',
+                     subject: "Success: Job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}]",
+                     body: "The build completed successfully for job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}].\n\nView details: ${env.BUILD_URL}"
+            } catch (Exception e) {
+                echo "Mail notification skipped (SMTP not configured): ${e.message}"
+            }
             cleanWs()
         }
         failure {
             echo 'Build failed. Please check the console output.'
-            mail to: 'eslam.ismail93@gmail.com',
-                 subject: "Failure: Job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}]",
-                 body: "The build failed for job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}].\n\nCheck the console output at: ${env.BUILD_URL}"
-            // Optional: Clean workspace after build to save disk space
+            try {
+                mail to: 'eslam.ismail93@gmail.com',
+                     subject: "Failure: Job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}]",
+                     body: "The build failed for job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}].\n\nCheck the console output at: ${env.BUILD_URL}"
+            } catch (Exception e) {
+                echo "Mail notification skipped (SMTP not configured): ${e.message}"
+            }
             cleanWs()
         }
         always {
