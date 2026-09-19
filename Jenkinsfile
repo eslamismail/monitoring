@@ -16,6 +16,7 @@ pipeline {
             steps {
                 // Pulls latest source code from SCM
                 checkout scm
+                sh 'sudo chown -R jenkins:jenkins . /var/lib/jenkins/.local || true'
                 sh 'free -m || true'
             }
         }
@@ -27,6 +28,7 @@ pipeline {
                     // Ensure .env exists in the workspace
                     sh 'if [ ! -f .env ]; then cp .env.example .env; fi'
                     sh 'sudo rm -rf node_modules pnpm-lock.yaml'
+                    sh 'sudo chown -R jenkins:jenkins .'
                     sh 'pnpm install'
                     sh 'LOG_FILE=/tmp/adonis_jenkins.log pnpm run build'
                     sh 'free -m || true'
@@ -38,7 +40,8 @@ pipeline {
             steps {
                 dir('monitoring-vue') {
                     echo 'Building MonitorApp Frontend...'
-                    sh 'rm -rf node_modules pnpm-lock.yaml'
+                    sh 'sudo rm -rf node_modules pnpm-lock.yaml'
+                    sh 'sudo chown -R jenkins:jenkins .'
                     sh 'pnpm install'
                     sh 'cp -f ../../.env.front .env'
                     sh 'pnpm run build'
@@ -51,7 +54,8 @@ pipeline {
             steps {
                 dir('monitoring-node-service') {
                     echo 'Installing MonitorApp Collector dependencies...'
-                    sh 'rm -rf node_modules pnpm-lock.yaml'
+                    sh 'sudo rm -rf node_modules pnpm-lock.yaml'
+                    sh 'sudo chown -R jenkins:jenkins .'
                     sh 'pnpm install'
                     sh 'pnpm run build'
                     sh 'free -m || true'
