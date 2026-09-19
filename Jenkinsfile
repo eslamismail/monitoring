@@ -137,9 +137,6 @@ pipeline {
                         pnpm install --production
                     """
 
-                    sh "sudo chown -R eslam:eslam ${webRootPath}"
-                    sh "sudo chmod -R 775 ${webRootPath}"
-
                     // Deploy ML Service (Docker)
                     echo "Deploying ML Service to ${mlServicePath}..."
                     sh "sudo mkdir -p ${mlServicePath}"
@@ -167,8 +164,9 @@ pipeline {
                         sudo docker compose up -d --build
                     """
 
-                    // Final permissions check: ensure user eslam and group eslam own the entire deployment
+                    // Final permissions: transfer ownership of entire deployment directory to user eslam and group eslam
                     sh "sudo chown -R eslam:eslam ${webRootPath}"
+                    sh "sudo chmod -R 775 ${webRootPath}"
 
                     echo 'Deployment completed.'
                 }
