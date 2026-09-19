@@ -81,16 +81,17 @@ pipeline {
                 script {
                     echo 'Starting Deployment...'
 
-
                     def webRootPath = '/home/eslam/html/monitoring'
                     def backendPath = "${webRootPath}/backend"
                     def frontendPath = "${webRootPath}/frontend"
                     def nodeServicePath = "${webRootPath}/monitoring-node-service"
                     def mlServicePath = "${webRootPath}/monitoring-ml"
 
-                    // Ensure target web root directory exists and is accessible by Jenkins
+                    // Ensure parent directories allow traversal (+x) and target web root exists with proper permissions
+                    sh 'sudo chmod o+x /home/eslam /home/eslam/html || true'
                     sh "sudo mkdir -p ${webRootPath}"
                     sh "sudo chown -R jenkins:jenkins ${webRootPath}"
+                    sh "sudo chmod -R 775 ${webRootPath}"
 
                     // Reload systemd daemon to prevent warnings about changed unit files on disk
                     sh 'sudo systemctl daemon-reload'
@@ -106,12 +107,13 @@ pipeline {
                     // NOTE: .env is excluded from rsync --delete and NOT copied from workspace.
                     // Production .env must be created manually on the server with real values.
                   
-                    dir(backendPath) {
-                        sh 'rm -rf node_modules pnpm-lock.yaml'
-                        sh 'pnpm install'
-                        sh 'ls -a .'
-                        sh 'node ace migration:run --force'
-                    }
+                    sh """
+                        cd ${backendPath}
+                        rm -rf node_modules pnpm-lock.yaml
+                        pnpm install
+                        ls -a .
+                        node ace migration:run --force
+                    """
 
                     // Deploy Frontend (Vue)
                     echo "Deploying Frontend to ${frontendPath}..."
@@ -129,12 +131,15 @@ pipeline {
                     sh "rsync -rlptD --delete --exclude 'node_modules' --exclude 'src .env' --exclude 'build.js' monitoring-node-service/ ${nodeServicePath}/"
                     sh "cp -f monitoring-node-service/pnpm-workspace.yaml ${nodeServicePath}/pnpm-workspace.yaml"
                    
-                    dir(nodeServicePath) {
-                        sh 'rm -rf node_modules pnpm-lock.yaml'
-                        sh 'pnpm install --production'
-                    }
+                    sh """
+                        cd ${nodeServicePath}
+                        rm -rf node_modules pnpm-lock.yaml
+                        pnpm install --production
+                    """
 
-                    sh "sudo chown -R eslam:eslam ${nodeServicePath}"
+                    sh "sudo chown -R eslam:jenkins ${webRootPath}"
+                    sh "sudo chmod -R 775 ${webRootPath}"
+
                     // Deploy ML Service (Docker)
                     echo "Deploying ML Service to ${mlServicePath}..."
                     sh "sudo mkdir -p ${mlServicePath}"
@@ -152,14 +157,15 @@ pipeline {
                     echo 'Finalizing systemd services...'
                     sh 'sudo systemctl daemon-reload'
                     sh 'sudo systemctl restart monitoring-backend monitoring-node-service'
-                    dir(webRootPath) {
-                        echo 'Restarting ML Service with Docker...'
-                        sh 'sudo docker compose down || true'
-                        sh 'sudo docker system prune -a -f'
-                        sh 'sudo docker volume prune -a -f'
-                        sh 'sudo docker compose up -d --build'
-                    }
 
+                    echo 'Restarting ML Service with Docker...'
+                    sh """
+                        cd ${webRootPath}
+                        sudo docker compose down || true
+                        sudo docker system prune -a -f
+                        sudo docker volume prune -a -f
+                        sudo docker compose up -d --build
+                    """
 
                     echo 'Deployment completed.'
                 }
