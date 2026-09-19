@@ -169,23 +169,27 @@ pipeline {
     post {
         success {
             echo 'Build completed successfully!'
-            try {
-                mail to: 'eslam.ismail93@gmail.com',
-                     subject: "Success: Job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}]",
-                     body: "The build completed successfully for job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}].\n\nView details: ${env.BUILD_URL}"
-            } catch (Exception e) {
-                echo "Mail notification skipped (SMTP not configured): ${e.message}"
+            script {
+                try {
+                    mail to: 'eslam.ismail93@gmail.com',
+                         subject: "Success: Job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}]",
+                         body: "The build completed successfully for job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}].\n\nView details: ${env.BUILD_URL}"
+                } catch (Exception e) {
+                    echo "Mail notification skipped (SMTP not configured): ${e.message}"
+                }
             }
             cleanWs()
         }
         failure {
             echo 'Build failed. Please check the console output.'
-            try {
-                mail to: 'eslam.ismail93@gmail.com',
-                     subject: "Failure: Job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}]",
-                     body: "The build failed for job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}].\n\nCheck the console output at: ${env.BUILD_URL}"
-            } catch (Exception e) {
-                echo "Mail notification skipped (SMTP not configured): ${e.message}"
+            script {
+                try {
+                    mail to: 'eslam.ismail93@gmail.com',
+                         subject: "Failure: Job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}]",
+                         body: "The build failed for job '${env.JOB_NAME}' [#${env.BUILD_NUMBER}].\n\nCheck the console output at: ${env.BUILD_URL}"
+                } catch (Exception e) {
+                    echo "Mail notification skipped (SMTP not configured): ${e.message}"
+                }
             }
             cleanWs()
         }
