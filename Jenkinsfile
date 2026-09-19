@@ -81,6 +81,7 @@ pipeline {
                 script {
                     echo 'Starting Deployment...'
 
+
                     def webRootPath = '/home/eslam/html/monitoring'
                     def backendPath = "${webRootPath}/backend"
                     def frontendPath = "${webRootPath}/frontend"
