@@ -220,11 +220,7 @@ export default class DevicesService {
     const devices = await qb.preload('spec')
 
     // Retrieve AI training interval once
-    const aiTrainInterval = await this.settingsService.get<number>(
-      'ai_train_interval',
-      24,
-      user.id
-    )
+    const aiTrainInterval = await this.settingsService.get<number>('ai_train_interval', 24, user.id)
 
     // Batch fetch latest metrics for all devices to avoid N+1 queries
     const deviceIds = devices.map((d) => d.id)
@@ -465,8 +461,16 @@ export default class DevicesService {
   }
 
   async create(data: any, user: User) {
+    const name =
+      data.name && typeof data.name === 'string' && data.name.trim() !== ''
+        ? data.name.trim()
+        : data.hostname && typeof data.hostname === 'string' && data.hostname.trim() !== ''
+          ? data.hostname.trim()
+          : data.ip_address || 'Unnamed Device'
+
     const device = await Device.create({
       ...data,
+      name,
       user_id: user.id,
       status: 'unknown' as any,
     })
@@ -518,6 +522,14 @@ export default class DevicesService {
     for (const field of sensitiveFields) {
       if (data[field] === '') {
         delete data[field]
+      }
+    }
+
+    if (data.name !== undefined) {
+      if (!data.name || typeof data.name !== 'string' || data.name.trim() === '') {
+        delete data.name
+      } else {
+        data.name = data.name.trim()
       }
     }
 
@@ -988,7 +1000,11 @@ export default class DevicesService {
     }))
 
     // 1. remotePorts
-    const remotePorts = [...new Set(rawCountryStats.filter((s: any) => s.remote_port).map((s: any) => String(s.remote_port)))].sort((a: any, b: any) => Number(a) - Number(b))
+    const remotePorts = [
+      ...new Set(
+        rawCountryStats.filter((s: any) => s.remote_port).map((s: any) => String(s.remote_port))
+      ),
+    ].sort((a: any, b: any) => Number(a) - Number(b))
 
     // 2. bubbleData
     const bubbleData = rawBubbles.map((b: any) => ({
