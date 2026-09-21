@@ -1,0 +1,15 @@
+node_modules
+build
+.adonisjs
+tmp
+storage/logs
+coverage
+.git
+.gitignore
+.env
+.vscode
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*

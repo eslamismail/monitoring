@@ -1,4 +1,19 @@
 services:
+  adonis-service:
+    build:
+      context: ./monitoring-adonis
+      dockerfile: Dockerfile
+    container_name: monitoring-adonis-service
+    restart: unless-stopped
+    ports:
+      - "3333:3333"
+    env_file:
+      - ./monitoring-adonis/.env
+    volumes:
+      - ./storage:/app/storage
+    networks:
+      - monitor
+
   ml-service:
     build:
       context: ./monitoring-ml
@@ -8,12 +23,6 @@ services:
       - "5001:5001"
     volumes:
       - ./storage/models:/app/storage/models
-    # deploy:
-    #   resources:
-    #     limits:
-    #       memory: 3072M
-    #     reservations:
-    #       memory: 1536M
     networks:
       - monitor
 
