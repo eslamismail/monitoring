@@ -361,12 +361,43 @@ onMounted(() => {
       }
     }
 
-    const metricsArray = event.raw_metrics || event.metrics || [];
-    if (Array.isArray(metricsArray) && metricsArray.length > 0) {
-      const ts = event.updated_at
+    let metricsArray = [];
+    if (Array.isArray(event.raw_metrics) && event.raw_metrics.length > 0) {
+      metricsArray = event.raw_metrics;
+    } else if (Array.isArray(event.metrics) && event.metrics.length > 0) {
+      metricsArray = event.metrics;
+    } else if (event.metrics && typeof event.metrics === "object") {
+      metricsArray = [];
+      Object.entries(event.metrics).forEach(([type, items]) => {
+        if (Array.isArray(items)) {
+          items.forEach((item) => {
+            metricsArray.push({
+              metric_type: type,
+              ...item,
+            });
+          });
+        }
+      });
+    }
+
+    const latest = event.latest_metrics || event.latestMetrics;
+    if (latest) {
+      if (latest.cpu) liveLatestMetrics.cpu = latest.cpu;
+      if (latest.memory) liveLatestMetrics.memory = latest.memory;
+      if (latest.uptime) liveLatestMetrics.uptime = latest.uptime;
+      if (latest.active_users) liveLatestMetrics.active_users = latest.active_users;
+      if (latest.http_users) liveLatestMetrics.http_users = latest.http_users;
+      if (latest.https_users) liveLatestMetrics.https_users = latest.https_users;
+      if (latest.disk) Object.assign(liveLatestMetrics.disk, latest.disk);
+      if (latest.custom) Object.assign(liveLatestMetrics.custom, latest.custom);
+      if (latest.database) Object.assign(liveLatestMetrics.database, latest.database);
+    }
+
+    if (metricsArray.length > 0) {
+      const defaultTs = event.updated_at
         ? moment(event.updated_at).valueOf()
         : moment().valueOf();
-      liveLatestMetrics.last_polled_at = ts;
+      liveLatestMetrics.last_polled_at = defaultTs;
 
       const hasDisk = metricsArray.some((m) => m.metric_type === "disk");
       const hasCustom = metricsArray.some((m) => m.metric_type === "custom");
@@ -384,7 +415,7 @@ onMounted(() => {
         : { ...liveLatestMetrics.database };
       const newNetworkStats = hasNetwork ? {} : { ...liveNetworkStats };
       let networkChanged = hasNetwork;
-      const oneHourAgo = ts - 60 * 60 * 1000;
+      const oneHourAgo = defaultTs - 60 * 60 * 1000;
 
       metricsArray.forEach((m) => {
         if (m.metadata && typeof m.metadata === "string") {
@@ -392,19 +423,19 @@ onMounted(() => {
             m.metadata = JSON.parse(m.metadata);
           } catch (e) {}
         }
+        const mTs = m.collected_at ? moment(m.collected_at).valueOf() : defaultTs;
+
         if (m.metric_type === "cpu") {
           liveLatestMetrics.cpu = m;
-          // Deduplicate: don't push if timestamp already exists
-          if (!history.cpu.some((p) => p[0] === ts)) {
-            history.cpu.push([ts, m.value]);
+          if (!history.cpu.some((p) => p[0] === mTs)) {
+            history.cpu.push([mTs, Number(m.value)]);
             while (history.cpu.length > 0 && history.cpu[0][0] < oneHourAgo)
               history.cpu.shift();
           }
         } else if (m.metric_type === "memory") {
           liveLatestMetrics.memory = m;
-          // Deduplicate
-          if (!history.memory.some((p) => p[0] === ts)) {
-            history.memory.push([ts, m.value]);
+          if (!history.memory.some((p) => p[0] === mTs)) {
+            history.memory.push([mTs, Number(m.value)]);
             while (
               history.memory.length > 0 &&
               history.memory[0][0] < oneHourAgo
@@ -413,9 +444,8 @@ onMounted(() => {
           }
         } else if (m.metric_type === "active_users") {
           liveLatestMetrics.active_users = m;
-          // Deduplicate
-          if (!history.active_users.some((p) => p[0] === ts)) {
-            history.active_users.push([ts, m.value]);
+          if (!history.active_users.some((p) => p[0] === mTs)) {
+            history.active_users.push([mTs, Number(m.value)]);
             while (
               history.active_users.length > 0 &&
               history.active_users[0][0] < oneHourAgo

@@ -45,6 +45,15 @@ async function isRoomJoinAllowed(user: User, room: string): Promise<boolean> {
   const deviceMatch = /^room:device:(\d+)$/.exec(room)
   if (deviceMatch) {
     const deviceId = Number.parseInt(deviceMatch[1]!, 10)
+    const isAdmin =
+      (await user.hasRole('admin')) ||
+      (await user.hasRole('super_admin')) ||
+      (await user.hasRole('superadmin'))
+
+    if (isAdmin) {
+      return true
+    }
+
     const owned = await Device.query().where('id', deviceId).where('user_id', user.id).first()
     return !!owned
   }

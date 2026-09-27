@@ -465,6 +465,7 @@ export default class MetricCollectorService {
           updated_at: now.toISO(),
           metrics: groupedMetrics,
           latest_metrics: latest_metrics,
+          latestMetrics: latest_metrics,
           raw_metrics: metricsData, // fallback
           status: device.status,
           open_incidents_count: openIncidentsCount,

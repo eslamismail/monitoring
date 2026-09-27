@@ -5,8 +5,12 @@ import { socket } from "../utils/socket";
 export const useSocketStore = defineStore("socket", () => {
   const isConnected = ref(false);
   const connectionError = ref<string | null>(null);
+  let isInitialized = false;
 
   function initializeSocketListeners() {
+    if (isInitialized) return;
+    isInitialized = true;
+
     socket.on("connect", () => {
       isConnected.value = true;
       connectionError.value = null;
@@ -32,6 +36,8 @@ export const useSocketStore = defineStore("socket", () => {
   }
 
   function connect() {
+    initializeSocketListeners();
+
     // Always sync the latest token before attempting any connection
     const token = localStorage.getItem("token") || undefined;
     if (typeof socket.auth !== "object") {

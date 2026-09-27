@@ -31,12 +31,12 @@ export default class CleanupHistory extends BaseCommand {
         if (retentionSetting) {
           customUserIds.push(user.id)
           const days = Number(retentionSetting.value || '30')
-          const cutoff = DateTime.now().minus({ days }).toSQL()
+          const cutoff = DateTime.now().minus({ days }).toFormat('yyyy-MM-dd HH:mm:ss')
           
           const count = await db
             .from('prediction_histories')
             .whereIn('device_id', db.from('devices').select('id').where('user_id', user.id))
-            .where('created_at', '<', cutoff!)
+            .where('created_at', '<', cutoff)
             .delete()
 
           totalDeleted += count as any
@@ -49,9 +49,9 @@ export default class CleanupHistory extends BaseCommand {
         .whereNull('userId')
         .first()
       const globalDays = globalRetentionSetting ? Number(globalRetentionSetting.value || '30') : 30
-      const globalCutoff = DateTime.now().minus({ days: globalDays }).toSQL()
+      const globalCutoff = DateTime.now().minus({ days: globalDays }).toFormat('yyyy-MM-dd HH:mm:ss')
 
-      let query = db.from('prediction_histories').where('created_at', '<', globalCutoff!)
+      let query = db.from('prediction_histories').where('created_at', '<', globalCutoff)
       if (customUserIds.length > 0) {
         // Exclude devices belonging to custom users
         query = query.whereNotIn(

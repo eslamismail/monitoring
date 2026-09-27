@@ -217,17 +217,31 @@ def get_device_path(device_id: int, device_name: str = None) -> str:
     folder_name = str(device_id)
     path = os.path.join(STORAGE_PATH, folder_name)
     try:
+        if os.path.exists(STORAGE_PATH) and not os.path.isdir(STORAGE_PATH):
+            logger.warning(f"STORAGE_PATH {STORAGE_PATH} is not a directory. Removing and recreating...")
+            os.remove(STORAGE_PATH)
+        os.makedirs(STORAGE_PATH, exist_ok=True)
+
         if not os.path.exists(path):
             logger.info(f"Creating storage directory for device {device_id}: {path}")
             os.makedirs(path, exist_ok=True)
         elif not os.path.isdir(path):
             logger.warning(f"Storage path {path} exists but is not a directory! Attempting to fix...")
-            os.remove(path)
+            if os.path.isfile(path) or os.path.islink(path):
+                os.remove(path)
+            elif os.path.isdir(path):
+                import shutil
+                shutil.rmtree(path)
             os.makedirs(path, exist_ok=True)
         return path
     except Exception as e:
         logger.error(f"Failed to ensure storage directory {path}: {e}")
+        try:
+            os.makedirs(path, exist_ok=True)
+        except Exception:
+            pass
         return path
+
 
 class MLEngine:
     def __init__(self):
