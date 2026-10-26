@@ -1137,7 +1137,7 @@ export default class DevicesService {
    * Get system logs for a device.
    */
   async getLogs(id: number, user: User, page: number = 1, limit: number = 50, search: string = '') {
-    const device = await Device.query().where('id', id).where('user_id', user.id).firstOrFail()
+    const device = await this.show(id, user)
 
     const service = this.protocol.resolve(device)
     return service.getLogs(device, page, limit, search)
