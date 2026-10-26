@@ -349,14 +349,14 @@ const getFlagEmoji = (countryCode?: string) => {
                   <div class="location-preview">
                     <div class="preview-overlay text-center">
                       <div class="text-h6 font-weight-bold white--text mb-2">
-                        {{ result.lat }}, {{ result.lon }}
+                        {{ result?.lat }}, {{ result?.lon }}
                       </div>
                       <v-btn
                         variant="flat"
                         color="white"
                         size="large"
                         prepend-icon="mdi-open-in-new"
-                        :href="`https://www.google.com/maps?q=${result.lat},${result.lon}`"
+                        :href="`https://www.google.com/maps?q=${result?.lat},${result?.lon}`"
                         target="_blank"
                         rounded="pill"
                       >
@@ -368,9 +368,9 @@ const getFlagEmoji = (countryCode?: string) => {
                         class="pulse-marker"
                         :style="{ left: '50%', top: '50%' }"
                       ></div>
-                      <v-icon size="80" color="primary" class="bg-icon"
-                        >mdi-map-marker-radius</v-icon
-                      >
+                      <v-icon size="80" color="primary" class="bg-icon">
+                        mdi-map-marker-radius
+                      </v-icon>
                     </div>
                   </div>
                 </v-col>
