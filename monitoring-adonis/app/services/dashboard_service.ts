@@ -2,10 +2,15 @@ import { inject } from '@adonisjs/core'
 import { IncidentStatus } from '../enums/incident_status.js'
 import db from '@adonisjs/lucid/services/db'
 import SettingsService from '#services/settings_service'
+import MetricCacheService from '#services/metric_cache_service'
+import { DateTime } from 'luxon'
 
 @inject()
 export default class DashboardService {
-  constructor(private settingsService: SettingsService) {}
+  constructor(
+    private settingsService: SettingsService,
+    private metricCacheService: MetricCacheService
+  ) {}
   async getStats(userId?: number | null) {
     try {
       const qb = db.from('devices')
@@ -48,8 +53,56 @@ export default class DashboardService {
         .if(userId, (q) => q.where('user_id', userId!))
       const deviceIds = deviceRows.map((d: any) => d.id)
 
-      let averages: any[] = []
-      if (deviceIds.length > 0) {
+      let avgCpu = 0
+      let avgMemory = 0
+      let avgDisk = 0
+      let avgActiveUsers = 0
+
+      let cachedCpuSum = 0
+      let cachedCpuCount = 0
+      let cachedMemSum = 0
+      let cachedMemCount = 0
+      let cachedDiskSum = 0
+      let cachedDiskCount = 0
+      let cachedUsersSum = 0
+      let cachedUsersCount = 0
+
+      for (const devId of deviceIds) {
+        const latest = this.metricCacheService.getLatest(devId)
+        if (latest) {
+          if (latest.cpu?.value !== undefined && !Number.isNaN(Number(latest.cpu.value))) {
+            cachedCpuSum += Number(latest.cpu.value)
+            cachedCpuCount++
+          }
+          if (latest.memory?.value !== undefined && !Number.isNaN(Number(latest.memory.value))) {
+            cachedMemSum += Number(latest.memory.value)
+            cachedMemCount++
+          }
+          if (
+            latest.active_users?.value !== undefined &&
+            !Number.isNaN(Number(latest.active_users.value))
+          ) {
+            cachedUsersSum += Number(latest.active_users.value)
+            cachedUsersCount++
+          }
+          if (latest.disk) {
+            const diskVals = Object.values(latest.disk)
+              .map((d: any) => Number(d?.value))
+              .filter((v) => !Number.isNaN(v))
+            if (diskVals.length > 0) {
+              cachedDiskSum += diskVals.reduce((a, b) => a + b, 0) / diskVals.length
+              cachedDiskCount++
+            }
+          }
+        }
+      }
+
+      if (cachedCpuCount > 0 || cachedMemCount > 0) {
+        avgCpu = cachedCpuCount > 0 ? cachedCpuSum / cachedCpuCount : 0
+        avgMemory = cachedMemCount > 0 ? cachedMemSum / cachedMemCount : 0
+        avgDisk = cachedDiskCount > 0 ? cachedDiskSum / cachedDiskCount : 0
+        avgActiveUsers = cachedUsersCount > 0 ? cachedUsersSum / cachedUsersCount : 0
+      } else if (deviceIds.length > 0) {
         const latestMetricIds = await db
           .from('metrics')
           .whereIn('device_id', deviceIds)
@@ -59,7 +112,7 @@ export default class DashboardService {
           .select(db.raw('MAX(id) as max_id'))
 
         if (latestMetricIds.length > 0) {
-          averages = await db
+          const averages = await db
             .from('metrics')
             .whereIn(
               'id',
@@ -68,19 +121,14 @@ export default class DashboardService {
             .select('metric_type')
             .select(db.raw('AVG(value) as avg_value'))
             .groupBy('metric_type')
+
+          for (const avgRow of averages) {
+            if (avgRow.metric_type === 'cpu') avgCpu = Number(avgRow.avg_value)
+            if (avgRow.metric_type === 'memory') avgMemory = Number(avgRow.avg_value)
+            if (avgRow.metric_type === 'disk') avgDisk = Number(avgRow.avg_value)
+            if (avgRow.metric_type === 'active_users') avgActiveUsers = Number(avgRow.avg_value)
+          }
         }
-      }
-
-      let avgCpu = 0
-      let avgMemory = 0
-      let avgDisk = 0
-      let avgActiveUsers = 0
-
-      for (const avgRow of averages) {
-        if (avgRow.metric_type === 'cpu') avgCpu = Number(avgRow.avg_value)
-        if (avgRow.metric_type === 'memory') avgMemory = Number(avgRow.avg_value)
-        if (avgRow.metric_type === 'disk') avgDisk = Number(avgRow.avg_value)
-        if (avgRow.metric_type === 'active_users') avgActiveUsers = Number(avgRow.avg_value)
       }
 
       let dataRange = null
@@ -147,32 +195,71 @@ export default class DashboardService {
       .preload('spec')
     const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000)
 
-    const deviceIds = devices.map((d) => d.id)
+    const metricsMap: Record<number, any[]> = {}
+    const missingDeviceIds: number[] = []
 
-    let allLatestMetrics: any[] = []
-    if (deviceIds.length > 0) {
+    for (const d of devices) {
+      const cached = this.metricCacheService.getLatest(d.id)
+      if (cached && Object.keys(cached).length > 0) {
+        const list: any[] = []
+        for (const [type, data] of Object.entries(cached)) {
+          if (
+            (type === 'disk' ||
+              type === 'custom' ||
+              type === 'database' ||
+              type.startsWith('network')) &&
+            typeof data === 'object' &&
+            data !== null
+          ) {
+            for (const [idfr, val] of Object.entries(data as Record<string, any>)) {
+              list.push({
+                device_id: d.id,
+                metric_type: type,
+                value: (val as any).value,
+                unit: (val as any).unit,
+                identifier: idfr,
+                collected_at: (val as any).collected_at,
+              })
+            }
+          } else if (data && typeof data === 'object') {
+            list.push({
+              device_id: d.id,
+              metric_type: type,
+              value: (data as any).value,
+              unit: (data as any).unit,
+              identifier: null,
+              collected_at: (data as any).collected_at,
+            })
+          }
+        }
+        metricsMap[d.id] = list
+      } else {
+        missingDeviceIds.push(d.id)
+      }
+    }
+
+    if (missingDeviceIds.length > 0) {
       const latestMetricIds = await db
         .from('metrics')
-        .whereIn('device_id', deviceIds)
+        .whereIn('device_id', missingDeviceIds)
         .where('collected_at', '>=', oneHourAgo)
         .groupBy('device_id', 'metric_type', 'identifier')
         .select(db.raw('MAX(id) as max_id'))
 
       if (latestMetricIds.length > 0) {
-        allLatestMetrics = await db
+        const dbMetrics = await db
           .from('metrics')
           .whereIn(
             'id',
             latestMetricIds.map((r: any) => r.max_id)
           )
           .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at')
-      }
-    }
 
-    const metricsMap: Record<number, any[]> = {}
-    for (const m of allLatestMetrics) {
-      if (!metricsMap[m.device_id]) metricsMap[m.device_id] = []
-      metricsMap[m.device_id].push(m)
+        for (const m of dbMetrics) {
+          if (!metricsMap[m.device_id]) metricsMap[m.device_id] = []
+          metricsMap[m.device_id].push(m)
+        }
+      }
     }
 
     return devices.map((device) => ({
@@ -195,6 +282,49 @@ export default class DashboardService {
 
       if (deviceIds.length === 0) return []
 
+      // 1. Try to aggregate from recent in-memory cache first
+      const sinceDateTime = DateTime.fromJSDate(since)
+      const cachedPoints: { metric_type: string; collected_at: string; value: number }[] = []
+
+      for (const devId of deviceIds) {
+        const recent = this.metricCacheService.getRecent(devId, sinceDateTime)
+        for (const m of recent) {
+          const type = m.metric_type as string
+          if (['cpu', 'memory', 'disk', 'active_users'].includes(type)) {
+            const dt =
+              m.collected_at instanceof DateTime
+                ? m.collected_at
+                : DateTime.fromISO(m.collected_at as any)
+            cachedPoints.push({
+              metric_type: type,
+              collected_at: dt.toFormat("yyyy-MM-dd'T'HH:mm:ss.000'Z'"),
+              value: Number(m.value),
+            })
+          }
+        }
+      }
+
+      if (cachedPoints.length > 0) {
+        const grouped: Record<string, { sum: number; count: number }> = {}
+        for (const p of cachedPoints) {
+          const key = `${p.metric_type}|${p.collected_at}`
+          if (!grouped[key]) grouped[key] = { sum: 0, count: 0 }
+          grouped[key].sum += p.value
+          grouped[key].count++
+        }
+        const cachedRows = Object.entries(grouped).map(([key, data]) => {
+          const [metric_type, collected_at] = key.split('|')
+          return {
+            metric_type,
+            collected_at,
+            avg_value: data.sum / data.count,
+          }
+        })
+        cachedRows.sort((a, b) => (a.collected_at > b.collected_at ? 1 : -1))
+        return cachedRows
+      }
+
+      // 2. Fallback to database query if cache has no points
       const rows = await db
         .from('metrics')
         .select('metric_type')

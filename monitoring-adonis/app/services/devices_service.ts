@@ -18,6 +18,7 @@ import logger from '@adonisjs/core/services/logger'
 import BroadcastService from '#services/broadcast_service'
 import DeviceDatabase from '#models/device_database'
 import { DeviceStatus } from '../enums/device_status.js'
+import MetricCacheService from '#services/metric_cache_service'
 
 import { escapeLikePattern } from '#helpers/string_helper'
 
@@ -29,7 +30,8 @@ export default class DevicesService {
     private mlPredictionService: MlPredictionService,
     private heavyLogging: HeavyLoggingService,
     private dockerService: DockerService,
-    private settingsService: SettingsService
+    private settingsService: SettingsService,
+    private metricCacheService: MetricCacheService
   ) {}
 
   /**
@@ -386,6 +388,33 @@ export default class DevicesService {
       })
     }
 
+    // Merge recent unpersisted metrics from in-memory cache
+    const recentCached = this.metricCacheService.getRecent(id, DateTime.now().minus({ hour: 1 }))
+    for (const m of recentCached) {
+      if (!metrics[m.metric_type]) metrics[m.metric_type] = []
+      const ts =
+        m.collected_at instanceof DateTime
+          ? m.collected_at.toMillis()
+          : new Date(m.collected_at).getTime()
+      metrics[m.metric_type].push({
+        value: Number(m.value),
+        collected_at: ts,
+        identifier: m.identifier || undefined,
+      })
+    }
+
+    // Sort and deduplicate by collected_at and identifier
+    for (const type of Object.keys(metrics)) {
+      metrics[type].sort((a, b) => a.collected_at - b.collected_at)
+      metrics[type] = metrics[type].filter(
+        (item, index, self) =>
+          index ===
+          self.findIndex(
+            (t) => t.collected_at === item.collected_at && t.identifier === item.identifier
+          )
+      )
+    }
+
     const latestForensicId = forensicIncident ? forensicIncident.id : null
     const openIncidentsCount = Number(openIncidentsRes[0]?.$extras?.total || 0)
     const acknowledgedIncidentsCount = Number(acknowledgedIncidentsRes[0]?.$extras?.total || 0)
@@ -412,18 +441,35 @@ export default class DevicesService {
   }
 
   /**
-   * Batch version of getLatestMetricsById to avoid N+1 queries
+   * Batch version of getLatestMetricsById to avoid N+1 queries.
+   * Checks in-memory cache first, falling back to database for any cold/missing devices.
    */
   async getLatestMetricsForDevices(ids: number[]): Promise<Record<number, Record<string, any>>> {
     if (ids.length === 0) return {}
 
+    const result: Record<number, Record<string, any>> = {}
+    const missingIds: number[] = []
+
+    for (const id of ids) {
+      const cached = this.metricCacheService.getLatest(id)
+      if (cached && Object.keys(cached).length > 0) {
+        result[id] = cached
+      } else {
+        missingIds.push(id)
+      }
+    }
+
+    if (missingIds.length === 0) {
+      return result
+    }
+
     const latestIds = await db
       .from('metrics')
-      .whereIn('device_id', ids)
+      .whereIn('device_id', missingIds)
       .groupBy('device_id', 'metric_type', 'identifier')
       .select(db.raw('MAX(id) as max_id'))
 
-    if (latestIds.length === 0) return {}
+    if (latestIds.length === 0) return result
 
     const rows = await Metric.query()
       .whereIn(
@@ -432,7 +478,6 @@ export default class DevicesService {
       )
       .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at', 'metadata')
 
-    const result: Record<number, Record<string, any>> = {}
     for (const m of rows) {
       if (!result[m.device_id]) result[m.device_id] = {}
 
@@ -457,6 +502,14 @@ export default class DevicesService {
         result[m.device_id][type] = data
       }
     }
+
+    // Prime cache with loaded values
+    for (const id of missingIds) {
+      if (result[id]) {
+        this.metricCacheService.primeLatest(id, result[id])
+      }
+    }
+
     return result
   }
 

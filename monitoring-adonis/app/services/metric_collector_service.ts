@@ -17,9 +17,9 @@ import { DeviceSpecs } from '#services/collectors/collector_interface'
 import logger from '@adonisjs/core/services/logger'
 import pMap from 'p-map'
 import db from '@adonisjs/lucid/services/db'
-import Metric from '#models/metric'
 import DeviceSpec from '#models/device_spec'
 import DockerService from '#services/docker_service'
+import MetricCacheService from '#services/metric_cache_service'
 
 @inject()
 export default class MetricCollectorService {
@@ -37,6 +37,7 @@ export default class MetricCollectorService {
   /* ── Circuit breaker state ──────────────────────── */
   private circuitBreakers = new Map<number, { failures: number; lastFailure: number }>()
   private activePolls = new Set<number>()
+  private lastCleanupAt = 0
 
   constructor(
     private factory: MetricCollectorFactory,
@@ -48,7 +49,8 @@ export default class MetricCollectorService {
     private dashboardService: DashboardService,
     private broadcastService: BroadcastService,
     private protocol: ProtocolResolver,
-    private dockerService: DockerService
+    private dockerService: DockerService,
+    private metricCacheService: MetricCacheService
   ) {}
 
   /* ── Timeout helper ─────────────────────────────── */
@@ -263,8 +265,9 @@ export default class MetricCollectorService {
           })
 
           if (validMetrics.length > 0) {
-            const savedMetrics = await Metric.createMany(validMetrics)
-            await this.alertEngine.evaluateDevice(device, savedMetrics)
+            // Buffer collected metrics in memory cache instead of direct DB insert on each poll
+            this.metricCacheService.buffer(validMetrics)
+            await this.alertEngine.evaluateDevice(device, validMetrics)
           }
 
           // Use filtered metrics for broadcast
@@ -494,12 +497,8 @@ export default class MetricCollectorService {
           await this.emitDashboardUpdate(device)
         }
 
-        // Persist the offline metric so history is recorded
-        try {
-          await Metric.create(fakeMetric)
-        } catch (err: any) {
-          logger.error(`Failed to save offline metric for device ${device.id}: ${err.message}`)
-        }
+        // Buffer the offline metric so it is recorded in history on next flush
+        this.metricCacheService.buffer(fakeMetric)
 
         await this.broadcastService.emit(`room:device:${device.id}`, `device.updated`, {
           device_id: device.id,
@@ -642,9 +641,16 @@ export default class MetricCollectorService {
 
   /**
    * Delete metrics older than `data_retention_days` (from settings, default 30 days).
+   * Throttled to run at most once per hour instead of every poll cycle.
    */
   private async cleanupOldMetrics(): Promise<void> {
+    const ONE_HOUR_MS = 60 * 60 * 1000
+    if (Date.now() - this.lastCleanupAt < ONE_HOUR_MS) {
+      return
+    }
+
     try {
+      this.lastCleanupAt = Date.now()
       const retentionDays = await this.settingsService.get<number>('data_retention_days', 30)
       const cutoff = DateTime.now().minus({ days: retentionDays }).toFormat('yyyy-MM-dd HH:mm:ss')
 

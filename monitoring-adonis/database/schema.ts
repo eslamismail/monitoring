@@ -7,6 +7,17 @@
 import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
+export class AddUiSettingsToUserSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'updatedAt'] as const
+  $columns = AddUiSettingsToUserSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class AlertSchema extends BaseModel {
   static $columns = ['createdAt', 'duration', 'id', 'identifier', 'isActive', 'metricType', 'name', 'operator', 'severity', 'threshold', 'updatedAt', 'userId'] as const
   $columns = AlertSchema.$columns

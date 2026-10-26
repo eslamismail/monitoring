@@ -5,6 +5,7 @@ import cron from 'node-cron'
 // Static Imports
 import Device from '#models/device'
 import MetricCollectorService from '#services/metric_collector_service'
+import MetricCacheService from '#services/metric_cache_service'
 import MlPredictionService from '#services/ml_prediction_service'
 import SettingsService from '#services/settings_service'
 import { DeviceStatus } from '../app/enums/device_status.js'
@@ -13,9 +14,10 @@ import { DeviceStatus } from '../app/enums/device_status.js'
  * Provider to handle background tasks using node-cron.
  *
  * Orchestrates:
- * 1. Metric Collection: High-frequency polling of external devices.
- * 2. Background Prediction: Periodic AI forecasting for active devices.
- * 3. AI Training Cycle: Triggering model retraining based on stale data.
+ * 1. Metric Collection: High-frequency polling of external devices (saved to in-memory cache).
+ * 2. Cached Metrics Persistence: Batch saving raw collected metrics to MySQL every 5 minutes.
+ * 3. Background Prediction: Periodic AI forecasting for active devices.
+ * 4. AI Training Cycle: Triggering model retraining based on stale data.
  */
 export default class CollectorProvider {
   constructor(protected app: ApplicationService) {}
@@ -24,8 +26,6 @@ export default class CollectorProvider {
   private isAiTraining = false
   private isCollecting = false
   private isPredicting = false
-
-
 
   private sleep(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms))
@@ -42,19 +42,33 @@ export default class CollectorProvider {
   }
 
   /**
+   * Called during application graceful shutdown.
+   * Flushes any remaining metrics in the cache buffer to MySQL.
+   */
+  async shutdown() {
+    try {
+      const metricCache = await this.app.container.make(MetricCacheService)
+      await metricCache.flush()
+    } catch {
+      // ignore shutdown flush errors
+    }
+  }
+
+  /**
    * Registers all cron jobs and initializes service dependencies.
    */
   private async initScheduler() {
     const logger = await this.app.container.make('logger')
     const collector = await this.app.container.make(MetricCollectorService)
     const mlService = await this.app.container.make(MlPredictionService)
+    const metricCache = await this.app.container.make(MetricCacheService)
 
     logger.info('[CollectorProvider] Initializing Professional Task Scheduler (node-cron)...')
 
     /**
      * JOB 1: Metric Collection
      * Frequency: Every 10 seconds.
-     * Polls all devices for CPU, Memory, Disk, etc.
+     * Polls all devices for CPU, Memory, Disk, etc., and stores into cache.
      */
     cron.schedule('*/10 * * * * *', async () => {
       if (this.isCollecting) return
@@ -70,7 +84,20 @@ export default class CollectorProvider {
     })
 
     /**
-     * JOB 2: Background Prediction
+     * JOB 2: Flush Cached Metrics to Database
+     * Frequency: Every 5 minutes.
+     * Batch inserts all raw collected metrics accumulated in cache into MySQL.
+     */
+    cron.schedule('*/5 * * * *', async () => {
+      try {
+        await metricCache.flush()
+      } catch (error: any) {
+        logger.error(`[CollectorProvider] Metrics Flush error: ${error.message}`)
+      }
+    })
+
+    /**
+     * JOB 3: Background Prediction
      * Frequency: Every 15 minutes.
      * Ensures all active devices have fresh AI insights even if no one is viewing them.
      */
@@ -93,7 +120,7 @@ export default class CollectorProvider {
     })
 
     /**
-     * JOB 3: AI Training Check
+     * JOB 4: AI Training Check
      * Frequency: Every minute.
      * Identifies devices that need model retraining based on the system interval.
      */
