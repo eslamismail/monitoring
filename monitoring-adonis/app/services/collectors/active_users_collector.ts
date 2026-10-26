@@ -78,7 +78,7 @@ export default class ActiveUsersCollector implements MetricCollector {
       const batchResults =
         ipsToLookup.length > 0 ? await this.ipService.batchLookup(ipsToLookup) : new Map()
 
-      // 3. Prepare data for database update
+      // 3. Prepare data for database insertion
       const now = DateTime.now()
       const syncData = connections
         .filter((conn) => conn.ip && conn.ip !== 'unknown' && !this.ipService.isPrivate(conn.ip))
@@ -97,7 +97,7 @@ export default class ActiveUsersCollector implements MetricCollector {
           ].includes(s)
         })
         .map((conn) => {
-          let geoData = {}
+          let geoData: any = {}
           const cached = existingGeoCache.get(conn.ip)
           if (cached) {
             geoData = cached
@@ -105,49 +105,65 @@ export default class ActiveUsersCollector implements MetricCollector {
             const lookup = batchResults.get(conn.ip)
             if (lookup) {
               geoData = {
-                city: lookup.city,
-                region: lookup.regionName,
-                country: lookup.country,
-                country_code: lookup.countryCode,
-                isp: lookup.isp,
-                reverse_dns: lookup.reverse,
-                latitude: lookup.lat,
-                longitude: lookup.lon,
+                city: lookup.city || null,
+                region: lookup.regionName || null,
+                country: lookup.country || null,
+                country_code: lookup.countryCode || null,
+                isp: lookup.isp || null,
+                reverse_dns: lookup.reverse || null,
+                latitude: lookup.lat !== undefined ? lookup.lat : null,
+                longitude: lookup.lon !== undefined ? lookup.lon : null,
               }
             }
           }
 
           return {
-            search: {
-              device_id: device.id,
-              ip_address: conn.ip,
-              local_port: Number(conn.local_port) || 0,
-              remote_port: Number(conn.remote_port) || 0,
-              protocol: conn.protocol,
-            },
-            values: {
-              ...geoData,
-              state: conn.state,
-              process_name: conn.process_name,
-              last_access: now,
-              is_active: true,
-            },
+            device_id: device.id,
+            ip_address: conn.ip,
+            local_port: Number(conn.local_port) || 0,
+            remote_port: Number(conn.remote_port) || 0,
+            protocol: conn.protocol || null,
+            city: geoData.city || null,
+            region: geoData.region || null,
+            country: geoData.country || null,
+            country_code: geoData.country_code || null,
+            isp: geoData.isp || null,
+            reverse_dns: geoData.reverse_dns || null,
+            latitude: geoData.latitude !== undefined ? geoData.latitude : null,
+            longitude: geoData.longitude !== undefined ? geoData.longitude : null,
+            state: conn.state || null,
+            process_name: conn.process_name || null,
+            last_access: now,
+            is_active: true,
           }
         })
 
-      // 4. Synchronize with database with retry on deadlock
+      // Deduplicate connections by composite unique key (ip_address, local_port, remote_port, protocol)
+      const uniqueRecordsMap = new Map<string, any>()
+      for (const item of syncData) {
+        const key = `${item.ip_address}_${item.local_port}_${item.remote_port}_${item.protocol}`
+        if (!uniqueRecordsMap.has(key)) {
+          uniqueRecordsMap.set(key, item)
+        }
+      }
+      const recordsToInsert = Array.from(uniqueRecordsMap.values())
+
+      // 4. Synchronize with database: delete old connections for this device and insert current active connections
       let retries = 3
       while (retries > 0) {
         try {
           await db.transaction(async (trx) => {
-            // Instead of deleting, mark all current connections for this device as inactive to save history
+            // Delete all previous connections for this device so only currently active connections remain
             await DeviceActiveUser.query({ client: trx })
               .where('device_id', device.id)
-              .update({ is_active: false })
+              .delete()
 
-            // Update or create active entries
-            for (const item of syncData) {
-              await DeviceActiveUser.updateOrCreate(item.search, item.values, { client: trx })
+            // Insert new active connections in chunks
+            if (recordsToInsert.length > 0) {
+              for (let i = 0; i < recordsToInsert.length; i += 100) {
+                const chunk = recordsToInsert.slice(i, i + 100)
+                await DeviceActiveUser.createMany(chunk, { client: trx })
+              }
             }
           })
           break // Success

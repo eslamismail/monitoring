@@ -981,7 +981,7 @@ export default class DevicesService {
 
     const qb = DeviceActiveUser.query()
       .where('device_id', id)
-      .orderBy('is_active', 'desc')
+      .where('is_active', true)
       .orderBy('last_access', 'desc')
 
     if (query.search) {
