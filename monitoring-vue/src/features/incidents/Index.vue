@@ -9,6 +9,7 @@ import FilterBar from "@common/FilterBar.vue";
 import { useDeviceStatus } from "@composables/useDeviceStatus";
 import { incidentService, deviceService } from "@api";
 import { useSocket } from "@composables/useSocket";
+import { useMonitoringStore } from "@stores/monitoring";
 import { formatRelativeTime } from "@utils/format";
 import type { Incident, PaginatedResponse } from "@types";
 
@@ -16,6 +17,7 @@ const router = useRouter();
 const route = useRoute();
 const { getSeverityIcon, getIncidentStatusIcon } = useDeviceStatus();
 const { on } = useSocket();
+const monitoringStore = useMonitoringStore();
 
 const incidents = ref<PaginatedResponse<Incident>>({
   data: [],
@@ -76,6 +78,7 @@ const fetchData = async (page = 1) => {
       acknowledged: statsRes.acknowledged,
       resolved: statsRes.resolved_24h,
     };
+    monitoringStore.setOpenIncidentsCount(Number(statsRes.open ?? 0));
     if (devicesRes) devices.value = devicesRes.data || devicesRes;
   } catch (err) {
   } finally {
@@ -122,6 +125,7 @@ const onIncidentUpdated = (event: any) => {
     stats.value.open = event.stats.open;
     stats.value.acknowledged = event.stats.acknowledged;
     stats.value.resolved = event.stats.resolved_24h;
+    monitoringStore.setOpenIncidentsCount(Number(event.stats.open ?? 0));
   }
 };
 
@@ -173,14 +177,75 @@ watch(
 );
 
 const acknowledgeIncident = async (id: number | string) => {
+  const numericId = typeof id === "string" ? parseInt(id, 10) : id;
+  const idx = incidents.value.data.findIndex((inc) => inc.id === numericId);
+  const prevStatus = idx !== -1 ? incidents.value.data[idx].status : null;
+
+  // Immediate optimistic update
+  if (idx !== -1) {
+    if (filterStatus.value && filterStatus.value !== "acknowledged") {
+      incidents.value.data.splice(idx, 1);
+    } else {
+      incidents.value.data[idx].status = "acknowledged";
+    }
+  }
+  if (prevStatus === "open") {
+    stats.value.open = Math.max(0, stats.value.open - 1);
+    stats.value.acknowledged = (stats.value.acknowledged || 0) + 1;
+    monitoringStore.decrementOpenIncidents();
+  }
+
   try {
-    await incidentService.acknowledge(id);
-  } catch (err: any) {}
+    const res = await incidentService.acknowledge(id);
+    if (res?.stats) {
+      stats.value.open = res.stats.open;
+      stats.value.acknowledged = res.stats.acknowledged;
+      stats.value.resolved = res.stats.resolved_24h;
+      monitoringStore.setOpenIncidentsCount(Number(res.stats.open ?? 0));
+    } else {
+      await monitoringStore.fetchOpenIncidentsCount();
+    }
+  } catch (err: any) {
+    fetchData(incidents.value.meta?.current_page || 1);
+    monitoringStore.fetchOpenIncidentsCount();
+  }
 };
+
 const resolveIncident = async (id: number | string) => {
+  const numericId = typeof id === "string" ? parseInt(id, 10) : id;
+  const idx = incidents.value.data.findIndex((inc) => inc.id === numericId);
+  const prevStatus = idx !== -1 ? incidents.value.data[idx].status : null;
+
+  // Immediate optimistic update
+  if (idx !== -1) {
+    if (filterStatus.value && filterStatus.value !== "resolved") {
+      incidents.value.data.splice(idx, 1);
+    } else {
+      incidents.value.data[idx].status = "resolved";
+    }
+  }
+  if (prevStatus === "open") {
+    stats.value.open = Math.max(0, stats.value.open - 1);
+    monitoringStore.decrementOpenIncidents();
+  } else if (prevStatus === "acknowledged") {
+    stats.value.acknowledged = Math.max(0, stats.value.acknowledged - 1);
+  }
+  stats.value.resolved = (stats.value.resolved || 0) + 1;
+
   try {
-    await incidentService.resolve(id);
-  } catch (err: any) {}
+    const res = await incidentService.resolve(id);
+    if (res?.stats) {
+      stats.value.open = res.stats.open;
+      stats.value.acknowledged = res.stats.acknowledged;
+      stats.value.resolved = res.stats.resolved_24h;
+      monitoringStore.setOpenIncidentsCount(Number(res.stats.open ?? 0));
+    } else {
+      await monitoringStore.fetchOpenIncidentsCount();
+    }
+  } catch (err: any) {
+    fetchData(incidents.value.meta?.current_page || 1);
+    monitoringStore.fetchOpenIncidentsCount();
+  }
 };
 const onPageChange = (page: number) => {
   router.push({ query: { ...route.query, page: page.toString() } });

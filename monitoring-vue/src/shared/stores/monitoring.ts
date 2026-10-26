@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { useNotificationStore, type NotificationType } from "./notification";
 import type { Device, DashboardStats, Incident } from "@types";
+import axios from "@utils/axios";
 
 export const useMonitoringStore = defineStore("monitoring", {
   state: () => ({
@@ -65,8 +66,21 @@ export const useMonitoringStore = defineStore("monitoring", {
     incrementOpenIncidents() {
       this.openIncidentsCount += 1;
     },
+    decrementOpenIncidents(n = 1) {
+      this.openIncidentsCount = Math.max(0, this.openIncidentsCount - n);
+    },
     clearOpenIncidentsCount() {
       this.openIncidentsCount = 0;
+    },
+    async fetchOpenIncidentsCount() {
+      try {
+        const res = await axios.get("/incidents/stats");
+        const stats = res?.data ?? res;
+        this.setOpenIncidentsCount(Number(stats?.open ?? 0));
+        return stats;
+      } catch {
+        // silently ignore — stale count is acceptable
+      }
     },
     showSnackbar(
       message: string,

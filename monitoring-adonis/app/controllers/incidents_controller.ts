@@ -63,7 +63,8 @@ export default class IncidentsController extends BaseController {
     const user = ctx.auth.getUserOrFail() as User
     const { notes } = await ctx.request.validateUsing(updateIncidentStatusValidator)
     const result = await this.incidentsService.acknowledge(ctx.params.id, user, notes)
-    return this.success(ctx, result, 'Incident acknowledged')
+    const stats = await this.incidentsService.getStats(user)
+    return this.success(ctx, { ...result.serialize(), stats }, 'Incident acknowledged')
   }
 
   /**
@@ -73,7 +74,8 @@ export default class IncidentsController extends BaseController {
     const user = ctx.auth.getUserOrFail() as User
     const { notes } = await ctx.request.validateUsing(updateIncidentStatusValidator)
     const result = await this.incidentsService.resolve(ctx.params.id, user, notes)
-    return this.success(ctx, result, 'Incident resolved')
+    const stats = await this.incidentsService.getStats(user)
+    return this.success(ctx, { ...result.serialize(), stats }, 'Incident resolved')
   }
 
   /**

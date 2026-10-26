@@ -27,11 +27,12 @@ export default class IncidentsService {
    * Get incident statistics: open, acknowledged, resolved in last 24h.
    * Uses a single aggregation query instead of three separate count queries.
    */
-  async getStats(user: User) {
+  async getStats(user?: User) {
     const twentyFourHoursAgo = DateTime.now().minus({ hours: 24 }).toJSDate()
 
     const qb = db.from('incidents').whereNull('parent_id')
     if (
+      user &&
       !(await user.hasRole('admin')) &&
       !(await user.hasRole('super_admin')) &&
       !(await user.hasRole('superadmin'))
@@ -173,6 +174,53 @@ export default class IncidentsService {
   }
 
   /**
+   * Broadcast incident update to all relevant subscribers:
+   * - The user who triggered the update (e.g. admin or operator)
+   * - The device / incident owner (if different)
+   * - The admin room so all connected dashboards and sidebars update immediately
+   */
+  async broadcastIncidentUpdate(inc: Incident, user: User) {
+    const isAdmin =
+      (await user.hasRole('admin')) ||
+      (await user.hasRole('super_admin')) ||
+      (await user.hasRole('superadmin'))
+
+    const userStats = await this.getStats(user)
+    const globalStats = isAdmin ? userStats : await this.getStats()
+
+    // 1. Emit to the user performing the action
+    await this.broadcastService.emitToUser(user.id, 'incident.updated', {
+      incident_id: inc.id,
+      status: inc.status,
+      device_id: inc.device_id,
+      user_id: user.id,
+      stats: userStats,
+    })
+
+    // 2. Emit to the incident owner if different from the acting user
+    if (inc.user_id != null && inc.user_id !== user.id) {
+      const owner = await User.find(inc.user_id)
+      const ownerStats = owner ? await this.getStats(owner) : userStats
+      await this.broadcastService.emitToUser(inc.user_id, 'incident.updated', {
+        incident_id: inc.id,
+        status: inc.status,
+        device_id: inc.device_id,
+        user_id: inc.user_id,
+        stats: ownerStats,
+      })
+    }
+
+    // 3. Emit to all admins
+    await this.broadcastService.emit('room:admin', 'incident.updated', {
+      incident_id: inc.id,
+      status: inc.status,
+      device_id: inc.device_id,
+      user_id: inc.user_id,
+      stats: globalStats,
+    })
+  }
+
+  /**
    * Acknowledge an incident.
    */
   async acknowledge(id: number, user: User, notes?: string) {
@@ -189,16 +237,7 @@ export default class IncidentsService {
       acknowledged_by: user.id,
     })
 
-    const stats = await this.getStats(user)
-    if (inc.user_id != null) {
-      await this.broadcastService.emitToUser(inc.user_id, 'incident.updated', {
-        incident_id: inc.id,
-        status: inc.status,
-        device_id: inc.device_id,
-        user_id: inc.user_id,
-        stats: stats,
-      })
-    }
+    await this.broadcastIncidentUpdate(inc, user)
 
     if (inc.device) {
       await this.alertEngine.updateDeviceStatus(inc.device)
@@ -222,16 +261,7 @@ export default class IncidentsService {
       resolved_at: new Date(),
     })
 
-    const stats = await this.getStats(user)
-    if (inc.user_id != null) {
-      await this.broadcastService.emitToUser(inc.user_id, 'incident.updated', {
-        incident_id: inc.id,
-        status: inc.status,
-        device_id: inc.device_id,
-        user_id: inc.user_id,
-        stats: stats,
-      })
-    }
+    await this.broadcastIncidentUpdate(inc, user)
 
     if (inc.device) {
       await this.alertEngine.updateDeviceStatus(inc.device)

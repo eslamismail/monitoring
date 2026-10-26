@@ -38,8 +38,12 @@ async function isRoomJoinAllowed(user: User, room: string): Promise<boolean> {
     return true
   }
 
-  if (room === 'admin:logs') {
-    return true
+  if (room === 'admin:logs' || room === 'room:admin') {
+    const isAdmin =
+      (await user.hasRole('admin')) ||
+      (await user.hasRole('super_admin')) ||
+      (await user.hasRole('superadmin'))
+    return isAdmin
   }
 
   const deviceMatch = /^room:device:(\d+)$/.exec(room)
@@ -196,6 +200,15 @@ class WsService {
       await socket.join(userRoom)
       const subscriptions = socket.data.subscriptions as Set<string>
       subscriptions.add(userRoom)
+
+      const isAdmin =
+        (await user.hasRole('admin')) ||
+        (await user.hasRole('super_admin')) ||
+        (await user.hasRole('superadmin'))
+      if (isAdmin) {
+        await socket.join('room:admin')
+        subscriptions.add('room:admin')
+      }
 
       socket.on('join', async (room: unknown, ack?: (err?: Error) => void) => {
         if (typeof room !== 'string') {

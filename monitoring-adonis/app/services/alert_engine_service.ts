@@ -102,6 +102,7 @@ export default class AlertEngineService {
             notes: 'Auto-resolved: condition cleared',
           })
 
+        const globalStats = await this.getIncidentStats(null)
         if (device.user_id != null) {
           const stats = await this.getIncidentStats(device.user_id)
           await this.broadcastService.emitToUser(device.user_id, 'incident.updated', {
@@ -112,6 +113,13 @@ export default class AlertEngineService {
             stats,
           })
         }
+        await this.broadcastService.emit('room:admin', 'incident.updated', {
+          incident_id: inc.id,
+          status: inc.status,
+          device_id: inc.device_id,
+          user_id: device.user_id,
+          stats: globalStats,
+        })
 
         logger.info(
           `Auto-resolved incident ${inc.id} (and its children) for alert=${alert.id} device=${device.id}`
@@ -168,14 +176,24 @@ export default class AlertEngineService {
 
       if (wasResolved) {
         await this.emitIncidentNotifications(parent, device, alert)
-      } else if (device.user_id) {
-        const stats = await this.getIncidentStats(device.user_id)
-        await this.broadcastService.emitToUser(device.user_id, 'incident.updated', {
+      } else {
+        const globalStats = await this.getIncidentStats(null)
+        if (device.user_id) {
+          const stats = await this.getIncidentStats(device.user_id)
+          await this.broadcastService.emitToUser(device.user_id, 'incident.updated', {
+            incident_id: parent.id,
+            status: parent.status,
+            device_id: parent.device_id,
+            user_id: device.user_id,
+            stats,
+          })
+        }
+        await this.broadcastService.emit('room:admin', 'incident.updated', {
           incident_id: parent.id,
           status: parent.status,
           device_id: parent.device_id,
           user_id: device.user_id,
-          stats,
+          stats: globalStats,
         })
       }
       return child
@@ -205,6 +223,7 @@ export default class AlertEngineService {
     if (device.user_id) {
       await this.broadcastService.emitToUser(device.user_id, 'alert.triggered', alertPayload)
     }
+    await this.broadcastService.emit('room:admin', 'alert.triggered', alertPayload)
 
     // Fire email notification asynchronously
     this.mailService
@@ -215,6 +234,7 @@ export default class AlertEngineService {
         )
       )
 
+    const globalStats = await this.getIncidentStats(null)
     if (device.user_id) {
       const stats = await this.getIncidentStats(device.user_id)
       await this.broadcastService.emitToUser(device.user_id, 'incident.updated', {
@@ -225,6 +245,13 @@ export default class AlertEngineService {
         stats,
       })
     }
+    await this.broadcastService.emit('room:admin', 'incident.updated', {
+      incident_id: incident.id,
+      status: incident.status,
+      device_id: incident.device_id,
+      user_id: device.user_id,
+      stats: globalStats,
+    })
   }
 
   /**
@@ -337,24 +364,26 @@ export default class AlertEngineService {
   /**
    * Get incident stats for broadcasting (matches IncidentsService.getStats format).
    */
-  private async getIncidentStats(userId: number) {
+  private async getIncidentStats(userId?: number | null) {
+    const qbOpen = Incident.query().whereNull('parent_id').where('status', IncidentStatus.OPEN)
+    const qbAck = Incident.query()
+      .whereNull('parent_id')
+      .where('status', IncidentStatus.ACKNOWLEDGED)
+    const qbResolved = Incident.query()
+      .whereNull('parent_id')
+      .where('status', IncidentStatus.RESOLVED)
+      .where('resolved_at', '>=', DateTime.now().minus({ hours: 24 }).toJSDate())
+
+    if (userId != null) {
+      qbOpen.where('user_id', userId)
+      qbAck.where('user_id', userId)
+      qbResolved.where('user_id', userId)
+    }
+
     const [openRes, ackRes, resolvedRes] = await Promise.all([
-      Incident.query()
-        .where('user_id', userId)
-        .whereNull('parent_id')
-        .where('status', IncidentStatus.OPEN)
-        .count('* as total'),
-      Incident.query()
-        .where('user_id', userId)
-        .whereNull('parent_id')
-        .where('status', IncidentStatus.ACKNOWLEDGED)
-        .count('* as total'),
-      Incident.query()
-        .where('user_id', userId)
-        .whereNull('parent_id')
-        .where('status', IncidentStatus.RESOLVED)
-        .where('resolved_at', '>=', DateTime.now().minus({ hours: 24 }).toJSDate())
-        .count('* as total'),
+      qbOpen.count('* as total'),
+      qbAck.count('* as total'),
+      qbResolved.count('* as total'),
     ])
 
     const open = Number(openRes[0].$extras.total)

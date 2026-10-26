@@ -2,15 +2,19 @@
 import { ref, computed, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { incidentService } from "@api";
+import { useMonitoringStore } from "@stores/monitoring";
 import { formatDateTime, formatRelativeTime } from "@utils/format";
 import type { Incident } from "@types";
 
 const route = useRoute();
 const router = useRouter();
+const monitoringStore = useMonitoringStore();
 
 const incident = ref<Incident | null>(null);
 const history = ref<Incident[]>([]);
 const loading = ref(true);
+const acknowledging = ref(false);
+const resolving = ref(false);
 
 const fetchData = async () => {
   try {
@@ -33,17 +37,50 @@ onMounted(() => fetchData());
 const acknowledge = async () => {
   try {
     if (!incident.value) return;
-    await incidentService.acknowledge(incident.value.id);
+    acknowledging.value = true;
+    const prevStatus = incident.value.status;
+    incident.value.status = "acknowledged";
+    if (prevStatus === "open") {
+      monitoringStore.decrementOpenIncidents();
+    }
+    const res = await incidentService.acknowledge(incident.value.id);
+    if (res?.stats) {
+      monitoringStore.setOpenIncidentsCount(Number(res.stats.open ?? 0));
+    } else {
+      await monitoringStore.fetchOpenIncidentsCount();
+    }
     fetchData();
-  } catch (err: any) {}
+  } catch (err: any) {
+    fetchData();
+    monitoringStore.fetchOpenIncidentsCount();
+  } finally {
+    acknowledging.value = false;
+  }
 };
 
 const resolve = async () => {
   try {
     if (!incident.value) return;
-    await incidentService.resolve(incident.value.id);
+    resolving.value = true;
+    const prevStatus = incident.value.status;
+    incident.value.status = "resolved";
+    incident.value.resolved_at = new Date().toISOString();
+    if (prevStatus === "open") {
+      monitoringStore.decrementOpenIncidents();
+    }
+    const res = await incidentService.resolve(incident.value.id);
+    if (res?.stats) {
+      monitoringStore.setOpenIncidentsCount(Number(res.stats.open ?? 0));
+    } else {
+      await monitoringStore.fetchOpenIncidentsCount();
+    }
     fetchData();
-  } catch (err: any) {}
+  } catch (err: any) {
+    fetchData();
+    monitoringStore.fetchOpenIncidentsCount();
+  } finally {
+    resolving.value = false;
+  }
 };
 
 const isForensicAvailable = (msg: string) => {

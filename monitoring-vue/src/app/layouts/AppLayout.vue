@@ -9,7 +9,6 @@ import { useMonitoringStore } from "@stores/monitoring";
 import { useSocketStore } from "@stores/socket";
 import { useSocket } from "@composables/useSocket";
 import socketInstance from "@utils/socket";
-import axios from "@utils/axios";
 import BrandLogo from "@shared/components/BrandLogo.vue";
 import { MAIN_NAV_ITEMS, MANAGEMENT_NAV_ITEMS } from "@constants/navigation";
 
@@ -83,16 +82,18 @@ const playNotificationSound = () => {
 };
 
 const fetchIncidentsCount = async () => {
-  try {
-    const res = await axios.get("/incidents/stats");
-    // axios interceptor returns unified envelope: { status, data, message, meta }
-    // data field holds: { open, acknowledged, resolved_24h, total_active }
-    const stats = res?.data ?? res;
-    monitoringStore.setOpenIncidentsCount(Number(stats?.open ?? 0));
-  } catch {
-    // silently ignore — stale count is acceptable
-  }
+  await monitoringStore.fetchOpenIncidentsCount();
 };
+
+// Refresh incidents badge count whenever user visits incidents pages
+watch(
+  () => route.name,
+  (name) => {
+    if (name === "incidents.index" || name === "incidents.show") {
+      monitoringStore.fetchOpenIncidentsCount();
+    }
+  },
+);
 
 // Watch for app name changes to update page title
 watch(
@@ -165,8 +166,10 @@ onMounted(async () => {
 
     on("incident.updated", (event: any) => {
       // Authoritative count from backend always wins
-      if (event.stats != null) {
-        monitoringStore.setOpenIncidentsCount(event.stats.open ?? 0);
+      if (event?.stats != null && event.stats.open != null) {
+        monitoringStore.setOpenIncidentsCount(Number(event.stats.open));
+      } else {
+        monitoringStore.fetchOpenIncidentsCount();
       }
     });
 
