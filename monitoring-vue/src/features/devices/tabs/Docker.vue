@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, inject, computed } from "vue";
+import { ref, onMounted, inject, computed, watch } from "vue";
 import axios from "@utils/axios";
 import ConfirmDialog from "@base/ConfirmDialog.vue";
 import { useSocket } from "@composables/useSocket";
@@ -163,19 +163,28 @@ const formatPorts = (ports) => {
 
 onMounted(() => {
   fetchMetrics();
-  if (device.value?.id) {
-    join(`room:device:${device.value.id}`);
-    on("docker_metrics_update", (data) => {
-      if (data.device_id === device.value.id) {
-        updateContainers(data.containers);
+
+  on("docker_metrics_update", (data) => {
+    if (device.value?.id && String(data.device_id) === String(device.value.id)) {
+      updateContainers(data.containers);
+    }
+  });
+
+  on("container:status_changed", (data) => {
+    if (device.value?.id && String(data.deviceId) === String(device.value.id)) {
+      handleStatusChange(data);
+    }
+  });
+
+  watch(
+    () => device.value?.id,
+    (devId) => {
+      if (devId) {
+        join(`room:device:${devId}`);
       }
-    });
-    on("container:status_changed", (data) => {
-      if (data.deviceId === device.value.id) {
-        handleStatusChange(data);
-      }
-    });
-  }
+    },
+    { immediate: true },
+  );
 });
 </script>
 

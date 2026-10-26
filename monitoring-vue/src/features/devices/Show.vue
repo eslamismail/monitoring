@@ -61,7 +61,7 @@ const {
   hasAcknowledgedIssues,
 } = useDeviceStatus();
 const { baseLineOptions, createLineDataset, metricColors } = useChartOptions();
-const { join, on, emit, connect, isConnected } = useSocket();
+const { join, leave, on, emit, connect, isConnected } = useSocket();
 const authStore = useAuthStore();
 
 const device = ref(null);
@@ -314,10 +314,190 @@ const fetchData = async () => {
   }
 };
 
+let currentDeviceRoom = "";
+
+const handleDeviceUpdated = (event) => {
+  if (event.device_id && String(event.device_id) !== String(route.params.id)) return;
+
+  if (event.status && device.value && device.value.status !== event.status) {
+    device.value.status = event.status;
+  }
+  if (event.open_incidents_count !== undefined && device.value) {
+    device.value.open_incidents_count = event.open_incidents_count;
+  }
+  if (event.acknowledged_incidents_count !== undefined && device.value) {
+    device.value.acknowledged_incidents_count =
+      event.acknowledged_incidents_count;
+  }
+  if (event.device_data && device.value) {
+    if (event.device_data.sys_name !== undefined)
+      device.value.sys_name = event.device_data.sys_name;
+    if (event.device_data.sys_location !== undefined)
+      device.value.sys_location = event.device_data.sys_location;
+    if (event.device_data.sys_descr !== undefined)
+      device.value.sys_descr = event.device_data.sys_descr;
+    if (event.device_data.ip_address !== undefined)
+      device.value.ip_address = event.device_data.ip_address;
+    if (event.device_data.spec !== undefined) {
+      if (!device.value.spec) {
+        device.value.spec = event.device_data.spec;
+      } else if (event.device_data.spec) {
+        Object.assign(device.value.spec, event.device_data.spec);
+      } else {
+        device.value.spec = null;
+      }
+    }
+  }
+
+  let metricsArray = [];
+  if (Array.isArray(event.raw_metrics) && event.raw_metrics.length > 0) {
+    metricsArray = event.raw_metrics;
+  } else if (Array.isArray(event.metrics) && event.metrics.length > 0) {
+    metricsArray = event.metrics;
+  } else if (event.metrics && typeof event.metrics === "object") {
+    metricsArray = [];
+    Object.entries(event.metrics).forEach(([type, items]) => {
+      if (Array.isArray(items)) {
+        items.forEach((item) => {
+          metricsArray.push({
+            metric_type: type,
+            ...item,
+          });
+        });
+      }
+    });
+  }
+
+  const latest = event.latest_metrics || event.latestMetrics;
+  if (latest) {
+    if (latest.cpu) liveLatestMetrics.cpu = latest.cpu;
+    if (latest.memory) liveLatestMetrics.memory = latest.memory;
+    if (latest.uptime) liveLatestMetrics.uptime = latest.uptime;
+    if (latest.active_users) liveLatestMetrics.active_users = latest.active_users;
+    if (latest.http_users) liveLatestMetrics.http_users = latest.http_users;
+    if (latest.https_users) liveLatestMetrics.https_users = latest.https_users;
+    if (latest.disk) Object.assign(liveLatestMetrics.disk, latest.disk);
+    if (latest.custom) Object.assign(liveLatestMetrics.custom, latest.custom);
+    if (latest.database) Object.assign(liveLatestMetrics.database, latest.database);
+  }
+
+  if (metricsArray.length > 0) {
+    const defaultTs = event.updated_at
+      ? moment(event.updated_at).valueOf()
+      : moment().valueOf();
+    liveLatestMetrics.last_polled_at = defaultTs;
+
+    const hasDisk = metricsArray.some((m) => m.metric_type === "disk");
+    const hasCustom = metricsArray.some((m) => m.metric_type === "custom");
+    const hasDatabase = metricsArray.some(
+      (m) => m.metric_type === "database",
+    );
+    const hasNetwork = metricsArray.some((m) =>
+      m.metric_type?.startsWith("network"),
+    );
+
+    const newDiskMetrics = hasDisk ? {} : { ...liveLatestMetrics.disk };
+    const newCustomMetrics = hasCustom ? {} : { ...liveLatestMetrics.custom };
+    const newDatabaseMetrics = hasDatabase
+      ? {}
+      : { ...liveLatestMetrics.database };
+    const newNetworkStats = hasNetwork ? {} : { ...liveNetworkStats };
+    let networkChanged = hasNetwork;
+    const oneHourAgo = defaultTs - 60 * 60 * 1000;
+
+    metricsArray.forEach((m) => {
+      if (m.metadata && typeof m.metadata === "string") {
+        try {
+          m.metadata = JSON.parse(m.metadata);
+        } catch (e) {}
+      }
+      const mTs = m.collected_at ? moment(m.collected_at).valueOf() : defaultTs;
+
+      if (m.metric_type === "cpu") {
+        liveLatestMetrics.cpu = m;
+        if (!history.cpu.some((p) => p[0] === mTs)) {
+          history.cpu.push([mTs, Number(m.value)]);
+          while (history.cpu.length > 0 && history.cpu[0][0] < oneHourAgo)
+            history.cpu.shift();
+        }
+      } else if (m.metric_type === "memory") {
+        liveLatestMetrics.memory = m;
+        if (!history.memory.some((p) => p[0] === mTs)) {
+          history.memory.push([mTs, Number(m.value)]);
+          while (
+            history.memory.length > 0 &&
+            history.memory[0][0] < oneHourAgo
+          )
+            history.memory.shift();
+        }
+      } else if (m.metric_type === "active_users") {
+        liveLatestMetrics.active_users = m;
+        if (!history.active_users.some((p) => p[0] === mTs)) {
+          history.active_users.push([mTs, Number(m.value)]);
+          while (
+            history.active_users.length > 0 &&
+            history.active_users[0][0] < oneHourAgo
+          )
+            history.active_users.shift();
+        }
+      } else if (m.metric_type === "http_users") {
+        liveLatestMetrics.http_users = m;
+      } else if (m.metric_type === "https_users") {
+        liveLatestMetrics.https_users = m;
+      } else if (m.metric_type === "disk" && m.identifier) {
+        newDiskMetrics[m.identifier] = m;
+      } else if (m.metric_type === "custom" && m.identifier) {
+        newCustomMetrics[m.identifier] = m;
+      } else if (m.metric_type === "database" && m.identifier) {
+        newDatabaseMetrics[m.identifier] = m;
+      } else if (m.metric_type?.startsWith("network")) {
+        const iface = m.identifier || "unknown";
+        if (!newNetworkStats[iface]) newNetworkStats[iface] = {};
+        if (m.metric_type === "network_in") newNetworkStats[iface].in = m;
+        else newNetworkStats[iface].out = m;
+        networkChanged = true;
+      } else if (m.metric_type === "uptime") {
+        liveLatestMetrics.uptime = m;
+      }
+    });
+
+    if (hasDisk) liveLatestMetrics.disk = newDiskMetrics;
+    else Object.assign(liveLatestMetrics.disk, newDiskMetrics);
+
+    if (hasCustom) liveLatestMetrics.custom = newCustomMetrics;
+    else Object.assign(liveLatestMetrics.custom, newCustomMetrics);
+
+    if (hasDatabase) liveLatestMetrics.database = newDatabaseMetrics;
+    else Object.assign(liveLatestMetrics.database, newDatabaseMetrics);
+
+    if (networkChanged) {
+      if (hasNetwork) {
+        for (const key in liveNetworkStats) delete liveNetworkStats[key];
+      }
+      Object.assign(liveNetworkStats, newNetworkStats);
+    }
+  }
+};
+
+const setupDeviceRoom = (id) => {
+  if (!id) return;
+  const newRoom = `room:device:${id}`;
+  if (currentDeviceRoom === newRoom) return;
+  if (currentDeviceRoom) {
+    leave(currentDeviceRoom);
+  }
+  currentDeviceRoom = newRoom;
+  connect();
+  join(newRoom).on("device.updated", handleDeviceUpdated);
+};
+
 watch(
   () => route.params.id,
   (newId) => {
-    if (newId) fetchData();
+    if (newId) {
+      fetchData();
+      setupDeviceRoom(newId);
+    }
   },
   { immediate: true },
 );
@@ -327,169 +507,9 @@ onMounted(() => {
     currentTime.value = Date.now();
   }, 1000);
 
-  const deviceId = route.params.id;
-  connect();
-
-  join(`room:device:${deviceId}`).on("device.updated", (event) => {
-    if (event.status && device.value && device.value.status !== event.status) {
-      device.value.status = event.status;
-    }
-    if (event.open_incidents_count !== undefined && device.value) {
-      device.value.open_incidents_count = event.open_incidents_count;
-    }
-    if (event.acknowledged_incidents_count !== undefined && device.value) {
-      device.value.acknowledged_incidents_count =
-        event.acknowledged_incidents_count;
-    }
-    if (event.device_data && device.value) {
-      if (event.device_data.sys_name !== undefined)
-        device.value.sys_name = event.device_data.sys_name;
-      if (event.device_data.sys_location !== undefined)
-        device.value.sys_location = event.device_data.sys_location;
-      if (event.device_data.sys_descr !== undefined)
-        device.value.sys_descr = event.device_data.sys_descr;
-      if (event.device_data.ip_address !== undefined)
-        device.value.ip_address = event.device_data.ip_address;
-      if (event.device_data.spec !== undefined) {
-        if (!device.value.spec) {
-          device.value.spec = event.device_data.spec;
-        } else if (event.device_data.spec) {
-          Object.assign(device.value.spec, event.device_data.spec);
-        } else {
-          device.value.spec = null;
-        }
-      }
-    }
-
-    let metricsArray = [];
-    if (Array.isArray(event.raw_metrics) && event.raw_metrics.length > 0) {
-      metricsArray = event.raw_metrics;
-    } else if (Array.isArray(event.metrics) && event.metrics.length > 0) {
-      metricsArray = event.metrics;
-    } else if (event.metrics && typeof event.metrics === "object") {
-      metricsArray = [];
-      Object.entries(event.metrics).forEach(([type, items]) => {
-        if (Array.isArray(items)) {
-          items.forEach((item) => {
-            metricsArray.push({
-              metric_type: type,
-              ...item,
-            });
-          });
-        }
-      });
-    }
-
-    const latest = event.latest_metrics || event.latestMetrics;
-    if (latest) {
-      if (latest.cpu) liveLatestMetrics.cpu = latest.cpu;
-      if (latest.memory) liveLatestMetrics.memory = latest.memory;
-      if (latest.uptime) liveLatestMetrics.uptime = latest.uptime;
-      if (latest.active_users) liveLatestMetrics.active_users = latest.active_users;
-      if (latest.http_users) liveLatestMetrics.http_users = latest.http_users;
-      if (latest.https_users) liveLatestMetrics.https_users = latest.https_users;
-      if (latest.disk) Object.assign(liveLatestMetrics.disk, latest.disk);
-      if (latest.custom) Object.assign(liveLatestMetrics.custom, latest.custom);
-      if (latest.database) Object.assign(liveLatestMetrics.database, latest.database);
-    }
-
-    if (metricsArray.length > 0) {
-      const defaultTs = event.updated_at
-        ? moment(event.updated_at).valueOf()
-        : moment().valueOf();
-      liveLatestMetrics.last_polled_at = defaultTs;
-
-      const hasDisk = metricsArray.some((m) => m.metric_type === "disk");
-      const hasCustom = metricsArray.some((m) => m.metric_type === "custom");
-      const hasDatabase = metricsArray.some(
-        (m) => m.metric_type === "database",
-      );
-      const hasNetwork = metricsArray.some((m) =>
-        m.metric_type?.startsWith("network"),
-      );
-
-      const newDiskMetrics = hasDisk ? {} : { ...liveLatestMetrics.disk };
-      const newCustomMetrics = hasCustom ? {} : { ...liveLatestMetrics.custom };
-      const newDatabaseMetrics = hasDatabase
-        ? {}
-        : { ...liveLatestMetrics.database };
-      const newNetworkStats = hasNetwork ? {} : { ...liveNetworkStats };
-      let networkChanged = hasNetwork;
-      const oneHourAgo = defaultTs - 60 * 60 * 1000;
-
-      metricsArray.forEach((m) => {
-        if (m.metadata && typeof m.metadata === "string") {
-          try {
-            m.metadata = JSON.parse(m.metadata);
-          } catch (e) {}
-        }
-        const mTs = m.collected_at ? moment(m.collected_at).valueOf() : defaultTs;
-
-        if (m.metric_type === "cpu") {
-          liveLatestMetrics.cpu = m;
-          if (!history.cpu.some((p) => p[0] === mTs)) {
-            history.cpu.push([mTs, Number(m.value)]);
-            while (history.cpu.length > 0 && history.cpu[0][0] < oneHourAgo)
-              history.cpu.shift();
-          }
-        } else if (m.metric_type === "memory") {
-          liveLatestMetrics.memory = m;
-          if (!history.memory.some((p) => p[0] === mTs)) {
-            history.memory.push([mTs, Number(m.value)]);
-            while (
-              history.memory.length > 0 &&
-              history.memory[0][0] < oneHourAgo
-            )
-              history.memory.shift();
-          }
-        } else if (m.metric_type === "active_users") {
-          liveLatestMetrics.active_users = m;
-          if (!history.active_users.some((p) => p[0] === mTs)) {
-            history.active_users.push([mTs, Number(m.value)]);
-            while (
-              history.active_users.length > 0 &&
-              history.active_users[0][0] < oneHourAgo
-            )
-              history.active_users.shift();
-          }
-        } else if (m.metric_type === "http_users") {
-          liveLatestMetrics.http_users = m;
-        } else if (m.metric_type === "https_users") {
-          liveLatestMetrics.https_users = m;
-        } else if (m.metric_type === "disk" && m.identifier) {
-          newDiskMetrics[m.identifier] = m;
-        } else if (m.metric_type === "custom" && m.identifier) {
-          newCustomMetrics[m.identifier] = m;
-        } else if (m.metric_type === "database" && m.identifier) {
-          newDatabaseMetrics[m.identifier] = m;
-        } else if (m.metric_type?.startsWith("network")) {
-          const iface = m.identifier || "unknown";
-          if (!newNetworkStats[iface]) newNetworkStats[iface] = {};
-          if (m.metric_type === "network_in") newNetworkStats[iface].in = m;
-          else newNetworkStats[iface].out = m;
-          networkChanged = true;
-        } else if (m.metric_type === "uptime") {
-          liveLatestMetrics.uptime = m;
-        }
-      });
-
-      if (hasDisk) liveLatestMetrics.disk = newDiskMetrics;
-      else Object.assign(liveLatestMetrics.disk, newDiskMetrics);
-
-      if (hasCustom) liveLatestMetrics.custom = newCustomMetrics;
-      else Object.assign(liveLatestMetrics.custom, newCustomMetrics);
-
-      if (hasDatabase) liveLatestMetrics.database = newDatabaseMetrics;
-      else Object.assign(liveLatestMetrics.database, newDatabaseMetrics);
-
-      if (networkChanged) {
-        if (hasNetwork) {
-          for (const key in liveNetworkStats) delete liveNetworkStats[key];
-        }
-        Object.assign(liveNetworkStats, newNetworkStats);
-      }
-    }
-  });
+  if (route.params.id) {
+    setupDeviceRoom(route.params.id);
+  }
 });
 
 onUnmounted(() => {

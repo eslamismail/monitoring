@@ -81,7 +81,7 @@ export default class ActiveUsersCollector implements MetricCollector {
       // 3. Prepare data for database insertion
       const now = DateTime.now()
       const syncData = connections
-        .filter((conn) => conn.ip && conn.ip !== 'unknown' && !this.ipService.isPrivate(conn.ip))
+        .filter((conn) => conn.ip && conn.ip !== 'unknown')
         .filter((conn) => {
           if (!conn.state) return true
           const s = conn.state.toUpperCase()
@@ -98,21 +98,23 @@ export default class ActiveUsersCollector implements MetricCollector {
         })
         .map((conn) => {
           let geoData: any = {}
-          const cached = existingGeoCache.get(conn.ip)
-          if (cached) {
-            geoData = cached
-          } else {
-            const lookup = batchResults.get(conn.ip)
-            if (lookup) {
-              geoData = {
-                city: lookup.city || null,
-                region: lookup.regionName || null,
-                country: lookup.country || null,
-                country_code: lookup.countryCode || null,
-                isp: lookup.isp || null,
-                reverse_dns: lookup.reverse || null,
-                latitude: lookup.lat !== undefined ? lookup.lat : null,
-                longitude: lookup.lon !== undefined ? lookup.lon : null,
+          if (!this.ipService.isPrivate(conn.ip)) {
+            const cached = existingGeoCache.get(conn.ip)
+            if (cached) {
+              geoData = cached
+            } else {
+              const lookup = batchResults.get(conn.ip)
+              if (lookup) {
+                geoData = {
+                  city: lookup.city || null,
+                  region: lookup.regionName || null,
+                  country: lookup.country || null,
+                  country_code: lookup.countryCode || null,
+                  isp: lookup.isp || null,
+                  reverse_dns: lookup.reverse || null,
+                  latitude: lookup.lat !== undefined ? lookup.lat : null,
+                  longitude: lookup.lon !== undefined ? lookup.lon : null,
+                }
               }
             }
           }

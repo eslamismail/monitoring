@@ -216,7 +216,7 @@ const renderMap = () => {
 
 onMounted(() => {
   on("connections.updated", (data) => {
-    if (data.device_id !== device.value.id) return;
+    if (!device.value?.id || String(data.device_id) !== String(device.value.id)) return;
 
     const isFiltered = search.value || selectedPorts.value.length > 0;
     const isFirstPage = tableOptions.value.page === 1;
@@ -238,7 +238,16 @@ onMounted(() => {
       }
     }
   });
-  join(`room:device:${device.value.id}`);
+
+  watch(
+    () => device.value?.id,
+    (devId) => {
+      if (devId) {
+        join(`room:device:${devId}`);
+      }
+    },
+    { immediate: true },
+  );
 });
 
 onUnmounted(() => {

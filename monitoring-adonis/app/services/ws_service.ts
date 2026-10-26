@@ -192,23 +192,30 @@ class WsService {
       }
     })
 
-    this.io.on('connection', async (socket) => {
+    this.io.on('connection', (socket) => {
       const user = socket.data.user as User
       logger.info(`Client connected: ${socket.id} (User: ${user?.email ?? 'unknown'})`)
 
       const userRoom = `room:user:${user.id}`
-      await socket.join(userRoom)
-      const subscriptions = socket.data.subscriptions as Set<string>
+      const subscriptions = (socket.data.subscriptions =
+        (socket.data.subscriptions as Set<string>) || new Set<string>())
       subscriptions.add(userRoom)
 
-      const isAdmin =
-        (await user.hasRole('admin')) ||
-        (await user.hasRole('super_admin')) ||
-        (await user.hasRole('superadmin'))
-      if (isAdmin) {
-        await socket.join('room:admin')
-        subscriptions.add('room:admin')
-      }
+      // Join user room & check admin asynchronously without blocking listener registration
+      socket.join(userRoom)
+      user
+        .hasRole('admin')
+        .then(async (isAdmin) => {
+          if (
+            isAdmin ||
+            (await user.hasRole('super_admin')) ||
+            (await user.hasRole('superadmin'))
+          ) {
+            socket.join('room:admin')
+            subscriptions.add('room:admin')
+          }
+        })
+        .catch((err) => logger.error(`Error checking admin role: ${err.message}`))
 
       socket.on('join', async (room: unknown, ack?: (err?: Error) => void) => {
         if (typeof room !== 'string') {
@@ -343,12 +350,13 @@ class WsService {
   }
 
   private async startDockerPolling(deviceId: number) {
-    if (this.dockerPollers.has(deviceId)) {
+    const device = await Device.find(deviceId)
+    if (!device || !device.has_docker) {
       return
     }
 
-    const device = await Device.find(deviceId)
-    if (!device || !device.has_docker) {
+    if (this.dockerPollers.has(deviceId)) {
+      this.refreshDockerMetrics(deviceId)
       return
     }
 
@@ -516,7 +524,10 @@ class WsService {
   }
 
   private async startConnectionsPolling(deviceId: number) {
-    if (this.connectionsPollers.has(deviceId)) return
+    if (this.connectionsPollers.has(deviceId)) {
+      this.refreshConnections(deviceId)
+      return
+    }
 
     logger.info(`Starting Connections polling for device ${deviceId}`)
     this.refreshConnections(deviceId)
@@ -552,11 +563,19 @@ class WsService {
       const DevicesService = (await import('#services/devices_service')).default
       const devicesService = await app.container.make(DevicesService)
 
-      // Look up the device's actual owner instead of using a hardcoded admin
       const device = await Device.find(deviceId)
-      if (!device || !device.user_id) return
+      if (!device) return
 
-      const owner = await User.find(device.user_id)
+      let owner: User | null = null
+      if (device.user_id) {
+        owner = await User.find(device.user_id)
+      }
+      if (!owner) {
+        owner =
+          (await User.query()
+            .whereHas('userRoles', (q) => q.where('slug', 'admin'))
+            .first()) || (await User.first())
+      }
       if (!owner) return
 
       const connections = await devicesService.getActiveUsers(deviceId, owner)
