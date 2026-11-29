@@ -29,26 +29,26 @@ services:
   #   networks:
   #     - monitor
 
-  db:
-    image: mysql:8.0
-    container_name: monitoring-db
-    restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: monitor
-      MYSQL_USER: root
-      MYSQL_PASSWORD: root
-    ports:
-      - "127.0.0.1:3306:3306"
-    volumes:
-      - ./db_data:/var/lib/mysql
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p$$MYSQL_ROOT_PASSWORD"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    networks:
-      - monitor
+  # db:
+  #   image: mysql:8.0
+  #   container_name: monitoring-db
+  #   restart: unless-stopped
+  #   environment:
+  #     MYSQL_ROOT_PASSWORD: root
+  #     MYSQL_DATABASE: monitor
+  #     MYSQL_USER: root
+  #     MYSQL_PASSWORD: root
+  #   ports:
+  #     - "127.0.0.1:3306:3306"
+  #   volumes:
+  #     - ./db_data:/var/lib/mysql
+  #   healthcheck:
+  #     test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p$$MYSQL_ROOT_PASSWORD"]
+  #     interval: 5s
+  #     timeout: 5s
+  #     retries: 10
+  #   networks:
+  #     - monitor
 
   ml-service:
     build:
