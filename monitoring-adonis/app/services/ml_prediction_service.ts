@@ -29,7 +29,6 @@ export default class MlPredictionService {
     historyDays: number = 30
   ): Promise<{ rows: any[]; actualCount: number; firstMetricDate: DateTime | null }> {
     const cutoffDate = DateTime.now().minus({ days: historyDays })
-    const cutoff = cutoffDate.toSQL()
     const intervalSeconds = 300
     const intervalMs = intervalSeconds * 1000
 
@@ -38,7 +37,9 @@ export default class MlPredictionService {
       .select('metric_type', 'interval_start')
       .select(db.raw('AVG(value) as value'))
       .where('device_id', deviceId)
-      .andWhere('collected_at', '>=', cutoff!)
+      // Filter on interval_start (not collected_at) so the covering index
+      // (device_id, metric_type, interval_start, value) serves filter + group + avg alone.
+      .andWhere('interval_start', '>=', cutoffDate.startOf('minute').minus({ minutes: cutoffDate.minute % 5 }).toSQL({ includeOffset: false })!)
       .whereIn('metric_type', [
         MetricType.CPU,
         MetricType.MEMORY,
@@ -518,13 +519,18 @@ export default class MlPredictionService {
       if (!device.$preloaded.spec) await device.load('spec')
 
       const rows = await Metric.query()
-        .where('device_id', device.id)
-        .whereIn('id', (qb) => {
-          qb.from('metrics')
-            .select(db.raw('MAX(id)'))
-            .where('device_id', device.id)
-            .groupBy('metric_type', 'identifier')
-        })
+        .select('metrics.*')
+        // Derived-table join instead of `IN (subquery)`: MySQL materializes the MAX(id) set once
+        // (loose index scan on metrics_optimization_idx) and joins on PK, instead of
+        // re-evaluating the subquery / scanning all device rows.
+        .joinRaw(
+          `INNER JOIN (
+             SELECT MAX(id) AS max_id FROM metrics
+             WHERE device_id = ?
+             GROUP BY metric_type, identifier
+           ) latest ON latest.max_id = metrics.id`,
+          [device.id]
+        )
 
       const latestMetrics: Record<string, any> = {}
       for (const m of rows) {

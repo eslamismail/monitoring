@@ -655,7 +655,16 @@ export default class MetricCollectorService {
       const cutoff = DateTime.now().minus({ days: retentionDays }).toFormat('yyyy-MM-dd HH:mm:ss')
 
       // Simple cleanup for now. Recommendation: use node ace downsample:metrics via cron.
-      await db.from('metrics').where('collected_at', '<', cutoff).delete()
+      // Delete in small batches (uses idx_metrics_collected_at) to avoid long locks,
+      // huge undo logs and replication lag from one giant DELETE.
+      const BATCH = 5000
+      while (true) {
+        const [res] = await db.rawQuery(
+          'DELETE FROM metrics WHERE collected_at < ? ORDER BY collected_at LIMIT ?',
+          [cutoff, BATCH]
+        )
+        if (!res?.affectedRows || res.affectedRows < BATCH) break
+      }
 
       // Cleanup any inactive connections
       await db.from('device_active_users')

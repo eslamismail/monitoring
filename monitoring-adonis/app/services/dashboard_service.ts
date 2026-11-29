@@ -133,11 +133,18 @@ export default class DashboardService {
 
       let dataRange = null
       if (deviceIds.length > 0) {
+        // Per-device MIN/MAX is a loose index scan on (device_id, collected_at): 2 index dives
+        // per device instead of scanning every metric row of every device.
         dataRange = await db
-          .from('metrics')
-          .whereIn('device_id', deviceIds)
-          .select(db.raw('MIN(collected_at) as start'))
-          .select(db.raw('MAX(collected_at) as end'))
+          .from(
+            db
+              .from('metrics')
+              .whereIn('device_id', deviceIds)
+              .groupBy('device_id')
+              .select(db.raw('MIN(collected_at) as s'), db.raw('MAX(collected_at) as e'))
+              .as('per_device')
+          )
+          .select(db.raw('MIN(s) as start'), db.raw('MAX(e) as end'))
           .first()
       }
 
