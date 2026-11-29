@@ -518,26 +518,18 @@ export default class MlPredictionService {
       // Load relations if missing
       if (!device.$preloaded.spec) await device.load('spec')
 
-      const rows = await Metric.query()
-        .select('metrics.*')
-        // Derived-table join instead of `IN (subquery)`: MySQL materializes the MAX(id) set once
-        // (loose index scan on metrics_optimization_idx) and joins on PK, instead of
-        // re-evaluating the subquery / scanning all device rows.
-        .joinRaw(
-          `INNER JOIN (
-             SELECT MAX(id) AS max_id FROM metrics
-             WHERE device_id = ?
-             GROUP BY metric_type, identifier
-           ) latest ON latest.max_id = metrics.id`,
-          [device.id]
-        )
+      // Primary-key lookup on the small metrics_latest table (no scan of metrics history).
+      const rows = await db
+        .from('metrics_latest')
+        .where('device_id', device.id)
+        .select('metric_type', 'value', 'unit', 'collected_at')
 
       const latestMetrics: Record<string, any> = {}
       for (const m of rows) {
         latestMetrics[m.metric_type] = {
-          value: m.value,
+          value: Number(m.value),
           unit: m.unit,
-          collected_at: m.collected_at.toMillis(),
+          collected_at: new Date(m.collected_at).getTime(),
         }
       }
 

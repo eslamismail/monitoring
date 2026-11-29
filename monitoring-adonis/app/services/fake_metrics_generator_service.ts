@@ -1,3 +1,4 @@
+import { upsertLatestMetrics } from '#services/metric_latest_service'
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import Device from '#models/device'
@@ -263,6 +264,7 @@ export default class FakeMetricsGeneratorService {
       // Flush buffer if CHUNK_SIZE reached
       if (metricsBuffer.length >= CHUNK_SIZE) {
         await db.table('metrics').multiInsert(metricsBuffer)
+        await upsertLatestMetrics(metricsBuffer)
         totalInserted += metricsBuffer.length
         metricsBuffer = []
       }
@@ -271,6 +273,7 @@ export default class FakeMetricsGeneratorService {
     // Flush any remaining metrics in buffer
     if (metricsBuffer.length > 0) {
       await db.table('metrics').multiInsert(metricsBuffer)
+        await upsertLatestMetrics(metricsBuffer)
       totalInserted += metricsBuffer.length
       metricsBuffer = []
     }

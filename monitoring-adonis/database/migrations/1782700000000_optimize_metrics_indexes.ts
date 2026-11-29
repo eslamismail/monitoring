@@ -20,18 +20,31 @@ export default class extends BaseSchema {
     if (rows.length) await this.db.rawQuery(`ALTER TABLE ${this.tableName} DROP INDEX ${name}`)
   }
 
+  private async exists(name: string) {
+    const [rows] = await this.db.rawQuery(
+      `SELECT 1 FROM information_schema.statistics
+       WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ? LIMIT 1`,
+      [this.tableName, name]
+    )
+    return rows.length > 0
+  }
+
   public async up() {
+    // Idempotent (MySQL DDL is not transactional, a previous run may have partially applied).
+    // ADD before DROP: the device_id foreign key always needs some index starting with device_id.
+    if (!(await this.exists('idx_metrics_interval_cover'))) {
+      await this.db.rawQuery(
+        `ALTER TABLE ${this.tableName} ADD INDEX idx_metrics_interval_cover (device_id, metric_type, interval_start, value)`
+      )
+    }
+    if (!(await this.exists('idx_metrics_collected_at'))) {
+      await this.db.rawQuery(
+        `ALTER TABLE ${this.tableName} ADD INDEX idx_metrics_collected_at (collected_at)`
+      )
+    }
+
     await this.dropIfExists('metrics_dashboard_perf_idx')
     await this.dropIfExists('idx_metrics_interval_perf')
-    await this.dropIfExists('idx_metrics_interval_cover')
-    await this.dropIfExists('idx_metrics_collected_at')
-
-    await this.db.rawQuery(`
-      ALTER TABLE ${this.tableName}
-        ADD INDEX idx_metrics_interval_cover (device_id, metric_type, interval_start, value),
-        ADD INDEX idx_metrics_collected_at (collected_at),
-        ALGORITHM=INPLACE, LOCK=NONE
-    `)
   }
 
   public async down() {

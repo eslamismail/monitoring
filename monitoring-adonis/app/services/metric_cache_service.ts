@@ -1,3 +1,4 @@
+import { upsertLatestMetrics } from '#services/metric_latest_service'
 import { DateTime } from 'luxon'
 import { inject } from '@adonisjs/core'
 import logger from '@adonisjs/core/services/logger'
@@ -237,6 +238,7 @@ export default class MetricCacheService {
             { client: trx }
           )
         }
+        await upsertLatestMetrics(toFlush as any, trx)
       })
 
       MetricCacheService.lastFlushedAt = DateTime.now()

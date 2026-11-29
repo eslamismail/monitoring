@@ -103,21 +103,12 @@ export default class DashboardService {
         avgDisk = cachedDiskCount > 0 ? cachedDiskSum / cachedDiskCount : 0
         avgActiveUsers = cachedUsersCount > 0 ? cachedUsersSum / cachedUsersCount : 0
       } else if (deviceIds.length > 0) {
-        const latestMetricIds = await db
-          .from('metrics')
-          .whereIn('device_id', deviceIds)
-          .whereIn('metric_type', ['cpu', 'memory', 'disk', 'active_users'])
-          .where('collected_at', '>=', new Date(Date.now() - 24 * 60 * 60 * 1000))
-          .groupBy('device_id', 'metric_type')
-          .select(db.raw('MAX(id) as max_id'))
-
-        if (latestMetricIds.length > 0) {
+        {
           const averages = await db
-            .from('metrics')
-            .whereIn(
-              'id',
-              latestMetricIds.map((r: any) => r.max_id)
-            )
+            .from('metrics_latest')
+            .whereIn('device_id', deviceIds)
+            .whereIn('metric_type', ['cpu', 'memory', 'disk', 'active_users'])
+            .where('collected_at', '>=', new Date(Date.now() - 24 * 60 * 60 * 1000))
             .select('metric_type')
             .select(db.raw('AVG(value) as avg_value'))
             .groupBy('metric_type')
@@ -246,20 +237,11 @@ export default class DashboardService {
     }
 
     if (missingDeviceIds.length > 0) {
-      const latestMetricIds = await db
-        .from('metrics')
-        .whereIn('device_id', missingDeviceIds)
-        .where('collected_at', '>=', oneHourAgo)
-        .groupBy('device_id', 'metric_type', 'identifier')
-        .select(db.raw('MAX(id) as max_id'))
-
-      if (latestMetricIds.length > 0) {
+      {
         const dbMetrics = await db
-          .from('metrics')
-          .whereIn(
-            'id',
-            latestMetricIds.map((r: any) => r.max_id)
-          )
+          .from('metrics_latest')
+          .whereIn('device_id', missingDeviceIds)
+          .where('collected_at', '>=', oneHourAgo)
           .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at')
 
         for (const m of dbMetrics) {
@@ -386,21 +368,12 @@ export default class DashboardService {
 
     let latestUptimeMetrics: any[] = []
     if (deviceIds.length > 0) {
-      const latestUptimeIds = await db
-        .from('metrics')
-        .where('metric_type', 'uptime')
-        .whereIn('device_id', deviceIds)
-        .where('collected_at', '>=', new Date(Date.now() - 24 * 60 * 60 * 1000))
-        .groupBy('device_id')
-        .select(db.raw('MAX(id) as max_id'))
-
-      if (latestUptimeIds.length > 0) {
+      {
         latestUptimeMetrics = await db
-          .from('metrics')
-          .whereIn(
-            'id',
-            latestUptimeIds.map((r: any) => r.max_id)
-          )
+          .from('metrics_latest')
+          .where('metric_type', 'uptime')
+          .whereIn('device_id', deviceIds)
+          .where('collected_at', '>=', new Date(Date.now() - 24 * 60 * 60 * 1000))
           .select('device_id', 'value', 'collected_at')
       }
     }

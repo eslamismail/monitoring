@@ -107,25 +107,17 @@ export default class DevicesService {
       // Fetch latest uptime
       const deviceIds = allDevices.map((d) => d.id)
       if (deviceIds.length > 0) {
-        const latestUptimeIds = await db
-          .from('metrics')
+        const uptimes = await db
+          .from('metrics_latest')
           .whereIn('device_id', deviceIds)
           .where('metric_type', 'uptime')
-          .groupBy('device_id')
-          .select(db.raw('MAX(id) as max_id'))
-
-        const uptimes = await Metric.query()
-          .whereIn(
-            'id',
-            latestUptimeIds.map((r) => r.max_id)
-          )
           .select('device_id', 'value', 'collected_at')
 
         const uptimeMap: Record<number, any> = {}
         for (const m of uptimes) {
           uptimeMap[m.device_id] = {
             value: Number(m.value),
-            collected_at: m.collected_at.toISO(),
+            collected_at: new Date(m.collected_at).toISOString(),
           }
         }
 
@@ -163,25 +155,17 @@ export default class DevicesService {
     // Fetch latest uptime for these devices
     const deviceIds = result.map((d) => d.id)
     if (deviceIds.length > 0) {
-      const latestUptimeIds = await db
-        .from('metrics')
+      const uptimes = await db
+        .from('metrics_latest')
         .whereIn('device_id', deviceIds)
         .where('metric_type', 'uptime')
-        .groupBy('device_id')
-        .select(db.raw('MAX(id) as max_id'))
-
-      const uptimes = await Metric.query()
-        .whereIn(
-          'id',
-          latestUptimeIds.map((r) => r.max_id)
-        )
         .select('device_id', 'value', 'collected_at')
 
       const uptimeMap: Record<number, any> = {}
       for (const m of uptimes) {
         uptimeMap[m.device_id] = {
           value: Number(m.value),
-          collected_at: m.collected_at.toISO(),
+          collected_at: new Date(m.collected_at).toISOString(),
         }
       }
 
@@ -463,20 +447,12 @@ export default class DevicesService {
       return result
     }
 
-    const latestIds = await db
-      .from('metrics')
+    const rows = await db
+      .from('metrics_latest')
       .whereIn('device_id', missingIds)
-      .groupBy('device_id', 'metric_type', 'identifier')
-      .select(db.raw('MAX(id) as max_id'))
-
-    if (latestIds.length === 0) return result
-
-    const rows = await Metric.query()
-      .whereIn(
-        'id',
-        latestIds.map((r) => r.max_id)
-      )
       .select('device_id', 'metric_type', 'value', 'unit', 'identifier', 'collected_at', 'metadata')
+
+    if (rows.length === 0) return result
 
     for (const m of rows) {
       if (!result[m.device_id]) result[m.device_id] = {}
@@ -484,7 +460,7 @@ export default class DevicesService {
       const data = {
         value: m.value,
         unit: m.unit,
-        collected_at: m.collected_at.toMillis(),
+        collected_at: new Date(m.collected_at).getTime(),
         metadata: typeof m.metadata === 'string' ? JSON.parse(m.metadata) : m.metadata,
       }
 
