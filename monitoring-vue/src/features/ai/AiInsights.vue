@@ -6,6 +6,7 @@ import {
   formatHoursHuman,
   formatDateTime,
   formatDaysHuman,
+  formatTrainingDuration,
   getCountdownParts,
 } from "@utils/format";
 import { useSocket } from "@composables/useSocket";
@@ -990,6 +991,14 @@ const getPrimaryDriver = (importance: Record<string, any> | undefined) => {
               <span v-if="server.last_trained_at" class="nc-footer__item">
                 <v-icon size="10" class="mr-1">mdi-history</v-icon>
                 Trained {{ formatDateTime(server.last_trained_at) }}
+              </span>
+              <span
+                v-if="server.prediction?.training_duration_seconds != null"
+                class="nc-footer__item"
+                title="Time spent training the model"
+              >
+                <v-icon size="10" class="mr-1">mdi-timer-outline</v-icon>
+                Training took {{ formatTrainingDuration(server.prediction.training_duration_seconds) }}
               </span>
             </div>
           </v-card-text>

@@ -62,6 +62,32 @@ export default class SettingsService {
   }
 
   /**
+   * Resolve one setting for every user in a single query.
+   * Returns the global value plus a Map of per-user overrides (userId -> value).
+   */
+  async getPerUser<T>(
+    key: string,
+    defaultValue: T
+  ): Promise<{ global: T; byUser: Map<number, T> }> {
+    const rows = await Setting.query().where('key', key)
+    const parse = (v: string | null): T => {
+      if (v === null) return defaultValue
+      try {
+        return JSON.parse(v) as T
+      } catch {
+        return v as unknown as T
+      }
+    }
+    let global = defaultValue
+    const byUser = new Map<number, T>()
+    for (const row of rows) {
+      if (row.userId === null || row.userId === undefined) global = parse(row.value)
+      else byUser.set(row.userId, parse(row.value))
+    }
+    return { global, byUser }
+  }
+
+  /**
    * Upsert multiple key-value settings at once for a user or global config.
    */
   async update(settings: Record<string, any>, userId?: number): Promise<Record<string, any>> {
@@ -69,10 +95,7 @@ export default class SettingsService {
       const serialized = typeof value === 'string' ? value : JSON.stringify(value)
 
       if (userId) {
-        await Setting.updateOrCreate(
-          { key, userId },
-          { key, userId, value: serialized }
-        )
+        await Setting.updateOrCreate({ key, userId }, { key, userId, value: serialized })
       } else {
         await Setting.updateOrCreate(
           { key, userId: null },
@@ -85,3 +108,28 @@ export default class SettingsService {
   }
 }
 
+/** Scheduler ticks every 10s, so anything lower can't be honoured. */
+export const MIN_POLLING_INTERVAL_SECONDS = 10
+export const MAX_POLLING_INTERVAL_SECONDS = 3600
+
+/** Coerce a stored polling interval (may be a string or garbage) into a valid number of seconds. */
+export function normalizePollingInterval(value: unknown, fallback: number): number {
+  const n = Number(value)
+  if (!Number.isFinite(n) || n <= 0) return fallback
+  return Math.min(
+    MAX_POLLING_INTERVAL_SECONDS,
+    Math.max(MIN_POLLING_INTERVAL_SECONDS, Math.round(n))
+  )
+}
+
+/**
+ * Coerce a stored retention value into days.
+ * Returns null for 0/negative = "keep forever" (previously 0 produced cutoff=now and wiped ALL metrics).
+ */
+export function normalizeRetentionDays(value: unknown, fallback = 30): number | null {
+  if (value === null || value === undefined || value === '') return fallback
+  const n = Number(value)
+  if (!Number.isFinite(n)) return fallback
+  if (n <= 0) return null
+  return Math.min(365, Math.max(1, Math.round(n)))
+}

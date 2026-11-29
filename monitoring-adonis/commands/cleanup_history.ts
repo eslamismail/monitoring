@@ -3,6 +3,7 @@ import type { CommandOptions } from '@adonisjs/core/types/ace'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 import Setting from '#models/setting'
+import { normalizeRetentionDays } from '#services/settings_service'
 
 export default class CleanupHistory extends BaseCommand {
   static commandName = 'monitoring:cleanup-history'
@@ -27,12 +28,13 @@ export default class CleanupHistory extends BaseCommand {
           .where('key', 'data_retention_days')
           .where('userId', user.id)
           .first()
-        
+
         if (retentionSetting) {
           customUserIds.push(user.id)
-          const days = Number(retentionSetting.value || '30')
+          const days = normalizeRetentionDays(retentionSetting.value)
+          if (days === null) continue // 0 = keep forever
           const cutoff = DateTime.now().minus({ days }).toFormat('yyyy-MM-dd HH:mm:ss')
-          
+
           const count = await db
             .from('prediction_histories')
             .whereIn('device_id', db.from('devices').select('id').where('user_id', user.id))
@@ -48,8 +50,14 @@ export default class CleanupHistory extends BaseCommand {
         .where('key', 'data_retention_days')
         .whereNull('userId')
         .first()
-      const globalDays = globalRetentionSetting ? Number(globalRetentionSetting.value || '30') : 30
-      const globalCutoff = DateTime.now().minus({ days: globalDays }).toFormat('yyyy-MM-dd HH:mm:ss')
+      const globalDays = normalizeRetentionDays(globalRetentionSetting?.value)
+      if (globalDays === null) {
+        this.logger.success(`Removed ${totalDeleted} old AI history records (global retention: keep forever).`)
+        return
+      }
+      const globalCutoff = DateTime.now()
+        .minus({ days: globalDays })
+        .toFormat('yyyy-MM-dd HH:mm:ss')
 
       let query = db.from('prediction_histories').where('created_at', '<', globalCutoff)
       if (customUserIds.length > 0) {

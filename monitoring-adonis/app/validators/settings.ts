@@ -6,7 +6,8 @@ import vine from '@vinejs/vine'
 export const updateSettingsValidator = vine.compile(
   vine.object({
     settings: vine.object({
-      polling_interval: vine.number().min(5).max(3600).optional(),
+      polling_interval: vine.number().min(10).max(3600).optional(), // scheduler ticks every 10s
+      // 0 = keep forever
       data_retention_days: vine.number().min(0).max(365).optional(),
       email_notifications: vine.boolean().optional(),
       notification_email: vine.string().optional(),

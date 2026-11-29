@@ -129,6 +129,8 @@ export interface Prediction {
   is_recurring?: boolean;
   confidence_label?: string;
   based_on_data_days?: number;
+  /** Wall-clock seconds the last model training took (from the ML service). */
+  training_duration_seconds?: number | null;
   total_rows?: number;
   feature_importance?: {
     cpu: number;

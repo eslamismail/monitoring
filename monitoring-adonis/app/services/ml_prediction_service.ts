@@ -11,7 +11,7 @@ import Metric from '#models/metric'
 import db from '@adonisjs/lucid/services/db'
 import BroadcastService from '#services/broadcast_service'
 import PredictionHistory from '#models/prediction_history'
-import SettingsService from '#services/settings_service'
+import SettingsService, { normalizeRetentionDays } from '#services/settings_service'
 
 @inject()
 export default class MlPredictionService {
@@ -39,7 +39,14 @@ export default class MlPredictionService {
       .where('device_id', deviceId)
       // Filter on interval_start (not collected_at) so the covering index
       // (device_id, metric_type, interval_start, value) serves filter + group + avg alone.
-      .andWhere('interval_start', '>=', cutoffDate.startOf('minute').minus({ minutes: cutoffDate.minute % 5 }).toSQL({ includeOffset: false })!)
+      .andWhere(
+        'interval_start',
+        '>=',
+        cutoffDate
+          .startOf('minute')
+          .minus({ minutes: cutoffDate.minute % 5 })
+          .toSQL({ includeOffset: false })!
+      )
       .whereIn('metric_type', [
         MetricType.CPU,
         MetricType.MEMORY,
@@ -147,7 +154,15 @@ export default class MlPredictionService {
         ram_total_gb: Number(device.spec?.ram_total_gb) || 8,
       }
 
-      const retentionDays = await this.settingsService.get<number>('data_retention_days', 30)
+      // Owner-scoped retention; 0 (keep forever) still trains on a bounded 30-day window
+      const retentionDays =
+        normalizeRetentionDays(
+          await this.settingsService.get<unknown>(
+            'data_retention_days',
+            30,
+            device.user_id ?? undefined
+          )
+        ) ?? 30
       const { rows: rawMetrics, actualCount } = await this.getMetrics(deviceId, retentionDays) // Optimized downsampled fetch
 
       if (actualCount < 17) {
@@ -243,14 +258,14 @@ export default class MlPredictionService {
       }
     } catch (err: any) {
       logger.error(`[MlPredictionService] Training failed for device ${deviceId}: ${err.message}`)
-      
+
       try {
         const device = await Device.find(deviceId)
         if (device) {
           await this.notifyFrontend(device)
         }
       } catch (notifyErr) {}
-      
+
       return false
     } finally {
       MlPredictionService.trainingLocks.delete(deviceId)
@@ -269,7 +284,15 @@ export default class MlPredictionService {
     }
 
     try {
-      const retentionDays = await this.settingsService.get<number>('data_retention_days', 30)
+      // Owner-scoped retention; 0 (keep forever) still trains on a bounded 30-day window
+      const retentionDays =
+        normalizeRetentionDays(
+          await this.settingsService.get<unknown>(
+            'data_retention_days',
+            30,
+            device.user_id ?? undefined
+          )
+        ) ?? 30
       const {
         rows: history,
         actualCount,
@@ -425,6 +448,10 @@ export default class MlPredictionService {
         data_end_date: result.data_end_date,
         solutions: result.solutions || [],
         accuracy: result.accuracy !== undefined ? Number(result.accuracy.toFixed(2)) : 95.0,
+        training_duration_seconds:
+          typeof result.training_duration_seconds === 'number'
+            ? result.training_duration_seconds
+            : null,
       } as any
 
       if (prediction.anomaly_score > 0.85) {

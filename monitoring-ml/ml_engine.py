@@ -370,6 +370,7 @@ class MLEngine:
             return None
 
     def train(self, device_id: int, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int = 0, device_name: str = None):
+        train_started_at = time.perf_counter()
         device_path = get_device_path(device_id, device_name)
         
         based_on_data_days = 0.0
@@ -636,6 +637,7 @@ class MLEngine:
             "solutions": solutions,
             "metrics": metrics,
             "accuracy": round(max(0.0, 100.0 - metrics["mape"]), 2),
+            "training_duration_seconds": round(time.perf_counter() - train_started_at, 2),
             "last_training": datetime.now().isoformat()
         }
         
@@ -1032,7 +1034,9 @@ class MLEngine:
             "accuracy": accuracy,
             "confidence": confidence_pct,
             "metrics": metadata.get("metrics", {"mae": 0.0, "rmse": 0.0, "mape": round(100.0 - accuracy, 2), "r2": 0.0}),
-            "root_cause": root_cause
+            "root_cause": root_cause,
+            "training_duration_seconds": metadata.get("training_duration_seconds"),
+            "last_training": metadata.get("last_training"),
         }
 
     def delete_models(self, device_id: int, device_name: str = None):

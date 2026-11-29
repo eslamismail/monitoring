@@ -11,11 +11,7 @@ const isAllowedPort = vine.createRule((value: unknown, _options: any, field: Fie
 
   const restrictedPorts = [22, 3306, 5001]
   if (restrictedPorts.includes(value)) {
-    field.report(
-      `Port ${value} is restricted and cannot be used.`,
-      'isAllowedPort',
-      field
-    )
+    field.report(`Port ${value} is restricted and cannot be used.`, 'isAllowedPort', field)
   }
 })
 
@@ -39,7 +35,7 @@ export const storeDeviceValidator = vine.compile(
     snmp_priv_protocol: vine.enum(['DES', 'AES']).optional(),
     snmp_priv_password: vine.string().optional(),
     snmp_security_level: vine.enum(['noAuthNoPriv', 'authNoPriv', 'authPriv']).optional(),
-    polling_interval: vine.number().min(1).optional(),
+    polling_interval: vine.number().min(0).max(3600).optional(), // 0 = use user/global setting
     winrm_port: vine.number().range([1, 65535]).use(isAllowedPort()).optional(),
     winrm_use_https: vine.boolean().optional(),
     winrm_username: vine.string().trim().optional(),
@@ -87,7 +83,7 @@ export const updateDeviceValidator = vine.compile(
     snmp_priv_protocol: vine.enum(['DES', 'AES']).optional(),
     snmp_priv_password: vine.string().optional(),
     snmp_security_level: vine.enum(['noAuthNoPriv', 'authNoPriv', 'authPriv']).optional(),
-    polling_interval: vine.number().min(1).optional(),
+    polling_interval: vine.number().min(0).max(3600).optional(), // 0 = use user/global setting
     status: vine.string().optional(),
     notes: vine.string().maxLength(1000).optional(),
     winrm_port: vine.number().range([1, 65535]).use(isAllowedPort()).optional(),

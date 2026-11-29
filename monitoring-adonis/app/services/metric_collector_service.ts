@@ -8,7 +8,10 @@ import NetworkCollector from '#services/collectors/network_collector'
 import CustomCollector from '#services/collectors/custom_collector'
 import DatabaseCollector from '#services/collectors/database_collector'
 import AlertEngineService from '#services/alert_engine_service'
-import SettingsService from '#services/settings_service'
+import SettingsService, {
+  normalizePollingInterval,
+  normalizeRetentionDays,
+} from '#services/settings_service'
 import ProtocolResolver from '#services/protocol_resolver'
 import DashboardService from '#services/dashboard_service'
 import BroadcastService from '#services/broadcast_service'
@@ -533,20 +536,28 @@ export default class MetricCollectorService {
    * - Priority queueing:  healthy devices polled first with full concurrency
    */
   async collectAll(): Promise<void> {
-    // Read global polling interval from settings (fallback for devices without a custom interval)
-    const globalInterval = await this.settingsService.get<number>('polling_interval', 60)
+    // Retention runs here (throttled to hourly) so it still runs when no device is due for polling.
+    await this.cleanupOldMetrics()
 
-    // Find devices that need polling — use per-device interval if set, otherwise use global setting
-    const allDevices = await Device.query()
-      .whereNot('status', DeviceStatus.DISABLED)
-      .where((query: any) => {
-        query
-          .whereNull('last_polled_at')
-          .orWhereRaw(
-            `last_polled_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL COALESCE(NULLIF(polling_interval, 0), ?) SECOND)`,
-            [globalInterval]
-          )
-      })
+    // Effective interval priority: device.polling_interval > owner's setting > global setting.
+    // Previously only the global row was read, so intervals saved by users were ignored.
+    const { global, byUser } = await this.settingsService.getPerUser<number>('polling_interval', 60)
+    const globalInterval = normalizePollingInterval(global, 60)
+
+    const candidates = await Device.query().whereNot('status', DeviceStatus.DISABLED)
+    const nowMs = Date.now()
+    const allDevices = candidates.filter((d) => {
+      if (!d.last_polled_at) return true
+      const interval =
+        d.polling_interval && d.polling_interval > 0
+          ? normalizePollingInterval(d.polling_interval, globalInterval)
+          : normalizePollingInterval(
+              d.user_id !== null && byUser.has(d.user_id) ? byUser.get(d.user_id) : globalInterval,
+              globalInterval
+            )
+      // 2s tolerance: the scheduler ticks every 10s, so a 60s interval shouldn't slip to 70s.
+      return nowMs - d.last_polled_at.toMillis() >= interval * 1000 - 2000
+    })
 
     // ── Circuit breaker: filter out devices whose circuit is open ──
     const devices = (allDevices as Device[]).filter((d) => {
@@ -634,9 +645,6 @@ export default class MetricCollectorService {
         }
       }
     }
-
-    // Run data retention cleanup
-    await this.cleanupOldMetrics()
   }
 
   /**
@@ -651,25 +659,50 @@ export default class MetricCollectorService {
 
     try {
       this.lastCleanupAt = Date.now()
-      const retentionDays = await this.settingsService.get<number>('data_retention_days', 30)
-      const cutoff = DateTime.now().minus({ days: retentionDays }).toFormat('yyyy-MM-dd HH:mm:ss')
 
-      // Simple cleanup for now. Recommendation: use node ace downsample:metrics via cron.
-      // Delete in small batches (uses idx_metrics_collected_at) to avoid long locks,
-      // huge undo logs and replication lag from one giant DELETE.
-      const BATCH = 5000
-      while (true) {
-        const [res] = await db.rawQuery(
-          'DELETE FROM metrics WHERE collected_at < ? ORDER BY collected_at LIMIT ?',
-          [cutoff, BATCH]
+      // Retention is a per-user setting (users save it under their own userId), falling back
+      // to the global value. Group devices by their effective retention so each distinct value
+      // is one batched DELETE using the (device_id, collected_at) index.
+      const { global, byUser } = await this.settingsService.getPerUser<number>(
+        'data_retention_days',
+        30
+      )
+      const devices = await db.from('devices').select('id', 'user_id')
+      const devicesByDays = new Map<number, number[]>()
+      for (const d of devices) {
+        const days = normalizeRetentionDays(
+          d.user_id !== null && byUser.has(d.user_id) ? byUser.get(d.user_id) : global
         )
-        if (!res?.affectedRows || res.affectedRows < BATCH) break
+        if (days === null) continue // 0 = keep forever
+        if (!devicesByDays.has(days)) devicesByDays.set(days, [])
+        devicesByDays.get(days)!.push(d.id)
+      }
+
+      // Delete in small batches to avoid long locks, huge undo logs and replication lag.
+      const BATCH = 5000
+      let totalDeleted = 0
+      for (const [days, ids] of devicesByDays) {
+        const cutoff = DateTime.now().minus({ days }).toFormat('yyyy-MM-dd HH:mm:ss')
+        for (let i = 0; i < ids.length; i += 500) {
+          const chunk = ids.slice(i, i + 500)
+          const placeholders = chunk.map(() => '?').join(',')
+          while (true) {
+            const [res] = await db.rawQuery(
+              `DELETE FROM metrics WHERE device_id IN (${placeholders}) AND collected_at < ? LIMIT ?`,
+              [...chunk, cutoff, BATCH]
+            )
+            const affected = res?.affectedRows ?? 0
+            totalDeleted += affected
+            if (affected < BATCH) break
+          }
+        }
+      }
+      if (totalDeleted > 0) {
+        logger.info(`[Retention] Deleted ${totalDeleted} metrics past retention`)
       }
 
       // Cleanup any inactive connections
-      await db.from('device_active_users')
-        .where('is_active', false)
-        .delete()
+      await db.from('device_active_users').where('is_active', false).delete()
     } catch (e: any) {
       logger.error(`Data retention cleanup failed: ${e.message}`)
     }
