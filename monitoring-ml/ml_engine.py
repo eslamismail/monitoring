@@ -20,6 +20,9 @@ from typing import List, Dict, Any, Tuple
 from utils import process_metrics, create_sequences, DataScaler, DoubleExponentialSmoothing
 from config import ml_config, WINDOW_SIZE, FEATURE_COUNT, FEATURE_INDICES
 
+# Forecast the worst state over the next hour (12 x 5-minute steps).
+FORECAST_HORIZON = 12
+
 STORAGE_PATH = "/app/storage/models"
 
 # Configure logging
@@ -394,15 +397,20 @@ class MLEngine:
         solutions = calculate_solutions(latest, 0.5) # Initial estimate
 
         # 1. Prepare Sequences
-        sequences, targets = create_sequences(grouped_data, WINDOW_SIZE, specs)
-        
+        # Target = worst hours_to_failure over the next FORECAST_HORIZON steps (true forecasting).
+        sequences, targets = create_sequences(grouped_data, WINDOW_SIZE, specs, horizon=FORECAST_HORIZON)
+
         # ─── TRAIN/VAL SPLIT BEFORE SCALING ───
-        # Use simple temporal split for time-series (no shuffle)
+        # Temporal split with a purge gap: windows overlap by up to WINDOW_SIZE + horizon steps,
+        # so without the gap validation windows contain training data (leakage -> inflated accuracy).
+        gap = WINDOW_SIZE + FORECAST_HORIZON
         split_idx = int(len(sequences) * 0.8)
         train_seqs = sequences[:split_idx]
-        val_seqs = sequences[split_idx:]
         train_targets = targets[:split_idx]
-        val_targets = targets[split_idx:]
+        val_seqs = sequences[split_idx + gap:]
+        val_targets = targets[split_idx + gap:]
+        if len(val_seqs) < 10:
+            return {"success": False, "error": "Insufficient data for a leak-free validation split."}
         
         # Flatten training only for scaler fitting
         flattened_train = train_seqs.reshape(-1, FEATURE_COUNT)
@@ -413,10 +421,12 @@ class MLEngine:
         X_train = np.array([scaler.transform(seq) for seq in train_seqs])
         X_val = np.array([scaler.transform(seq) for seq in val_seqs])
         
-        # Normalize targets (hours to failure)
+        # Normalize targets in log space: hours span 0.1 .. 26k, a linear scale makes the
+        # critical low-hours region (what users care about) almost invisible to the loss.
         norm_factor = ml_config.longevity.baseLifeDays * 24
-        y_train = train_targets / norm_factor
-        y_val = val_targets / norm_factor
+        log_norm = np.log1p(norm_factor)
+        y_train = np.log1p(train_targets) / log_norm
+        y_val = np.log1p(val_targets) / log_norm
 
         # Scale model complexity based on training data size
         num_points = len(grouped_data)
@@ -502,18 +512,29 @@ class MLEngine:
             batch_size=ml_config.training.get("batchSize", 64),
             verbose=2, 
             validation_data=(X_val, y_val),
-            shuffle=False, # Crucial for time-series
+            # Each sample is a self-contained window (order lives inside it), so shuffling
+            # training windows is safe and gives far better SGD generalisation. Val stays held-out.
+            shuffle=True,
             callbacks=[stop_callback, lr_callback]
         )
-        
+
         # Evaluate model performance on validation set
         try:
-            val_predictions = model.predict(X_val, verbose=0).flatten() * norm_factor
+            val_predictions = np.expm1(model.predict(X_val, verbose=0).flatten() * log_norm)
             val_targets_actual = val_targets.flatten() # already in hours
-            
+
             mae = float(np.mean(np.abs(val_predictions - val_targets_actual)))
             rmse = float(np.sqrt(np.mean(np.square(val_predictions - val_targets_actual))))
-            mape = float(np.mean(np.abs((val_predictions - val_targets_actual) / np.clip(val_targets_actual, 0.1, None))) * 100)
+            # sMAPE is bounded (0..200) and not dominated by tiny denominators like MAPE.
+            mape = float(np.mean(
+                2 * np.abs(val_predictions - val_targets_actual)
+                / np.clip(np.abs(val_predictions) + np.abs(val_targets_actual), 1e-3, None)
+            ) * 100)
+            # Naive baseline (persistence: future = current value). Skill > 0 means the model beats it.
+            naive = np.array([grouped_data[split_idx + gap + i + WINDOW_SIZE - 1]['hours_to_failure']
+                              for i in range(len(val_targets_actual))])
+            naive_mae = float(np.mean(np.abs(naive - val_targets_actual)))
+            skill = float(1 - mae / naive_mae) if naive_mae > 1e-9 else 0.0
             
             # R2 Score
             y_bar = np.mean(val_targets_actual)
@@ -525,7 +546,9 @@ class MLEngine:
                 "mae": round(mae, 2),
                 "rmse": round(rmse, 2),
                 "mape": round(mape, 2),
-                "r2": round(r2, 4)
+                "r2": round(r2, 4),
+                "naive_mae": round(naive_mae, 2),
+                "skill_vs_naive": round(skill, 4),
             }
         except Exception as e:
             logger.warning(f"Error calculating regression metrics: {e}")
@@ -538,14 +561,15 @@ class MLEngine:
         
         # 3. Capacity Model using Double Exponential Smoothing
         y_cap = np.array([d['capacity'] for d in grouped_data])
-        des = DoubleExponentialSmoothing()
-        des.fit(y_cap.tolist())
+        # Fitted alpha/beta + damped trend: a 288-step linear extrapolation of a fixed trend diverges.
+        des = DoubleExponentialSmoothing.fit_best(y_cap.tolist(), phi=0.98)
         cap_model = {
             "model_type": "double_exponential_smoothing",
             "level": float(des.level),
             "trend": float(des.trend),
             "alpha": float(des.alpha),
             "beta": float(des.beta),
+            "phi": float(des.phi),
             "initialized": bool(des.initialized)
         }
             
@@ -584,12 +608,14 @@ class MLEngine:
             callbacks=[callbacks.EarlyStopping(patience=5, restore_best_weights=True)]
         )
         
-        # 5. Calculate Dynamic Anomaly Threshold (Mean + 3*Std of Training Errors)
-        train_reconstructions = ae_model.predict(X_train, verbose=0)
-        train_errors = np.mean(np.square(X_train - train_reconstructions), axis=(1, 2))
-        err_mean = float(np.mean(train_errors))
-        err_std = float(np.std(train_errors))
-        anomaly_threshold = err_mean + (3 * err_std)
+        # 5. Dynamic Anomaly Threshold from held-out data.
+        # Training errors are optimistic (AE memorised them) and right-skewed, so mean+3σ was wrong
+        # both ways. Use the 99th percentile of validation reconstruction error instead.
+        val_reconstructions = ae_model.predict(X_val, verbose=0)
+        val_errors = np.mean(np.square(X_val - val_reconstructions), axis=(1, 2))
+        err_mean = float(np.mean(val_errors))
+        err_std = float(np.std(val_errors))
+        anomaly_threshold = max(float(np.percentile(val_errors, 99)), 1e-6)
         logger.info(f"Dynamic anomaly threshold for device {device_id}: {anomaly_threshold:.6f} (μ={err_mean:.6f}, σ={err_std:.6f})")
 
         # 5. Final Save and Cleanup
@@ -602,6 +628,8 @@ class MLEngine:
             "anomaly_threshold": anomaly_threshold,
             "error_stats": {"mean": err_mean, "std": err_std},
             "norm_factor": norm_factor,
+            "target_transform": "log1p",
+            "forecast_horizon": FORECAST_HORIZON,
             "based_on_data_days": based_on_data_days,
             "data_start_date": data_start_date,
             "data_end_date": data_end_date,
@@ -788,7 +816,10 @@ class MLEngine:
         # Longevity Forecast (LSTM)
         raw_prediction = float(model(input_tensor_tf, training=False).numpy()[0][0])
         raw_prediction = max(0.001, raw_prediction)
-        neural_predicted_hours = raw_prediction * norm_factor
+        if metadata.get("target_transform") == "log1p":
+            neural_predicted_hours = float(np.expm1(min(raw_prediction, 1.2) * np.log1p(norm_factor)))
+        else:  # models trained before the log-target change
+            neural_predicted_hours = raw_prediction * norm_factor
         
         # Reconstruction Error (Autoencoder)
         decoded = ae_model(input_tensor_tf, training=False).numpy()
@@ -897,7 +928,7 @@ class MLEngine:
         predicted_capacity_future = 0
         
         if "model_type" in cap_data and cap_data["model_type"] == "double_exponential_smoothing":
-            des = DoubleExponentialSmoothing(alpha=cap_data["alpha"], beta=cap_data["beta"])
+            des = DoubleExponentialSmoothing(alpha=cap_data["alpha"], beta=cap_data["beta"], phi=cap_data.get("phi", 1.0))
             des.level = cap_data["level"]
             des.trend = cap_data["trend"]
             des.initialized = cap_data["initialized"]

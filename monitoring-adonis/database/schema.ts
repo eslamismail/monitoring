@@ -383,6 +383,29 @@ export class MetricSchema extends BaseModel {
   declare value: string
 }
 
+export class MetricsLatestSchema extends BaseModel {
+  static $columns = ['collectedAt', 'deviceId', 'identifier', 'identifierKey', 'metadata', 'metricId', 'metricType', 'unit', 'value'] as const
+  $columns = MetricsLatestSchema.$columns
+  @column.dateTime()
+  declare collectedAt: DateTime
+  @column({ isPrimary: true })
+  declare deviceId: number
+  @column()
+  declare identifier: string | null
+  @column()
+  declare identifierKey: string
+  @column()
+  declare metadata: any | null
+  @column()
+  declare metricId: number | null
+  @column()
+  declare metricType: string
+  @column()
+  declare unit: string | null
+  @column()
+  declare value: string
+}
+
 export class ModelPermissionSchema extends BaseModel {
   static $columns = ['createdAt', 'modelId', 'modelType', 'permissionId', 'updatedAt'] as const
   $columns = ModelPermissionSchema.$columns

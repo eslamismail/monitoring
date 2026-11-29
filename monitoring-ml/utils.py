@@ -5,12 +5,31 @@ from typing import List, Dict, Any, Tuple
 from config import ml_config, WINDOW_SIZE, FEATURE_COUNT, FEATURE_INDICES
 
 class DoubleExponentialSmoothing:
-    def __init__(self, alpha=None, beta=None):
+    def __init__(self, alpha=None, beta=None, phi: float = 1.0):
         self.alpha = alpha if alpha is not None else ml_config.smoothing.alpha
         self.beta = beta if beta is not None else ml_config.smoothing.beta
+        # phi < 1 = damped trend: long-horizon forecasts flatten instead of exploding linearly.
+        self.phi = phi
         self.level = 0
         self.trend = 0
         self.initialized = False
+
+    @staticmethod
+    def fit_best(data: List[float], phi: float = 0.98) -> "DoubleExponentialSmoothing":
+        """Grid-search alpha/beta minimising one-step-ahead squared error (instead of fixed constants)."""
+        arr = [float(x) for x in data]
+        best, best_err = None, float("inf")
+        for a in (0.1, 0.2, 0.3, 0.5, 0.7, 0.9):
+            for b in (0.01, 0.05, 0.1, 0.2, 0.4):
+                m = DoubleExponentialSmoothing(alpha=a, beta=b, phi=phi)
+                err = 0.0
+                for i, v in enumerate(arr):
+                    if i >= 2:
+                        err += (m.predict(1) - v) ** 2
+                    m.update(v)
+                if err < best_err:
+                    best, best_err = m, err
+        return best or DoubleExponentialSmoothing(phi=phi)
 
     def fit(self, data: List[float]):
         if not data:
@@ -27,13 +46,16 @@ class DoubleExponentialSmoothing:
             self.initialized = True
             return
         last_level = self.level
-        self.level = self.alpha * value + (1 - self.alpha) * (self.level + self.trend)
-        self.trend = self.beta * (self.level - last_level) + (1 - self.beta) * self.trend
+        self.level = self.alpha * value + (1 - self.alpha) * (self.level + self.phi * self.trend)
+        self.trend = self.beta * (self.level - last_level) + (1 - self.beta) * self.phi * self.trend
 
     def predict(self, steps_ahead: int) -> float:
         if not self.initialized:
             return 0
-        return self.level + steps_ahead * self.trend
+        if self.phi >= 1.0:
+            return self.level + steps_ahead * self.trend
+        damp = self.phi * (1 - self.phi ** steps_ahead) / (1 - self.phi)  # phi^1 + ... + phi^h
+        return self.level + damp * self.trend
 
 class DataScaler:
     def __init__(self, feature_count: int):
@@ -44,10 +66,13 @@ class DataScaler:
     def fit(self, data: np.ndarray):
         # Expecting (rows, feature_count)
         self.means = np.mean(data, axis=0)
-        self.stds = np.std(data, axis=0) + 1e-8
+        std = np.std(data, axis=0)
+        # Constant features (e.g. cpu_cores) get std=1, so a later spec change can't blow up to 1e8.
+        self.stds = np.where(std < 1e-6, 1.0, std)
 
     def transform(self, data: np.ndarray) -> np.ndarray:
-        return (data - self.means) / self.stds
+        # Clip so unseen extremes stay inside the range the network was trained on.
+        return np.clip((data - self.means) / self.stds, -10.0, 10.0)
 
     def inverse_transform(self, data: np.ndarray) -> np.ndarray:
         return data * self.stds + self.means
@@ -87,13 +112,14 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
                 "timestamp": millis,
                 "hour": dt.hour,
                 "day_of_week": dt.weekday(), # 0-6
-                "cpu": ml_config.defaults.cpu,
-                "memory": ml_config.defaults.memory,
-                "disk": 0,
-                "disk_io": 0,
-                "processes": ml_config.defaults.procs,
-                "max_cpu_proc": ml_config.defaults.maxCpuProc,
-                "max_mem_proc": ml_config.defaults.maxMemProc,
+                # NaN = "not observed": filled by interpolation later, never averaged in as fake values
+                "cpu": np.nan,
+                "memory": np.nan,
+                "disk": np.nan,
+                "disk_io": np.nan,
+                "processes": np.nan,
+                "max_cpu_proc": np.nan,
+                "max_mem_proc": np.nan,
                 "net_in": 0,
                 "net_out": 0,
                 "swap": 0,
@@ -116,7 +142,9 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
             grouped[time_key]['memory'] = val
             grouped[time_key]['swap'] = float(metadata.get('swap', 0) or 0)
         elif m_type == 'disk':
-            grouped[time_key]['disk'] += val
+            # Fullest disk drives the risk; summing percentages across disks gave values > 100%.
+            prev = grouped[time_key]['disk']
+            grouped[time_key]['disk'] = val if np.isnan(prev) else max(prev, val)
             grouped[time_key]['disk_io'] = float(metadata.get('io', 0) or 0)
         elif m_type == 'process_stats':
             grouped[time_key]['processes'] = val
@@ -147,9 +175,20 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
     # Resample to 5-minute frequency and interpolate gaps
     # This prevents "time compression" from downsampled metrics
     df = df.resample('5min').mean()
-    df.interpolate(method='linear', inplace=True)
+    # Only bridge short gaps (<= 1h) linearly; long outages are carried forward, not invented as trends.
+    df.interpolate(method='linear', limit=12, limit_area='inside', inplace=True)
     df.ffill(inplace=True)
     df.bfill(inplace=True)
+    df.fillna({
+        'cpu': ml_config.defaults.cpu,
+        'memory': ml_config.defaults.memory,
+        'disk': ml_config.defaults.disk,
+        'disk_io': ml_config.defaults.diskIo,
+        'processes': ml_config.defaults.procs,
+        'max_cpu_proc': ml_config.defaults.maxCpuProc,
+        'max_mem_proc': ml_config.defaults.maxMemProc,
+    }, inplace=True)
+    df.fillna(0, inplace=True)
     
     # Re-calculate time components after resampling
     df['timestamp'] = df.index.view(np.int64) // 10**6
@@ -167,8 +206,9 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
         df['memory_std'] = df['memory'].rolling(window=rolling_window, min_periods=1).std().fillna(0)
         
         # Rate of Change (ROC)
-        df['cpu_roc'] = df['cpu'].pct_change().fillna(0).replace([np.inf, -np.inf], 0)
-        df['memory_roc'] = df['memory'].pct_change().fillna(0).replace([np.inf, -np.inf], 0)
+        # Absolute point change (pct_change explodes when CPU is near 0%)
+        df['cpu_roc'] = df['cpu'].diff().fillna(0).clip(-100, 100)
+        df['memory_roc'] = df['memory'].diff().fillna(0).clip(-100, 100)
 
         # Interaction
         df['usage_intensity'] = (df['cpu'] / 100.0) * (df['memory'] / 100.0)
@@ -367,7 +407,12 @@ def process_metrics(raw_metrics: List[Dict[str, Any]], specs: Dict[str, Any]) ->
                 
     return results
 
-def create_sequences(data: List[Dict[str, Any]], window_size: int, specs: Dict[str, Any]) -> Tuple[np.ndarray, np.ndarray]:
+def create_sequences(data: List[Dict[str, Any]], window_size: int, specs: Dict[str, Any], horizon: int = 0) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    horizon > 0 (training): target = worst (minimum) hours_to_failure over the NEXT `horizon` steps,
+    so the network learns to forecast instead of recomputing a formula of its own inputs.
+    horizon = 0 (inference): every window is emitted, target = value at the window end.
+    """
     sequences = []
     targets = []
     cpu_cores = specs.get('cpu_cores', 4)
@@ -376,7 +421,7 @@ def create_sequences(data: List[Dict[str, Any]], window_size: int, specs: Dict[s
     # Sort features according to their index in config
     feature_order = sorted(FEATURE_INDICES.keys(), key=lambda k: FEATURE_INDICES[k])
 
-    for i in range(len(data) - window_size + 1):
+    for i in range(len(data) - window_size - horizon + 1):
         window = data[i : i + window_size]
         seq = []
         for d in window:
@@ -390,6 +435,10 @@ def create_sequences(data: List[Dict[str, Any]], window_size: int, specs: Dict[s
                     row.append(d.get(feat, 0))
             seq.append(row)
         sequences.append(seq)
-        targets.append([data[i + window_size - 1]['hours_to_failure']])
+        end = i + window_size
+        if horizon > 0:
+            targets.append([min(d['hours_to_failure'] for d in data[end : end + horizon])])
+        else:
+            targets.append([data[end - 1]['hours_to_failure']])
     
     return np.array(sequences), np.array(targets)
