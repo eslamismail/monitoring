@@ -4,6 +4,8 @@
 
 MonitorApp is a self-hosted infrastructure monitoring platform with AI built in. It collects metrics from your servers (Linux, Windows, network devices), shows them on real-time dashboards, raises alerts and incidents, and uses per-device machine-learning models to forecast resource exhaustion and detect anomalous behaviour before it becomes an outage.
 
+![MonitorApp dashboard: infrastructure overview with cluster health, CPU/RAM/disk averages, incident feed and live device feed](docs/screenshots/dashboard.png)
+
 ---
 
 ## Features
