@@ -142,3 +142,9 @@ Open the UI and go to **Devices → Add**. Choose SNMP, WinRM or **Local Agent**
 ## Links
 
 - 🌐 Website / live app: **[https://monitorapp.app](https://monitorapp.app)**
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
