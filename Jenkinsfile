@@ -139,7 +139,7 @@ pipeline {
                         sudo mkdir -p ${mlServicePath}
                         sudo chown -R jenkins:jenkins ${mlServicePath}
                         rsync -rlptD --delete monitoring-ml/ ${mlServicePath}/
-                        rsync -v docker-compose.yml ${webRootPath}/
+                        sudo install -m 644 docker-compose.yml ${webRootPath}/docker-compose.yml
                         sudo mkdir -p ${webRootPath}/storage/models
                     """
                     sh """
