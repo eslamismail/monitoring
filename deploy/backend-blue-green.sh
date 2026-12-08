@@ -2,12 +2,16 @@
 #
 # Zero-downtime (blue/green) deploy of the AdonisJS backend.
 #
-#   blue  -> backend-blue  on 127.0.0.1:3333  (systemd: monitoring-backend@blue)
-#   green -> backend-green on 127.0.0.1:3334  (systemd: monitoring-backend@green)
+#   blue  -> backend-blue  on port 3333  (systemd: monitoring-backend@blue)
+#   green -> backend-green on port 3334  (systemd: monitoring-backend@green)
 #
-# Flow: build the idle colour next to the live one -> migrate -> start it -> health check ->
-# point nginx at it (graceful reload) -> drain -> stop the old colour.
-# If anything fails before the nginx switch, the live colour keeps serving untouched.
+# nginx runs in the Docker container $NGINX_CONTAINER and reaches the host through
+# host.docker.internal. The switch rewrites an upstream file in the container's conf.d and does
+# a graceful `nginx -s reload` inside the container.
+#
+# Flow: build the idle colour next to the live one -> migrate -> start it -> health check
+# (from the host and from inside the nginx container) -> point nginx at it -> drain -> stop the
+# old colour. If anything fails before the nginx switch, the live colour keeps serving untouched.
 #
 # Usage: backend-blue-green.sh <build_dir> <workspace_file_for_pnpm_workspace.yaml> [web_root]
 # One-time server setup: see deploy/README.md.
@@ -22,7 +26,11 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SHARED="$WEB_ROOT/shared"
 STATE_FILE="$SHARED/backend-active"
 UNIT_TEMPLATE="/etc/systemd/system/monitoring-backend@.service"
+NGINX_CONTAINER="${NGINX_CONTAINER:-nginx_web}"
+# Path inside the container (conf.d is included by nginx.conf).
 UPSTREAM_CONF="${UPSTREAM_CONF:-/etc/nginx/conf.d/monitoring-backend-upstream.conf}"
+# How the nginx container reaches the host.
+UPSTREAM_HOST="${UPSTREAM_HOST:-host.docker.internal}"
 LEGACY_UNIT="monitoring-backend"
 LEGACY_DIR="$WEB_ROOT/backend"
 HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-120}"
@@ -31,13 +39,16 @@ DRAIN_SECONDS="${DRAIN_SECONDS:-10}"
 log() { echo "[blue-green] $*"; }
 die() { echo "[blue-green] ERROR: $*" >&2; exit 1; }
 port_of() { if [ "$1" = blue ]; then echo 3333; else echo 3334; fi; }
+nginx_exec() { sudo docker exec "$NGINX_CONTAINER" "$@"; }
 
 # ── Preconditions (checked before touching anything) ─────────────────────────────────────────
 [ -d "$BUILD_DIR" ] || die "build dir not found: $BUILD_DIR"
 
-if ! sudo grep -rqs "monitoring_backend" /etc/nginx/sites-enabled /etc/nginx/conf.d \
-     --exclude="$(basename "$UPSTREAM_CONF")"; then
-  die "no nginx site uses 'proxy_pass http://monitoring_backend'. Do the one-time nginx setup in deploy/README.md first."
+sudo docker inspect "$NGINX_CONTAINER" >/dev/null 2>&1 \
+  || die "nginx container '$NGINX_CONTAINER' not found (set NGINX_CONTAINER)."
+
+if ! nginx_exec sh -c "grep -rqs 'proxy_pass *http://monitoring_backend' /etc/nginx"; then
+  die "no nginx site in '$NGINX_CONTAINER' uses 'proxy_pass http://monitoring_backend'. Do the one-time nginx setup in deploy/README.md first."
 fi
 
 # shared/ is used by the live colour (runs as eslam) during the whole deploy: never chown it
@@ -72,6 +83,14 @@ else
   fi
 fi
 
+# Address the backend binds to (HOST in .env). Both colours share it; the host-side health check
+# and the internal broadcast URL must use it too (0.0.0.0 = every interface -> use loopback).
+configured_host="$(sudo grep -E '^HOST=' "$SHARED/backend.env" | tail -1 | cut -d= -f2- | tr -d '"' || true)"
+case "$configured_host" in
+  ''|0.0.0.0|::) LOCAL_ADDR=127.0.0.1 ;;
+  *) LOCAL_ADDR="$configured_host" ;;
+esac
+
 # systemd template: installed once, then left alone so local edits (User, node path) survive.
 if [ ! -f "$UNIT_TEMPLATE" ]; then
   sudo cp "$SCRIPT_DIR/systemd/monitoring-backend@.service" "$UNIT_TEMPLATE"
@@ -98,7 +117,7 @@ ln -sfn "$SHARED/backend.env" "$target_dir/.env"
 # Per-colour overrides (process env wins over .env in AdonisJS).
 write_shared "$SHARED/backend-$target.env" <<EOF
 PORT=$port
-INTERNAL_BROADCAST_URL=http://127.0.0.1:$port
+INTERNAL_BROADCAST_URL=http://$LOCAL_ADDR:$port
 STORAGE_PATH=$STORAGE_PATH
 NODE_ENV=production
 EOF
@@ -114,34 +133,54 @@ sudo chown -R eslam:eslam "$target_dir"
 sudo chmod -R 775 "$target_dir"
 
 # ── Start + health check ─────────────────────────────────────────────────────────────────────
+abort_target() {
+  sudo journalctl -u "monitoring-backend@$target" -n 80 --no-pager || true
+  sudo systemctl stop "monitoring-backend@$target" || true
+  die "$1 $active is still serving; nothing was switched."
+}
+
 sudo systemctl start "monitoring-backend@$target"
-log "waiting for http://127.0.0.1:$port/ (timeout ${HEALTH_TIMEOUT}s)"
+log "waiting for http://$LOCAL_ADDR:$port/ (timeout ${HEALTH_TIMEOUT}s)"
 deadline=$((SECONDS + HEALTH_TIMEOUT))
-until curl -fsS --max-time 5 "http://127.0.0.1:$port/" | grep -q '"online"'; do
-  if [ "$SECONDS" -ge "$deadline" ]; then
-    sudo journalctl -u "monitoring-backend@$target" -n 80 --no-pager || true
-    sudo systemctl stop "monitoring-backend@$target" || true
-    die "$target did not become healthy. $active is still serving; nothing was switched."
-  fi
+is_online() { [[ "$1" == *'"online"'* ]]; }
+until is_online "$(curl -fsS --max-time 5 "http://$LOCAL_ADDR:$port/" 2>/dev/null || true)"; do
+  [ "$SECONDS" -ge "$deadline" ] && abort_target "$target did not become healthy."
   sleep 2
 done
-log "$target is healthy"
+log "$target is healthy on the host"
+
+# The new port must also be reachable from inside the nginx container (a host firewall may allow
+# only the old port). Skipped with a warning if the image has neither wget nor curl.
+probe="http://$UPSTREAM_HOST:$port/"
+if nginx_exec sh -c 'command -v wget >/dev/null || command -v curl >/dev/null'; then
+  probe_out="$(nginx_exec sh -c "wget -qO- -T 5 '$probe' 2>/dev/null || curl -fsS --max-time 5 '$probe'" 2>/dev/null || true)"
+  if ! is_online "$probe_out"; then
+    abort_target "nginx container '$NGINX_CONTAINER' cannot reach $probe (firewall? HOST in .env?)."
+  fi
+  log "$target is reachable from $NGINX_CONTAINER"
+else
+  log "WARNING: no wget/curl in $NGINX_CONTAINER, skipping the in-container reachability check"
+fi
 
 # ── Switch nginx (graceful reload: in-flight requests finish on the old workers) ─────────────
-previous_conf="$(sudo cat "$UPSTREAM_CONF" 2>/dev/null || true)"
-sudo tee "$UPSTREAM_CONF" >/dev/null <<EOF
+previous_conf="$(nginx_exec cat "$UPSTREAM_CONF" 2>/dev/null || true)"
+write_upstream() { sudo docker exec -i "$NGINX_CONTAINER" sh -c "cat > '$UPSTREAM_CONF'"; }
+write_upstream <<EOF
 # Managed by deploy/backend-blue-green.sh. Active colour: $target
 upstream monitoring_backend {
-    server 127.0.0.1:$port;
+    server $UPSTREAM_HOST:$port;
     keepalive 16;
 }
 EOF
-if ! sudo nginx -t; then
-  if [ -n "$previous_conf" ]; then echo "$previous_conf" | sudo tee "$UPSTREAM_CONF" >/dev/null; else sudo rm -f "$UPSTREAM_CONF"; fi
-  sudo systemctl stop "monitoring-backend@$target" || true
-  die "nginx config test failed; restored the previous upstream. $active is still serving."
+if ! nginx_exec nginx -t; then
+  if [ -n "$previous_conf" ]; then
+    printf '%s\n' "$previous_conf" | write_upstream
+  else
+    nginx_exec rm -f "$UPSTREAM_CONF"
+  fi
+  abort_target "nginx config test failed; restored the previous upstream."
 fi
-sudo systemctl reload nginx
+nginx_exec nginx -s reload
 echo "$target" | write_shared "$STATE_FILE"
 sudo systemctl enable "monitoring-backend@$target" >/dev/null 2>&1 || true
 log "nginx now routes to $target"
