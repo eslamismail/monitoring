@@ -829,24 +829,33 @@ export default class DevicesService {
     let rawMetrics: any[]
 
     if (intervalSeconds > 0) {
+      // Read pre-aggregated buckets (metrics_rollups) instead of re-averaging raw rows on every
+      // request. 5m/15m intervals come from 5-minute buckets, 1h/6h from hourly ones.
+      // SUM(value_sum) / SUM(sample_count) is the exact average of the underlying raw samples.
+      const sourceBucket = intervalSeconds >= 3600 ? 3600 : 300
       const qb = db
-        .from('metrics')
-        .select('metric_type', 'identifier')
-        .avg('value as value')
+        .from('metrics_rollups')
+        .select('metric_type')
+        .select(db.raw('MAX(identifier) as identifier'))
+        .select(db.raw('SUM(value_sum) / SUM(sample_count) as value'))
         .select(
           db.raw(
-            `FLOOR(UNIX_TIMESTAMP(collected_at) / ${intervalSeconds}) * ${intervalSeconds} as collected_at_ts`
+            `FLOOR(UNIX_TIMESTAMP(bucket_start) / ${intervalSeconds}) * ${intervalSeconds} as collected_at_ts`
           )
         )
         .where('device_id', id)
-        .where('collected_at', '>=', timeAgo)
+        .where('bucket_seconds', sourceBucket)
+        .where('bucket_start', '>=', timeAgo)
         .whereNotIn('metric_type', ['offline'])
 
       if (query.metric_type) {
         qb.where('metric_type', query.metric_type)
       }
 
-      qb.groupBy('metric_type', 'identifier', 'collected_at_ts').orderBy('collected_at_ts', 'desc')
+      qb.groupBy('metric_type', 'identifier_key', 'collected_at_ts').orderBy(
+        'collected_at_ts',
+        'desc'
+      )
 
       rawMetrics = await qb
     } else {
@@ -909,20 +918,41 @@ export default class DevicesService {
   ) {
     await this.show(id, user)
 
-    const hours = query.hours || 24
+    // Real server-side pagination: never load a whole time window of raw rows into memory.
+    const MAX_PER_PAGE = 500
+    const hours = Math.min(query.hours || 24, 720)
     const since = DateTime.now().minus({ hours }).toJSDate()
+    const requested = Number(query.limit)
+    // -1 ("All" in the table) is capped too: one page is at most MAX_PER_PAGE rows.
+    const perPage =
+      requested > 0 ? Math.min(requested, MAX_PER_PAGE) : requested === -1 ? MAX_PER_PAGE : 15
+    const page = Math.max(Number(query.page) || 1, 1)
 
-    const qb = Metric.query()
+    const countQuery = db
+      .from('metrics')
       .where('device_id', id)
       .where('collected_at', '>=', since)
       .whereNotIn('metric_type', ['offline'])
-
+    const pageQuery = Metric.query()
+      .where('device_id', id)
+      .where('collected_at', '>=', since)
+      .whereNotIn('metric_type', ['offline'])
     if (query.metric_type) {
-      qb.where('metric_type', query.metric_type)
+      countQuery.where('metric_type', query.metric_type)
+      pageQuery.where('metric_type', query.metric_type)
     }
 
-    const allRows = await qb.orderBy('collected_at', 'desc')
-    const data = allRows.map((m: any) => ({
+    const [countRow, rows] = await Promise.all([
+      countQuery.count('* as total').first(),
+      pageQuery
+        .orderBy('collected_at', 'desc')
+        .orderBy('id', 'desc')
+        .limit(perPage)
+        .offset((page - 1) * perPage),
+    ])
+
+    const total = Number(countRow?.total ?? 0)
+    const data = rows.map((m: any) => ({
       ...m.serialize(),
       collected_at: m.collected_at,
       metric_type: m.metric_type,
@@ -931,10 +961,10 @@ export default class DevicesService {
     return {
       data,
       meta: {
-        total: data.length,
-        per_page: data.length,
-        current_page: 1,
-        last_page: 1,
+        total,
+        per_page: perPage,
+        current_page: page,
+        last_page: Math.max(Math.ceil(total / perPage), 1),
         first_page: 1,
       },
     }

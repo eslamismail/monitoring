@@ -277,12 +277,14 @@ onMounted(() => {
   fetchChartData();
   // table data will be fetched automatically by v-data-table-server on mount
 });
+// Rows come back newest-first from the server, one page at a time, so column sorting is off.
 const tableHeaders = [
-  { title: "Timestamp", key: "collected_at" },
-  { title: "Metric", key: "metric_type" },
+  { title: "Timestamp", key: "collected_at", sortable: false },
+  { title: "Metric", key: "metric_type", sortable: false },
   { title: "Value", key: "value", sortable: false },
   { title: "Identifier", key: "identifier", sortable: false },
 ];
+const itemsPerPageOptions = [15, 50, 100, 500];
 </script>
 
 <template>
@@ -446,6 +448,7 @@ const tableHeaders = [
               :items-length="totalItems"
               v-model:page="tableOptions.page"
               v-model:items-per-page="tableOptions.itemsPerPage"
+              :items-per-page-options="itemsPerPageOptions"
               :loading="tableLoading"
               @update:options="fetchTableData"
               hover

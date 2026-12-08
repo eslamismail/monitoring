@@ -66,7 +66,8 @@ A scheduler in the backend ([collector_provider.ts](monitoring-adonis/providers/
 ### 2. Storage
 - `metrics`: the full time series. It is indexed for per-device time ranges, 5-minute aggregation (via the virtual column `interval_start`) and retention deletes.
 - `metrics_latest`: one row per device / metric / identifier, upserted on every flush. "Current value" queries read this small table, so they stay fast as history grows into millions of rows.
-- **Retention:** an hourly job deletes rows older than each owner's `data_retention_days` in small batches. Setting it to `0` keeps data forever.
+- `metrics_rollups`: 5-minute and hourly buckets per device / metric / identifier. Each bucket stores the sum, count, min and max of its samples, and every flush adds to them in the same transaction as the raw insert. Device charts longer than 6 hours read from this table instead of averaging raw rows on every request.
+- **Retention:** an hourly job deletes rows older than each owner's `data_retention_days` from both `metrics` and `metrics_rollups`, in small batches. Setting it to `0` keeps data forever.
 
 ### 3. AI pipeline
 1. The backend sends a device's history, aggregated into 5-minute buckets, to the ML service.
