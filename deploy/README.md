@@ -29,52 +29,18 @@ Files shared by both colours live in `/home/eslam/html/monitoring/shared/`:
 
 ## One-time server setup (before the first deploy)
 
-**1. nginx (container `nginx_web`).** Do the steps in this order. If the site points at the upstream before it exists, `nginx -t` fails.
+**1. nginx (container `nginx_web`): no manual steps.** On its first run, the script:
 
-a. Check that `conf.d` is a bind mount, so files written into it survive a container recreate:
+- uses `nginx -T` to find the file containing `server_name api.monitorapp.app` (on this server, `/etc/nginx/config.d/api.monitorapp.app.conf`);
+- creates `monitoring-backend-upstream.conf` in the same folder, pointing at whatever `proxy_pass` points to today (`host.docker.internal:3333`);
+- changes only `proxy_pass http://host.docker.internal:3333;` to `proxy_pass http://monitoring_backend;`;
+- runs `nginx -t`, and if it fails, restores the original file and deletes the upstream file. Otherwise it reloads nginx, and traffic is still on 3333.
 
-```bash
-sudo docker inspect nginx_web --format '{{range .Mounts}}{{.Source}} -> {{.Destination}}{{"\n"}}{{end}}'
-```
+The script stops before changing anything if the config folder isn't mounted from the host (`docker inspect nginx_web`). If it weren't mounted, the upstream file would disappear when the container is recreated, and nginx wouldn't start.
 
-You need a line ending in `-> /etc/nginx/conf.d` (or `-> /etc/nginx`). If there isn't one, stop: the upstream file would disappear when the container is recreated, and then nginx wouldn't start at all.
-
-b. Create the upstream file, pointing at the current backend:
-
-```bash
-sudo docker exec -i nginx_web sh -c 'cat > /etc/nginx/conf.d/monitoring-backend-upstream.conf' <<'EOF'
-upstream monitoring_backend {
-    server host.docker.internal:3333;
-    keepalive 16;
-}
-EOF
-```
-
-c. In the `api.monitorapp.app` config, change only this line:
-
-```nginx
-proxy_pass http://host.docker.internal:3333;
-```
-
-to:
-
-```nginx
-proxy_pass http://monitoring_backend;
-```
-
-Leave everything else as it is (the `Upgrade` and `Connection` headers are needed for WebSockets).
-
-d. Test and reload:
-
-```bash
-sudo docker exec nginx_web nginx -t && sudo docker exec nginx_web nginx -s reload
-```
-
-The site keeps working on 3333 exactly as before. The deploy script refuses to run until a site uses `monitoring_backend`.
-
-> The frontend config says the "One Click web server GUI" regenerates it on save. The upstream lives in its own file (`monitoring-backend-upstream.conf`) so the GUI doesn't overwrite it. If the api config is also managed by the GUI, make the `proxy_pass` change through the GUI ("Advanced"), or it will be lost on the next save.
+> The frontend config says the "One Click web server GUI" regenerates it on save. If the api config is also managed by the GUI, saving it from the GUI brings back `proxy_pass http://host.docker.internal:3333`. **If green (3334) is live at that moment, the API goes down immediately**, because nothing listens on 3333. The next deploy fixes the file on its own, but the outage lasts until then. So make the `proxy_pass http://monitoring_backend;` change inside the GUI too ("Advanced"), or don't save the api config from the GUI.
 >
-> If the container has a different name, set `NGINX_CONTAINER` in Jenkins.
+> If the container or domain has a different name, set `NGINX_CONTAINER` / `API_SERVER_NAME` in Jenkins.
 
 **Port 3334 from the container.** Green listens on 3334. If a host firewall (ufw) allows only 3333 from Docker, open 3334 the same way. The deploy checks this before switching and stops if 3334 isn't reachable.
 
