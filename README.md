@@ -84,32 +84,41 @@ The alert engine evaluates rules against incoming metrics and AI scores, opens i
 ## Getting started
 
 ### Requirements
-- Node.js 22+ (LTS) and pnpm
-- Python 3.11 (or Docker for the ML service)
-- MySQL 8
+- Node.js 22.14+ and pnpm
+- Docker (for the ML service), or Python 3.10 to run it directly
+- MySQL 8, installed and running on its own (it isn't part of `docker-compose.yml`)
 
-### 1. Database and ML service (Docker)
+### 1. Database
+Create a MySQL database and user that match the `DB_*` values in `monitoring-adonis/.env` (the defaults are `monitor` / `monitor` / `monitor` on `127.0.0.1:3306`).
+
+### 2. ML service (Docker)
+The compose file joins an external Docker network called `monitor`, so create it once first:
 ```bash
-docker compose up -d db ml-service
+docker network create monitor
+docker compose up -d ml-service      # http://localhost:5001
 ```
+Trained models are saved to `./storage/models` on the host.
 
-### 2. Backend
+### 3. Backend
 ```bash
 cd monitoring-adonis
-cp .env.example .env        # set DB credentials, APP_KEY, ML service URL
+cp .env.example .env        # set DB credentials, APP_KEY, SMTP
+                            # ML_SERVICE_URL defaults to http://127.0.0.1:5001
 pnpm install
 node ace migration:run
 pnpm dev                    # http://localhost:3333
 ```
 
-### 3. Frontend
+### 4. Frontend
 ```bash
 cd monitoring-vue
 pnpm install
 pnpm dev                    # http://localhost:5173
 ```
 
-### 4. Add a device
+> On Windows, `run.cmd` starts the backend, the frontend and the collector agent (`monitoring-node-service`) in separate windows.
+
+### 5. Add a device
 Open the UI and go to **Devices → Add**. Choose SNMP, WinRM or **Local Agent**; the agent install command is shown in the UI.
 
 ---
@@ -136,6 +145,17 @@ Open the UI and go to **Devices → Add**. Choose SNMP, WinRM or **Local Agent**
 | `data_retention_days` | 30 | 0 = keep forever, max 365 |
 | `ai_train_interval` | 24 h | How often device models are retrained |
 | `dashboard_refresh_rate` / `chart_time_window` | — | UI refresh behaviour |
+
+---
+
+## CI/CD
+
+The [Jenkinsfile](Jenkinsfile) checks the repo for changes every minute. On each change it:
+1. Builds the backend, the frontend and the collector agent with pnpm.
+2. Deploys them to the server: it syncs the build output, runs `node ace migration:run --force` and restarts the `monitoring-backend` and `monitoring-node-service` systemd units.
+3. Rebuilds and restarts the ML service with `docker compose up -d --build`.
+
+The production `.env` is never deployed. Create it by hand on the server.
 
 ---
 
