@@ -1,6 +1,9 @@
 import type { ApplicationService } from '@adonisjs/core/types'
 import { DateTime } from 'luxon'
 import cron from 'node-cron'
+import os from 'node:os'
+import { randomUUID } from 'node:crypto'
+import db from '@adonisjs/lucid/services/db'
 
 // Static Imports
 import Device from '#models/device'
@@ -27,6 +30,20 @@ export default class CollectorProvider {
   private isCollecting = false
   private isPredicting = false
 
+  /**
+   * Leader lease: during a blue/green deploy two backend processes run side by side.
+   * Only the lease holder runs collection, predictions and AI training, so devices are not
+   * polled twice. The lease lives in MySQL (scheduler_leases) and is renewed every
+   * LEASE_RENEW_MS; if the holder dies, another process takes over once it expires.
+   */
+  private static readonly LEASE_NAME = 'scheduler'
+  private static readonly LEASE_TTL_SECONDS = 30
+  private static readonly LEASE_RENEW_MS = 10_000
+  private readonly instanceId = `${os.hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`
+  private isLeader = false
+  private isShuttingDown = false
+  private leaseTimer: NodeJS.Timeout | null = null
+
   private sleep(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms))
   }
@@ -37,21 +54,83 @@ export default class CollectorProvider {
    */
   async ready() {
     if (this.app.getEnvironment() === 'web') {
+      await this.startLeaseLoop()
       await this.initScheduler()
     }
   }
 
   /**
    * Called during application graceful shutdown.
-   * Flushes any remaining metrics in the cache buffer to MySQL.
+   * Stops scheduling new work, flushes the cache buffer to MySQL, then hands the lease over
+   * immediately so the next process starts collecting without waiting for expiry.
    */
   async shutdown() {
+    this.isShuttingDown = true
+    this.isLeader = false
+    if (this.leaseTimer) clearInterval(this.leaseTimer)
+
     try {
       const metricCache = await this.app.container.make(MetricCacheService)
       await metricCache.flush()
     } catch {
       // ignore shutdown flush errors
     }
+
+    try {
+      await db.rawQuery(
+        `UPDATE scheduler_leases SET expires_at = NOW() - INTERVAL 1 SECOND
+         WHERE name = ? AND owner = ?`,
+        [CollectorProvider.LEASE_NAME, this.instanceId]
+      )
+    } catch {
+      // the lease simply expires on its own
+    }
+  }
+
+  /** Take or renew the lease. Uses the database clock so server clock skew does not matter. */
+  private async renewLease(): Promise<boolean> {
+    const name = CollectorProvider.LEASE_NAME
+    const ttl = CollectorProvider.LEASE_TTL_SECONDS
+    await db.rawQuery(
+      `INSERT IGNORE INTO scheduler_leases (name, owner, expires_at)
+       VALUES (?, ?, NOW() - INTERVAL 1 SECOND)`,
+      [name, this.instanceId]
+    )
+    await db.rawQuery(
+      `UPDATE scheduler_leases SET owner = ?, expires_at = NOW() + INTERVAL ${ttl} SECOND
+       WHERE name = ? AND (owner = ? OR expires_at < NOW())`,
+      [this.instanceId, name, this.instanceId]
+    )
+    // Read back instead of trusting affectedRows (MySQL reports 0 when nothing changed).
+    const row = await db.from('scheduler_leases').where('name', name).select('owner').first()
+    return row?.owner === this.instanceId
+  }
+
+  private async startLeaseLoop() {
+    const logger = await this.app.container.make('logger')
+    const tick = async () => {
+      if (this.isShuttingDown) return
+      try {
+        const leader = await this.renewLease()
+        if (leader !== this.isLeader) {
+          logger.info(
+            `[CollectorProvider] ${leader ? 'Acquired' : 'Lost'} scheduler lease (${this.instanceId})`
+          )
+        }
+        this.isLeader = leader && !this.isShuttingDown
+      } catch (error: any) {
+        // If the lease can't be confirmed, stand down: a missed cycle beats double collection.
+        this.isLeader = false
+        logger.error(`[CollectorProvider] Scheduler lease error: ${error.message}`)
+      }
+    }
+    await tick()
+    this.leaseTimer = setInterval(tick, CollectorProvider.LEASE_RENEW_MS)
+  }
+
+  /** True when this process should run leader-only jobs right now. */
+  private canRunLeaderJobs() {
+    return this.isLeader && !this.isShuttingDown
   }
 
   /**
@@ -71,7 +150,7 @@ export default class CollectorProvider {
      * Polls all devices for CPU, Memory, Disk, etc., and stores into cache.
      */
     cron.schedule('*/10 * * * * *', async () => {
-      if (this.isCollecting) return
+      if (!this.canRunLeaderJobs() || this.isCollecting) return
       this.isCollecting = true
 
       try {
@@ -102,7 +181,7 @@ export default class CollectorProvider {
      * Ensures all active devices have fresh AI insights even if no one is viewing them.
      */
     cron.schedule('*/15 * * * *', async () => {
-      if (this.isPredicting) return
+      if (!this.canRunLeaderJobs() || this.isPredicting) return
       this.isPredicting = true
 
       try {
@@ -125,7 +204,7 @@ export default class CollectorProvider {
      * Identifies devices that need model retraining based on the system interval.
      */
     cron.schedule('* * * * *', async () => {
-      if (this.isAiTraining) return
+      if (!this.canRunLeaderJobs() || this.isAiTraining) return
       this.isAiTraining = true
       await this.runAiTrainingCycle(logger, mlService)
     })

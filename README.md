@@ -169,10 +169,10 @@ Open the UI and go to **Devices → Add**. Choose SNMP, WinRM or **Local Agent**
 
 The [Jenkinsfile](Jenkinsfile) checks the repo for changes every minute. On each change it:
 1. Builds the backend, the frontend and the collector agent with pnpm.
-2. Deploys them to the server: it syncs the build output, runs `node ace migration:run --force` and restarts the `monitoring-backend` and `monitoring-node-service` systemd units.
-3. Rebuilds and restarts the ML service with `docker compose up -d --build`.
+2. Deploys the backend blue/green: the new release starts next to the live one, passes a health check, nginx switches to it, and then the old one stops. Neither HTTP nor the API goes down.
+3. Deploys the frontend (assets first, then `index.html`), restarts the collector agent after installing its dependencies, and builds the new ML image before swapping the container.
 
-The production `.env` is never deployed. Create it by hand on the server.
+The production `.env` is never deployed; it lives in `shared/backend.env` on the server. The one-time server setup (nginx upstream, systemd template) and the migration rules are in [deploy/README.md](deploy/README.md).
 
 ---
 
