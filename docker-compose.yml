@@ -1,5 +1,4 @@
 services:
- 
   ml-service:
     build:
       context: ./monitoring-ml
@@ -9,10 +8,21 @@ services:
       - "5001:5001"
     volumes:
       - ./storage/models:/app/storage/models
+    # deploy:
+    #   resources:
+    #     limits:
+    #       memory: 3072M
+    #     reservations:
+    #       memory: 1536M
     networks:
-      - monitor
+      ml-network:
+        ipv4_address: 172.19.0.2
 
 networks:
-  monitor:
-    external: true
+  ml-network:
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.19.0.0/16
 

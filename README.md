@@ -106,12 +106,26 @@ cp .env.example .env        # set DB credentials, APP_KEY, SMTP
                             # ML_SERVICE_URL defaults to http://127.0.0.1:5001
 pnpm install
 node ace migration:run
+node ace db:seed --files database/seeders/InitialSeeder.ts --files database/seeders/subscription_plan_seeder.ts
 pnpm dev                    # http://localhost:3333
 ```
+
+The seed step is required. It creates the roles (including `user`) and the subscription plans (including `silver`), and every new sign-up gets those two. Without them, registration won't work properly.
+
+It also creates a demo admin account:
+
+| Email | Password |
+|---|---|
+| `admin@admin.com` | `password` |
+
+> ⚠️ Change this password right after your first login, and never leave it in place on a server anyone else can reach.
+
+Plain `node ace db:seed` also runs `fake_metrics_seeder.ts`. That seeder creates a fake device (#12) and fills it with 30 days of generated metrics. Run it only if you want demo data.
 
 ### 4. Frontend
 ```bash
 cd monitoring-vue
+cp .env.example .env        # VITE_API_URL / VITE_SOCKET_URL -> http://localhost:3333
 pnpm install
 pnpm dev                    # http://localhost:5173
 ```

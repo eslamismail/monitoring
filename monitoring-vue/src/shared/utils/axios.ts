@@ -15,7 +15,7 @@ const getApiUrl = () => {
   if (typeof window !== "undefined" && (window as any).ENV?.VITE_API_URL) {
     return (window as any).ENV.VITE_API_URL;
   }
-  return import.meta.env.VITE_API_URL || "http://localhost:3001/api";
+  return import.meta.env.VITE_API_URL || "http://localhost:3333";
 };
 
 const instance = axios.create({
