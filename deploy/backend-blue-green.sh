@@ -124,8 +124,16 @@ fi
 # Shared storage (system logs, files written through StorageService): both colours must see the
 # same directory, otherwise each deploy would "lose" the other colour's files.
 configured_storage="$(sudo grep -E '^STORAGE_PATH=' "$SHARED/backend.env" | tail -1 | cut -d= -f2- | tr -d '"' || true)"
+# A relative STORAGE_PATH is resolved against the app folder. If it points outside it
+# (e.g. "../storage" -> $WEB_ROOT/storage), both colours already resolve to the same folder.
+resolved_storage=""
+if [ -n "$configured_storage" ]; then
+  resolved_storage="$(realpath -m "$LEGACY_DIR/$configured_storage")"
+fi
 if [[ "$configured_storage" == /* ]]; then
   STORAGE_PATH="$configured_storage"
+elif [ -n "$resolved_storage" ] && [[ "$resolved_storage/" != "$LEGACY_DIR/"* ]]; then
+  STORAGE_PATH="$resolved_storage"
 else
   STORAGE_PATH="$SHARED/storage"
   if ! sudo test -d "$STORAGE_PATH"; then
@@ -183,7 +191,11 @@ EOF
 
 # Migrations run while the old colour still serves traffic: they must stay backward compatible
 # with the running release (add columns/tables first, drop them in a later release).
-(cd "$target_dir" && node ace migration:run --force)
+# Runs as the Jenkins user, which cannot write to the live app's log folder (owned by eslam):
+# the migration's own log goes to a throwaway folder instead.
+migration_logs="$(mktemp -d)"
+(cd "$target_dir" && STORAGE_PATH="$migration_logs" node ace migration:run --force)
+rm -rf "$migration_logs"
 
 # Hand the release to the service user before starting (matches the previous deploy's final chown).
 sudo chown -R eslam:eslam "$target_dir"

@@ -24,7 +24,7 @@ Files shared by both colours live in `/home/eslam/html/monitoring/shared/`:
 
 - `backend.env`: the production `.env`. Both colours symlink to it.
 - `backend-blue.env` / `backend-green.env`: `PORT`, `INTERNAL_BROADCAST_URL` and `STORAGE_PATH` for each colour.
-- `storage/`: logs and stored files, unless `STORAGE_PATH` in `backend.env` is already an absolute path.
+- `storage/`: logs and stored files, only when `STORAGE_PATH` in `backend.env` points inside the app folder (for example `tmp`). If it's absolute or points outside the folder (`../storage` -> `/home/eslam/html/monitoring/storage`), both colours already share it and it's used as is.
 - `backend-active`: the live colour.
 
 ## One-time server setup (before the first deploy)
