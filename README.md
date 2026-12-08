@@ -94,7 +94,7 @@ The alert engine evaluates rules against incoming metrics and AI scores, opens i
 Create a MySQL database and user that match the `DB_*` values in `monitoring-adonis/.env` (the defaults are `monitor` / `monitor` / `monitor` on `127.0.0.1:3306`).
 
 ### 2. ML service (Docker)
-The compose file joins an external Docker network called `monitor`, so create it once first:
+The compose file joins an external Docker network called `monitor`, which Compose doesn't create for you. Create it once before the first run:
 ```bash
 docker network create monitor
 docker compose up -d ml-service      # http://localhost:5001
