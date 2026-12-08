@@ -36,7 +36,9 @@ Files shared by both colours live in `/home/eslam/html/monitoring/shared/`:
 - changes only `proxy_pass http://host.docker.internal:3333;` to `proxy_pass http://monitoring_backend;`;
 - runs `nginx -t`, and if it fails, restores the original file and deletes the upstream file. Otherwise it reloads nginx, and traffic is still on 3333.
 
-The script stops before changing anything if the config folder isn't mounted from the host (`docker inspect nginx_web`). If it weren't mounted, the upstream file would disappear when the container is recreated, and nginx wouldn't start.
+The config folder is mounted into the container **read-only**, so the script writes the files on the host, at the mount's source (it reads the paths from `docker inspect nginx_web`). Inside the container it only runs `nginx -t` and `nginx -s reload`. Before the first edit, it saves a copy of the original api config to `/home/eslam/html/monitoring/api.monitorapp.app.conf.bak`.
+
+The script stops before changing anything if the config folder isn't mounted from the host. If it weren't, the upstream file would disappear when the container is recreated, and nginx wouldn't start.
 
 > The frontend config says the "One Click web server GUI" regenerates it on save. If the api config is also managed by the GUI, saving it from the GUI brings back `proxy_pass http://host.docker.internal:3333`. **If green (3334) is live at that moment, the API goes down immediately**, because nothing listens on 3333. The next deploy fixes the file on its own, but the outage lasts until then. So make the `proxy_pass http://monitoring_backend;` change inside the GUI too ("Advanced"), or don't save the api config from the GUI.
 >

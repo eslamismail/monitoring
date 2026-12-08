@@ -47,10 +47,6 @@ nginx_exec() { sudo docker exec "$NGINX_CONTAINER" "$@"; }
 sudo docker inspect "$NGINX_CONTAINER" >/dev/null 2>&1 \
   || die "nginx container '$NGINX_CONTAINER' not found (set NGINX_CONTAINER)."
 
-# Write a file inside the container in place (cat >, not sed -i: a rename would fail on a
-# single-file bind mount).
-write_in_nginx() { sudo docker exec -i "$NGINX_CONTAINER" sh -c "cat > '$1'"; }
-
 # Find the API site's config file from the full config dump ("# configuration file <path>:").
 nginx_dump="$(nginx_exec nginx -T 2>/dev/null)" || die "'nginx -T' failed inside '$NGINX_CONTAINER'."
 api_conf="$(printf '%s\n' "$nginx_dump" | awk -v name="$API_SERVER_NAME" '
@@ -62,41 +58,54 @@ api_dir="$(dirname "$api_conf")"
 UPSTREAM_CONF="${UPSTREAM_CONF:-$api_dir/monitoring-backend-upstream.conf}"
 log "API config: $api_conf (container $NGINX_CONTAINER)"
 
-# The upstream file must survive a container recreate, or nginx would fail to start without it.
-mounts="$(sudo docker inspect "$NGINX_CONTAINER" --format '{{range .Mounts}}{{.Destination}}{{"\n"}}{{end}}')"
-persisted=false
-while IFS= read -r m; do
-  [ -n "$m" ] || continue
-  case "$api_dir/" in "${m%/}/"*) persisted=true ;; esac
-done <<< "$mounts"
-$persisted || die "$api_dir is not on a volume/bind mount of '$NGINX_CONTAINER'; a file written there would be lost when the container is recreated. Mount that folder from the host first."
+# The config folder is a (read-only) mount: nginx files are written on the HOST, at the mount's
+# source, and nginx only re-reads them. Pick the mount with the longest destination covering it.
+mount_src=""; mount_dst=""
+while IFS='|' read -r src dst; do
+  [ -n "$dst" ] || continue
+  case "$api_dir/" in
+    "${dst%/}/"*) if [ "${#dst}" -gt "${#mount_dst}" ]; then mount_src="$src"; mount_dst="$dst"; fi ;;
+  esac
+done <<< "$(sudo docker inspect "$NGINX_CONTAINER" --format '{{range .Mounts}}{{.Source}}|{{.Destination}}{{"\n"}}{{end}}')"
+[ -n "$mount_dst" ] || die "$api_dir is not on a volume/bind mount of '$NGINX_CONTAINER'; a file written there would be lost when the container is recreated. Mount that folder from the host first."
+
+# Container path -> host path.
+host_path() { echo "${mount_src%/}${1#"${mount_dst%/}"}"; }
+API_CONF_HOST="$(host_path "$api_conf")"
+UPSTREAM_CONF_HOST="$(host_path "$UPSTREAM_CONF")"
+sudo test -f "$API_CONF_HOST" || die "expected the API config on the host at $API_CONF_HOST (mount $mount_src -> $mount_dst), but it is not there."
+log "host config folder: $(dirname "$API_CONF_HOST")"
+
+# Write in place with tee (keeps the inode, so single-file bind mounts stay valid).
+write_nginx_file() { sudo tee "$1" >/dev/null; }
 
 # One-time migration: point the API site at the upstream instead of a fixed host:port.
 # The upstream starts on whatever the site uses today, so traffic does not move yet.
 if ! printf '%s\n' "$nginx_dump" | grep -Eq 'proxy_pass[[:space:]]+http://monitoring_backend'; then
-  original="$(nginx_exec cat "$api_conf")"
+  original="$(sudo cat "$API_CONF_HOST")"
   current="$(printf '%s\n' "$original" | grep -Eo 'proxy_pass[[:space:]]+http://[^;/]+' | head -1 | sed -E 's#.*http://##')"
-  [ -n "$current" ] || die "no 'proxy_pass http://host:port' found in $api_conf; set it up by hand (deploy/README.md)."
-  log "one-time setup: $api_conf proxy_pass $current -> upstream monitoring_backend"
+  [ -n "$current" ] || die "no 'proxy_pass http://host:port' found in $API_CONF_HOST; set it up by hand (deploy/README.md)."
+  log "one-time setup: $API_CONF_HOST proxy_pass $current -> upstream monitoring_backend"
 
-  write_in_nginx "$UPSTREAM_CONF" <<EOF
+  write_nginx_file "$UPSTREAM_CONF_HOST" <<EOF
 # Managed by deploy/backend-blue-green.sh.
 upstream monitoring_backend {
     server $current;
     keepalive 16;
 }
 EOF
+  sudo cp -p "$API_CONF_HOST" "$WEB_ROOT/api.monitorapp.app.conf.bak"
   printf '%s\n' "$original" \
-    | sed -E "s#(proxy_pass[[:space:]]+)http://${current//./\\.}(/?);#\1http://monitoring_backend\2;#" \
-    | write_in_nginx "$api_conf"
+    | sed -E "s#(proxy_pass[[:space:]]+)http://${current//./\.}(/?);#\1http://monitoring_backend\2;#" \
+    | write_nginx_file "$API_CONF_HOST"
 
   if ! nginx_exec nginx -t; then
-    printf '%s\n' "$original" | write_in_nginx "$api_conf"
-    nginx_exec rm -f "$UPSTREAM_CONF"
-    die "nginx -t failed after the one-time setup; restored $api_conf. Nothing else was changed."
+    printf '%s\n' "$original" | write_nginx_file "$API_CONF_HOST"
+    sudo rm -f "$UPSTREAM_CONF_HOST"
+    die "nginx -t failed after the one-time setup; restored $API_CONF_HOST. Nothing else was changed."
   fi
   nginx_exec nginx -s reload
-  log "one-time setup done; traffic still goes to $current"
+  log "one-time setup done; traffic still goes to $current (backup: $WEB_ROOT/api.monitorapp.app.conf.bak)"
 fi
 
 # shared/ is used by the live colour (runs as eslam) during the whole deploy: never chown it
@@ -211,9 +220,8 @@ else
 fi
 
 # ── Switch nginx (graceful reload: in-flight requests finish on the old workers) ─────────────
-previous_conf="$(nginx_exec cat "$UPSTREAM_CONF" 2>/dev/null || true)"
-write_upstream() { sudo docker exec -i "$NGINX_CONTAINER" sh -c "cat > '$UPSTREAM_CONF'"; }
-write_upstream <<EOF
+previous_conf="$(sudo cat "$UPSTREAM_CONF_HOST" 2>/dev/null || true)"
+write_nginx_file "$UPSTREAM_CONF_HOST" <<EOF
 # Managed by deploy/backend-blue-green.sh. Active colour: $target
 upstream monitoring_backend {
     server $UPSTREAM_HOST:$port;
@@ -222,9 +230,9 @@ upstream monitoring_backend {
 EOF
 if ! nginx_exec nginx -t; then
   if [ -n "$previous_conf" ]; then
-    printf '%s\n' "$previous_conf" | write_upstream
+    printf '%s\n' "$previous_conf" | write_nginx_file "$UPSTREAM_CONF_HOST"
   else
-    nginx_exec rm -f "$UPSTREAM_CONF"
+    sudo rm -f "$UPSTREAM_CONF_HOST"
   fi
   abort_target "nginx config test failed; restored the previous upstream."
 fi
