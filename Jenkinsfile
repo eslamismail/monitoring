@@ -7,6 +7,8 @@ pipeline {
 
     options {
         disableConcurrentBuilds(abortPrevious: true)
+        // Keep only the last 3 builds (logs and archived artifacts); older ones are deleted.
+        buildDiscarder(logRotator(numToKeepStr: '3', artifactNumToKeepStr: '3'))
     }
     tools { nodejs 'nodejs' }
     
