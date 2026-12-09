@@ -1,4 +1,5 @@
 import { upsertLatestMetrics } from '#services/metric_latest_service'
+import { upsertRollups } from '#services/metric_rollup_service'
 import { DateTime } from 'luxon'
 import db from '@adonisjs/lucid/services/db'
 import Device from '#models/device'
@@ -66,6 +67,7 @@ export default class FakeMetricsGeneratorService {
     if (options.clearExisting) {
       log(`Clearing existing metrics for device #${device.id}...`)
       await db.from('metrics').where('device_id', device.id).delete()
+      await db.from('metrics_rollups').where('device_id', device.id).delete()
     }
 
     const ramTotalGb = Number(device.spec?.ram_total_gb || 16) || 16
@@ -265,6 +267,7 @@ export default class FakeMetricsGeneratorService {
       if (metricsBuffer.length >= CHUNK_SIZE) {
         await db.table('metrics').multiInsert(metricsBuffer)
         await upsertLatestMetrics(metricsBuffer)
+        await upsertRollups(metricsBuffer)
         totalInserted += metricsBuffer.length
         metricsBuffer = []
       }
@@ -274,6 +277,7 @@ export default class FakeMetricsGeneratorService {
     if (metricsBuffer.length > 0) {
       await db.table('metrics').multiInsert(metricsBuffer)
         await upsertLatestMetrics(metricsBuffer)
+        await upsertRollups(metricsBuffer)
       totalInserted += metricsBuffer.length
       metricsBuffer = []
     }

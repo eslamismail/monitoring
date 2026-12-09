@@ -7,6 +7,8 @@ pipeline {
 
     options {
         disableConcurrentBuilds(abortPrevious: true)
+        // Keep only the last 3 builds (logs and archived artifacts); older ones are deleted.
+        buildDiscarder(logRotator(numToKeepStr: '3', artifactNumToKeepStr: '3'))
     }
     tools { nodejs 'nodejs' }
     
@@ -83,94 +85,78 @@ pipeline {
         stage('Deploy to /home/eslam/html/monitoring') {
             steps {
                 script {
-                    echo 'Starting Deployment...'
+                    echo 'Starting zero-downtime deployment...'
 
                     def webRootPath = '/home/eslam/html/monitoring'
-                    def backendPath = "${webRootPath}/backend"
                     def frontendPath = "${webRootPath}/frontend"
                     def nodeServicePath = "${webRootPath}/monitoring-node-service"
                     def mlServicePath = "${webRootPath}/monitoring-ml"
 
-                    // Ensure parent directories allow traversal (+x) and target web root exists with proper permissions
+                    // Parent directories must allow traversal (+x). No recursive chown of the web root:
+                    // the live backend keeps running (and writing) while this stage runs.
                     sh 'sudo chmod o+x /home/eslam /home/eslam/html || true'
                     sh "sudo mkdir -p ${webRootPath}"
-                    sh "sudo chown -R jenkins:jenkins ${webRootPath}"
-                    sh "sudo chmod -R 775 ${webRootPath}"
-
-                    // Reload systemd daemon to prevent warnings about changed unit files on disk
                     sh 'sudo systemctl daemon-reload'
 
-                    // Deploy Backend (Adonis)
-                    echo "Deploying Backend to ${backendPath}..."
-                    sh "sudo mkdir -p ${backendPath}"
-                    sh "sudo chown -R jenkins:jenkins ${backendPath}"
-                    // Stop service before sync — force stop and ignore failure if already inactive
-                    sh 'sudo systemctl stop monitoring-backend || true'
-                    sh "sudo rsync -rlptD --delete --exclude '.env' monitoring-adonis/build/ ${backendPath}/"
-                    sh "sudo cp -f monitoring-adonis/pnpm-workspace.yaml ${backendPath}/pnpm-workspace.yaml"
-                    // NOTE: .env is excluded from rsync --delete and NOT copied from workspace.
-                    // Production .env must be created manually on the server with real values.
-                  
-                    sh """
-                        cd ${backendPath}
-                        rm -rf node_modules pnpm-lock.yaml
-                        pnpm install
-                        ls -a .
-                        node ace migration:run --force
-                    """
+                    // ── Backend (Adonis): blue/green ────────────────────────────────────────────
+                    // Builds the idle colour next to the live one, migrates, health-checks it, switches
+                    // nginx, then stops the old colour. Aborts with the old colour still live on failure.
+                    echo 'Deploying Backend (blue/green)...'
+                    sh "bash deploy/backend-blue-green.sh monitoring-adonis/build monitoring-adonis/pnpm-workspace.yaml ${webRootPath}"
 
-                    // Deploy Frontend (Vue)
+                    // ── Frontend (Vue): assets first, index.html last ──────────────────────────
+                    // New hashed assets are added next to the old ones, then index.html is swapped with
+                    // an atomic rename. Tabs still running the previous build keep loading their chunks;
+                    // assets untouched for 7 days are pruned.
                     echo "Deploying Frontend to ${frontendPath}..."
-                    sh "sudo mkdir -p ${frontendPath}"
-                    sh "sudo chown -R jenkins:jenkins ${frontendPath}"
-                    sh "rsync -rlptD --delete monitoring-vue/dist/ ${frontendPath}/"
-
-                    // Deploy Node Service
-                    echo "Deploying Node Service to ${nodeServicePath}..."
-                    sh "sudo mkdir -p ${nodeServicePath}"
-                    sh "sudo mkdir -p ${nodeServicePath}/temp"
-                    sh "sudo chown -R jenkins:jenkins ${nodeServicePath}"
-                    // Stop service before sync to avoid file locks
-                    sh "sudo systemctl stop monitoring-node-service || true"
-                    sh "rsync -rlptD --delete --exclude 'node_modules' --exclude 'src .env' --exclude 'build.js' monitoring-node-service/ ${nodeServicePath}/"
-                    sh "cp -f monitoring-node-service/pnpm-workspace.yaml ${nodeServicePath}/pnpm-workspace.yaml"
-                   
                     sh """
-                        cd ${nodeServicePath}
-                        rm -rf node_modules pnpm-lock.yaml
-                        pnpm install --production
+                        sudo mkdir -p ${frontendPath}
+                        sudo chown -R jenkins:jenkins ${frontendPath}
+                        rsync -rlptD --exclude 'index.html' monitoring-vue/dist/ ${frontendPath}/
+                        cp -f monitoring-vue/dist/index.html ${frontendPath}/.index.html.new
+                        mv -f ${frontendPath}/.index.html.new ${frontendPath}/index.html
+                        find ${frontendPath}/assets -type f -mtime +7 -delete 2>/dev/null || true
+                        sudo chown -R eslam:eslam ${frontendPath}
+                        sudo chmod -R 775 ${frontendPath}
                     """
 
-                    // Deploy ML Service (Docker)
+                    // ── Node Service (collector agent): install while running, then a quick restart ─
+                    // Dependencies are installed before the restart, so the agent is down only for the
+                    // restart itself (about a second) instead of the whole install.
+                    echo "Deploying Node Service to ${nodeServicePath}..."
+                    sh """
+                        sudo mkdir -p ${nodeServicePath}/temp
+                        sudo chown -R jenkins:jenkins ${nodeServicePath}
+                        rsync -rlptD --delete --exclude 'node_modules' --exclude 'temp' --exclude 'src .env' --exclude 'build.js' monitoring-node-service/ ${nodeServicePath}/
+                        cp -f monitoring-node-service/pnpm-workspace.yaml ${nodeServicePath}/pnpm-workspace.yaml
+                        cd ${nodeServicePath} && pnpm install --production
+                        sudo chown -R eslam:eslam ${nodeServicePath}
+                        sudo chmod -R 775 ${nodeServicePath}
+                        sudo systemctl restart monitoring-node-service
+                    """
+
+                    // ── ML Service (Docker): build while the old container serves, then swap ──────
                     echo "Deploying ML Service to ${mlServicePath}..."
-                    sh "sudo mkdir -p ${mlServicePath}"
-                    sh "sudo chown -R jenkins:jenkins ${mlServicePath}"
-                    
-                    // Sync code and docker-compose
-                    // We sync the monitoring-ml folder contents directly to mlServicePath
-                    sh "rsync -rlptD --delete monitoring-ml/ ${mlServicePath}/"
-                    sh "rsync -v docker-compose.yml ${webRootPath}/"
-                    
-                    // Ensure storage/models exists for persistence (but do NOT sync/delete from local as models are server-side)
-                    sh "sudo mkdir -p ${webRootPath}/storage/models"
-                    sh "sudo chown -R jenkins:jenkins ${webRootPath}/storage"
-
-                    echo 'Finalizing systemd services...'
-                    sh 'sudo systemctl daemon-reload'
-                    sh 'sudo systemctl restart monitoring-backend monitoring-node-service'
-
-                    echo 'Restarting ML Service with Docker...'
+                    sh """
+                        sudo mkdir -p ${mlServicePath}
+                        sudo chown -R jenkins:jenkins ${mlServicePath}
+                        rsync -rlptD --delete monitoring-ml/ ${mlServicePath}/
+                        sudo install -m 644 docker-compose.yml ${webRootPath}/docker-compose.yml
+                        sudo mkdir -p ${webRootPath}/storage/models
+                    """
                     sh """
                         cd ${webRootPath}
-                        sudo docker compose down || true
-                        sudo docker system prune -a -f
-                        sudo docker volume prune -a -f
-                        sudo docker compose up -d --build
+                        sudo docker network create monitor 2>/dev/null || true
+                        # The slow part (image build) happens while the current container keeps serving.
+                        sudo docker compose build ml-service
+                        # Recreate only the ML container from the new image: a few seconds.
+                        sudo docker compose up -d --no-deps ml-service
+                        # Remove dangling images only. (system/volume prune -a would also wipe the build
+                        # cache and other projects' images and volumes on this host.)
+                        sudo docker image prune -f
+                        sudo chown -R eslam:eslam ${mlServicePath} ${webRootPath}/storage
+                        sudo chmod -R 775 ${mlServicePath}
                     """
-
-                    // Final permissions: transfer ownership of entire deployment directory to user eslam and group eslam
-                    sh "sudo chown -R eslam:eslam ${webRootPath}"
-                    sh "sudo chmod -R 775 ${webRootPath}"
 
                     echo 'Deployment completed.'
                 }

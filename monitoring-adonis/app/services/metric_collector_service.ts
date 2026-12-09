@@ -695,6 +695,16 @@ export default class MetricCollectorService {
             totalDeleted += affected
             if (affected < BATCH) break
           }
+          // Rollups follow the same retention. bucket_seconds IN (...) lets the
+          // (device_id, bucket_seconds, bucket_start, ...) primary key range-scan bucket_start.
+          while (true) {
+            const [res] = await db.rawQuery(
+              `DELETE FROM metrics_rollups WHERE device_id IN (${placeholders})
+                 AND bucket_seconds IN (300, 3600) AND bucket_start < ? LIMIT ?`,
+              [...chunk, cutoff, BATCH]
+            )
+            if ((res?.affectedRows ?? 0) < BATCH) break
+          }
         }
       }
       if (totalDeleted > 0) {

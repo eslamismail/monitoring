@@ -222,10 +222,12 @@ const fetchTableData = async () => {
       selectedMetricType.value !== "all" ? selectedMetricType.value : undefined;
     const tableRes = await deviceService.getMetricsHistory(deviceId, {
       hours,
+      limit: tableOptions.value.itemsPerPage,
+      page: tableOptions.value.page,
       metric_type: metricType,
     });
     historyResponse.value = tableRes;
-    totalItems.value = tableRes.meta?.total || tableRes.data?.length || 0;
+    totalItems.value = tableRes.meta?.total ?? tableRes.data?.length ?? 0;
   } catch (err: any) {
   } finally {
     tableLoading.value = false;
@@ -243,13 +245,16 @@ const refresh = () => {
   fetchTableData();
 };
 
+// The table loads itself through v-data-table-server's @update:options on mount.
 onMounted(() => fetchChartData());
+// Rows come back newest-first from the server, one page at a time, so column sorting is off.
 const tableHeaders = [
-  { title: "Timestamp", key: "collected_at", sortable: true },
-  { title: "Metric", key: "metric_type", sortable: true },
-  { title: "Value", key: "value", sortable: true },
-  { title: "Identifier", key: "identifier", sortable: true },
+  { title: "Timestamp", key: "collected_at", sortable: false },
+  { title: "Metric", key: "metric_type", sortable: false },
+  { title: "Value", key: "value", sortable: false },
+  { title: "Identifier", key: "identifier", sortable: false },
 ];
+const itemsPerPageOptions = [15, 50, 100, 500];
 </script>
 
 <template>
@@ -392,10 +397,15 @@ const tableHeaders = [
           <v-icon size="14" class="mr-1">mdi-table</v-icon>
           Data Log
         </div>
-        <v-data-table
+        <v-data-table-server
           :headers="tableHeaders"
           :items="historyResponse.data"
+          :items-length="totalItems"
+          v-model:page="tableOptions.page"
+          v-model:items-per-page="tableOptions.itemsPerPage"
+          :items-per-page-options="itemsPerPageOptions"
           :loading="tableLoading"
+          @update:options="fetchTableData"
           hover
           density="compact"
           class="hist-table"
@@ -416,7 +426,7 @@ const tableHeaders = [
           <template v-slot:item.identifier="{ item }">
             <span class="hist-cell-id">{{ item.identifier || "—" }}</span>
           </template>
-        </v-data-table>
+        </v-data-table-server>
       </div>
     </div>
   </div>

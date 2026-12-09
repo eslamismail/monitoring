@@ -1,0 +1,24 @@
+# MonitorApp backend, one instance per colour: monitoring-backend@blue / monitoring-backend@green.
+# Installed by deploy/backend-blue-green.sh to /etc/systemd/system/ if missing.
+# Before the first deploy, compare with the old unit (`systemctl cat monitoring-backend`) and
+# copy over its User= and node path if they differ.
+
+[Unit]
+Description=MonitorApp backend (%i)
+After=network.target mysql.service
+
+[Service]
+Type=simple
+User=eslam
+WorkingDirectory=/home/eslam/html/monitoring/backend-%i
+# PORT, INTERNAL_BROADCAST_URL, STORAGE_PATH for this colour (written by the deploy script).
+EnvironmentFile=/home/eslam/html/monitoring/shared/backend-%i.env
+ExecStart=/usr/bin/node bin/server.js
+# Graceful shutdown: AdonisJS flushes buffered metrics and releases the scheduler lease.
+KillSignal=SIGTERM
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

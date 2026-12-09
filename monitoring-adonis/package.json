@@ -6,7 +6,7 @@
     "node": ">=22.14.0"
   },
   "type": "module",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "scripts": {
     "start": "node bin/server.ts",
     "build": "node ace build && node scripts/obfuscate.js",
