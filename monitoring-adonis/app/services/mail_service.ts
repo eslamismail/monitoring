@@ -26,6 +26,42 @@ export default class MailService {
   }
 
   /**
+   * Whether the "Email Notifications" setting is on for this user (falls back
+   * to the global setting, then env). Values may be stored as booleans,
+   * numbers or strings ("false", "0", "off"), so coerce them strictly.
+   */
+  async isEmailEnabled(userId?: number): Promise<boolean> {
+    const envDefault = env.get('EMAIL_NOTIFICATIONS', !!env.get('SMTP_HOST'))
+
+    // System-wide switch (set when an admin toggles the setting): off = no
+    // notification emails for anyone, whatever individual users chose.
+    const globalRaw = await this.settingsService.get<unknown>(
+      'email_notifications',
+      envDefault,
+      undefined
+    )
+    if (!MailService.toBool(globalRaw)) return false
+    if (!userId) return true
+
+    // Per-user choice (falls back to the global value when not set)
+    const userRaw = await this.settingsService.get<unknown>(
+      'email_notifications',
+      envDefault,
+      userId
+    )
+    return MailService.toBool(userRaw)
+  }
+
+  private static toBool(raw: unknown): boolean {
+    if (typeof raw === 'boolean') return raw
+    if (typeof raw === 'number') return raw !== 0
+    if (typeof raw === 'string') {
+      return ['true', '1', 'yes', 'on'].includes(raw.trim().toLowerCase().replace(/"/g, ''))
+    }
+    return false
+  }
+
+  /**
    * Build a nodemailer transport from the DB-stored SMTP settings.
    */
   private async createTransport(userId?: number) {
@@ -130,17 +166,15 @@ export default class MailService {
    */
   async sendAlertNotification(incident: Incident, device: Device): Promise<void> {
     const userId = device.user_id || undefined
-    const emailEnabled = await this.settingsService.get<boolean>(
-      'email_notifications',
-      env.get('EMAIL_NOTIFICATIONS', !!env.get('SMTP_HOST')),
-      userId
-    )
+    const emailEnabled = await this.isEmailEnabled(userId)
 
     const admin = await User.query()
       .whereHas('userRoles', (q) => q.whereIn('slug', ['admin', 'super_admin', 'superadmin']))
       .first()
 
-    logger.info(`Checking email notification for incident ${incident.id}: enabled=${emailEnabled}`)
+    logger.info(
+      `Checking email notification for incident ${incident.id} (device ${device.id}, owner user ${userId ?? 'none/global'}): enabled=${emailEnabled}`
+    )
 
     if (!emailEnabled) {
       logger.debug(
@@ -249,6 +283,10 @@ export default class MailService {
    */
   async sendTicketEmail(ticket: any, user: User, isNew: boolean): Promise<void> {
     const userId = user.id
+    if (!(await this.isEmailEnabled(userId))) {
+      logger.debug(`Email notifications disabled for user ${userId}; skipping ticket email.`)
+      return
+    }
     const fromAddress = await this.settingsService.get<string>(
       'smtp_from_address',
       'monitoring@localhost',
@@ -316,6 +354,10 @@ export default class MailService {
    */
   async sendTicketReplyEmail(ticket: any, replier: User, messageText: string): Promise<void> {
     const userId = ticket.userId
+    if (!(await this.isEmailEnabled(userId))) {
+      logger.debug(`Email notifications disabled for user ${userId}; skipping ticket email.`)
+      return
+    }
     const fromAddress = await this.settingsService.get<string>(
       'smtp_from_address',
       'monitoring@localhost',
@@ -391,6 +433,10 @@ export default class MailService {
    */
   async sendTicketStatusEmail(ticket: any, status: string): Promise<void> {
     const userId = ticket.userId
+    if (!(await this.isEmailEnabled(userId))) {
+      logger.debug(`Email notifications disabled for user ${userId}; skipping ticket email.`)
+      return
+    }
     const fromAddress = await this.settingsService.get<string>(
       'smtp_from_address',
       'monitoring@localhost',

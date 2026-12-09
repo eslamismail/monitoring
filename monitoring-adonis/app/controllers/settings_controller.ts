@@ -44,6 +44,23 @@ export default class SettingsController extends BaseController {
     const { settings } = await ctx.request.validateUsing(updateSettingsValidator)
     const userId = ctx.auth.user?.id
     const data = await this.settingsService.update(settings, userId)
+
+    // An admin's email switch is the system-wide switch: mirror it globally so
+    // turning it off stops notification emails for every device/user.
+    const user = ctx.auth.user as any
+    if (user && (settings as any).email_notifications !== undefined) {
+      const isAdmin =
+        (await user.hasRole('admin')) ||
+        (await user.hasRole('super_admin')) ||
+        (await user.hasRole('superadmin'))
+      if (isAdmin) {
+        await this.settingsService.update(
+          { email_notifications: (settings as any).email_notifications },
+          undefined
+        )
+      }
+    }
+
     return this.success(ctx, data, 'Settings updated successfully')
   }
 
