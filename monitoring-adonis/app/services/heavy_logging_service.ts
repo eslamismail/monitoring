@@ -83,7 +83,7 @@ export default class HeavyLoggingService {
         const BroadcastService = (await import('#services/broadcast_service')).default
         const broadcast = await app.container.make(BroadcastService)
 
-        await broadcast.emitToUser(device.user_id, 'ai_insights.heavy_log', {
+        await broadcast.emitToDevice(device, 'ai_insights.heavy_log', {
           device_id: device.id,
           device_name: device.name,
           incident_id: incident.id,

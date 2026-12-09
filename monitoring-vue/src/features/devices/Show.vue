@@ -317,7 +317,8 @@ const fetchData = async () => {
 let currentDeviceRoom = "";
 
 const handleDeviceUpdated = (event) => {
-  if (event.device_id && String(event.device_id) !== String(route.params.id)) return;
+  const evId = event?.device_id ?? event?.id;
+  if (evId == null || String(evId) !== String(route.params.id)) return;
 
   if (event.status && device.value && device.value.status !== event.status) {
     device.value.status = event.status;

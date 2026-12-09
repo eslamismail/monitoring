@@ -30,6 +30,17 @@ function resolveSocketCors(): boolean | string | string[] {
   return true
 }
 
+async function isAdminUser(user: User): Promise<boolean> {
+  return (
+    (await user.hasRole('admin')) ||
+    (await user.hasRole('super_admin')) ||
+    (await user.hasRole('superadmin'))
+  )
+}
+
+/** How often each socket's token and room memberships are re-validated. */
+const REVALIDATE_INTERVAL_MS = 60_000
+
 async function isRoomJoinAllowed(user: User, room: string): Promise<boolean> {
   if (!room || typeof room !== 'string') return false
 
@@ -39,20 +50,15 @@ async function isRoomJoinAllowed(user: User, room: string): Promise<boolean> {
   }
 
   if (room === 'admin:logs' || room === 'room:admin') {
-    const isAdmin =
-      (await user.hasRole('admin')) ||
-      (await user.hasRole('super_admin')) ||
-      (await user.hasRole('superadmin'))
+    const isAdmin = await isAdminUser(user)
     return isAdmin
   }
 
-  const deviceMatch = /^room:device:(\d+)$/.exec(room)
+  // room:device:{id} = device's update channel; room:device:{id}:live = detail-view polling
+  const deviceMatch = /^room:device:(\d+)(?::live)?$/.exec(room)
   if (deviceMatch) {
     const deviceId = Number.parseInt(deviceMatch[1]!, 10)
-    const isAdmin =
-      (await user.hasRole('admin')) ||
-      (await user.hasRole('super_admin')) ||
-      (await user.hasRole('superadmin'))
+    const isAdmin = await isAdminUser(user)
 
     if (isAdmin) {
       return true
@@ -65,10 +71,7 @@ async function isRoomJoinAllowed(user: User, room: string): Promise<boolean> {
   const ticketMatch = /^room:ticket:(\d+)$/.exec(room)
   if (ticketMatch) {
     const ticketId = Number.parseInt(ticketMatch[1]!, 10)
-    const isAdmin =
-      (await user.hasRole('admin')) ||
-      (await user.hasRole('super_admin')) ||
-      (await user.hasRole('superadmin'))
+    const isAdmin = await isAdminUser(user)
 
     if (isAdmin) {
       return true
@@ -150,7 +153,9 @@ class WsService {
       pingTimeout: 60000, // Wait 60 seconds for a pong to tolerate event loop delays during heavy tasks
       connectionStateRecovery: {
         maxDisconnectionDuration: 2 * 60 * 1000,
-        skipMiddlewares: true,
+        // Always re-authenticate recovered sessions: the token may have been
+        // revoked or a different user may now be logged in on this client.
+        skipMiddlewares: false,
       },
     } as any)
 
@@ -178,8 +183,21 @@ class WsService {
           return next(new Error('Authentication failed: User not found'))
         }
 
+        // A recovered session (connectionStateRecovery) restores the previous
+        // socket's rooms. Never let a different user inherit them.
+        const previousUser = socket.data?.user as User | undefined
+        if (socket.recovered && previousUser && previousUser.id !== user.id) {
+          for (const room of socket.rooms) {
+            if (room !== socket.id) socket.leave(room)
+          }
+          socket.data.subscriptions = new Set<string>()
+        }
+
         socket.data.user = user
-        socket.data.subscriptions = new Set<string>()
+        socket.data.tokenId = parsedToken.identifier
+        if (!(socket.data.subscriptions instanceof Set)) {
+          socket.data.subscriptions = new Set<string>()
+        }
 
         // Renew token on activity
         const authService = await app.container.make(AuthService)
@@ -203,19 +221,30 @@ class WsService {
 
       // Join user room & check admin asynchronously without blocking listener registration
       socket.join(userRoom)
-      user
-        .hasRole('admin')
-        .then(async (isAdmin) => {
-          if (
-            isAdmin ||
-            (await user.hasRole('super_admin')) ||
-            (await user.hasRole('superadmin'))
-          ) {
+      isAdminUser(user)
+        .then((isAdmin) => {
+          if (isAdmin) {
             socket.join('room:admin')
             subscriptions.add('room:admin')
           }
         })
         .catch((err) => logger.error(`Error checking admin role: ${err.message}`))
+
+      // Rooms restored by connection-state recovery were authorized for an
+      // earlier session: re-check them now.
+      if (socket.recovered) {
+        this.revalidateSocket(socket).catch((err) =>
+          logger.error(`Error revalidating recovered socket: ${err.message}`)
+        )
+      }
+
+      // Periodically re-check the token (expiry / logout) and room access
+      // (device reassigned, ticket moved, admin role removed).
+      const revalidateTimer = setInterval(() => {
+        this.revalidateSocket(socket).catch((err) =>
+          logger.error(`Error revalidating socket ${socket.id}: ${err.message}`)
+        )
+      }, REVALIDATE_INTERVAL_MS)
 
       socket.on('join', async (room: unknown, ack?: (err?: Error) => void) => {
         if (typeof room !== 'string') {
@@ -225,6 +254,8 @@ class WsService {
         const allowed = await isRoomJoinAllowed(user, room)
         if (!allowed) {
           logger.warn(`Socket ${socket.id} denied join to room "${room}"`)
+          if (socket.rooms.has(room)) await socket.leave(room)
+          ;(socket.data.subscriptions as Set<string>).delete(room)
           ack?.(new Error('Forbidden'))
           return
         }
@@ -233,8 +264,8 @@ class WsService {
         subscriptions.add(room)
         logger.debug(`Socket ${socket.id} subscribed to: ${room}`)
 
-        // Check if we need to start Docker polling
-        const deviceMatch = /^room:device:(\d+)$/.exec(room)
+        // Docker/connections polling only for the detail-view ":live" channel
+        const deviceMatch = /^room:device:(\d+):live$/.exec(room)
         if (deviceMatch) {
           const deviceId = Number.parseInt(deviceMatch[1]!, 10)
           this.startDockerPolling(deviceId).catch((err) =>
@@ -254,11 +285,10 @@ class WsService {
 
       socket.on('leave', async (room: unknown) => {
         if (typeof room !== 'string') return
-        if (room === userRoom) {
+        // Leaving is always allowed (except the private user room)
+        if (room === userRoom || room === socket.id) {
           return
         }
-        const allowed = await isRoomJoinAllowed(user, room)
-        if (!allowed) return
 
         await socket.leave(room)
         const subscriptions = socket.data.subscriptions as Set<string>
@@ -266,7 +296,7 @@ class WsService {
         logger.debug(`Socket ${socket.id} unsubscribed from: ${room}`)
 
         // Check if we can stop Docker polling
-        const deviceMatch = /^room:device:(\d+)$/.exec(room)
+        const deviceMatch = /^room:device:(\d+):live$/.exec(room)
         if (deviceMatch) {
           const deviceId = Number.parseInt(deviceMatch[1]!, 10)
           await this.stopDockerPolling(deviceId)
@@ -322,11 +352,12 @@ class WsService {
       })
 
       socket.on('disconnecting', async () => {
+        clearInterval(revalidateTimer)
         // Subscriptions the socket is about to leave
         const currentSubs = socket.data.subscriptions as Set<string>
         if (currentSubs) {
           for (const room of currentSubs) {
-            const deviceMatch = /^room:device:(\d+)$/.exec(room)
+            const deviceMatch = /^room:device:(\d+):live$/.exec(room)
             if (deviceMatch) {
               const deviceId = Number.parseInt(deviceMatch[1]!, 10)
               // Use a short delay or process.nextTick to ensure the socket is counted as "gone" from the room
@@ -347,6 +378,61 @@ class WsService {
         logger.info(`Client disconnected: ${socket.id}`)
       })
     })
+  }
+
+  /**
+   * Re-check that the socket's token is still valid and that it is still
+   * allowed in every room it is in. Leaves rooms it lost access to and
+   * disconnects the socket when its token is gone or expired.
+   */
+  private async revalidateSocket(socket: any) {
+    const user = socket.data?.user as User | undefined
+    const tokenId = socket.data?.tokenId
+    if (!user || !tokenId) {
+      socket.disconnect(true)
+      return
+    }
+
+    const freshUser = await User.find(user.id)
+    const token = freshUser ? await User.accessTokens.find(freshUser, tokenId) : null
+    if (!freshUser || !token || token.isExpired()) {
+      logger.info(`Socket ${socket.id} token no longer valid; disconnecting`)
+      socket.emit('auth.expired')
+      socket.disconnect(true)
+      return
+    }
+    socket.data.user = freshUser
+
+    const subs = socket.data.subscriptions as Set<string>
+    const isAdmin = await isAdminUser(freshUser)
+    for (const room of [...socket.rooms] as string[]) {
+      if (room === socket.id) continue
+      const allowed = room === 'room:admin' ? isAdmin : await isRoomJoinAllowed(freshUser, room)
+      if (!allowed) {
+        await socket.leave(room)
+        subs?.delete(room)
+        logger.warn(`Socket ${socket.id} removed from room "${room}" (access revoked)`)
+      } else {
+        subs?.add(room)
+      }
+    }
+    if (isAdmin && !socket.rooms.has('room:admin')) {
+      socket.join('room:admin')
+      subs?.add('room:admin')
+    }
+  }
+
+  /**
+   * Disconnect every socket of a user (optionally only those opened with a
+   * given access token), e.g. on logout or token revocation.
+   */
+  public async disconnectUser(userId: number, tokenId?: string | number) {
+    if (!this.io) return
+    const sockets = await this.io.in(`room:user:${userId}`).fetchSockets()
+    for (const s of sockets) {
+      if (tokenId !== undefined && String(s.data?.tokenId) !== String(tokenId)) continue
+      s.disconnect(true)
+    }
   }
 
   private async startDockerPolling(deviceId: number) {
@@ -373,7 +459,7 @@ class WsService {
   }
 
   private async stopDockerPolling(deviceId: number, excludeSocketId?: string) {
-    const room = `room:device:${deviceId}`
+    const room = `room:device:${deviceId}:live`
     // Check if ANY connected socket still has this device in their subscriptions
     const allSockets = await this.io?.fetchSockets()
     const stillInterested = allSockets?.some((s) => {
@@ -540,7 +626,7 @@ class WsService {
   }
 
   private async stopConnectionsPolling(deviceId: number, excludeSocketId?: string) {
-    const room = `room:device:${deviceId}`
+    const room = `room:device:${deviceId}:live`
     const allSockets = await this.io?.fetchSockets()
     const stillInterested = allSockets?.some((s) => {
       if (excludeSocketId && s.id === excludeSocketId) return false
@@ -579,7 +665,7 @@ class WsService {
       if (!owner) return
 
       const connections = await devicesService.getActiveUsers(deviceId, owner)
-      const target = await this.to(`room:device:${deviceId}`)
+      const target = await this.to(`room:device:${deviceId}:live`)
       target?.emit('connections.updated', { device_id: deviceId, ...(connections || {}) })
     } catch (error) {
       logger.error(`Error refreshing connections for device ${deviceId}: ${error.message}`)

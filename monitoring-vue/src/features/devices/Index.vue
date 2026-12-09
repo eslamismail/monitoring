@@ -16,7 +16,7 @@ import type { Device, PaginatedResponse } from "@types";
 
 const router = useRouter();
 const authStore = useAuthStore();
-const { on } = useSocket();
+const { on, syncDeviceRooms } = useSocket();
 const { getEffectiveStatus, hasAcknowledgedIssues } = useDeviceStatus();
 
 const currentTime = ref(moment());
@@ -177,6 +177,13 @@ onMounted(() => {
       });
     }
   });
+  // Per-device channel: status changes pushed by each device's own room
+  on("device.updated", (event: any) => {
+    const id = event?.device_id ?? event?.id;
+    if (id == null || event.status === undefined) return;
+    const idx = devices.value.data.findIndex((d) => String(d.id) === String(id));
+    if (idx !== -1) devices.value.data[idx].status = event.status;
+  });
   on("metrics.updated", (event: any) => {
     if (event.device_id && event.status) {
       const idx = devices.value.data.findIndex((d) => d.id === event.device_id);
@@ -188,6 +195,13 @@ onMounted(() => {
 onUnmounted(() => {
   if (timer) clearInterval(timer);
 });
+
+// Subscribe to the channel of every device currently listed
+watch(
+  () => devices.value.data.map((d) => d.id),
+  (ids) => syncDeviceRooms(ids),
+  { immediate: true },
+);
 watch([status], () => {
   page.value = 1;
   fetchData();

@@ -41,7 +41,7 @@ router
       // Try to extract user_id from payload and scope to that user's room
       const userId = payload?.user_id || payload?.userId
       if (userId) {
-        const target = await ws.to(`user:${userId}`)
+        const target = await ws.to(`room:user:${userId}`)
         target?.emit(event, payload)
       } else {
         // Truly global broadcast — log a warning for visibility

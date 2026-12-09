@@ -23,7 +23,7 @@ if (!Highcharts.mapChart) {
 }
 
 const { device, isPolling, pollNow } = inject("deviceContext");
-const { on, join } = useSocket();
+const { on, join, leave } = useSocket();
 
 const loading = ref(true);
 const connections = ref([]); // Paginated results for table
@@ -241,9 +241,13 @@ onMounted(() => {
 
   watch(
     () => device.value?.id,
-    (devId) => {
+    (devId, oldId) => {
+      // Leave the previous device's room so its events stop arriving
+      if (oldId && oldId !== devId) {
+        leave(`room:device:${oldId}:live`);
+      }
       if (devId) {
-        join(`room:device:${devId}`);
+        join(`room:device:${devId}:live`);
       }
     },
     { immediate: true },

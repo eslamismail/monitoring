@@ -784,10 +784,8 @@ export default class DevicesService {
     }
 
     // Immediately notify frontend that training has started via websocket
-    if (device.user_id) {
-      const broadcastService = this.mlPredictionService['broadcast'] as BroadcastService
-      broadcastService.emitToUser(device.user_id, 'ai_insights.updated', payload).catch(() => {})
-    }
+    const broadcastService = this.mlPredictionService['broadcast'] as BroadcastService
+    broadcastService.emitToDevice(device, 'ai_insights.updated', payload).catch(() => {})
 
     this.mlPredictionService.trainForDevice(device.id).catch((err) => {
       logger.error(`[DevicesService] Background training trigger failed: ${err.message}`)

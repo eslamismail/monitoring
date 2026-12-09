@@ -162,7 +162,7 @@ export default class AlertsService {
       if (device) {
         await this.alertEngineService.updateDeviceStatus(device)
         // Broadcast the device update to the frontend
-        await this.broadcastService.emitToUser(device.user_id!, 'device.updated', {
+        await this.broadcastService.emitToDevice(device, 'device.updated', {
           id: device.id,
           status: device.status,
         })
@@ -243,7 +243,7 @@ export default class AlertsService {
           if (device) {
             await this.alertEngineService.updateDeviceStatus(device)
             // Broadcast the device update to the frontend
-            await this.broadcastService.emitToUser(device.user_id!, 'device.updated', {
+            await this.broadcastService.emitToDevice(device, 'device.updated', {
               id: device.id,
               status: device.status,
             })

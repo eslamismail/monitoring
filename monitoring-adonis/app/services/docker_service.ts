@@ -44,7 +44,7 @@ export default class DockerService {
     try {
       const metrics = await this.getMetrics(device)
       const broadcast = await this.getBroadcastService()
-      await broadcast.emit(`room:device:${device.id}`, 'docker_metrics_update', {
+      await broadcast.emit(`room:device:${device.id}:live`, 'docker_metrics_update', {
         device_id: device.id,
         containers: metrics,
       })
@@ -58,7 +58,7 @@ export default class DockerService {
    */
   async emitStatusChange(device: Device, containerId: string, status: string): Promise<void> {
     const broadcast = await this.getBroadcastService()
-    await broadcast.emit(`room:device:${device.id}`, 'container:status_changed', {
+    await broadcast.emit(`room:device:${device.id}:live`, 'container:status_changed', {
       deviceId: device.id,
       containerId,
       status,

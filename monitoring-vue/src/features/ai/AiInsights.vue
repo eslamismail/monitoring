@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from "vue";
+import { ref, onMounted, computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import axios from "@utils/axios";
 import {
@@ -25,7 +25,7 @@ const now = ref(moment());
 const notificationStore = useNotificationStore();
 const router = useRouter();
 
-const { on, connect } = useSocket();
+const { on, connect, syncDeviceRooms } = useSocket();
 
 const fetchPredictions = async (isBackgroundRefresh = false) => {
   // Only skip if this is a background refresh and either initial load or another refresh is in progress
@@ -98,6 +98,13 @@ const trainModel = async (server: ServerPrediction) => {
     trainingStates.value[server.id] = false;
   }
 };
+
+// Each device pushes its AI updates on its own channel: subscribe to the listed ones
+watch(
+  () => servers.value.map((s: any) => s.device_id ?? s.id),
+  (ids) => syncDeviceRooms(ids),
+  { immediate: true },
+);
 
 onMounted(() => {
   fetchPredictions();

@@ -41,3 +41,30 @@ socket.io.on("reconnect_attempt", () => {
 });
 
 export default socket;
+
+// Room registry shared with useSocket (rooms re-joined on every reconnect).
+export const roomSubscribers = new Map<string, number>();
+
+/**
+ * Fully tear down the current socket session: drop the recovery session id
+ * (so the server can never restore another user's rooms), forget every
+ * subscribed room and disconnect. Call on logout, on 401, and before
+ * connecting with a different token.
+ */
+export function resetSocket() {
+  roomSubscribers.clear();
+  const s = socket as any;
+  s._pid = undefined;
+  s._lastOffset = undefined;
+  if (socket.connected || s.active) socket.disconnect();
+}
+
+/** Reset, then connect with the given (new) token. */
+export function reconnectWithToken(token: string | undefined) {
+  resetSocket();
+  socket.auth = { token };
+  if (token) socket.connect();
+}
+
+// Server tells us our token expired/was revoked.
+socket.on("auth.expired", () => resetSocket());

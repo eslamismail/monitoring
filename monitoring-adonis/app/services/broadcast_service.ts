@@ -102,6 +102,19 @@ export default class BroadcastService {
   }
 
   /**
+   * Emit a device-scoped event to that device's own channel (room:device:{id}).
+   * Only sockets authorized for the device (its owner and admins) are in it.
+   */
+  async emitToDevice(
+    device: number | string | { id: number | string },
+    event: string,
+    payload: any
+  ): Promise<void> {
+    const id = typeof device === 'object' ? device.id : device
+    return this.emit(`room:device:${id}`, event, { device_id: Number(id), ...payload })
+  }
+
+  /**
    * Convenience method to emit to a user-specific room.
    */
   async emitToUser(

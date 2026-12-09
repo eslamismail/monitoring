@@ -13,6 +13,14 @@ export const authService = {
   },
 
   async logout(): Promise<void> {
+    // Revoke the token server-side (also kicks sockets opened with it)
+    if (localStorage.getItem("token")) {
+      try {
+        await axios.post("/auth/logout");
+      } catch {
+        /* token may already be invalid */
+      }
+    }
     localStorage.removeItem("token");
     localStorage.removeItem("user");
   },

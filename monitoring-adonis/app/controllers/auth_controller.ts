@@ -49,6 +49,9 @@ export default class AuthController extends BaseController {
     const token = ctx.auth.user!.currentAccessToken
     if (token) {
       await User.accessTokens.delete(user, token.identifier)
+      // Kick any live socket opened with this token so it stops receiving events
+      const { default: ws } = await import('#services/ws_service')
+      await ws.disconnectUser(user.id, token.identifier as any).catch(() => {})
     }
     return this.success(ctx, null, 'Logged out successfully')
   }

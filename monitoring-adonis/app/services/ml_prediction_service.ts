@@ -571,7 +571,7 @@ export default class MlPredictionService {
         ? device.last_trained_at.plus({ hours: aiTrainInterval })
         : DateTime.now()
 
-      await this.broadcast.emitToUser(device.user_id, 'ai_insights.updated', {
+      await this.broadcast.emitToDevice(device, 'ai_insights.updated', {
         device_id: device.id,
         device_name: device.name,
         status: device.status,

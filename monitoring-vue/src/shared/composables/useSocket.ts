@@ -1,5 +1,5 @@
 import { onUnmounted } from "vue";
-import socket from "@utils/socket";
+import socket, { roomSubscribers } from "@utils/socket";
 import { storeToRefs } from "pinia";
 import { useSocketStore } from "../stores/socket";
 
@@ -7,7 +7,6 @@ type EventHandler = (...args: any[]) => void;
 
 // Global reference counter for rooms across components to avoid child tabs
 // unintentionally kicking the socket out of rooms that parent or sibling tabs rely on.
-const roomSubscribers = new Map<string, number>();
 let isReconnectHandlerAttached = false;
 
 function ensureReconnectHandler() {
@@ -81,6 +80,30 @@ export function useSocket() {
     }
   };
 
+  /**
+   * Keep this component subscribed to exactly the given device channels
+   * (room:device:{id}): joins new ones, leaves ones no longer listed.
+   * Each monitored device pushes its updates only on its own channel.
+   */
+  const deviceRooms = new Set<string>();
+  const syncDeviceRooms = (ids: Array<number | string | null | undefined>) => {
+    const wanted = new Set(
+      ids.filter((id) => id != null && id !== "").map((id) => `room:device:${id}`),
+    );
+    for (const room of deviceRooms) {
+      if (!wanted.has(room)) {
+        deviceRooms.delete(room);
+        leave(room);
+      }
+    }
+    for (const room of wanted) {
+      if (!deviceRooms.has(room)) {
+        deviceRooms.add(room);
+        join(room);
+      }
+    }
+  };
+
   /** Register a global socket event listener — auto-cleaned on unmount */
   const on = (event: string, handler: EventHandler) => {
     socket.on(event, handler);
@@ -125,6 +148,7 @@ export function useSocket() {
   return {
     join,
     leave,
+    syncDeviceRooms,
     on,
     emit,
     isConnected,

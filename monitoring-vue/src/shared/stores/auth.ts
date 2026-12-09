@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { authService } from "@api";
-import socket from "@utils/socket";
+import { reconnectWithToken, resetSocket } from "@utils/socket";
 
 export const useAuthStore = defineStore("auth", {
   state: () => ({
@@ -91,10 +91,9 @@ export const useAuthStore = defineStore("auth", {
         if (data.token) {
           this.token = data.token;
           localStorage.setItem("token", this.token!);
-          socket.auth = { token: this.token };
-          if (!socket.connected) {
-            socket.connect();
-          }
+          // Always start a fresh socket session for the new token so no rooms or
+          // recovered state from a previous user carry over.
+          reconnectWithToken(this.token!);
           await this.fetchUser();
         } else {
           throw new Error("Login failed: No token received");
@@ -108,10 +107,9 @@ export const useAuthStore = defineStore("auth", {
       try {
         this.token = token;
         localStorage.setItem("token", this.token);
-        socket.auth = { token: this.token };
-        if (!socket.connected) {
-          socket.connect();
-        }
+        // Always start a fresh socket session for the new token so no rooms or
+        // recovered state from a previous user carry over.
+        reconnectWithToken(this.token!);
         await this.fetchUser();
       } finally {
         this.loading = false;
@@ -144,8 +142,8 @@ export const useAuthStore = defineStore("auth", {
       this.user = null;
       this.subscription = null;
       this.token = null;
+      resetSocket();
       await authService.logout();
-      await socket.disconnect();
     },
   },
 });

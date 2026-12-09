@@ -32,7 +32,7 @@ const execDialog = ref({
   loading: false,
 });
 
-const { on, join } = useSocket();
+const { on, join, leave } = useSocket();
 const { getMetricColor } = useDeviceStatus();
 
 const fetchMetrics = async () => {
@@ -178,9 +178,13 @@ onMounted(() => {
 
   watch(
     () => device.value?.id,
-    (devId) => {
+    (devId, oldId) => {
+      // Leave the previous device's room so its events stop arriving
+      if (oldId && oldId !== devId) {
+        leave(`room:device:${oldId}:live`);
+      }
       if (devId) {
-        join(`room:device:${devId}`);
+        join(`room:device:${devId}:live`);
       }
     },
     { immediate: true },

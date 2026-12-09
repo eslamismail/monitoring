@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useNotificationStore } from "@stores/notification";
+import { resetSocket } from "@utils/socket";
 
 // Extend axios config to support a silent flag that suppresses success toasts
 declare module "axios" {
@@ -71,6 +72,8 @@ instance.interceptors.response.use(
     // 401 → redirect to login
     if (status === 401) {
       localStorage.removeItem("token");
+      // Stop receiving realtime events for the invalidated session
+      resetSocket();
       const isElectron =
         typeof window !== "undefined" &&
         (window.location.protocol === "file:" ||
