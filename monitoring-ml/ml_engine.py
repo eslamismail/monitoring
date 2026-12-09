@@ -17,6 +17,7 @@ tf.get_logger().setLevel('ERROR')
 import onnxruntime as ort
 from datetime import datetime
 from typing import List, Dict, Any, Tuple
+from device_id import DeviceId, normalize_device_id
 from utils import process_metrics, create_sequences, DataScaler, DoubleExponentialSmoothing
 from config import ml_config, WINDOW_SIZE, FEATURE_COUNT, FEATURE_INDICES
 
@@ -215,9 +216,10 @@ def get_ts(m: Dict[str, Any]) -> float:
         logger.debug(f"Failed parsing numeric timestamp '{ca}': {e}")
         return time.time()
 
-def get_device_path(device_id: int, device_name: str = None) -> str:
-    # Construct folder name by device_id only
-    folder_name = str(device_id)
+def get_device_path(device_id: DeviceId, device_name: str = None) -> str:
+    # Folder name = canonical device id ("12" or a UUID); normalizing also
+    # guarantees no path separators can reach the filesystem.
+    folder_name = normalize_device_id(device_id)
     path = os.path.join(STORAGE_PATH, folder_name)
     try:
         if os.path.exists(STORAGE_PATH) and not os.path.isdir(STORAGE_PATH):
@@ -369,7 +371,7 @@ class MLEngine:
             logger.error(f"Failed to load resource {path}: {e}", exc_info=True)
             return None
 
-    def train(self, device_id: int, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int = 0, device_name: str = None):
+    def train(self, device_id: DeviceId, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int = 0, device_name: str = None):
         train_started_at = time.perf_counter()
         device_path = get_device_path(device_id, device_name)
         
@@ -689,7 +691,7 @@ class MLEngine:
 
         return {"success": True, "scaler": scaler.to_json()}
 
-    def predict(self, device_id: int, specs: Dict[str, Any], history_metrics: List[Dict[str, Any]], latest_metrics: Dict[str, Any], device_name: str = None):
+    def predict(self, device_id: DeviceId, specs: Dict[str, Any], history_metrics: List[Dict[str, Any]], latest_metrics: Dict[str, Any], device_name: str = None):
         device_path = get_device_path(device_id, device_name)
         needs_retraining = False
         
@@ -1039,7 +1041,7 @@ class MLEngine:
             "last_training": metadata.get("last_training"),
         }
 
-    def delete_models(self, device_id: int, device_name: str = None):
+    def delete_models(self, device_id: DeviceId, device_name: str = None):
         import shutil
         device_path = get_device_path(device_id, device_name)
         

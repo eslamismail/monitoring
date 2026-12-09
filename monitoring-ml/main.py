@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import List, Dict, Any, Optional
 from ml_engine import engine
+from device_id import DeviceId, normalize_device_id
 import time
 import logging
 import os
@@ -26,7 +27,7 @@ os.environ.setdefault('TF_NUM_INTRAOP_THREADS', '2')
 app = FastAPI(title="Monitoring ML Service")
 
 # Simple in-process dict — no Manager process needed
-training_statuses: Dict[int, Dict[str, Any]] = {}
+training_statuses: Dict[DeviceId, Dict[str, Any]] = {}
 
 # Single thread for training — avoids duplicating TensorFlow in separate processes
 executor = ThreadPoolExecutor(max_workers=1)
@@ -54,11 +55,18 @@ async def global_exception_handler(request: Request, exc: Exception):
         content={"message": "Internal server error occurred.", "detail": str(exc)},
     )
 
+def parse_device_id(raw: str) -> DeviceId:
+    """Accept an integer id or a UUID from the URL; reject anything else with 422."""
+    try:
+        return normalize_device_id(raw)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
 @app.get("/health")
 async def health():
     return {"status": "healthy", "timestamp": time.time()}
 
-def training_process_target(device_id: int, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int, device_name: str, conn):
+def training_process_target(device_id: DeviceId, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int, device_name: str, conn):
     """Execution target run within a separate multiprocessing Process"""
     try:
         # Import inside the process to avoid any potential CUDA/TF context inheritance issues
@@ -80,7 +88,7 @@ def training_process_target(device_id: int, specs: Dict[str, Any], raw_metrics: 
     finally:
         conn.close()
 
-def run_training_task_sync(device_id: int, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int, status_store: Dict[int, Dict[str, Any]], device_name: str = None):
+def run_training_task_sync(device_id: DeviceId, specs: Dict[str, Any], raw_metrics: List[Dict[str, Any]], throttle_delay_ms: int, status_store: Dict[DeviceId, Dict[str, Any]], device_name: str = None):
     """Execution function that runs in a background thread and spawns a separate worker process for TF training"""
     try:
         status_store[device_id] = {
@@ -148,7 +156,8 @@ def run_training_task_sync(device_id: int, specs: Dict[str, Any], raw_metrics: L
             aborted_trainings.discard(device_id)
 
 @app.post("/train/{device_id}", status_code=202)
-async def train(device_id: int, request: TrainRequest):
+async def train(device_id: DeviceId, request: TrainRequest):
+    device_id = parse_device_id(device_id)
     start = time.time()
     current = training_statuses.get(device_id)
     if current and current["status"] in ["queued", "training"]:
@@ -181,7 +190,8 @@ async def train(device_id: int, request: TrainRequest):
     }
 
 @app.get("/train/status/{device_id}")
-async def get_train_status(device_id: int):
+async def get_train_status(device_id: DeviceId):
+    device_id = parse_device_id(device_id)
     status = training_statuses.get(device_id)
     if not status:
         return {"status": "idle", "device_id": device_id}
@@ -189,7 +199,8 @@ async def get_train_status(device_id: int):
     return dict(status)
 
 @app.post("/predict/{device_id}")
-async def predict(device_id: int, request: PredictRequest):
+async def predict(device_id: DeviceId, request: PredictRequest):
+    device_id = parse_device_id(device_id)
     start = time.time()
     try:
         metric_count = len(request.history_metrics) if isinstance(request.history_metrics, list) else 0
@@ -234,7 +245,8 @@ async def delete_all_models():
 aborted_trainings = set()
 
 @app.delete("/models/{device_id}")
-async def delete_models(device_id: int, device_name: Optional[str] = None):
+async def delete_models(device_id: DeviceId, device_name: Optional[str] = None):
+    device_id = parse_device_id(device_id)
     # If training is in progress, mark it as aborted so we can clean it up after it finishes
     status = training_statuses.get(device_id)
     if status and status["status"] in ["queued", "training"]:
