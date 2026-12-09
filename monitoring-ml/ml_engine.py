@@ -141,62 +141,67 @@ class PositionalEncoding(layers.Layer):
     def get_config(self):
         return super(PositionalEncoding, self).get_config()
 
-def calculate_solutions(metrics: Dict[str, Any], anomaly_score: float) -> List[str]:
-    solutions = []
-    cpu = metrics.get('cpu', 0)
-    memory = metrics.get('memory', 0)
-    disk = metrics.get('disk', 0)
-    processes = metrics.get('processes', 0)
-    http_users = metrics.get('http_users', 0)
-    https_users = metrics.get('https_users', 0)
-    
-    if cpu > 85:
-        solutions.append("CRITICAL: CPU Saturation - Check for runaway processes or background tasks")
-    elif cpu > 70:
-        solutions.append("High CPU load detected - monitor process usage")
+def _num(metrics: Dict[str, Any], key: str) -> float:
+    try:
+        return float(metrics.get(key, 0) or 0)
+    except (TypeError, ValueError):
+        return 0.0
 
-    if memory > 90:
-        solutions.append("CRITICAL: Memory Depletion - Immediate investigation required for leaks or swap thrashing")
-    elif memory > 80:
-        solutions.append("High Memory usage - Check for memory-intensive services")
+
+def calculate_solutions(metrics: Dict[str, Any], anomaly_score: float) -> List[str]:
+    """Plain-language recommendations, most urgent first.
+
+    Each line says what is wrong (with the actual value) and what to do about
+    it, so an operator can act on it without interpreting jargon. The UI shows
+    the first few, so ordering by urgency matters.
+    """
+    cpu = _num(metrics, 'cpu')
+    memory = _num(metrics, 'memory')
+    disk = _num(metrics, 'disk')
+    processes = int(_num(metrics, 'processes'))
+    http_users = int(_num(metrics, 'http_users'))
+    https_users = int(_num(metrics, 'https_users'))
+    net_in = _num(metrics, 'net_in')
+    net_out = _num(metrics, 'net_out')
+
+    # (priority, text): 0 = act now, 1 = act soon, 2 = keep an eye on it
+    items: List[tuple] = []
 
     if disk > 95:
-        solutions.append("CRITICAL: Disk Space Exhausted - Cleanup logs or temporary files immediately")
+        items.append((0, f"Disk is almost full ({disk:.0f}% used). Free space now: delete old logs and temp files, or the server may stop writing data."))
     elif disk > 85:
-        solutions.append("Low Disk Space - Consider expanding storage or archiving old data")
+        items.append((1, f"Disk space is getting low ({disk:.0f}% used). Plan a cleanup or add storage soon."))
+
+    if memory > 90:
+        items.append((0, f"Memory is nearly exhausted ({memory:.0f}% used). Find the process using the most memory and restart it; the server may slow down or crash."))
+    elif memory > 80:
+        items.append((1, f"Memory usage is high ({memory:.0f}%). Check which services use the most memory."))
+
+    if cpu > 85:
+        items.append((0, f"CPU is overloaded ({cpu:.0f}%). Look for stuck or runaway processes and stop them."))
+    elif cpu > 70:
+        items.append((1, f"CPU usage is high ({cpu:.0f}%). Keep an eye on which processes are busiest."))
+
+    if (net_in + net_out) > 100 * ml_config.defaults.netDivisor:
+        items.append((1, "Network traffic is unusually heavy. Check for large transfers or a possible traffic attack."))
+
+    if anomaly_score > 0.8:
+        items.append((1, "The server is behaving very differently from its normal pattern. Review recent changes, deployments or new workloads."))
 
     if processes > 500:
-        solutions.append("Excessive Process Count - Reduce process overhead")
+        items.append((2, f"A lot of processes are running ({processes}). Close services that aren't needed."))
     if http_users > 100:
-        solutions.append("Unsecured Traffic Spike - High HTTP load detected")
+        items.append((2, f"Many unencrypted (HTTP) connections ({http_users}). Check the traffic and redirect it to HTTPS where possible."))
     if https_users > 200:
-        solutions.append("High Service Demand - Consider horizontal scaling")
-    
-    if anomaly_score > 0.8:
-        solutions.append("NEURAL ALERT: System behavior has deviated significantly from baseline")
-    
-    # Network saturation policy
-    net_in = metrics.get('net_in', 0)
-    net_out = metrics.get('net_out', 0)
-    if (net_in + net_out) > 100 * ml_config.defaults.netDivisor:
-        solutions.append("Network Bandwidth Saturation - Check for heavy payloads or potential DDoS")
-        
-    if not solutions:
+        items.append((2, f"High number of users ({https_users} HTTPS connections). Consider adding capacity if response times increase."))
+
+    if not items:
         if cpu > 60 or memory > 60:
-            solutions.append("Resource growth monitored - system within operational bounds")
-        else:
-            # Add variety to the "Optimal" message to avoid "unified" appearance
-            messages = [
-                "System health optimal - performance within nominal range",
-                "Baseline stable - no significant neural drift detected",
-                "Performance consistent - operating within predicted bounds",
-                "Infrastructure integrity verified - nominal behavior"
-            ]
-            # Use metric sum for a deterministic but varied selection
-            idx = int(cpu + memory + disk + processes) % len(messages)
-            solutions.append(messages[idx])
-            
-    return solutions
+            return [f"Everything is within safe limits, but usage is rising (CPU {cpu:.0f}%, memory {memory:.0f}%). No action needed yet."]
+        return ["All good: the server is running normally. No action needed."]
+
+    items.sort(key=lambda x: x[0])
+    return [text for _, text in items]
 
 def get_ts(m: Dict[str, Any]) -> float:
     ca = m.get('collected_at')
