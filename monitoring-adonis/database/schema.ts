@@ -406,6 +406,31 @@ export class MetricsLatestSchema extends BaseModel {
   declare value: string
 }
 
+export class MetricsRollupSchema extends BaseModel {
+  static $columns = ['bucketSeconds', 'bucketStart', 'deviceId', 'identifier', 'identifierKey', 'metricType', 'sampleCount', 'valueMax', 'valueMin', 'valueSum'] as const
+  $columns = MetricsRollupSchema.$columns
+  @column()
+  declare bucketSeconds: number
+  @column.dateTime()
+  declare bucketStart: DateTime
+  @column({ isPrimary: true })
+  declare deviceId: number
+  @column()
+  declare identifier: string | null
+  @column()
+  declare identifierKey: string
+  @column()
+  declare metricType: string
+  @column()
+  declare sampleCount: number
+  @column()
+  declare valueMax: number
+  @column()
+  declare valueMin: number
+  @column()
+  declare valueSum: number
+}
+
 export class ModelPermissionSchema extends BaseModel {
   static $columns = ['createdAt', 'modelId', 'modelType', 'permissionId', 'updatedAt'] as const
   $columns = ModelPermissionSchema.$columns
@@ -549,6 +574,17 @@ export class RoleSchema extends BaseModel {
   declare title: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
+}
+
+export class SchedulerLeaseSchema extends BaseModel {
+  static $columns = ['expiresAt', 'name', 'owner'] as const
+  $columns = SchedulerLeaseSchema.$columns
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare name: string
+  @column()
+  declare owner: string
 }
 
 export class SettingSchema extends BaseModel {

@@ -66,6 +66,4 @@ export default await Env.create(new URL('../', import.meta.url), {
   GOOGLE_CLIENT_SECRET: Env.schema.string.optional(),
   GOOGLE_CALLBACK_URL: Env.schema.string.optional(),
   FRONTEND_URL: Env.schema.string.optional(),
-
-  TEST_FOO: Env.schema.string()
 })
